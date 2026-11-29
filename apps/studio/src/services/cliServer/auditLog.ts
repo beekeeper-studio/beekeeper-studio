@@ -1,12 +1,13 @@
 import { redactMessage } from '@/lib/log/redact'
-import { Request, RequestHandledEvent } from '@beekeeperstudio/rpc'
-import { clientInfo } from './commands'
+import { Request } from '@beekeeperstudio/rpc'
+import { RequestHandledEvent } from '@beekeeperstudio/rpc/internal'
 
 export interface CliAuditEntry {
   time: string
   method: string | null
   /** Who made the call, as the bks command detected it. */
-  client: string
+  /** Who made the call, as the client claims. */
+  clientId: string | null
   /** The params as received, SQL included (cut at CLI_AUDIT_SQL_MAX_CHARS). */
   params: Record<string, unknown> | null
   ok: boolean
@@ -80,7 +81,7 @@ export function buildAuditEntry(event: RequestHandledEvent, now: Date = new Date
   const entry: CliAuditEntry = {
     time: now.toISOString(),
     method,
-    client: clientInfo(event.request?.client).name,
+    clientId: event.clientId,
     params: auditParams(event.request),
     ok: event.response?.type === 'reply',
     durationMs: Math.max(0, Math.round(event.durationMs)),

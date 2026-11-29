@@ -21,13 +21,13 @@ describe('buildAuditEntry', () => {
       },
     }
     const entry = buildAuditEntry(
-      { request: request('runQuery', { sql: 'select id from users; select 1 as n', connection: 'Local Dev' }), response, durationMs: 12.6, responseBytes: 345 },
+      { request: request('runQuery', { sql: 'select id from users; select 1 as n', connection: 'Local Dev' }), clientId: '17366', response, durationMs: 12.6, responseBytes: 345 },
       now
     )
     expect(entry).toEqual({
       time: '2026-10-30T12:00:00.000Z',
       method: 'runQuery',
-      client: 'Unknown client',
+      clientId: '17366',
       params: { sql: 'select id from users; select 1 as n', connection: 'Local Dev' },
       ok: true,
       durationMs: 13,
@@ -52,7 +52,7 @@ describe('buildAuditEntry', () => {
       },
     }
     const entry = buildAuditEntry(
-      { request: request('getEntities', { schema: 'public', entityTypes: ['table'] }), response, durationMs: 4, responseBytes: 300 },
+      { request: request('getEntities', { schema: 'public', entityTypes: ['table'] }), clientId: '17366', response, durationMs: 4, responseBytes: 300 },
       now
     )
     expect(entry.result).toEqual({ schema: 'public', entities: 3, warnings: 0 })
@@ -70,7 +70,7 @@ describe('buildAuditEntry', () => {
       errorCode: 'ACCESS_DENIED',
       errorHint: 'Run the command again to ask again.',
     }
-    const entry = buildAuditEntry({ request: request('getEntities', { schema: 'public' }), response, durationMs: 3, responseBytes: 200 }, now)
+    const entry = buildAuditEntry({ request: request('getEntities', { schema: 'public' }), clientId: '17366', response, durationMs: 3, responseBytes: 200 }, now)
     expect(entry.ok).toBe(false)
     expect(entry.error).toEqual({ code: 'ACCESS_DENIED', message: 'Access to "Prod" was denied for Claude Code.' })
     expect(entry.result).toBeUndefined()
@@ -79,7 +79,7 @@ describe('buildAuditEntry', () => {
 
   it('handles requests that could not be parsed', () => {
     const response: Reply = { id: null, type: 'error', error: 'Malformed CLI request: expected one JSON object per line.', errorCode: 'USAGE' }
-    const entry = buildAuditEntry({ request: null, response, durationMs: 0, responseBytes: 90 }, now)
+    const entry = buildAuditEntry({ request: null, clientId: null, response, durationMs: 0, responseBytes: 90 }, now)
     expect(entry.method).toBeNull()
     expect(entry.params).toBeNull()
     expect(entry.error.code).toBe('USAGE')
@@ -88,7 +88,7 @@ describe('buildAuditEntry', () => {
   it('cuts very long sql but keeps its length', () => {
     const sql = 'select ' + 'x'.repeat(CLI_AUDIT_SQL_MAX_CHARS * 2)
     const entry = buildAuditEntry(
-      { request: request('runQuery', { sql }), response: { id: null, type: 'reply', data: { connection: { id: 's', name: 'n' }, results: [] } }, durationMs: 1, responseBytes: 10 },
+      { request: request('runQuery', { sql }), clientId: '17366', response: { id: null, type: 'reply', data: { connection: { id: 's', name: 'n' }, results: [] } }, durationMs: 1, responseBytes: 10 },
       now
     )
     expect((entry.params.sql as string).length).toBe(CLI_AUDIT_SQL_MAX_CHARS)
@@ -125,6 +125,7 @@ describe('CliAuditLog', () => {
     const log = new CliAuditLog({ write: (line) => lines.push(line) })
     const entry = log.record({
       request: request('runQuery', { sql: 'select 1', password: 'hunter2' } as any),
+      clientId: '17366',
       response: { id: null, type: 'reply', data: { connection: { id: 's', name: 'Dev' }, results: [] } },
       durationMs: 2,
       responseBytes: 50,
@@ -141,7 +142,7 @@ describe('CliAuditLog', () => {
   it('reports sink failures without throwing', () => {
     const onError = vi.fn()
     const log = new CliAuditLog({ write: () => { throw new Error('disk full') } }, onError)
-    const entry = log.record({ request: request('getConnections'), response: { id: null, type: 'reply', data: { connections: [] } }, durationMs: 1, responseBytes: 20 })
+    const entry = log.record({ request: request('getConnections'), clientId: '17366', response: { id: null, type: 'reply', data: { connections: [] } }, durationMs: 1, responseBytes: 20 })
     expect(entry).toBeNull()
     expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: 'disk full' }))
   })

@@ -57,7 +57,7 @@ function sendRawString(text: string, { end = false } = {}): Promise<string> {
 
 /** Sends one request message and returns the reply inside the response. */
 async function send(request: object): Promise<object> {
-  const message = { type: "request", input: request };
+  const message = { type: "request", input: request, clientId: "test-client" };
   const line = await sendRawString(JSON.stringify(message) + "\n");
   const response = JSON.parse(line);
   return response.input;
@@ -94,14 +94,16 @@ describe("SocketServerPort", () => {
 
     await expect(
       sendRawString(
-        '{"type":"request","input":{"id":"1","name":"method1","args":{}}}\n',
+        '{"type":"request","input":{"id":"1","name":"method1","args":{}},"clientId":"test-client"}\n',
       ),
     ).resolves.toBe(
       '{"type":"response","input":' +
       '{"id":"1","type":"reply","data":{"big":"9007199254740993"}}}\n',
     );
     await expect(
-      sendRawString('{"type":"request","input":{"name":"method2"}}\n'),
+      sendRawString(
+        '{"type":"request","input":{"name":"method2"},"clientId":"test-client"}\n',
+      ),
     ).resolves.toBe(
       '{"type":"response","input":' +
       '{"id":null,"type":"error","error":"nope","errorName":"CliError",' +
@@ -109,7 +111,7 @@ describe("SocketServerPort", () => {
     );
     await expect(
       sendRawString(
-        '{"type":"request","input":{"name":"method3","args":{}}}\n',
+        '{"type":"request","input":{"name":"method3","args":{}},"clientId":"test-client"}\n',
       ),
     ).resolves.toBe(
       '{"type":"response","input":' +
@@ -181,7 +183,11 @@ describe("SocketServerPort", () => {
 
     await expect(
       sendRawString(
-        JSON.stringify({ type: "request", input: { name: "method1" } }),
+        JSON.stringify({
+          type: "request",
+          input: { name: "method1" },
+          clientId: "test-client",
+        }),
         { end: true },
       ),
     ).resolves.toBe(
@@ -247,7 +253,11 @@ describe("SocketServerPort", () => {
 
     const socket = net.createConnection(socketPath);
     socket.on("connect", () => {
-      const message = { type: "request", input: { name: "method1" } };
+      const message = {
+        type: "request",
+        input: { name: "method1" },
+        clientId: "test-client",
+      };
       socket.write(JSON.stringify(message) + "\n");
       setTimeout(() => socket.destroy(), 20);
     });
@@ -264,6 +274,7 @@ describe("SocketServerPort", () => {
     const notification = {
       type: "notification",
       input: { name: "$/cancel", args: { id: "id-123" } },
+      clientId: "test-client",
     };
     await sendRawString(JSON.stringify(notification) + "\n");
 

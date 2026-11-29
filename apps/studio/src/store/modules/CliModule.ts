@@ -29,5 +29,8 @@ export const CliModule: Module<State, RootState> = {
       );
       context.commit("setClients", clients);
     },
+    async revokeClient(_context, id: string) {
+      await Vue.prototype.$util.send("cliServer/revokeClient", { id });
+    },
   },
 };

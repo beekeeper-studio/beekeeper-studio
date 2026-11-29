@@ -135,7 +135,7 @@ module.exports = {
       // folder, @beekeeperstudio/rpc and commander. Anything from the app or from
       // electron would drag Chromium or native modules into the CLI.
       "files": [
-        "apps/studio/src/backend/cli/**/*.ts",
+        "apps/studio/src/cli/**/*.ts",
         "apps/studio/src-commercial/entrypoints/cli.ts"
       ],
       "rules": {
@@ -143,11 +143,11 @@ module.exports = {
           "patterns": [
             {
               "group": ["electron", "electron/*", "@electron/*"],
-              "message": "src/backend/cli runs outside electron."
+              "message": "src/cli runs outside electron."
             },
             {
-              "group": ["@/*", "!@/backend", "@/backend/*", "!@/backend/cli", "!@/backend/cli/*", "@commercial/*", "@shared/*", "@bksLogger", "assets/*", "../*", "!../..", "../../*", "!../../package.json"],
-              "message": "src/backend/cli must not import app code; it talks to the app over its socket."
+              "group": ["@/*", "!@/cli", "!@/cli/*", "@commercial/*", "@shared/*", "@bksLogger", "assets/*", "../*", "!../..", "../../*", "!../../package.json"],
+              "message": "src/cli must not import app code; it talks to the app over its socket."
             }
           ]
         }]

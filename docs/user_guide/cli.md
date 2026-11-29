@@ -35,19 +35,15 @@ The dialog shows the client's name and lets you choose what it may do:
 
 On a connection in read only mode, write query types can't be granted.
 
-**Deny** fails `request-approval` with `ACCESS_DENIED`; run it again to ask again. **Approve** keeps the choice for that client while the connection stays open. Disconnecting or closing the app revokes every approval, so the client has to ask again next time. To change what a client may do, reconnect and run `request-approval` again.
+**Deny** fails `request-approval` with `ACCESS_DENIED`; run it again to ask again. **Approve** keeps the choice for that client on that connection while the connection stays open. Disconnecting or closing the app revokes every approval, so the client has to ask again next time. **Revoke** next to a client under **Settings > CLI** removes its approvals on every connection. To change what a client may do, reconnect and run `request-approval` again.
 
 A command the client isn't allowed to run fails with `NOT_PERMITTED`.
 
 ### Client names
 
-`bks` names the client after the program that ran it, found by walking up its parent processes past shells: `Claude Code`, `Cursor`, `VS Code`, or the terminal app (`iTerm2`, `Windows Terminal`, ...) when you run it yourself. Set `BKS_CLI_CLIENT` to give a script its own name:
+`bks` names the client after the program that ran it, found by walking up its parent processes past shells: `Claude Code`, `Cursor`, `VS Code`, or the terminal app (`iTerm2`, `Windows Terminal`, ...) when you run it yourself. Approvals belong to that program's process id, so every command it runs shares them, and two programs with the same name are approved separately. A restarted program is a new client.
 
-```bash
-BKS_CLI_CLIENT="Nightly report" bks query --file report.sql
-```
-
-!!! warning "The client name identifies a program, not a user. Any program running as your user account can use the socket and pick a name, so approve only what the connection can safely allow."
+!!! warning "The process id and name are what `bks` reports, not something the app can check. Any program running as your user account can use the socket and claim an approved client's id, so approve only what the connection can safely allow."
 
 ## Get Started
 
@@ -95,8 +91,8 @@ request-approval.
 
 Options:
   -v, --version                 Output the version number
-  --socket <path>               Socket the app listens on. (default: the app's
-                                socket, env: BKS_CLI_SOCKET)
+  --socket <path>               Socket the app listens on. Defaults to the app's
+                                socket. (env: BKS_CLI_SOCKET)
   -h, --help                    display help for command
 
 Commands:
@@ -126,8 +122,8 @@ Examples:
   bks request-approval
   bks saved-queries list
 
-The client name shown in the approval dialog is detected from the parent
-processes. Set BKS_CLI_CLIENT to name it explicitly.
+The client is the program that runs bks, such as a coding agent, found from
+the parent processes. Approvals are kept per client process.
 ```
 
 ## Examples
@@ -288,6 +284,7 @@ bks request-approval [options]
 | Option | Description |
 | ------ | ----------- |
 | `-c, --connection <name>` | Connection name or id |
+| `-f, --format <format>` | Output format: `json` (default) or `md` |
 
 ### `saved-queries`
 
@@ -330,7 +327,6 @@ bks tables --connection "Local Postgres"
 | Variable | Description |
 | -------- | ------- |
 | `BKS_CLI_SOCKET` | Socket the app listens on, if it's not in the default location |
-| `BKS_CLI_CLIENT` | Client name shown in the approval dialog, instead of the detected one |
 | `BKS_CLI_DEV` | Set to `1` to talk to a development build |
 | `BKS_ELECTRON_BINARY` | Beekeeper Studio executable for the `bks` script, if it's not next to the script |
 
@@ -347,7 +343,7 @@ Every CLI call is logged as one line of JSON in `cli.log`, next to the app's oth
 Each line records the request and a summary of the result, never the data:
 
 ```json
-{"time":"2026-10-30T13:12:40.512Z","method":"structure","client":"Claude Code","params":{"name":"users","schema":"public"},"ok":true,"durationMs":14,"responseBytes":412,"result":{"schema":"public","name":"users","entityType":"table","columns":4,"warnings":0}}
+{"time":"2026-10-30T13:12:40.512Z","method":"structure","clientId":"17366","params":{"name":"users","schema":"public"},"ok":true,"durationMs":14,"responseBytes":412,"result":{"schema":"public","name":"users","entityType":"table","columns":4,"warnings":0}}
 ```
 
 !!! note "SQL longer than 10,000 characters is cut in the log."
@@ -367,3 +363,46 @@ so I can reconnect and approve it again with that access.
 ## How it works
 
 `bks` sends one request over a local socket (a named pipe on Windows) that only your user account can open, and prints the reply. Nothing is exposed on the network and no credentials leave the app.
+
+## How clients are identified and approved
+
+### Finding the client
+
+Each time it runs, `bks` walks up its parent processes to find the program that started it. It skips shells and launchers such as `env`, `npx` or `pnpm`, and stops at the first program it recognizes: a coding agent, an editor or a terminal app. If it finds none, the nearest shell is the client. If there's no shell either, or the parent processes can't be read, its own parent process is the client, named `Unknown client`.
+
+That program's process id is the client id. `bks` sends it with every request. The client's name is only sent with `request-approval`, to show in the dialog.
+
+Every command a program runs comes from the same process, so they share one client id. An agent that runs `bks` a hundred times is approved once.
+
+### Asking for approval
+
+`request-approval` returns right away if the client id is already approved for the connection. Otherwise the app shows the dialog in the window that holds the connection. If the same client asks again while the dialog is open, both requests wait for the same dialog.
+
+**Approve** stores the access you chose under the client id, for that connection only. The same client has to be approved again for each other connection.
+
+### Checking each command
+
+Every other command is checked in two steps:
+
+1. The client id has to be approved for the connection. Otherwise the command fails with `NOT_APPROVED`.
+2. The approved access has to include what the command does, such as the statement types of a query. Otherwise it fails with `NOT_PERMITTED` and nothing runs.
+
+`connections` skips both steps. It only reports whether the client is approved for each connection.
+
+### When approval ends
+
+An approval lasts until one of these happens:
+
+- the connection is closed or reconnected,
+- you click **Revoke** next to the client under **Settings > CLI**, which ends its approvals on every connection,
+- or the app quits.
+
+Approvals are kept in memory only. Nothing about a client is saved to disk.
+
+### What the client id doesn't prove
+
+The app has no way to check the client id or name that `bks` sends. Any program running as your user account can open the socket and send an approved client's id. Other user accounts can't open the socket at all.
+
+A process id can also be reused. If an approved program exits while its connection stays open, a later program that gets the same id is treated as the same client. Close the connection, or revoke the client, once you're done with it.
+
+!!! warning "Approve only the access that is safe for any program on your account to have, for as long as the connection is open."

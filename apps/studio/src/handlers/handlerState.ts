@@ -12,8 +12,8 @@ import { FSWatcher } from "fs";
 import fs from "fs";
 import tmp from 'tmp';
 import rawLog from "@bksLogger";
-import { AuthorizedClient } from "@/services/cliServer/AuthorizedClient";
-import { RpcClient } from "@beekeeperstudio/rpc";
+import type { AuthorizedClientSnapshot } from "@/handlers/cliServerHandlers";
+import { RpcClient } from "@beekeeperstudio/rpc/internal";
 import type { RendererMethods } from "@/lib/utility/RendererMethods";
 
 const log = rawLog.scope("handlerState");
@@ -46,7 +46,7 @@ export class State {
   connectionAbortController: AbortController = null;
 
   /** CLI clients approved for this connection, by client name. */
-  cliClients: Map<string, AuthorizedClient> = new Map();
+  cliClients: Map<string, AuthorizedClientSnapshot> = new Map();
 
   // enums
   enumsInitialized = false;

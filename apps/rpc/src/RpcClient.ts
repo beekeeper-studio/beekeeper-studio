@@ -17,7 +17,10 @@ export class RpcClient<
 > {
   private listenerCount = 0;
 
-  constructor(private readonly port: Port) { }
+  constructor(
+    private readonly port: Port,
+    private readonly clientId: string,
+  ) {}
 
   request<K extends keyof MethodMap & string>(
     name: K,
@@ -80,7 +83,11 @@ export class RpcClient<
     options.signal?.addEventListener("abort", onAbort, { once: true });
 
     const request: Request = { id, name, args };
-    this.port.postMessage({ type: "request", input: request });
+    this.port.postMessage({
+      type: "request",
+      input: request,
+      clientId: this.clientId,
+    });
 
     return promise;
   }
@@ -88,7 +95,11 @@ export class RpcClient<
   /** Runs the handler registered under `name` without waiting for a reply. */
   private notify(name: string, args?: unknown): void {
     const notification: Notification = { name, args };
-    this.port.postMessage({ type: "notification", input: notification });
+    this.port.postMessage({
+      type: "notification",
+      input: notification,
+      clientId: this.clientId,
+    });
   }
 
   /** Asks the server to abort the handler. The server's reply settles it. */

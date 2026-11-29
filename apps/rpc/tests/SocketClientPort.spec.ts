@@ -41,20 +41,20 @@ afterEach(async () => {
 });
 
 describe("SocketClientPort", () => {
-  it("sends the request with the client and resolves with the reply", async () => {
+  it("sends the request with the client id and resolves with the reply", async () => {
     const received: Message[] = [];
     const socketPath = await startApp((message, socket) => {
       received.push(message);
       const id = (message.input as { id: string }).id;
       respond(socket, { id, type: "reply", data: "pong" });
     });
-    const port = new SocketClientPort(socketPath, { name: "Test Agent" });
-    const client = new RpcClient(port);
+    const client = new RpcClient(new SocketClientPort(socketPath), "test-client");
 
     await expect(client.request("ping", { n: 1 })).resolves.toBe("pong");
     expect(received[0]).toMatchObject({
       type: "request",
-      input: { name: "ping", args: { n: 1 }, client: { name: "Test Agent" } },
+      input: { name: "ping", args: { n: 1 } },
+      clientId: "test-client",
     });
   });
 
@@ -64,19 +64,20 @@ describe("SocketClientPort", () => {
       received.resolve(message);
       socket.end();
     });
-    const client = new RpcClient(new SocketClientPort(socketPath));
+    const client = new RpcClient(new SocketClientPort(socketPath), "test-client");
 
     client.cancel("id-123");
     await expect(received.promise).resolves.toEqual({
       type: "notification",
       input: { name: "$/cancel", args: { id: "id-123" } },
+      clientId: "test-client",
     });
   });
 
   it("rejects with the socket's code when the app is not running", async () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "bks-rpc-port-"));
     const socketPath = path.join(dir, "missing.sock");
-    const client = new RpcClient(new SocketClientPort(socketPath));
+    const client = new RpcClient(new SocketClientPort(socketPath), "test-client");
 
     await expect(client.request("ping")).rejects.toMatchObject({
       code: "ENOENT",
@@ -85,7 +86,7 @@ describe("SocketClientPort", () => {
 
   it("rejects with a CliError when the app closes without replying", async () => {
     const socketPath = await startApp((_message, socket) => socket.end());
-    const client = new RpcClient(new SocketClientPort(socketPath));
+    const client = new RpcClient(new SocketClientPort(socketPath), "test-client");
 
     const promise = client.request("ping");
     await expect(promise).rejects.toBeInstanceOf(CliError);
@@ -98,7 +99,7 @@ describe("SocketClientPort", () => {
     const socketPath = await startApp((_message, socket) => {
       respond(socket, { id: "someone-else", type: "reply", data: "pong" });
     });
-    const client = new RpcClient(new SocketClientPort(socketPath));
+    const client = new RpcClient(new SocketClientPort(socketPath), "test-client");
 
     await expect(client.request("ping")).rejects.toThrow(
       "Beekeeper Studio sent an unexpected reply.",
@@ -109,7 +110,7 @@ describe("SocketClientPort", () => {
     const socketPath = await startApp((_message, socket) => {
       socket.end("not json\n");
     });
-    const client = new RpcClient(new SocketClientPort(socketPath));
+    const client = new RpcClient(new SocketClientPort(socketPath), "test-client");
 
     await expect(client.request("ping")).rejects.toThrow(
       "Beekeeper Studio sent a reply that is not valid JSON.",

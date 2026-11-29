@@ -21,13 +21,7 @@ import {
   formatErrorPayload,
   notRunningMessage,
 } from "./helpers";
-import {
-  Client,
-  isConnectError,
-  isCliError,
-  defaultCliSocketPath,
-} from "@beekeeperstudio/rpc";
-import { detectClientName } from "./clientName";
+import { Client, isCliError, isConnectError } from "@beekeeperstudio/rpc";
 import { toMarkdown } from "./markdown";
 
 /**
@@ -55,10 +49,8 @@ export function createProgram(options: {
     .addOption(
       new Option(
         "--socket <path>",
-        "Socket the app listens on.",
-      )
-        .env("BKS_CLI_SOCKET")
-        .default(defaultCliSocketPath(), "the app's socket"),
+        "Socket the app listens on. Defaults to the app's socket.",
+      ).env("BKS_CLI_SOCKET"),
     )
     .addHelpText(
       "after",
@@ -72,8 +64,8 @@ Examples:
   bks request-approval
   bks saved-queries list
 
-The client name shown in the approval dialog is detected from the parent
-processes. Set BKS_CLI_CLIENT to name it explicitly.`,
+The client is the program that runs bks, such as a coding agent, found from
+the parent processes. Approvals are kept per client process.`,
     );
 
   let client: Client;
@@ -83,11 +75,11 @@ processes. Set BKS_CLI_CLIENT to name it explicitly.`,
     const globals = program.opts();
     client = new Client({
       socketPath: globals.socket,
-      clientName: options.clientName ?? detectClientName(),
+      name: options.clientName,
     });
     client.on("error", (error) => {
       if (isConnectError(error)) {
-        program.error(notRunningMessage(globals.socket));
+        program.error(notRunningMessage(client.socketPath));
       }
       if (isCliError(error)) {
         program.error(formatErrorPayload(error.toPayload()));
@@ -279,10 +271,17 @@ processes. Set BKS_CLI_CLIENT to name it explicitly.`,
       "Ask for access to a connection. Opens a dialog in the app and waits until it is answered",
     )
     .addOption(connectionOption)
+    .addOption(formatOption)
     .action(async (opts, command) => {
-      await send(command, () => client.requestApproval({
-        connection: opts.connection,
-      }, requestOptions));
+      await send(command, async () => {
+        const result = await client.requestApproval({
+          connection: opts.connection,
+        }, requestOptions);
+        if (opts.format === "md") {
+          return toMarkdown("approval", result);
+        }
+        return result;
+      });
     });
 
   const savedQueries = program

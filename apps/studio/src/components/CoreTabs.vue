@@ -387,7 +387,7 @@ import { TabTypeConfig, TransportOpenTab, TransportPluginTab, setFilters, matche
 import { wait } from '@/shared/lib/wait'
 import rawLog from '@bksLogger'
 import { CliError } from '@beekeeperstudio/rpc'
-import type { CreateTabRequest } from '@beekeeperstudio/rpc'
+import type { OpenTabParams, SwitchTabParams } from '@/lib/utility/RendererMethods'
 
 const log = rawLog.scope('CoreTabs.vue')
 
@@ -524,7 +524,7 @@ export default Vue.extend({
     },
     rpcMethods() {
       return [
-        { "cli/createTab": this.createTabFromCli },
+        { "cli/openTab": this.createTabFromCli },
         { "cli/switchTab": this.switchTabFromCli },
       ];
     },
@@ -1316,14 +1316,14 @@ export default Vue.extend({
 
       this.addTab(tab);
     },
-    async createTabFromCli(params: CreateTabRequest) {
+    async createTabFromCli(params: OpenTabParams) {
       const tab = await this.createTab(this.queryConfig)
       if (params.sql) {
         await this.updateTab({ ...tab, unsavedQueryText: params.sql })
       }
       return tab.id
     },
-    async switchTabFromCli(params: { tabId: number }) {
+    async switchTabFromCli(params: SwitchTabParams) {
       const tab = this.tabItems.find((t) => t.id === params.tabId)
       if (!tab) {
         throw new CliError("NOT_FOUND", `No open tab with id ${params.tabId}.`)

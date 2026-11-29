@@ -14,17 +14,22 @@ import path from "path";
 import { Readable } from "stream";
 import { SqliteClient } from "@/lib/db/clients/sqlite";
 import { UtilityApi } from "@/services/UtilityApi";
+import type { OpenTabParams as RendererOpenTabParams } from "@/lib/utility/RendererMethods";
 import { getConnectedStates, newState, state, State } from "@/handlers/handlerState";
-import { createProgram } from "@/backend/cli/program";
-import { abortOnInterrupt } from "@/backend/cli/interrupt";
-import {
-  ApprovalRequester,
-  Access,
-  CliError,
-  CreateTabRequest,
-  SocketServerPort,
-  RpcServer,
-} from "@beekeeperstudio/rpc";
+import { createProgram } from "@/cli/program";
+import { abortOnInterrupt } from "@/cli/interrupt";
+
+// Each test client runs as its own process: the pid bks finds is set per call.
+const caller = vi.hoisted(() => ({ pid: 1000 }));
+vi.mock("../../../../../rpc/src/CallerLookup", () => ({
+  CallerLookup: class {
+    lookup() {
+      return { pid: caller.pid, name: "Test Runner" };
+    }
+  },
+}));
+import { ApprovalRequester, Access, CliError } from "@beekeeperstudio/rpc";
+import { SocketServerPort, RpcServer } from "@beekeeperstudio/rpc/internal";
 
 const socketPath =
   process.platform === "win32"
@@ -46,7 +51,7 @@ interface FakeParts {
   ): Promise<Access | null>;
   askRendererToCreateTab(
     connectionState: State,
-    request: CreateTabRequest,
+    request: RendererOpenTabParams,
   ): Promise<number>;
   askRendererToSwitchTab(
     connectionState: State,
@@ -80,7 +85,7 @@ class TestUtilityApi extends UtilityApi {
 
   protected askRendererToCreateTab(
     connectionState: State,
-    request: CreateTabRequest,
+    request: RendererOpenTabParams,
   ) {
     return this.fake.askRendererToCreateTab(connectionState, request);
   }
@@ -108,7 +113,7 @@ const approvals = {
 let client: SqliteClient;
 let socket: SocketServerPort;
 let requests = 0;
-const created: CreateTabRequest[] = [];
+const created: RendererOpenTabParams[] = [];
 
 beforeAll(async () => {
   client = new SqliteClient(
@@ -145,7 +150,10 @@ beforeAll(async () => {
       if (approvals.delayMs) {
         await new Promise((resolve) => setTimeout(resolve, approvals.delayMs));
       }
-      return approvals.deny.has(request.clientName) ? null : APPROVED;
+      if (approvals.deny.has(request.clientName)) {
+        return null;
+      }
+      return APPROVED;
     },
     askRendererToCreateTab: async (_connection, request) => {
       created.push(request);
@@ -181,6 +189,15 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const pids = new Map<string, number>();
+
+function pidFor(clientName: string): number {
+  if (!pids.has(clientName)) {
+    pids.set(clientName, 1000 + pids.size);
+  }
+  return pids.get(clientName);
+}
+
 /** Runs `bks <str>` against the test server and returns what it printed. */
 async function bks(
   str: string,
@@ -190,6 +207,7 @@ async function bks(
   let out = "";
   let err = "";
 
+  caller.pid = pidFor(clientName);
   const before = requests;
   let error = null;
   try {

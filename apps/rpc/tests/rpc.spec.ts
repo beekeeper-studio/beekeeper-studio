@@ -18,7 +18,7 @@ describe("Basic RPC Tests", () => {
     server = new RpcServer(serverPort);
     server.initialize();
 
-    client = new RpcClient(clientPort);
+    client = new RpcClient(clientPort, "test-client");
   });
 
   afterEach(() => {
@@ -102,14 +102,56 @@ describe("Basic RPC Tests", () => {
     await expect(promise).rejects.toMatchObject({ code: "PING_FAILED" });
   });
 
-  it("passes the request and a signal to the handler", async () => {
+  it("passes the request, client id and a signal to the handler", async () => {
     server.register("echo", (_args: unknown, context: CallContext) => ({
       name: context.request?.name,
+      clientId: context.clientId,
       aborted: context.signal.aborted,
     }));
     await expect(client.request("echo")).resolves.toEqual({
       name: "echo",
+      clientId: "test-client",
       aborted: false,
+    });
+  });
+
+  it("can reply to multiple clients at once", async () => {
+    const released = Promise.withResolvers<void>();
+    server.register("whoami", async (_args: unknown, context: CallContext) => {
+      await released.promise;
+      return context.clientId;
+    });
+    const other = new RpcClient(clientPort, "other-client");
+
+    const replies = [client.request("whoami"), other.request("whoami")];
+    released.resolve();
+
+    await expect(Promise.all(replies)).resolves.toEqual([
+      "test-client",
+      "other-client",
+    ]);
+  });
+
+  it("rejects a request without a client id", async () => {
+    server.register("ping", () => "pong");
+    const reply = Promise.withResolvers<unknown>();
+    clientPort.addEventListener("message", (event) =>
+      reply.resolve(event.data),
+    );
+
+    clientPort.postMessage({
+      type: "request",
+      input: { id: "id-1", name: "ping", args: {} },
+    });
+
+    await expect(reply.promise).resolves.toMatchObject({
+      type: "response",
+      input: {
+        id: "id-1",
+        type: "error",
+        error: "Malformed request: expected a clientId.",
+        errorCode: "USAGE",
+      },
     });
   });
 

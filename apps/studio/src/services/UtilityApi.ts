@@ -14,7 +14,7 @@ import {
   attempt,
   formatQueryResult,
   CHANGE_ACCESS_HINT,
-  clientInfo,
+  clientName,
   toEntity,
   toColumn,
   connectionDisplayName,
@@ -36,7 +36,6 @@ import {
   UpdateSavedQueryParams,
   ENTITY_TYPES,
   TAB_TYPES,
-  CreateTabRequest,
   Entity,
   CliError,
   ConnectionsParams,
@@ -55,8 +54,10 @@ import {
   ApprovalRequester,
 } from "@beekeeperstudio/rpc";
 import type { CallContext } from "@beekeeperstudio/rpc";
-import type { RendererMethods } from "@/lib/utility/RendererMethods";
-import { AuthorizedClient } from "./cliServer/AuthorizedClient";
+import type {
+  OpenTabParams as RendererOpenTabParams,
+  RendererMethods,
+} from "@/lib/utility/RendererMethods";
 import {
   QueryPermissionChecker,
   QueryPermissionError,
@@ -78,6 +79,7 @@ function cancelQuery(query: CancelableQuery): void {
 /** For calls made without a socket, e.g. from tests. */
 const NO_CONTEXT: CallContext = {
   signal: new AbortController().signal,
+  clientId: "in-process",
 };
 
 type Permission = "openTabs" | "savedQueriesRead" | "savedQueriesWrite";
@@ -145,7 +147,6 @@ export class UtilityApi {
     _params: ConnectionsParams,
     context: CallContext = NO_CONTEXT,
   ): Promise<ConnectionsResult> {
-    const client = clientInfo(context.request?.client);
     const connections = getConnectedStates().map((connectionState) => ({
       id: connectionState.id,
       name: connectionDisplayName(connectionState),
@@ -158,7 +159,7 @@ export class UtilityApi {
         connectionState.database ||
         undefined,
       readOnlyMode: !!connectionState.usedConfig?.readOnlyMode,
-      approved: connectionState.cliClients.has(client.name),
+      approved: connectionState.cliClients.has(context.clientId),
     }));
     return { connections };
   }
@@ -321,12 +322,11 @@ export class UtilityApi {
     params: QueryParams,
     context: CallContext = NO_CONTEXT,
   ): Promise<QueryResult> {
-    const client = clientInfo(context.request?.client);
     if (!params.sql || !params.sql.trim()) {
       throw new CliError("USAGE", "No SQL was given to run.");
     }
     const state = await this.findActiveState(context, params.connection);
-    const access = state.cliClients.get(client.name).access;
+    const access = state.cliClients.get(context.clientId).access;
     try {
       const checker = new QueryPermissionChecker(
         state.connection.dialect,
@@ -380,7 +380,6 @@ export class UtilityApi {
     params: OpenTabParams,
     context: CallContext = NO_CONTEXT,
   ): Promise<OpenTabResult> {
-    const client = clientInfo(context.request?.client);
     const tab = params.tab;
     if (!(TAB_TYPES as readonly string[]).includes(tab)) {
       throw new CliError("USAGE", `Unknown tab type "${tab}".`, {
@@ -388,9 +387,9 @@ export class UtilityApi {
       });
     }
     const state = await this.findActiveState(context, params.connection);
-    const access = state.cliClients.get(client.name).access;
-    this.require(access, "openTabs", context);
-    const request: CreateTabRequest = { tab, sql: params.sql };
+    const access = state.cliClients.get(context.clientId).access;
+    this.require(access, "openTabs");
+    const request: RendererOpenTabParams = { tab, sql: params.sql };
     const tabId = await this.askRendererToCreateTab(state, request);
     return { tabId };
   }
@@ -399,13 +398,12 @@ export class UtilityApi {
     params: SwitchTabParams,
     context: CallContext = NO_CONTEXT,
   ): Promise<void> {
-    const client = clientInfo(context.request?.client);
     if (!params.tabId) {
       throw new CliError("USAGE", "switch-tab needs the id of a tab.");
     }
     const state = await this.findActiveState(context, params.connection);
-    const access = state.cliClients.get(client.name).access;
-    this.require(access, "openTabs", context);
+    const access = state.cliClients.get(context.clientId).access;
+    this.require(access, "openTabs");
     await this.askRendererToSwitchTab(state, params.tabId);
   }
 
@@ -413,10 +411,9 @@ export class UtilityApi {
     params: SavedQueriesParams,
     context: CallContext = NO_CONTEXT,
   ): Promise<SavedQueriesResult> {
-    const client = clientInfo(context.request?.client);
     const state = await this.findActiveState(context, params.connection);
-    const access = state.cliClients.get(client.name).access;
-    this.require(access, "savedQueriesRead", context);
+    const access = state.cliClients.get(context.clientId).access;
+    this.require(access, "savedQueriesRead");
     const queries = await FavoriteQuery.find({ order: { title: "ASC" } });
     return { savedQueries: queries.map(toSavedQuerySummary) };
   }
@@ -425,11 +422,10 @@ export class UtilityApi {
     params: SavedQueryParams,
     context: CallContext = NO_CONTEXT,
   ): Promise<SavedQueryResult> {
-    const client = clientInfo(context.request?.client);
     const id = this.savedQueryId(params.id);
     const state = await this.findActiveState(context, params.connection);
-    const access = state.cliClients.get(client.name).access;
-    this.require(access, "savedQueriesRead", context);
+    const access = state.cliClients.get(context.clientId).access;
+    this.require(access, "savedQueriesRead");
     return { savedQuery: await this.loadSavedQuery(id) };
   }
 
@@ -437,7 +433,6 @@ export class UtilityApi {
     params: CreateSavedQueryParams,
     context: CallContext = NO_CONTEXT,
   ): Promise<SavedQueryResult> {
-    const client = clientInfo(context.request?.client);
     const title = params.title?.trim();
     if (!title) {
       throw new CliError("USAGE", "A saved query needs a title.");
@@ -446,8 +441,8 @@ export class UtilityApi {
       throw new CliError("USAGE", "A saved query needs SQL text.");
     }
     const state = await this.findActiveState(context, params.connection);
-    const access = state.cliClients.get(client.name).access;
-    this.require(access, "savedQueriesWrite", context);
+    const access = state.cliClients.get(context.clientId).access;
+    this.require(access, "savedQueriesWrite");
     const query = new FavoriteQuery().withProps({
       title,
       text: params.text,
@@ -463,7 +458,6 @@ export class UtilityApi {
     params: UpdateSavedQueryParams,
     context: CallContext = NO_CONTEXT,
   ): Promise<SavedQueryResult> {
-    const client = clientInfo(context.request?.client);
     const id = this.savedQueryId(params.id);
     const title = params.title?.trim();
     if (params.title !== undefined && !title) {
@@ -479,8 +473,8 @@ export class UtilityApi {
       );
     }
     const state = await this.findActiveState(context, params.connection);
-    const access = state.cliClients.get(client.name).access;
-    this.require(access, "savedQueriesWrite", context);
+    const access = state.cliClients.get(context.clientId).access;
+    this.require(access, "savedQueriesWrite");
     const query = await this.findSavedQuery(id);
     if (title !== undefined) {
       query.title = title;
@@ -499,74 +493,107 @@ export class UtilityApi {
     params: RequestApprovalParams,
     context: CallContext = NO_CONTEXT,
   ): Promise<RequestApprovalResult> {
-    const client = clientInfo(context.request?.client);
     const selected = await this.selectConnection(context, params.connection);
     const connectionState = state(selected.id);
-    const clientName = client.name;
-    const existing = connectionState.cliClients.get(clientName)?.access;
+    const existing = connectionState.cliClients.get(context.clientId);
     if (existing) {
-      return { newlyApproved: false, access: existing };
+      return { newlyApproved: false, access: existing.access };
     }
-    const key = `${selected.id}\0${clientName}`;
+    const requester: ApprovalRequester = {
+      clientName: clientName(params.clientName),
+      connectionName: selected.name,
+      readOnlyMode: selected.readOnlyMode,
+    };
+    const key = `${selected.id}\0${context.clientId}`;
     let dialog = this.pendingApprovals.get(key);
     if (!dialog) {
-      const cancel = new AbortController();
-      const request = {
-        clientName,
-        connectionName: selected.name,
-        readOnlyMode: selected.readOnlyMode,
-      };
-      const answer = this.askRendererForAccess(
-        connectionState,
-        request,
-        cancel.signal,
-      )
-        .then(async (access) => {
-          if (!access || cancel.signal.aborted) {
-            return null;
-          }
-          // The renderer's answer may hold unknown permissions, or write
-          // permissions on a read only connection.
-          const queryTypes = (access.queryTypes || []).filter((type) => {
-            if (!(QUERY_PERMISSIONS as readonly string[]).includes(type)) {
-              return false;
-            }
-            return !(
-              selected.readOnlyMode &&
-              WRITE_QUERY_PERMISSIONS.includes(type)
-            );
-          });
-          const granted: Access = {
-            queryTypes: [...new Set(queryTypes)],
-            savedQueriesRead: !!access.savedQueriesRead,
-            savedQueriesWrite: !!access.savedQueriesWrite,
-            openTabs: !!access.openTabs,
-          };
-          connectionState.cliClients.set(
-            clientName,
-            new AuthorizedClient(clientName, granted),
-          );
-          connectionState.port?.postMessage({
-            type: "cli/grantsChanged",
-            input: {},
-          });
-          return granted;
-        })
-        .finally(() => this.pendingApprovals.delete(key));
-      dialog = { answer, cancel, waiting: 0 };
+      dialog = this.openApprovalDialog(
+        selected,
+        requester,
+        context.clientId,
+      );
       this.pendingApprovals.set(key, dialog);
+      dialog.answer.finally(() => this.pendingApprovals.delete(key));
     }
     const access = await this.waitForApproval(dialog, context.signal);
     if (!access) {
       throw new CliError(
         "ACCESS_DENIED",
-        `Access to "${selected.name}" was denied for ${clientName}.`,
+        `Access to "${selected.name}" was denied for ${requester.clientName}.`,
         {
           hint: "Run `bks request-approval` again to ask again.",
         },
       );
     }
     return { newlyApproved: true, access };
+  }
+
+  /** Removes the client's approval on every connection. */
+  revokeClient(id: string): void {
+    for (const connectionState of getConnectedStates()) {
+      if (connectionState.cliClients.delete(id)) {
+        connectionState.port?.postMessage({
+          type: "cli/grantsChanged",
+          input: {},
+        });
+      }
+    }
+  }
+
+  private openApprovalDialog(
+    selected: OpenConnection,
+    requester: ApprovalRequester,
+    clientId: string,
+  ): PendingApproval {
+    const connectionState = state(selected.id);
+    const cancel = new AbortController();
+    const answer = this.askRendererForAccess(
+      connectionState,
+      requester,
+      cancel.signal,
+    ).then((answer) => {
+      if (!answer || cancel.signal.aborted) {
+        return null;
+      }
+      return this.grantApproval(selected, requester, answer, clientId);
+    });
+    return { answer, cancel, waiting: 0 };
+  }
+
+  private grantApproval(
+    selected: OpenConnection,
+    requester: ApprovalRequester,
+    answer: Access,
+    clientId: string,
+  ): Access {
+    // The renderer's answer may hold unknown permissions, or write
+    // permissions on a read only connection.
+    const queryTypes = (answer.queryTypes || []).filter((type) => {
+      if (!(QUERY_PERMISSIONS as readonly string[]).includes(type)) {
+        return false;
+      }
+      return !(
+        selected.readOnlyMode &&
+        WRITE_QUERY_PERMISSIONS.includes(type)
+      );
+    });
+    const access: Access = {
+      queryTypes: [...new Set(queryTypes)],
+      savedQueriesRead: !!answer.savedQueriesRead,
+      savedQueriesWrite: !!answer.savedQueriesWrite,
+      openTabs: !!answer.openTabs,
+    };
+    const connectionState = state(selected.id);
+    connectionState.cliClients.set(clientId, {
+      id: clientId,
+      name: requester.clientName,
+      access,
+    });
+    connectionState.port?.postMessage({
+      type: "cli/grantsChanged",
+      input: {},
+    });
+    return access;
   }
 
   /** Waits for the dialog's answer, and closes the dialog once every caller has hung up. */
@@ -638,16 +665,11 @@ export class UtilityApi {
     });
   }
 
-  private require(
-    access: Access,
-    permission: Permission,
-    context: CallContext,
-  ): void {
-    const client = clientInfo(context.request?.client);
+  private require(access: Access, permission: Permission): void {
     if (!access[permission]) {
       throw new CliError(
         "NOT_PERMITTED",
-        `${client.name} is not allowed to ${PERMISSION_LABELS[permission]} on this connection.`,
+        `This client is not allowed to ${PERMISSION_LABELS[permission]} on this connection.`,
         { hint: CHANGE_ACCESS_HINT },
       );
     }
@@ -676,9 +698,9 @@ export class UtilityApi {
 
   protected async askRendererToCreateTab(
     connectionState: State,
-    request: CreateTabRequest,
+    request: RendererOpenTabParams,
   ): Promise<number> {
-    return await this.askRenderer(connectionState, "cli/createTab", {
+    return await this.askRenderer(connectionState, "cli/openTab", {
       ...request,
     });
   }
@@ -695,13 +717,12 @@ export class UtilityApi {
     context: CallContext,
     connection?: string,
   ): Promise<State> {
-    const client = clientInfo(context.request?.client);
     const selected = await this.selectConnection(context, connection);
     const connectionState = state(selected.id);
-    if (!connectionState.cliClients.has(client.name)) {
+    if (!connectionState.cliClients.has(context.clientId)) {
       throw new CliError(
         "NOT_APPROVED",
-        `${client.name} is not approved to use this connection.`,
+        "This client is not approved to use this connection.",
         {
           hint: `Run \`bks request-approval --connection "${selected.name}"\`, then approve it in Beekeeper Studio.`,
         },

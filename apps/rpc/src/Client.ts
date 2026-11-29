@@ -26,6 +26,7 @@ import {
 import { RpcClient } from "./RpcClient";
 import { SocketClientPort } from "./SocketClientPort";
 import { defaultCliSocketPath } from "./socketPath";
+import { CallerLookup } from "./CallerLookup";
 
 export const CLI_EXIT_OK = 0;
 export const CLI_EXIT_ERROR = 1;
@@ -48,21 +49,25 @@ export function isConnectError(error: any): boolean {
 export interface ClientOptions {
   /** Defaults to the installed app's socket. */
   socketPath?: string;
-  /** Shown to the user when the app asks them to approve this client. */
-  clientName?: string;
+  /** Shown in the approval dialog. Defaults to the calling program's name. */
+  name?: string;
 }
 
 export class Client extends EventEmitter<{ error: (error: unknown) => void }> {
   private readonly rpc: RpcClient<Methods>;
+  /** The socket this client talks to. */
+  readonly socketPath: string;
+  private readonly clientName: string;
 
   constructor(public readonly options: ClientOptions = {}) {
     super();
-    const socketPath = options.socketPath ?? defaultCliSocketPath();
-    const client = options.clientName
-      ? { name: options.clientName }
-      : undefined;
-    const port = new SocketClientPort(socketPath, client);
-    this.rpc = new RpcClient<Methods>(port);
+
+    const caller = new CallerLookup(process.ppid).lookup();
+    this.socketPath = options.socketPath ?? defaultCliSocketPath();
+    const port = new SocketClientPort(this.socketPath);
+
+    this.clientName = options.name ?? caller.name;
+    this.rpc = new RpcClient<Methods>(port, String(caller.pid));
   }
 
   getConnections(options: RequestOptions = {}): Promise<ConnectionsResult> {
@@ -115,7 +120,14 @@ export class Client extends EventEmitter<{ error: (error: unknown) => void }> {
     params: RequestApprovalParams = {},
     options: RequestOptions = {},
   ): Promise<RequestApprovalResult> {
-    return this.request("requestApproval", params, options);
+    return this.request(
+      "requestApproval",
+      {
+        ...params,
+        clientName: params.clientName ?? this.clientName,
+      },
+      options,
+    );
   }
 
   getSavedQueries(

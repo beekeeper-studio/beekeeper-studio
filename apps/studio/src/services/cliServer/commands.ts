@@ -14,17 +14,13 @@ import {
   Entity,
   EntityType,
   StatementResult,
-  ClientInfo,
 } from "@beekeeperstudio/rpc";
 
 export const UNKNOWN_CLIENT_NAME = "Unknown client";
 
-export function clientInfo(raw: unknown): ClientInfo {
-  const name =
-    typeof (raw as any)?.name === "string"
-      ? (raw as any).name.trim().slice(0, 100)
-      : "";
-  return { name: name || UNKNOWN_CLIENT_NAME };
+export function clientName(raw: unknown): string {
+  const name = typeof raw === "string" ? raw.trim().slice(0, 100) : "";
+  return name || UNKNOWN_CLIENT_NAME;
 }
 
 export const CHANGE_ACCESS_HINT =

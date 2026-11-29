@@ -43,14 +43,13 @@ import {
   LicenseModule,
 } from '@/services/plugin/modules';
 import { ExtensionRegistryErrorCode, ExtensionRepositoryErrorCode, PluginErrorCode, PluginSystemErrorCode, ThemeSystemErrorCode } from '@/lib/errors';
+import { type Request, Reply as RpcReply } from '@beekeeperstudio/rpc';
 import {
   RpcClient,
   RpcServer,
   SocketServerPort,
   SocketServerPortError,
-  type Request,
-  Reply as RpcReply,
-} from '@beekeeperstudio/rpc';
+} from '@beekeeperstudio/rpc/internal';
 
 import * as sms from 'source-map-support'
 import { WorkspaceHandlers } from '@/handlers/workspaceHandlers';
@@ -207,7 +206,7 @@ async function initState(sId: string, port: MessagePortMain) {
   newState(sId);
 
   state(sId).port = port;
-  state(sId).rendererClient = new RpcClient(port);
+  state(sId).rendererClient = new RpcClient(port, "utility-process");
 
   state(sId).port.on('message', ({ data }: { data: Request }) => {
     // RpcClient handles these itself

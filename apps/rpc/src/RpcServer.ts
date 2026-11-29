@@ -1,4 +1,4 @@
-import { CancelError } from "./protocol";
+import { CancelError, CliError } from "./protocol";
 import type {
   CallContext,
   Method,
@@ -77,6 +77,7 @@ export class RpcServer<
     id: string,
     name: K,
     args: unknown,
+    clientId: string,
     request?: Request,
   ): Promise<Awaited<ReturnType<MethodMap[K]>>> {
     const handler = this.handlers.get(name);
@@ -93,7 +94,11 @@ export class RpcServer<
       rejectWithReason.bind(null, cancelled.reject, controller.signal),
       { once: true },
     );
-    const context: CallContext = { signal: controller.signal, request };
+    const context: CallContext = {
+      signal: controller.signal,
+      request,
+      clientId,
+    };
     try {
       const result = await Promise.race([
         handler(args, context),
@@ -107,16 +112,28 @@ export class RpcServer<
 
   private handleMessage(event: { data: any }): void {
     if (event.data?.type === "request") {
-      this.handleRequest(event.data.input);
+      this.handleRequest(event.data.input, event.data.clientId);
     } else if (event.data?.type === "notification") {
-      this.handleNotify(event.data.input);
+      this.handleNotify(event.data.input, event.data.clientId);
     }
   }
 
-  private async handleRequest(request: Request): Promise<void> {
+  private async handleRequest(
+    request: Request,
+    clientId: string,
+  ): Promise<void> {
     try {
+      if (typeof clientId !== "string" || !clientId) {
+        throw new CliError("USAGE", "Malformed request: expected a clientId.");
+      }
       const name = request.name as keyof MethodMap;
-      const data = await this.call(request.id, name, request.args, request);
+      const data = await this.call(
+        request.id,
+        name,
+        request.args,
+        clientId,
+        request,
+      );
       const reply: Reply = { id: request.id, type: "reply", data };
       this.port.postMessage({ type: "response", input: reply });
     } catch (e) {
@@ -133,7 +150,13 @@ export class RpcServer<
     }
   }
 
-  private async handleNotify(notification: Notification): Promise<void> {
+  private async handleNotify(
+    notification: Notification,
+    clientId: string,
+  ): Promise<void> {
+    if (typeof clientId !== "string" || !clientId) {
+      return;
+    }
     if (notification.name === "$/cancel") {
       const args = notification.args as { id: string };
       this.cancel(args.id);
@@ -141,7 +164,7 @@ export class RpcServer<
     }
     const name = notification.name as keyof MethodMap;
     try {
-      await this.call(crypto.randomUUID(), name, notification.args);
+      await this.call(crypto.randomUUID(), name, notification.args, clientId);
     } catch (e) {
       console.error(`Notification ${notification.name} failed`, e);
     }

@@ -3,6 +3,7 @@ import type {
   ConnectionsResult,
   EntitiesResult,
   QueryResult,
+  RequestApprovalResult,
   SavedQueriesResult,
   SchemasResult,
   StructureResult,
@@ -42,6 +43,19 @@ function warningsBlock(warnings?: string[]): string[] {
 }
 
 const markdownFormatters = {
+  approval(result: RequestApprovalResult): string {
+    const queryTypes = result.access.queryTypes.join(", ") || "none";
+    const lines = [
+      result.newlyApproved ? "Approved." : "Already approved.",
+      "",
+      `- Query types: ${queryTypes}`,
+      `- Read saved queries: ${yesNo(result.access.savedQueriesRead)}`,
+      `- Write saved queries: ${yesNo(result.access.savedQueriesWrite)}`,
+      `- Open tabs: ${yesNo(result.access.openTabs)}`,
+    ];
+    return lines.join("\n");
+  },
+
   connections(result: ConnectionsResult): string {
     const connections = result.connections;
     if (!connections || connections.length === 0) {

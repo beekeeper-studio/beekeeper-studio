@@ -1,12 +1,6 @@
 import { EventEmitter } from "./EventEmitter";
 import net from "net";
-import type {
-  ClientInfo,
-  ErrorCode,
-  Message,
-  Reply,
-  Request,
-} from "./protocol";
+import type { ErrorCode, Message, Reply } from "./protocol";
 
 function ignoreError(): void {}
 
@@ -30,7 +24,7 @@ class SocketExchange {
   constructor(
     private readonly port: SocketClientPort,
     socketPath: string,
-    private readonly request: Request,
+    private readonly message: Extract<Message, { type: "request" }>,
   ) {
     this.socket = net.createConnection(socketPath);
   }
@@ -44,8 +38,7 @@ class SocketExchange {
   }
 
   private handleConnect(): void {
-    const message: Message = { type: "request", input: this.request };
-    this.socket.write(JSON.stringify(message) + "\n");
+    this.socket.write(JSON.stringify(this.message) + "\n");
   }
 
   private handleData(chunk: string): void {
@@ -62,14 +55,14 @@ class SocketExchange {
       return;
     }
     const error = "Beekeeper Studio closed the connection without replying.";
-    this.finish(cliErrorReply(this.request.id, error));
+    this.finish(cliErrorReply(this.message.input.id, error));
   }
 
   private handleError(error: NodeJS.ErrnoException): void {
     // The socket's code (ENOENT, ECONNREFUSED, ...) tells "app not running" apart
     const errorCode = error.code as ErrorCode;
     const reply: Reply = {
-      id: this.request.id,
+      id: this.message.input.id,
       type: "error",
       error: error.message,
       errorName: error.name,
@@ -84,16 +77,16 @@ class SocketExchange {
       message = JSON.parse(line);
     } catch {
       const error = "Beekeeper Studio sent a reply that is not valid JSON.";
-      this.finish(cliErrorReply(this.request.id, error));
+      this.finish(cliErrorReply(this.message.input.id, error));
       return;
     }
     if (
       message?.type !== "response" ||
       typeof message.input !== "object" ||
-      message.input?.id !== this.request.id
+      message.input?.id !== this.message.input.id
     ) {
       const error = "Beekeeper Studio sent an unexpected reply.";
-      this.finish(cliErrorReply(this.request.id, error));
+      this.finish(cliErrorReply(this.message.input.id, error));
       return;
     }
     this.finish(message.input);
@@ -113,10 +106,7 @@ class SocketExchange {
 export class SocketClientPort extends EventEmitter<{
   message: (event: { data: Message }) => void;
 }> {
-  constructor(
-    private readonly socketPath: string,
-    private readonly client?: ClientInfo,
-  ) {
+  constructor(private readonly socketPath: string) {
     super();
   }
 
@@ -130,8 +120,7 @@ export class SocketClientPort extends EventEmitter<{
       return;
     }
     if (outgoing.type === "request") {
-      const request: Request = { ...outgoing.input, client: this.client };
-      const exchange = new SocketExchange(this, this.socketPath, request);
+      const exchange = new SocketExchange(this, this.socketPath, outgoing);
       exchange.start();
     }
   }

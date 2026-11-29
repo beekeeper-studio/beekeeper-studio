@@ -10,6 +10,8 @@ const DEFAULT_MAX_REQUEST_BYTES = 16 * 1024 * 1024;
 export interface RequestHandledEvent {
   /** Null when the request line was not valid JSON. */
   request: Request | null;
+  /** Who sent it, as the client claims. Null when the line was rejected unread. */
+  clientId: string | null;
   response: Reply;
   durationMs: number;
   responseBytes: number;
@@ -50,11 +52,20 @@ export class SocketServerPortError extends Error {
   }
 }
 
+interface Response {
+  socket: net.Socket;
+  reply: Reply;
+  request: Request | null;
+  clientId: string | null;
+  started: number;
+}
+
 interface PendingRequest {
   socket: net.Socket;
   request: Request;
   /** The id the client sent, null for clients older than ids on the wire. */
-  clientId: string | null;
+  sentId: string | null;
+  clientId: string;
   started: number;
   hangUp: () => void;
 }
@@ -198,7 +209,7 @@ export class SocketServerPort extends EventEmitter<{
     pending.socket.off("end", pending.hangUp);
     pending.socket.off("close", pending.hangUp);
 
-    const reply: Reply = { ...response.input, id: pending.clientId };
+    const reply: Reply = { ...response.input, id: pending.sentId };
     if (reply.type === "error") {
       if (reply.errorName === "UnknownMethodError") {
         reply.errorCode = "USAGE";
@@ -210,7 +221,13 @@ export class SocketServerPort extends EventEmitter<{
         reply.errorCode = "INTERNAL";
       }
     }
-    this.respond(pending.socket, reply, pending.request, pending.started);
+    this.respond({
+      socket: pending.socket,
+      reply,
+      request: pending.request,
+      clientId: pending.clientId,
+      started: pending.started,
+    });
   }
 
   private async listen(server: net.Server): Promise<void> {
@@ -339,8 +356,9 @@ export class SocketServerPort extends EventEmitter<{
       return;
     }
 
-    const clientId = message.input?.id ?? null;
-    const id = clientId ?? crypto.randomUUID();
+    const clientId = message.clientId;
+    const sentId = message.input?.id ?? null;
+    const id = sentId ?? crypto.randomUUID();
     if (this.pending.has(id)) {
       this.respondUsageError(
         socket,
@@ -350,7 +368,14 @@ export class SocketServerPort extends EventEmitter<{
     }
 
     const request: Request = { ...message.input, id };
-    const hangUp = this.emitCancel.bind(this, id);
+    const hangUp = () =>
+      this.emit("message", {
+        data: {
+          type: "notification",
+          input: { name: "$/cancel", args: { id } },
+          clientId,
+        },
+      });
     // A client that half-closed to mark the end of its request is still listening.
     if (!socket.readableEnded) {
       socket.once("end", hangUp);
@@ -359,20 +384,14 @@ export class SocketServerPort extends EventEmitter<{
     this.pending.set(id, {
       socket,
       request,
+      sentId,
       clientId,
       started: Date.now(),
       hangUp,
     });
-    this.emit("message", { data: { type: "request", input: request } });
-  }
-
-  /** A caller that hangs up no longer wants the answer, so the request is cancelled. */
-  private emitCancel(id: string): void {
-    const notification: Message = {
-      type: "notification",
-      input: { name: "$/cancel", args: { id } },
-    };
-    this.emit("message", { data: notification });
+    this.emit("message", {
+      data: { type: "request", input: request, clientId },
+    });
   }
 
   private respondUsageError(socket: net.Socket, error: string): void {
@@ -382,15 +401,17 @@ export class SocketServerPort extends EventEmitter<{
       error,
       errorCode: "USAGE",
     };
-    this.respond(socket, reply, null, Date.now());
+    this.respond({
+      socket,
+      reply,
+      request: null,
+      clientId: null,
+      started: Date.now(),
+    });
   }
 
-  private respond(
-    socket: net.Socket,
-    reply: Reply,
-    request: Request | null,
-    started: number,
-  ): void {
+  private respond(outgoing: Response): void {
+    const reply = outgoing.reply;
     let response = reply;
     let payload: string;
     try {
@@ -406,13 +427,14 @@ export class SocketServerPort extends EventEmitter<{
       const message: Message = { type: "response", input: response };
       payload = JSON.stringify(message);
     }
-    if (!socket.destroyed) {
-      socket.end(payload + "\n");
+    if (!outgoing.socket.destroyed) {
+      outgoing.socket.end(payload + "\n");
     }
     const event: RequestHandledEvent = {
-      request,
+      request: outgoing.request,
+      clientId: outgoing.clientId,
       response,
-      durationMs: Date.now() - started,
+      durationMs: Date.now() - outgoing.started,
       responseBytes: Buffer.byteLength(payload),
     };
     try {

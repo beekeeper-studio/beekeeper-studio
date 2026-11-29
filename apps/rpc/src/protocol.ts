@@ -90,11 +90,6 @@ export interface Access {
   openTabs: boolean;
 }
 
-/** Who is calling, as the bks command detected it. */
-export interface ClientInfo {
-  name: string;
-}
-
 /** What the approval dialog shows. */
 export interface ApprovalRequester {
   clientName: string;
@@ -182,6 +177,7 @@ export interface SwitchTabParams {
 }
 
 export interface RequestApprovalParams {
+  clientName?: string;
   connection?: string;
 }
 
@@ -249,19 +245,11 @@ export interface Methods {
   requestApproval: (params: RequestApprovalParams) => RequestApprovalResult;
 }
 
-/** What the renderer is asked to open. */
-export interface CreateTabRequest {
-  tab: TabType;
-  sql?: string;
-}
-
 export interface Request {
   /** Missing from clients older than ids on the wire. */
   id?: string;
   name: string;
   args: unknown;
-  /** Missing from clients older than per-client approval. */
-  client?: ClientInfo;
 }
 
 export interface RequestOptions {
@@ -278,6 +266,8 @@ export interface CallContext {
   signal: AbortSignal;
   /** The request being handled. Missing for notifications. */
   request?: Request;
+  /** Who sent it? */
+  clientId: string;
 }
 
 export interface NodeMessagePort {
@@ -296,8 +286,8 @@ export interface Notification {
 
 /** What travels over the socket or port: one of these per line or post. */
 export type Message =
-  | { type: "request"; input: Request }
-  | { type: "notification"; input: Notification }
+  | { type: "request"; input: Request; clientId: string }
+  | { type: "notification"; input: Notification; clientId: string }
   | { type: "response"; input: Reply };
 
 export type ErrorCode =

@@ -1,6 +1,6 @@
 import { PluginManager } from "@/services/plugin";
 import { ThemeManager } from "@/services/theme/ThemeManager";
-import { SocketServerPort } from "@beekeeperstudio/rpc";
+import { SocketServerPort } from "@beekeeperstudio/rpc/internal";
 import { UtilityApi } from "@/services/UtilityApi";
 
 class Context {

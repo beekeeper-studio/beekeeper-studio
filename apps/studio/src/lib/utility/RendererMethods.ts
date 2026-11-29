@@ -1,18 +1,24 @@
-import type {
-  Access,
-  CallContext,
-  CreateTabRequest,
-} from "@beekeeperstudio/rpc";
+import type { Access, CallContext, TabType } from "@beekeeperstudio/rpc";
 import type { ApprovalRequester } from "@beekeeperstudio/rpc";
+
+/** What the renderer is asked to open. */
+export interface OpenTabParams {
+  tab: TabType;
+  sql?: string;
+}
+
+export interface SwitchTabParams {
+  tabId: number;
+}
 
 /** Methods a renderer registers on UtilityConnection, for the utility process to call. */
 export interface RendererMethods {
-  "cli/createTab": (
-    params: CreateTabRequest,
+  "cli/openTab": (
+    params: OpenTabParams,
     context: CallContext,
   ) => Promise<number>;
   "cli/switchTab": (
-    params: { tabId: number },
+    params: SwitchTabParams,
     context: CallContext,
   ) => Promise<void>;
   "cli/requestApproval": (

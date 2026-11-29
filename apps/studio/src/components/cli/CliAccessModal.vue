@@ -4,6 +4,7 @@
     :closable="false"
     first-focusable=".btn-danger"
     @before-close="handleBeforeClose"
+    @closed="handleClosed"
   >
     <template #title> CLI access request </template>
     <div v-if="requester" class="cli-access-request">
@@ -12,8 +13,9 @@
         <span class="cli-access-client-name">{{ requester.clientName }}</span>
       </div>
       <p class="cli-access-summary">
-        Requests access to <strong>{{ requester.connectionName }}</strong
-        >. Choose what it may do. Access lasts until the connection is closed.
+        Requests access to <strong>{{ requester.connectionName }}</strong>.
+        Choose what it may do. Access ends when the connection is closed
+        or the client is revoked.
       </p>
       <cli-access-form
         v-model="access"
@@ -53,17 +55,27 @@ function defaultAccess(): Access {
   };
 }
 
-/** Asks the user whether a CLI client may use this window's connection. */
+/** A request waiting for, or showing in, the dialog. */
+interface ApprovalRequest {
+  params: ApprovalRequester;
+  resolvers: PromiseWithResolvers<Access>;
+}
+
+/**
+ * Asks the user whether a CLI client may use this window's connection.
+ * Requests that arrive while the dialog is open wait their turn.
+ */
 export default Vue.extend({
   components: { BaseModal, CliAccessForm },
   data() {
     return {
       modalName: "cli-access-modal",
+      queue: [] as ApprovalRequest[],
+      current: null as ApprovalRequest | null,
       requester: null as ApprovalRequester | null,
       access: defaultAccess(),
       denied: false,
       aborted: false,
-      resolvers: null as PromiseWithResolvers<Access> | null,
     };
   },
   computed: {
@@ -76,26 +88,40 @@ export default Vue.extend({
       params: ApprovalRequester,
       context: CallContext,
     ): Promise<Access> {
-      if (this.requester) {
-        throw new Error(
-          "Cannot request access while another request is pending",
-        );
-      }
-
-      context.signal.addEventListener("abort", this.handleAbort, {
-        once: true,
-      });
-
-      this.reset();
-      this.requester = params;
-      this.resolvers = Promise.withResolvers<Access>();
-      this.$modal.show(this.modalName);
-
-      return this.resolvers.promise;
+      const request: ApprovalRequest = {
+        params,
+        resolvers: Promise.withResolvers<Access>(),
+      };
+      context.signal.addEventListener(
+        "abort",
+        this.cancelRequest.bind(this, request),
+        { once: true },
+      );
+      this.queue.push(request);
+      this.showNext();
+      return request.resolvers.promise;
     },
-    reset() {
+    showNext() {
+      if (this.current || this.queue.length === 0) {
+        return;
+      }
+      this.current = this.queue.shift();
+      this.requester = this.current.params;
+      this.access = defaultAccess();
       this.denied = false;
       this.aborted = false;
+      this.$modal.show(this.modalName);
+    },
+    cancelRequest(request: ApprovalRequest) {
+      if (request === this.current) {
+        this.aborted = true;
+        this.$modal.hide(this.modalName);
+        return;
+      }
+      this.queue = this.queue.filter((queued) => queued !== request);
+      request.resolvers.reject(
+        new DOMException("The request was cancelled.", "AbortError"),
+      );
     },
     approve() {
       this.$modal.hide(this.modalName);
@@ -104,22 +130,22 @@ export default Vue.extend({
       this.denied = true;
       this.$modal.hide(this.modalName);
     },
-    handleAbort() {
-      this.aborted = true;
-      this.$modal.hide(this.modalName);
-    },
     handleBeforeClose() {
+      const resolvers = this.current.resolvers;
       if (this.denied) {
-        this.resolvers.reject(
-          new CliError("ACCESS_DENIED", "Access was denied."),
-        );
+        resolvers.reject(new CliError("ACCESS_DENIED", "Access was denied."));
       } else if (this.aborted) {
-        this.resolvers.reject(
+        resolvers.reject(
           new DOMException("The request was cancelled.", "AbortError"),
         );
       } else {
-        this.resolvers.resolve(this.access);
+        resolvers.resolve(this.access);
       }
+    },
+    handleClosed() {
+      this.current = null;
+      this.requester = null;
+      this.showNext();
     },
   },
 });

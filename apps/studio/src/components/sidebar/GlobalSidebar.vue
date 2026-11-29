@@ -38,7 +38,7 @@
       <x-menu>
         <x-menuitem
           v-for="client in clients"
-          :key="client.name"
+          :key="client.id"
         >
           <x-label>{{ client.name }}</x-label>
         </x-menuitem>

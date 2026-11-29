@@ -1,2 +1,6 @@
-// For Beekeeper Studio itself, not part of the public client API.
 export * from "./EventEmitter";
+export * from "./RpcClient";
+export * from "./RpcServer";
+export * from "./SocketClientPort";
+export * from "./SocketServerPort";
+export * from "./socketPath";

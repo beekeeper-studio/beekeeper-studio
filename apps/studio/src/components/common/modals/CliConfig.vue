@@ -7,9 +7,18 @@
     <h3>Authorized Clients</h3>
     <control-row
       v-for="client in clients"
-      :key="client.name"
+      :key="client.id"
       :title="client.name"
-    />
+      description="Name reported by the client"
+    >
+      <button
+        type="button"
+        class="btn btn-flat"
+        @click.prevent="revokeClient(client.id)"
+      >
+        Revoke
+      </button>
+    </control-row>
     <p
       v-if="!clients.length"
       class="text-muted"
@@ -21,7 +30,7 @@
 
 <script lang="ts">
 import Vue from "vue";
-import { mapState } from "vuex";
+import { mapActions, mapState } from "vuex";
 import ControlRow from "@/components/common/ControlRow.vue";
 
 export default Vue.extend({
@@ -30,6 +39,9 @@ export default Vue.extend({
   },
   computed: {
     ...mapState("cli", ["clients"]),
+  },
+  methods: {
+    ...mapActions("cli", ["revokeClient"]),
   },
 });
 </script>

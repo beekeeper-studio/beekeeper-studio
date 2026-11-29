@@ -1,6 +1,7 @@
 import _ from 'lodash'
-import { identify, Options, Dialect as IdentifierDialect, StatementType } from 'sql-query-identifier'
+import { identify, Options, Dialect as IdentifierDialect } from 'sql-query-identifier'
 import { IdentifyResult } from 'sql-query-identifier/lib/defines'
+import type { QueryPermission } from '@beekeeperstudio/rpc'
 import { EntityFilter } from '@/store/models'
 import { RoutineTypeNames } from "./models"
 import { format, ParamItems } from 'sql-formatter'
@@ -137,18 +138,17 @@ export function isTextSelected(
 }
 
 /** A statement type that may run, or ANYTHING for all of them. */
-export type Permission = StatementType | 'ANYTHING'
 
 export interface StatementPermissions {
   /** The statement as written, for error messages. */
   text: string
-  needs: Permission[]
+  needs: QueryPermission[]
 }
 
 /** Thrown when a query has statements the given permissions do not cover. */
 export class QueryPermissionError extends Error {
   /** The permissions missing across all statements. */
-  readonly needs: Permission[]
+  readonly needs: QueryPermission[]
 
   constructor(readonly statements: StatementPermissions[]) {
     const needs = _.uniq(statements.flatMap((s) => s.needs))
@@ -164,7 +164,7 @@ const EXPLAIN_ANALYZE = /^\s*explain\s+(\([^)]*\banaly[sz]e\b[^)]*\)|(verbose\s+
 const EXPLAIN_OPTIONS = /^\s*explain\s+(\([^)]*\)\s*|(analy[sz]e|verbose|buffers|costs|format\s+\w+)\s+)*/i
 
 // A WITH query can carry an INSERT/UPDATE/DELETE in a CTE and still identify as SELECT.
-const CTE_WRITES: [RegExp, Permission][] = [
+const CTE_WRITES: [RegExp, QueryPermission][] = [
   [/\bupdate\s+[\w."`[\]]+\s+set\b/i, 'UPDATE'],
   [/\bdelete\s+from\b/i, 'DELETE'],
   [/\binsert\s+into\b/i, 'INSERT'],
@@ -175,7 +175,7 @@ const CTE_WRITES: [RegExp, Permission][] = [
 export class QueryPermissionChecker {
   constructor(
     private readonly dialect: IdentifierDialect,
-    private readonly permissions: Permission[]
+    private readonly permissions: QueryPermission[]
   ) {}
 
   /** @throws {QueryPermissionError} when the permissions do not cover every statement in `sql` */
@@ -205,7 +205,7 @@ export class QueryPermissionChecker {
     return queries.map((statement) => ({ text: statement.text, needs: this.statementNeeds(statement) }))
   }
 
-  private statementNeeds(statement: IdentifyResult): Permission[] {
+  private statementNeeds(statement: IdentifyResult): QueryPermission[] {
     const type = statement.type ?? 'UNKNOWN'
     if (TRANSACTION_CONTROL.includes(type)) {
       return []
