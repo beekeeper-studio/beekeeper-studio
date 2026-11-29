@@ -47,6 +47,8 @@ export class State {
 
   /** CLI clients approved for this connection, by client name. */
   cliClients: Map<string, AuthorizedClientSnapshot> = new Map();
+  /** The CLI client waiting for the user to answer its approval dialog. */
+  pendingCliClient: { id: string; name: string } = null;
 
   // enums
   enumsInitialized = false;

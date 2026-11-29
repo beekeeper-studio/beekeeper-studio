@@ -15,22 +15,9 @@ const APPROVED: Access = {
   openTabs: false,
 };
 
-/** Answers every dialog with APPROVED, once `hold` settles when it is set. */
-class TestUtilityApi extends UtilityApi {
-  readonly asked: ApprovalRequester[] = [];
-  hold: Promise<void> | null = null;
-
-  protected async askRendererForAccess(
-    _connectionState: State,
-    request: ApprovalRequester,
-  ): Promise<Access | null> {
-    this.asked.push(request);
-    if (this.hold) {
-      await this.hold;
-    }
-    return APPROVED;
-  }
-}
+/** Every approval dialog shown, and a promise the fake user waits on before answering APPROVED. */
+let asked: ApprovalRequester[];
+let hold: Promise<void> | null;
 
 function contextFor(clientId: string): CallContext {
   return {
@@ -49,6 +36,15 @@ function openConnection(id: string, name: string): State {
   } as any;
   connectionState.usedConfig = { name, readOnlyMode: false } as any;
   connectionState.port = { postMessage: vi.fn() } as any;
+  connectionState.rendererClient = {
+    request: async (_name: string, request: ApprovalRequester) => {
+      asked.push(request);
+      if (hold) {
+        await hold;
+      }
+      return APPROVED;
+    },
+  } as any;
   return connectionState;
 }
 
@@ -56,14 +52,16 @@ async function errorOf(promise: Promise<unknown>): Promise<any> {
   return promise.then(() => null, (error) => error);
 }
 
-let api: TestUtilityApi;
+let api: UtilityApi;
 let dev: State;
 let prod: State;
 
 beforeEach(() => {
+  asked = [];
+  hold = null;
   dev = openConnection("sid-dev", "Dev");
   prod = openConnection("sid-prod", "Prod");
-  api = new TestUtilityApi();
+  api = new UtilityApi();
 });
 
 afterEach(() => {
@@ -84,7 +82,7 @@ describe("requestApproval", () => {
       contextFor("100"),
     );
     expect(again).toEqual({ newlyApproved: false, access: APPROVED });
-    expect(api.asked).toHaveLength(1);
+    expect(asked).toHaveLength(1);
   });
 
   it("lets the id reach data commands on the approved connection only", async () => {
@@ -110,18 +108,21 @@ describe("requestApproval", () => {
     expect(dev.cliClients.size).toBe(2);
   });
 
-  it("shares one dialog between concurrent requests from one id", async () => {
+  it("turns away other requests while a dialog is open", async () => {
     const released = Promise.withResolvers<void>();
-    api.hold = released.promise;
+    hold = released.promise;
 
-    const a = api.requestApproval({ connection: "Dev" }, contextFor("100"));
-    const b = api.requestApproval({ connection: "Dev" }, contextFor("100"));
-    const c = api.requestApproval({ connection: "Dev" }, contextFor("200"));
-    await vi.waitFor(() => expect(api.asked).toHaveLength(2));
+    const first = api.requestApproval({ connection: "Dev" }, contextFor("100"));
+    await vi.waitFor(() => expect(asked).toHaveLength(1));
+    for (const id of ["100", "200"]) {
+      await expect(
+        api.requestApproval({ connection: "Dev" }, contextFor(id)),
+      ).rejects.toMatchObject({ code: "APPROVAL_PENDING" });
+    }
     released.resolve();
-    await Promise.all([a, b, c]);
+    await first;
 
-    expect(api.asked).toHaveLength(2);
+    expect(asked).toHaveLength(1);
   });
 
   it("keeps the name sent with request-approval", async () => {
@@ -130,7 +131,7 @@ describe("requestApproval", () => {
       contextFor("100"),
     );
 
-    expect(api.asked[0].clientName).toBe("Nightly report");
+    expect(asked[0].clientName).toBe("Nightly report");
 
     expect(dev.cliClients.get("100").name).toBe("Nightly report");
   });

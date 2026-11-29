@@ -92,6 +92,7 @@ export interface Access {
 
 /** What the approval dialog shows. */
 export interface ApprovalRequester {
+  clientId: string;
   clientName: string;
   connectionName: string;
   readOnlyMode: boolean;
@@ -296,6 +297,7 @@ export type ErrorCode =
   | "NO_OPEN_CONNECTIONS"
   | "NOT_APPROVED"
   | "ACCESS_DENIED"
+  | "APPROVAL_PENDING"
   | "NOT_PERMITTED"
   | "UNKNOWN_CONNECTION"
   | "AMBIGUOUS_CONNECTION"

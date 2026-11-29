@@ -35,8 +35,6 @@ export function createProgram(options: {
   /** Where help, errors and command results are written. Defaults to stdout and stderr. */
   output?: OutputConfiguration;
   version: string;
-  /** Who the app is told is calling. Detected from the parent processes when left out. */
-  clientName?: string;
   signal?: AbortSignal;
 }): Command {
   const program = new Command("bks")
@@ -73,10 +71,7 @@ the parent processes. Approvals are kept per client process.`,
 
   program.hook("preAction", () => {
     const globals = program.opts();
-    client = new Client({
-      socketPath: globals.socket,
-      name: options.clientName,
-    });
+    client = new Client({ socketPath: globals.socket });
     client.on("error", (error) => {
       if (isConnectError(error)) {
         program.error(notRunningMessage(client.socketPath));

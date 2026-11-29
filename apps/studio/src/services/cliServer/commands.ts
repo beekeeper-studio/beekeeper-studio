@@ -18,7 +18,7 @@ import {
 
 export const UNKNOWN_CLIENT_NAME = "Unknown client";
 
-export function clientName(raw: unknown): string {
+export function normalizeClientName(raw: unknown): string {
   const name = typeof raw === "string" ? raw.trim().slice(0, 100) : "";
   return name || UNKNOWN_CLIENT_NAME;
 }

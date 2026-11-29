@@ -52,6 +52,10 @@ export class RpcServer<
     this.handlers.set(name, handler);
   }
 
+  unregisterAll(): void {
+    this.handlers.clear();
+  }
+
   /** Removes the handler only if it is still the one registered under `name`. */
   unregister<K extends keyof MethodMap>(name: K, handler: MethodMap[K]): void {
     if (this.handlers.get(name) === handler) {

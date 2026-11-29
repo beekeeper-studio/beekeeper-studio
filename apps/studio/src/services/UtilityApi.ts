@@ -14,7 +14,7 @@ import {
   attempt,
   formatQueryResult,
   CHANGE_ACCESS_HINT,
-  clientName,
+  normalizeClientName,
   toEntity,
   toColumn,
   connectionDisplayName,
@@ -100,17 +100,7 @@ function toSavedQuerySummary(query: FavoriteQuery): SavedQuerySummary {
   };
 }
 
-/** An open approval dialog and how many callers still wait on it. */
-interface PendingApproval {
-  answer: Promise<Access | null>;
-  cancel: AbortController;
-  waiting: number;
-}
-
 export class UtilityApi {
-  /** One approval dialog per client and connection, however many requests wait on it. */
-  private readonly pendingApprovals = new Map<string, PendingApproval>();
-
   constructor() {
     this.getConnections = this.getConnections.bind(this);
     this.getSchemas = this.getSchemas.bind(this);
@@ -495,36 +485,55 @@ export class UtilityApi {
   ): Promise<RequestApprovalResult> {
     const selected = await this.selectConnection(context, params.connection);
     const connectionState = state(selected.id);
+
     const existing = connectionState.cliClients.get(context.clientId);
     if (existing) {
       return { newlyApproved: false, access: existing.access };
     }
+
+    const pending = connectionState.pendingCliClient;
+    if (pending) {
+      throw new CliError(
+        "APPROVAL_PENDING",
+        `${pending.name} is already waiting for approval on "${selected.name}".`,
+        {
+          hint: "Run `bks request-approval` again once that request is answered.",
+        },
+      );
+    }
+
+    const clientName = normalizeClientName(params.clientName);
     const requester: ApprovalRequester = {
-      clientName: clientName(params.clientName),
+      clientId: context.clientId,
+      clientName,
       connectionName: selected.name,
       readOnlyMode: selected.readOnlyMode,
     };
-    const key = `${selected.id}\0${context.clientId}`;
-    let dialog = this.pendingApprovals.get(key);
-    if (!dialog) {
-      dialog = this.openApprovalDialog(
-        selected,
+    connectionState.pendingCliClient = { id: requester.clientId, name: clientName };
+    let access: Access | null = null;
+    try {
+      const reply = await this.askRendererForAccess(
+        connectionState,
         requester,
-        context.clientId,
+        context.signal,
       );
-      this.pendingApprovals.set(key, dialog);
-      dialog.answer.finally(() => this.pendingApprovals.delete(key));
+      if (reply) {
+        access = this.grantApproval(selected, requester, reply);
+      }
+    } finally {
+      connectionState.pendingCliClient = null;
     }
-    const access = await this.waitForApproval(dialog, context.signal);
+
     if (!access) {
       throw new CliError(
         "ACCESS_DENIED",
-        `Access to "${selected.name}" was denied for ${requester.clientName}.`,
+        `Access to "${selected.name}" was denied for ${clientName}.`,
         {
           hint: "Run `bks request-approval` again to ask again.",
         },
       );
     }
+
     return { newlyApproved: true, access };
   }
 
@@ -540,31 +549,10 @@ export class UtilityApi {
     }
   }
 
-  private openApprovalDialog(
-    selected: OpenConnection,
-    requester: ApprovalRequester,
-    clientId: string,
-  ): PendingApproval {
-    const connectionState = state(selected.id);
-    const cancel = new AbortController();
-    const answer = this.askRendererForAccess(
-      connectionState,
-      requester,
-      cancel.signal,
-    ).then((answer) => {
-      if (!answer || cancel.signal.aborted) {
-        return null;
-      }
-      return this.grantApproval(selected, requester, answer, clientId);
-    });
-    return { answer, cancel, waiting: 0 };
-  }
-
   private grantApproval(
     selected: OpenConnection,
     requester: ApprovalRequester,
     answer: Access,
-    clientId: string,
   ): Access {
     // The renderer's answer may hold unknown permissions, or write
     // permissions on a read only connection.
@@ -572,10 +560,7 @@ export class UtilityApi {
       if (!(QUERY_PERMISSIONS as readonly string[]).includes(type)) {
         return false;
       }
-      return !(
-        selected.readOnlyMode &&
-        WRITE_QUERY_PERMISSIONS.includes(type)
-      );
+      return !(selected.readOnlyMode && WRITE_QUERY_PERMISSIONS.includes(type));
     });
     const access: Access = {
       queryTypes: [...new Set(queryTypes)],
@@ -584,8 +569,8 @@ export class UtilityApi {
       openTabs: !!answer.openTabs,
     };
     const connectionState = state(selected.id);
-    connectionState.cliClients.set(clientId, {
-      id: clientId,
+    connectionState.cliClients.set(requester.clientId, {
+      id: requester.clientId,
       name: requester.clientName,
       access,
     });
@@ -594,38 +579,6 @@ export class UtilityApi {
       input: {},
     });
     return access;
-  }
-
-  /** Waits for the dialog's answer, and closes the dialog once every caller has hung up. */
-  private async waitForApproval(
-    dialog: PendingApproval,
-    signal: AbortSignal,
-  ): Promise<Access | null> {
-    dialog.waiting += 1;
-    let onAbort: () => void = () => undefined;
-    const hungUp = new Promise<never>((_resolve, reject) => {
-      onAbort = () =>
-        reject(
-          new CliError(
-            "INTERNAL",
-            "The caller hung up before the dialog was answered.",
-          ),
-        );
-      if (signal.aborted) {
-        onAbort();
-      } else {
-        signal.addEventListener("abort", onAbort, { once: true });
-      }
-    });
-    try {
-      return await Promise.race([dialog.answer, hungUp]);
-    } finally {
-      signal.removeEventListener("abort", onAbort);
-      dialog.waiting -= 1;
-      if (dialog.waiting === 0 && signal.aborted) {
-        dialog.cancel.abort();
-      }
-    }
   }
 
   private savedQueryId(raw: unknown): number {
@@ -675,12 +628,12 @@ export class UtilityApi {
     }
   }
 
-  /** Shows the approval dialog in the connection's window. Resolves null when the user denies. */
+  /** Shows the approval dialog in the connection's window. Resolves false when the user denies. */
   protected async askRendererForAccess(
     connectionState: State,
     request: ApprovalRequester,
     signal: AbortSignal,
-  ): Promise<Access | null> {
+  ): Promise<Access | false> {
     try {
       return await this.askRenderer(
         connectionState,
@@ -690,7 +643,7 @@ export class UtilityApi {
       );
     } catch (error) {
       if (signal.aborted || error.code === "ACCESS_DENIED") {
-        return null;
+        return false;
       }
       throw error;
     }
@@ -851,8 +804,7 @@ export class UtilityApi {
       const needle = nameOrId.trim().toLowerCase();
       const matches = all.filter(
         (item) =>
-          item.id === nameOrId.trim() ||
-          item.name.toLowerCase() === needle,
+          item.id === nameOrId.trim() || item.name.toLowerCase() === needle,
       );
       if (matches.length === 0) {
         throw new CliError(
