@@ -16,7 +16,9 @@ import {
   buildSelectTopQuery,
   escapeString,
   ClientError,
-  errorMessages
+  errorMessages,
+  executeRowUpdates,
+  parseBitLiteral,
 } from "./utils";
 import { parseQuotedEnumValues } from "./enumParsers";
 import {
@@ -696,72 +698,43 @@ export class MysqlClient extends BasicDatabaseClient<ResultType, mysql.PoolConne
   }
 
   async updateValues(updates: TableUpdate[], connection: mysql.PoolConnection) {
-    const commands = updates.map((update) => {
-      let value = update.value;
-      if (update.columnType && update.columnType === "bit(1)") {
-        value = _.toNumber(update.value);
-      } else if (update.columnType && update.columnType.startsWith("bit(")) {
-        // value looks like this: b'00000001'
-        value = parseInt(update.value.split("'")[1], 2);
+    return executeRowUpdates(updates, {
+      wrapIdentifier: (identifier) => this.wrapIdentifier(identifier),
+      normalizeValue: (value, update) => this.normalizeUpdateValue(value, update),
+      execute: async (query, params) => {
+        const result = await this.driverExecuteSingle(query, { params, connection });
+        return { rows: result.rows };
+      },
+    });
+  }
+
+  private normalizeUpdateValue(value: unknown, update: TableUpdate) {
+    const columnType = update.columnType;
+    const type = columnType?.toLowerCase();
+    const target = `${update.table}.${update.column}`;
+    if (type === "bit(1)") {
+      // A cleared cell must stay NULL, and _.toNumber(null) is 0. A NOT NULL column
+      // keeps the 0 the previous code wrote, because it cannot store NULL.
+      if (value === null || value === undefined || (typeof value === "string" && value.trim() === "")) {
+        return update.columnObject?.nullable === false ? 0 : null;
       }
-
-      const params = [value];
-      const whereList = [];
-      update.primaryKeys.forEach(({ column, value }) => {
-        whereList.push(`${this.wrapIdentifier(column)} = ?`);
-        params.push(value);
-      });
-
-      const where = whereList.join(" AND ");
-
-      return {
-        query: `
-          UPDATE ${this.wrapIdentifier(update.table)}
-            SET ${this.wrapIdentifier(update.column)} = ?
-            WHERE ${where}
-        `,
-        params: params,
-      };
-    });
-
-    const results = [];
-    // TODO: this should probably return the updated values
-    for (let index = 0; index < commands.length; index++) {
-      const blob = commands[index];
-      await this.driverExecuteSingle(blob.query, {
-        params: blob.params,
-        connection,
-      });
+      const numeric = _.toNumber(value);
+      // _.toNumber turns "1.5", "Infinity" and "0x10" into values a bit column
+      // cannot store; let MySQL report a clear error instead of a driver one.
+      if (!Number.isFinite(numeric) || !Number.isInteger(numeric)) {
+        throw new ClientError(`Invalid value for ${target} (${columnType}): ${value}`, null);
+      }
+      return numeric;
     }
-
-    const returnQueries = updates.map((update) => {
-      const params = [];
-      const whereList = [];
-      update.primaryKeys.forEach(({ column, value }) => {
-        whereList.push(`${this.wrapIdentifier(column)} = ?`);
-        params.push(value);
-      });
-
-      const where = whereList.join(" AND ");
-
-      return {
-        query: `
-          select * from ${this.wrapIdentifier(update.table)} where ${where}
-        `,
-        params,
-      };
-    });
-
-    for (let index = 0; index < returnQueries.length; index++) {
-      const blob = returnQueries[index];
-      const r = await this.driverExecuteSingle(blob.query, {
-        params: blob.params,
-        connection,
-      });
-      if (r.rows[0]) results.push(r.rows[0]);
+    if (type?.startsWith("bit(") && typeof value === "string") {
+      // A cleared cell must stay NULL, same as bit(1) above.
+      if (value.trim() === "") {
+        return null;
+      }
+      // value looks like this: b'00000001' (MySQL accepts b'..' or B'..')
+      return parseBitLiteral(value, target);
     }
-
-    return results;
+    return value;
   }
 
   async deleteRows(deletes: TableDelete[], connection: mysql.PoolConnection) {
