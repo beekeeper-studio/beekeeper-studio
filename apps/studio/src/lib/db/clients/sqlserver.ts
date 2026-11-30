@@ -38,7 +38,6 @@ import { GenericBinaryTranscoder } from '../serialization/transcoders';
 import { SqlServerConnector } from './sqlserver/SqlServerConnector';
 export { flattenErrorText, isSqlServerDatabaseUnavailable, isSqlServerDefaultDatabaseUnavailable, isSqlServerLoginRejection, sqlServerConnectHint, sqlServerConnectHints, sqlServerLoginMessage } from './sqlserver/SqlServerConnector';
 import { IdentifyResult } from 'sql-query-identifier/lib/defines';
-import { textWithLeadingComments } from '../sql_tools';
 const log = logRaw.scope('sql-server')
 
 const D = SqlServerData
@@ -204,11 +203,13 @@ export class SQLServerClient extends BasicDatabaseClient<SQLServerResult, Reques
   }
 
   async executeQuery(queryText: string, options: ExecuteOptions = {}): Promise<NgQueryResult[]> {
-    const commands = this.identifyCommands(queryText);
+    // SQL Server stores the exact text of a CREATE/ALTER object in sys.sql_modules,
+    // so keep each statement's leading comments instead of dropping them.
+    const commands = this.identifyCommands(queryText, { includeLeadingComments: true });
 
     const results: NgQueryResult[] = [];
 
-    for (const [index, query] of commands.entries()) {
+    for (const query of commands) {
       if (query.executionType === 'TRANSACTION' && !_.isNil(options.tabId)) {
         switch (query.type) {
           case "BEGIN_TRANSACTION":
@@ -224,10 +225,7 @@ export class SQLServerClient extends BasicDatabaseClient<SQLServerResult, Reques
         continue;
       }
 
-      const { data, rowsAffected } = await this.driverExecuteSingle(
-        /^(CREATE|ALTER)_(PROCEDURE|FUNCTION|VIEW|TRIGGER)$/.test(query.type) ? textWithLeadingComments(queryText, commands, index) : query.text,
-        options
-      );
+      const { data, rowsAffected } = await this.driverExecuteSingle(query.text, options);
 
       const raw = !data.recordsets.length && rowsAffected > 0 ? [[] as any] : data.recordsets as IRecordSet<any>
 

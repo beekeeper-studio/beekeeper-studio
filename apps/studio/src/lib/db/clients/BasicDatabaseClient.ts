@@ -8,6 +8,7 @@ import { ConnectionType, DatabaseElement, IBasicDatabaseClient, IDbConnectionDat
 import rawLog from "@bksLogger";
 import { IDbConnectionServer } from '../backendTypes';
 import { Dialect as IdentifierDialect, IdentifyResult } from 'sql-query-identifier/lib/defines';
+import { Options } from 'sql-query-identifier';
 import { Transcoder } from '../serialization/transcoders';
 import { DatabaseConnector, NoopConnector } from './DatabaseConnector';
 import { ColumnReference, TableReference } from 'sql-query-identifier/lib/defines';
@@ -669,8 +670,8 @@ export abstract class BasicDatabaseClient<RawResultType extends BaseQueryResult,
     return !isAllowedReadOnlyQuery(statements, this.readOnlyMode || options.forceReadOnly) && !options.overrideReadonly
   }
 
-  protected identifyCommands(queryText: string): IdentifyResult[] {
-    const { queries: commands, error } = safelyIdentify(queryText, { dialect: this.dialect });
+  protected identifyCommands(queryText: string, identifyOptions: Partial<Options> = {}): IdentifyResult[] {
+    const { queries: commands, error } = safelyIdentify(queryText, { dialect: this.dialect, ...identifyOptions });
 
     if (error) {
       log.error('Was not able to properly identify query: ', error.message);

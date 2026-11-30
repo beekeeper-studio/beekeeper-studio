@@ -543,8 +543,8 @@ importers:
         specifier: 15.9.0
         version: 15.9.0
       sql-query-identifier:
-        specifier: ^3.2.0
-        version: 3.2.0
+        specifier: ^3.3.0
+        version: 3.3.0
       sqlanywhere:
         specifier: git+https://github.com/beekeeper-studio/node-sqlanywhere.git#0e1280155455a308c04b07e9f6888372bd513b08
         version: https://codeload.github.com/beekeeper-studio/node-sqlanywhere/tar.gz/0e1280155455a308c04b07e9f6888372bd513b08
@@ -6869,6 +6869,10 @@ packages:
 
   sql-query-identifier@3.2.0:
     resolution: {integrity: sha512-DUIx0pyyPYIJzFCuD5euzHOjj1n9BxTEkq8iXOHgOTd/RwuKsHUMhn0tb6pAwJR2rccy925Fhe4NaDDadIjTUQ==}
+    engines: {node: '>= 10.13'}
+
+  sql-query-identifier@3.3.0:
+    resolution: {integrity: sha512-t+5CVcYh5vuU/vr9q9+ZPUBcM6H060YldivyVbPBARqt/lfKEz7+8gCMSnX8j0mD+Y3t0uw90uU4NvPSbAQbIA==}
     engines: {node: '>= 10.13'}
 
   sqlanywhere@https://codeload.github.com/beekeeper-studio/node-sqlanywhere/tar.gz/0e1280155455a308c04b07e9f6888372bd513b08:
@@ -14829,6 +14833,8 @@ snapshots:
   sql-highlight@6.1.0: {}
 
   sql-query-identifier@3.2.0: {}
+
+  sql-query-identifier@3.3.0: {}
 
   sqlanywhere@https://codeload.github.com/beekeeper-studio/node-sqlanywhere/tar.gz/0e1280155455a308c04b07e9f6888372bd513b08:
     dependencies:
