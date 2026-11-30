@@ -216,8 +216,8 @@ importers:
         specifier: ^2.12.0
         version: 2.16.3
       '@beekeeperstudio/bks-ai-shell':
-        specifier: ^3.4.1
-        version: 3.4.1
+        specifier: ^3.4.2
+        version: 3.4.2
       '@beekeeperstudio/bks-er-diagram':
         specifier: ^1.1.2
         version: 1.1.2
@@ -268,7 +268,7 @@ importers:
         version: 1.0.19
       '@mongosh/browser-runtime-electron':
         specifier: ^5.3.4
-        version: 5.3.4(@aws-sdk/credential-providers@3.1030.0)(@mongodb-js/oidc-plugin@2.0.8(supports-color@8.1.1))(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(mongodb-log-writer@2.5.16(bson@7.2.0))(mongodb@6.21.0(@aws-sdk/credential-providers@3.1030.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7))(socks@2.8.7)(supports-color@8.1.1)(zod@3.25.76)
+        version: 5.3.4(@aws-sdk/credential-providers@3.1030.0)(@mongodb-js/oidc-plugin@2.0.8(supports-color@8.1.1))(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(mongodb-log-writer@2.5.16(bson@7.2.0))(mongodb@6.21.0(@aws-sdk/credential-providers@3.1030.0)(kerberos@2.2.2)(socks@2.8.7))(socks@2.8.7)(supports-color@8.1.1)(zod@3.25.76)
       '@mongosh/service-provider-node-driver':
         specifier: ^5.0.8
         version: 5.0.8(mongodb-log-writer@2.5.16(bson@7.2.0))(supports-color@8.1.1)
@@ -286,7 +286,7 @@ importers:
         version: 1.2.0(vue@2.7.16)
       '@queryleaf/lib':
         specifier: ^0.2.3
-        version: 0.2.3(mongodb@6.21.0(@aws-sdk/credential-providers@3.1030.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7))(supports-color@8.1.1)
+        version: 0.2.3(mongodb@6.21.0(@aws-sdk/credential-providers@3.1030.0)(kerberos@2.2.2)(socks@2.8.7))(supports-color@8.1.1)
       '@radix-ui/colors':
         specifier: 3.0.0
         version: 3.0.0
@@ -457,7 +457,7 @@ importers:
         version: 2.3.3
       mongodb:
         specifier: ^6.12.0
-        version: 6.21.0(@aws-sdk/credential-providers@3.1030.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)
+        version: 6.21.0(@aws-sdk/credential-providers@3.1030.0)(kerberos@2.2.2)(socks@2.8.7)
       mssql:
         specifier: ^12.2.1
         version: 12.2.1(@azure/core-client@1.10.1(supports-color@8.1.1))(supports-color@8.1.1)
@@ -571,7 +571,7 @@ importers:
         version: 1.1.13
       typeorm:
         specifier: ^0.3.31
-        version: 0.3.31(better-sqlite3@13.0.3)(mongodb@6.21.0(@aws-sdk/credential-providers@3.1030.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7))(mssql@12.2.1(@azure/core-client@1.10.1(supports-color@8.1.1))(supports-color@8.1.1))(mysql2@3.23.1(@types/node@22.19.11))(oracledb@6.7.2)(pg@8.18.0)(redis@5.10.0)(supports-color@8.1.1)
+        version: 0.3.31(better-sqlite3@13.0.3)(mongodb@6.21.0(@aws-sdk/credential-providers@3.1030.0)(kerberos@2.2.2)(socks@2.8.7))(mssql@12.2.1(@azure/core-client@1.10.1(supports-color@8.1.1))(supports-color@8.1.1))(mysql2@3.23.1(@types/node@22.19.11))(oracledb@6.7.2)(pg@8.18.0)(redis@5.10.0)(supports-color@8.1.1)
       username:
         specifier: ^5.1.0
         version: 5.1.0
@@ -1422,8 +1422,8 @@ packages:
   '@balena/dockerignore@1.0.2':
     resolution: {integrity: sha512-wMue2Sy4GAVTk6Ic4tJVcnfdau+gx2EnG7S+uAEe+TWJFqE4YoWN4/H8MSLj4eYJKxGg26lZwboEniNiNwZQ6Q==}
 
-  '@beekeeperstudio/bks-ai-shell@3.4.1':
-    resolution: {integrity: sha512-EaCrBLqWKnBnaed0BpQ8W/G8JlYhYGNnJyqu/NFCGYQWHF48mxB8u5wnRDfM+cS8+v4u0KOusvzVo4LKDmJHog==}
+  '@beekeeperstudio/bks-ai-shell@3.4.2':
+    resolution: {integrity: sha512-2F2YDXoLkgnzIPuuaWdaTzb0zok6f12OpD6JCkLCy49u5b0X8ntvtizXpINmsOC1etH/2BcrJL5ryL9QLTgdXw==}
 
   '@beekeeperstudio/bks-er-diagram@1.1.2':
     resolution: {integrity: sha512-633LYkE/mGaRS25VECpYl8cqgulfCr9o7vK4G74+NBXT/rSM0iZc3xGh2f0axbieGBKQ5gh91OjrukZ+gtf0wA==}
@@ -8815,7 +8815,7 @@ snapshots:
 
   '@balena/dockerignore@1.0.2': {}
 
-  '@beekeeperstudio/bks-ai-shell@3.4.1': {}
+  '@beekeeperstudio/bks-ai-shell@3.4.2': {}
 
   '@beekeeperstudio/bks-er-diagram@1.1.2': {}
 
@@ -9539,13 +9539,13 @@ snapshots:
       - encoding
       - utf-8-validate
 
-  '@mongodb-js/devtools-connect@3.15.4(@mongodb-js/oidc-plugin@2.0.8(supports-color@8.1.1))(mongodb-log-writer@2.5.16(bson@7.2.0))(mongodb@6.21.0(@aws-sdk/credential-providers@3.1030.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7))(supports-color@8.1.1)':
+  '@mongodb-js/devtools-connect@3.15.4(@mongodb-js/oidc-plugin@2.0.8(supports-color@8.1.1))(mongodb-log-writer@2.5.16(bson@7.2.0))(mongodb@6.21.0(@aws-sdk/credential-providers@3.1030.0)(kerberos@2.2.2)(socks@2.8.7))(supports-color@8.1.1)':
     dependencies:
       '@mongodb-js/devtools-proxy-support': 0.7.8(supports-color@8.1.1)
       '@mongodb-js/oidc-http-server-pages': 1.2.9
       '@mongodb-js/oidc-plugin': 2.0.8(supports-color@8.1.1)
       lodash.merge: 4.6.2
-      mongodb: 6.21.0(@aws-sdk/credential-providers@3.1030.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)
+      mongodb: 6.21.0(@aws-sdk/credential-providers@3.1030.0)(kerberos@2.2.2)(socks@2.8.7)
       mongodb-connection-string-url: 7.0.1
       mongodb-log-writer: 2.5.16(bson@7.2.0)
       socks: 2.8.7
@@ -9602,7 +9602,7 @@ snapshots:
       '@mongosh/shell-api': 5.1.6(@aws-sdk/credential-providers@3.1030.0)(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)(zod@3.25.76)
       debug: 4.4.3(supports-color@8.1.1)
       lodash: 4.18.1
-      mongodb-schema: 12.7.0(@aws-sdk/credential-providers@3.1030.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)
+      mongodb-schema: 12.7.0(@aws-sdk/credential-providers@3.1030.0)(kerberos@2.2.2)(socks@2.8.7)
       node-cache: 5.1.2
       typescript: 5.9.3
     transitivePeerDependencies:
@@ -9698,11 +9698,11 @@ snapshots:
       - supports-color
       - zod
 
-  '@mongosh/browser-runtime-electron@5.3.4(@aws-sdk/credential-providers@3.1030.0)(@mongodb-js/oidc-plugin@2.0.8(supports-color@8.1.1))(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(mongodb-log-writer@2.5.16(bson@7.2.0))(mongodb@6.21.0(@aws-sdk/credential-providers@3.1030.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7))(socks@2.8.7)(supports-color@8.1.1)(zod@3.25.76)':
+  '@mongosh/browser-runtime-electron@5.3.4(@aws-sdk/credential-providers@3.1030.0)(@mongodb-js/oidc-plugin@2.0.8(supports-color@8.1.1))(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(mongodb-log-writer@2.5.16(bson@7.2.0))(mongodb@6.21.0(@aws-sdk/credential-providers@3.1030.0)(kerberos@2.2.2)(socks@2.8.7))(socks@2.8.7)(supports-color@8.1.1)(zod@3.25.76)':
     dependencies:
       '@mongosh/browser-runtime-core': 5.3.4(@aws-sdk/credential-providers@3.1030.0)(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)(zod@3.25.76)
       '@mongosh/service-provider-core': 5.0.3(@aws-sdk/credential-providers@3.1030.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)
-      '@mongosh/types': 5.0.3(@mongodb-js/oidc-plugin@2.0.8(supports-color@8.1.1))(mongodb-log-writer@2.5.16(bson@7.2.0))(mongodb@6.21.0(@aws-sdk/credential-providers@3.1030.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7))(supports-color@8.1.1)
+      '@mongosh/types': 5.0.3(@mongodb-js/oidc-plugin@2.0.8(supports-color@8.1.1))(mongodb-log-writer@2.5.16(bson@7.2.0))(mongodb@6.21.0(@aws-sdk/credential-providers@3.1030.0)(kerberos@2.2.2)(socks@2.8.7))(supports-color@8.1.1)
     transitivePeerDependencies:
       - '@aws-sdk/credential-providers'
       - '@mongodb-js/oidc-plugin'
@@ -9790,7 +9790,7 @@ snapshots:
       '@mongosh/service-provider-core': 5.0.3(@aws-sdk/credential-providers@3.1030.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)
       '@mongosh/shell-bson': 3.0.3(bson@7.2.0)
       mongodb-redact: 1.4.5
-      mongodb-schema: 12.7.0(@aws-sdk/credential-providers@3.1030.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)
+      mongodb-schema: 12.7.0(@aws-sdk/credential-providers@3.1030.0)(kerberos@2.2.2)(socks@2.8.7)
     transitivePeerDependencies:
       - '@aws-sdk/credential-providers'
       - '@mongodb-js/zstd'
@@ -9825,9 +9825,9 @@ snapshots:
       - supports-color
       - zod
 
-  '@mongosh/types@5.0.3(@mongodb-js/oidc-plugin@2.0.8(supports-color@8.1.1))(mongodb-log-writer@2.5.16(bson@7.2.0))(mongodb@6.21.0(@aws-sdk/credential-providers@3.1030.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7))(supports-color@8.1.1)':
+  '@mongosh/types@5.0.3(@mongodb-js/oidc-plugin@2.0.8(supports-color@8.1.1))(mongodb-log-writer@2.5.16(bson@7.2.0))(mongodb@6.21.0(@aws-sdk/credential-providers@3.1030.0)(kerberos@2.2.2)(socks@2.8.7))(supports-color@8.1.1)':
     dependencies:
-      '@mongodb-js/devtools-connect': 3.15.4(@mongodb-js/oidc-plugin@2.0.8(supports-color@8.1.1))(mongodb-log-writer@2.5.16(bson@7.2.0))(mongodb@6.21.0(@aws-sdk/credential-providers@3.1030.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7))(supports-color@8.1.1)
+      '@mongodb-js/devtools-connect': 3.15.4(@mongodb-js/oidc-plugin@2.0.8(supports-color@8.1.1))(mongodb-log-writer@2.5.16(bson@7.2.0))(mongodb@6.21.0(@aws-sdk/credential-providers@3.1030.0)(kerberos@2.2.2)(socks@2.8.7))(supports-color@8.1.1)
     transitivePeerDependencies:
       - '@mongodb-js/oidc-plugin'
       - mongodb
@@ -10070,10 +10070,10 @@ snapshots:
 
   '@protobufjs/utf8@1.1.1': {}
 
-  '@queryleaf/lib@0.2.3(mongodb@6.21.0(@aws-sdk/credential-providers@3.1030.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7))(supports-color@8.1.1)':
+  '@queryleaf/lib@0.2.3(mongodb@6.21.0(@aws-sdk/credential-providers@3.1030.0)(kerberos@2.2.2)(socks@2.8.7))(supports-color@8.1.1)':
     dependencies:
       debug: 4.4.3(supports-color@8.1.1)
-      mongodb: 6.21.0(@aws-sdk/credential-providers@3.1030.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)
+      mongodb: 6.21.0(@aws-sdk/credential-providers@3.1030.0)(kerberos@2.2.2)(socks@2.8.7)
       node-sql-parser: 4.18.0
     transitivePeerDependencies:
       - supports-color
@@ -13578,14 +13578,14 @@ snapshots:
       mongodb-connection-string-url: 7.0.1
       regexp.escape: 2.0.1
 
-  mongodb-schema@12.7.0(@aws-sdk/credential-providers@3.1030.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7):
+  mongodb-schema@12.7.0(@aws-sdk/credential-providers@3.1030.0)(kerberos@2.2.2)(socks@2.8.7):
     dependencies:
       reservoir: 0.1.2
     optionalDependencies:
       bson: 7.2.0
       cli-table: 0.3.11
       js-yaml: 4.3.2
-      mongodb: 6.21.0(@aws-sdk/credential-providers@3.1030.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)
+      mongodb: 6.21.0(@aws-sdk/credential-providers@3.1030.0)(kerberos@2.2.2)(socks@2.8.7)
       mongodb-ns: 3.1.5
       numeral: 2.0.6
       progress: 2.0.3
@@ -13600,16 +13600,14 @@ snapshots:
       - snappy
       - socks
 
-  mongodb@6.21.0(@aws-sdk/credential-providers@3.1030.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7):
+  mongodb@6.21.0(@aws-sdk/credential-providers@3.1030.0)(kerberos@2.2.2)(socks@2.8.7):
     dependencies:
       '@mongodb-js/saslprep': 1.4.5
       bson: 6.10.4
       mongodb-connection-string-url: 3.0.2
     optionalDependencies:
       '@aws-sdk/credential-providers': 3.1030.0
-      gcp-metadata: 7.0.1(supports-color@8.1.1)
       kerberos: 2.2.2
-      mongodb-client-encryption: 7.0.0
       socks: 2.8.7
 
   mongodb@7.1.1(@aws-sdk/credential-providers@3.1030.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7):
@@ -15246,7 +15244,7 @@ snapshots:
 
   typeface-source-code-pro@1.1.13: {}
 
-  typeorm@0.3.31(better-sqlite3@13.0.3)(mongodb@6.21.0(@aws-sdk/credential-providers@3.1030.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7))(mssql@12.2.1(@azure/core-client@1.10.1(supports-color@8.1.1))(supports-color@8.1.1))(mysql2@3.23.1(@types/node@22.19.11))(oracledb@6.7.2)(pg@8.18.0)(redis@5.10.0)(supports-color@8.1.1):
+  typeorm@0.3.31(better-sqlite3@13.0.3)(mongodb@6.21.0(@aws-sdk/credential-providers@3.1030.0)(kerberos@2.2.2)(socks@2.8.7))(mssql@12.2.1(@azure/core-client@1.10.1(supports-color@8.1.1))(supports-color@8.1.1))(mysql2@3.23.1(@types/node@22.19.11))(oracledb@6.7.2)(pg@8.18.0)(redis@5.10.0)(supports-color@8.1.1):
     dependencies:
       '@sqltools/formatter': 1.2.5
       ansis: 4.3.1
@@ -15265,7 +15263,7 @@ snapshots:
       yargs: 17.7.3
     optionalDependencies:
       better-sqlite3: 13.0.3
-      mongodb: 6.21.0(@aws-sdk/credential-providers@3.1030.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)
+      mongodb: 6.21.0(@aws-sdk/credential-providers@3.1030.0)(kerberos@2.2.2)(socks@2.8.7)
       mssql: 12.2.1(@azure/core-client@1.10.1(supports-color@8.1.1))(supports-color@8.1.1)
       mysql2: 3.23.1(@types/node@22.19.11)
       oracledb: 6.7.2
