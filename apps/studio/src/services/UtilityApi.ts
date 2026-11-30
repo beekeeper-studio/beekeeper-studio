@@ -488,7 +488,7 @@ export class UtilityApi {
 
     const existing = connectionState.cliClients.get(context.clientId);
     if (existing) {
-      return { newlyApproved: false, access: existing.access };
+      return { access: existing.access };
     }
 
     const pending = connectionState.pendingCliClient;
@@ -534,7 +534,7 @@ export class UtilityApi {
       );
     }
 
-    return { newlyApproved: true, access };
+    return { access };
   }
 
   /** Removes the client's approval on every connection. */
@@ -573,6 +573,7 @@ export class UtilityApi {
       id: requester.clientId,
       name: requester.clientName,
       access,
+      authorizedAt: Date.now(),
     });
     connectionState.port?.postMessage({
       type: "cli/grantsChanged",

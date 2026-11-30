@@ -275,7 +275,7 @@ bks switch-tab <id> [options]
 
 ### `request-approval`
 
-Also available as `bks a`. Asks for access to a connection: opens the approval dialog in the app and waits for the answer. Prints the access that was granted, and whether a dialog was shown (`newlyApproved`). See [Approving clients](#approving-clients).
+Also available as `bks a`. Asks for access to a connection: opens the approval dialog in the app and waits for the answer. Prints the access that was granted. See [Approving clients](#approving-clients).
 
 ```bash
 bks request-approval [options]

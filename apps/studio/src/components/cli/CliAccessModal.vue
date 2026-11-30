@@ -5,6 +5,7 @@
     first-focusable=".btn-danger"
     @before-close="handleBeforeClose"
     @closed="handleClosed"
+    ref="modal"
   >
     <template #title> CLI access request </template>
     <div v-if="requester" class="cli-access-request">
@@ -14,8 +15,8 @@
       </div>
       <p class="cli-access-summary">
         Requests access to <strong>{{ requester.connectionName }}</strong>.
-        Choose what it may do. Access ends when the connection is closed
-        or the client is revoked.
+        Choose what it may do. Access ends when the connection is closed or
+        the client is revoked.
       </p>
       <cli-access-form
         v-model="access"
@@ -23,11 +24,7 @@
       />
     </div>
     <template #footer>
-      <button
-        type="button"
-        class="btn btn-flat"
-        @click.prevent="deny"
-      >
+      <button type="button" class="btn btn-flat" @click.prevent="deny">
         Deny
       </button>
       <button type="button" class="btn btn-flat" @click.prevent="approve">
@@ -124,11 +121,12 @@ export default Vue.extend({
       );
     },
     approve() {
-      this.$modal.hide(this.modalName);
+      this.denied = false;
+      this.$refs.modal.close();
     },
     deny() {
       this.denied = true;
-      this.$modal.hide(this.modalName);
+      this.$refs.modal.close();
     },
     handleBeforeClose() {
       const resolvers = this.current.resolvers;

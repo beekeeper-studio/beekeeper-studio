@@ -183,8 +183,6 @@ export interface RequestApprovalParams {
 }
 
 export interface RequestApprovalResult {
-  /** False when the client was approved before and no dialog was shown. */
-  newlyApproved: boolean;
   access: Access;
 }
 

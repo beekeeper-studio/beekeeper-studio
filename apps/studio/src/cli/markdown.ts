@@ -46,7 +46,7 @@ const markdownFormatters = {
   approval(result: RequestApprovalResult): string {
     const queryTypes = result.access.queryTypes.join(", ") || "none";
     const lines = [
-      result.newlyApproved ? "Approved." : "Already approved.",
+      "Approved.",
       "",
       `- Query types: ${queryTypes}`,
       `- Read saved queries: ${yesNo(result.access.savedQueriesRead)}`,

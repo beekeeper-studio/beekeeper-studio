@@ -9,7 +9,7 @@
       v-for="client in clients"
       :key="client.id"
       :title="client.name"
-      description="Name reported by the client"
+      :description="`Authorized ${$bks.timeAgo(client.authorizedAt)}`"
     >
       <button
         type="button"

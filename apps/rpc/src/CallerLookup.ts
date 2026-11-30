@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import { execFileSync } from "child_process";
+import * as childProcess from "child_process";
 
 interface ProcessInfo {
   pid: number;
@@ -234,7 +234,7 @@ export class CallerLookup {
 
   private macProcess(pid: number): ProcessInfo | null {
     try {
-      const out = execFileSync(
+      const out = childProcess.execFileSync(
         "ps",
         ["-o", "ppid=", "-o", "comm=", "-p", String(pid)],
         {
@@ -248,7 +248,7 @@ export class CallerLookup {
       }
       let args = "";
       try {
-        args = execFileSync("ps", ["-o", "args=", "-p", String(pid)], {
+        args = childProcess.execFileSync("ps", ["-o", "args=", "-p", String(pid)], {
           encoding: "utf8",
           timeout: 1000,
         }).trim();
@@ -264,7 +264,7 @@ export class CallerLookup {
   private windowsProcesses(): Map<number, ProcessInfo> {
     const processes = new Map<number, ProcessInfo>();
     try {
-      const out = execFileSync(
+      const out = childProcess.execFileSync(
         "powershell.exe",
         [
           "-NoProfile",

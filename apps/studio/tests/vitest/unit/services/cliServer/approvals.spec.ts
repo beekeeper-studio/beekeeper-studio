@@ -75,13 +75,13 @@ describe("requestApproval", () => {
       { connection: "Dev" },
       contextFor("100"),
     );
-    expect(first).toEqual({ newlyApproved: true, access: APPROVED });
+    expect(first).toEqual({ access: APPROVED });
 
     const again = await api.requestApproval(
       { connection: "Dev" },
       contextFor("100"),
     );
-    expect(again).toEqual({ newlyApproved: false, access: APPROVED });
+    expect(again).toEqual({ access: APPROVED });
     expect(asked).toHaveLength(1);
   });
 

@@ -6,6 +6,7 @@ export interface AuthorizedClientSnapshot {
   id: string;
   name: string;
   access: Access;
+  authorizedAt: number;
 }
 
 export interface ICliServerHandlers {
