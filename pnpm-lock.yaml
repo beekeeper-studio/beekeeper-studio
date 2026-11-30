@@ -283,7 +283,7 @@ importers:
         version: 21.1.1
       '@pdanpdan/vue-keyboard-trap':
         specifier: ^1.0.19
-        version: 1.2.0(vue@2.7.16)
+        version: 1.2.0(vue@3.5.46(typescript@5.8.3))
       '@queryleaf/lib':
         specifier: ^0.2.3
         version: 0.2.3(mongodb@6.21.0(@aws-sdk/credential-providers@3.1030.0)(kerberos@2.2.2)(socks@2.8.7))(supports-color@8.1.1)
@@ -493,7 +493,7 @@ importers:
         version: 1.16.1
       portal-vue:
         specifier: ^2.1.7
-        version: 2.1.7(vue@2.7.16)
+        version: 2.1.7(vue@3.5.46(typescript@5.8.3))
       portfinder:
         specifier: ^1.0.26
         version: 1.0.38(supports-color@8.1.1)
@@ -580,40 +580,40 @@ importers:
         version: 9.0.1
       v-hotkey:
         specifier: ^0.8.0
-        version: 0.8.0(vue@2.7.16)
+        version: 0.8.0(vue@3.5.46(typescript@5.8.3))
       v-tooltip:
         specifier: ^2.1.3
-        version: 2.1.3(vue@2.7.16)
+        version: 2.1.3(vue@3.5.46(typescript@5.8.3))
       vue:
-        specifier: ^2.7.16
-        version: 2.7.16
+        specifier: ^3.0.0
+        version: 3.5.46(typescript@5.8.3)
       vue-class-component:
         specifier: ^7.2.3
-        version: 7.2.6(vue@2.7.16)
+        version: 7.2.6(vue@3.5.46(typescript@5.8.3))
       vue-clipboard2:
         specifier: ^0.3.1
         version: 0.3.3
       vue-js-modal:
         specifier: ^1.3.33
-        version: 1.3.35(vue@2.7.16)
+        version: 1.3.35(vue@3.5.46(typescript@5.8.3))
       vue-property-decorator:
         specifier: ^8.4.2
-        version: 8.5.1(vue@2.7.16)
+        version: 8.5.1(vue@3.5.46(typescript@5.8.3))
       vue-select:
         specifier: ^3.20.0
-        version: 3.20.4(vue@2.7.16)
+        version: 3.20.4(vue@3.5.46(typescript@5.8.3))
       vue-virtual-scroll-list:
         specifier: ^2.3.5
         version: 2.3.5
       vue2-datepicker:
         specifier: ^3.11.1
-        version: 3.11.1(vue@2.7.16)
+        version: 3.11.1(vue@3.5.46(typescript@5.8.3))
       vuedraggable:
         specifier: ^2.24.2
         version: 2.24.3
       vuex:
         specifier: ^3.1.1
-        version: 3.6.2(vue@2.7.16)
+        version: 3.6.2(vue@3.5.46(typescript@5.8.3))
       ws:
         specifier: ^8.22.1
         version: 8.22.1
@@ -692,7 +692,7 @@ importers:
         version: 7.18.0(eslint@8.57.1(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.8.3)
       '@vue/test-utils':
         specifier: ^1.3.0
-        version: 1.3.6(vue-template-compiler@2.7.16)(vue@2.7.16)
+        version: 1.3.6(vue-template-compiler@2.7.16)(vue@3.5.46(typescript@5.8.3))
       cross-env:
         specifier: ^7.0.3
         version: 7.0.3
@@ -758,7 +758,7 @@ importers:
         version: 8.1.6(@types/node@22.19.11)(esbuild@0.25.12)(jiti@2.6.1)(sass-embedded@1.97.3)(sass@1.77.8)(tsx@4.21.0)(yaml@2.9.1)
       vite-ng-plugin-vue2:
         specifier: ^1.0.0
-        version: 1.0.0(vite@8.1.6(@types/node@22.19.11)(esbuild@0.25.12)(jiti@2.6.1)(sass-embedded@1.97.3)(sass@1.77.8)(tsx@4.21.0)(yaml@2.9.1))(vue@2.7.16)
+        version: 1.0.0(vite@8.1.6(@types/node@22.19.11)(esbuild@0.25.12)(jiti@2.6.1)(sass-embedded@1.97.3)(sass@1.77.8)(tsx@4.21.0)(yaml@2.9.1))(vue@3.5.46(typescript@5.8.3))
       vite-plugin-commonjs:
         specifier: ^0.10.1
         version: 0.10.4
@@ -865,7 +865,7 @@ importers:
         version: 1.5.0
       '@pdanpdan/vue-keyboard-trap':
         specifier: ^1.0.19
-        version: 1.2.0(vue@2.7.16)
+        version: 1.2.0(vue@3.5.46(typescript@5.8.3))
       '@types/codemirror':
         specifier: ^0.0.97
         version: 0.0.97
@@ -934,7 +934,7 @@ importers:
         version: 8.3.5(@types/node@25.2.0)(esbuild@0.27.2)(jiti@2.6.1)(sass-embedded@1.97.3)(sass@1.77.8)(tsx@4.21.0)(yaml@2.9.1)
       vite-ng-plugin-vue2:
         specifier: ^1.0.0
-        version: 1.0.0(vite@8.3.5(@types/node@25.2.0)(esbuild@0.27.2)(jiti@2.6.1)(sass-embedded@1.97.3)(sass@1.77.8)(tsx@4.21.0)(yaml@2.9.1))(vue@2.7.16)
+        version: 1.0.0(vite@8.3.5(@types/node@25.2.0)(esbuild@0.27.2)(jiti@2.6.1)(sass-embedded@1.97.3)(sass@1.77.8)(tsx@4.21.0)(yaml@2.9.1))(vue@3.5.46(typescript@5.8.3))
       vitest:
         specifier: ~4.1.11
         version: 4.1.11(@types/node@25.2.0)(happy-dom@21.0.4)(jsdom@27.4.0(@noble/hashes@2.2.0)(supports-color@8.1.1))(vite@8.3.5(@types/node@25.2.0)(esbuild@0.27.2)(jiti@2.6.1)(sass-embedded@1.97.3)(sass@1.77.8)(tsx@4.21.0)(yaml@2.9.1))
@@ -942,11 +942,11 @@ importers:
         specifier: ^3.0.8
         version: 3.0.8
       vue:
-        specifier: ^2.7.16
-        version: 2.7.16
+        specifier: ^3.0.0
+        version: 3.5.46(typescript@5.8.3)
       vue-js-modal:
         specifier: ^2.0.1
-        version: 2.0.1(vue@2.7.16)
+        version: 2.0.1(vue@3.5.46(typescript@5.8.3))
       vue-tsc:
         specifier: ^2.1.10
         version: 2.1.10(typescript@5.8.3)
@@ -1351,6 +1351,10 @@ packages:
     resolution: {integrity: sha512-4A/SCr/2KLd5jrtOMFzaKjVtAei3+2r/NChoBNoZ3EyP/+GlhoaEGoWOZUmFmoITP7zOJyHIMm+DYRd8o3PvHA==}
     engines: {node: '>=6.9.0'}
 
+  '@babel/helper-string-parser@7.29.15':
+    resolution: {integrity: sha512-C2FuapQ2Kh1OnVHAoLi5rD3GBJ8COb9Q609T6HEpLqaBAo560PDP5OxBE5dCI/h951MBO/+bCUYU5SZ+8ZlV+w==}
+    engines: {node: '>=6.9.0'}
+
   '@babel/helper-string-parser@7.29.7':
     resolution: {integrity: sha512-Pb5ijPrZ89GDH8223L4UP8i6QApWxs04RbPQJTeWDV0/keR2E36MeKnyr6LYmUUvqRRI+Iv87SuF1W6ErINzYw==}
     engines: {node: '>=6.9.0'}
@@ -1373,6 +1377,11 @@ packages:
 
   '@babel/parser@7.26.2':
     resolution: {integrity: sha512-DWMCZH9WA4Maitz2q21SRKHo9QXZxkDsbNZoVD62gusNtNBBqDg9i7uOhASfTfIGNzW+O+r7+jAlM8dwphcJKQ==}
+    engines: {node: '>=6.0.0'}
+    hasBin: true
+
+  '@babel/parser@7.29.15':
+    resolution: {integrity: sha512-RpKWyisHoP81twtSCgmE02iU0RnPcq1DN5bBEbpUePrjA9Q3wXhufnCJrrayPpoZieqFh3zyZQqwtSK0gGccRA==}
     engines: {node: '>=6.0.0'}
     hasBin: true
 
@@ -1413,6 +1422,10 @@ packages:
 
   '@babel/types@7.26.0':
     resolution: {integrity: sha512-Z/yiTPj+lDVnF7lWeKCIJzaIkI0vYO87dMpZ4bg4TDrFe4XXLFWL1TbXU27gBP3QccxV9mZICCrnjnYlJjXHOA==}
+    engines: {node: '>=6.9.0'}
+
+  '@babel/types@7.29.15':
+    resolution: {integrity: sha512-/XKpKDakL//LZ66bq1XsZOswuqeI5MZqPLDu18o3XdkU1fNJ7bdPtzgnc4ZNS+bBGHV0FJG8jjb8SwcC3nNVQQ==}
     engines: {node: '>=6.9.0'}
 
   '@babel/types@7.29.7':
@@ -3284,11 +3297,20 @@ packages:
   '@vue/compiler-core@3.5.13':
     resolution: {integrity: sha512-oOdAkwqUfW1WqpwSYJce06wvt6HljgY3fGeM9NcVA1HaYOij3mZG9Rkysn0OHuyUAGMbEbARIpsG+LPVlBJ5/Q==}
 
+  '@vue/compiler-core@3.5.46':
+    resolution: {integrity: sha512-yb+N8/mgBcoeqCJPVyJI/D3OphLrSMXnB3ZQUNmRLU/1fsMW4bFfdJWNi9oIj7+EA3ULKKkP7b/VCpcYQYeiuQ==}
+
   '@vue/compiler-dom@3.5.13':
     resolution: {integrity: sha512-ZOJ46sMOKUjO3e94wPdCzQ6P1Lx/vhp2RSvfaab88Ajexs0AHeV0uasYhi99WPaogmBlRHNRuly8xV75cNTMDA==}
 
-  '@vue/compiler-sfc@2.7.16':
-    resolution: {integrity: sha512-KWhJ9k5nXuNtygPU7+t1rX6baZeqOYLEforUPjgNDBnLicfHCoi48H87Q8XyLZOrNNsmhuwKqtpDQWjEFe6Ekg==}
+  '@vue/compiler-dom@3.5.46':
+    resolution: {integrity: sha512-Bj3lCSw3DQnDRDxw115XqdLDd0+18Nftlgd8OXSGG+ud74hxJIE17eYrM+VWgQrTMsvJbLh9Hzf2MkwAzru36Q==}
+
+  '@vue/compiler-sfc@3.5.46':
+    resolution: {integrity: sha512-hjUvMxGh+QIgegwksfp6BRBYleE/a8veZHvTR6sa+o+bM4HU+WnrUZlhN0X+pDcsl8Lhwmbu72xPvLMk3XUwog==}
+
+  '@vue/compiler-ssr@3.5.46':
+    resolution: {integrity: sha512-qebChL3aP0m1k+TlSf+fZWvOwAf3flBCi5o+n01ykR3DX4mTIWheFltmoiQ12+z66/4cGeXqbB2P7sPWkGhQNQ==}
 
   '@vue/compiler-vue2@2.7.16':
     resolution: {integrity: sha512-qYC3Psj9S/mfu9uVi5WvNZIzq+xnXMhOwbTFKKDD7b1lhpnn71jXSFdTQ+WsIEk0ONCd7VV2IMm7ONl6tbQ86A==}
@@ -3301,8 +3323,23 @@ packages:
       typescript:
         optional: true
 
+  '@vue/reactivity@3.5.46':
+    resolution: {integrity: sha512-+FHtYTvGxgFoX3oRs7soz6JHizGv50Q26WJN6PWtXuTLXRfkfUpDUTRuoTA/kiZVVt8NMeMpsPQLh9h++ReUjQ==}
+
+  '@vue/runtime-core@3.5.46':
+    resolution: {integrity: sha512-eJUzKAUaHAmtnys/l9qduPzUnBrYMkmsCU7TN+vbSOSpm8kcETT7nacKxIO4MBej/XiOraVzq+lSeZv7o1//jQ==}
+
+  '@vue/runtime-dom@3.5.46':
+    resolution: {integrity: sha512-6L7lbBvXTYBFFjIt25a0pgdpmn3Ns8RqUnNVibRzF4bgyiWJvqOhKEV5MXYWKlCttZE3aGeJN8mveo+6IrIKXA==}
+
+  '@vue/server-renderer@3.5.46':
+    resolution: {integrity: sha512-4mc0YWREc6OZ5pDCigvKPDzIUV+aciiH92yvyTS6xaHHxW/80rMceQQn11pYe7OEEBt2YQgYWR9zF8QF30GJUQ==}
+
   '@vue/shared@3.5.13':
     resolution: {integrity: sha512-/hnE/qP5ZoGpol0a5mDi45bOd7t3tjYJBjsgCsivow7D48cJeV5l05RD82lPqi7gRiphZM37rnhW1l6ZoCNNnQ==}
+
+  '@vue/shared@3.5.46':
+    resolution: {integrity: sha512-P1WePbdzHrcIciWtmY2Im9EFhdakd3rZxYqvalOa3SfoxtF35Q8Uhmj1tKn6bWP4utcOpN8ao6BoJUItq0Uf+g==}
 
   '@vue/test-utils@1.3.6':
     resolution: {integrity: sha512-udMmmF1ts3zwxUJEIAj5ziioR900reDrt6C9H3XpWPsLBx2lpHKoA4BTdd9HNIYbkGltWw+JjWJ+5O6QBwiyEw==}
@@ -3969,8 +4006,8 @@ packages:
     resolution: {integrity: sha512-7D2EPVltRrsTkhpQmksIu+LxeWAIEk6wRDMJ1qljlv+CKHJM+cJLlfhWIzNA44eAsHXSNe3+vO6DW1yCYx8SuQ==}
     engines: {node: '>=20'}
 
-  csstype@3.2.3:
-    resolution: {integrity: sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ==}
+  csstype@3.2.4:
+    resolution: {integrity: sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ==}
 
   data-uri-to-buffer@4.0.1:
     resolution: {integrity: sha512-0R9ikRb668HB7QDxT1vkpuUBtqc53YyAwMwGeUFKRojY/NWKvdZ+9UYtRfGmhqNbRkTSVpMbmyhXipFFv2cb/A==}
@@ -6234,11 +6271,6 @@ packages:
     resolution: {integrity: sha512-vkcDPrRZo1QZLbn5RLGPpg/WmIQ65qoWWhcGKf/b5eplkkarX0m9z8ppCat4mlOqUsWpyNuYgO3VRyrYHSzX5g==}
     engines: {node: '>= 0.8.0'}
 
-  prettier@2.8.8:
-    resolution: {integrity: sha512-tdN8qQGvNjw4CHbY+XXk0JgCXn9QiF21a55rBe5LJAU+kDyC4WQn4+awm2Xfk2lQMk5fKup9XgzTZtGkjBdP9Q==}
-    engines: {node: '>=10.13.0'}
-    hasBin: true
-
   pretty@2.0.0:
     resolution: {integrity: sha512-G9xUchgTEiNpormdYBl+Pha50gOUovT18IvAe7EYMZ1/f9W/WWMPRn+xI68yXNMUk3QXHDwo/1wV/4NejVNe1w==}
     engines: {node: '>=0.10.0'}
@@ -6824,6 +6856,10 @@ packages:
   source-map-js@1.2.2:
     resolution: {integrity: sha512-KGj/8Y43x35aZVDtt+J4mK1hoLGHULMYfSkODJNQjNDC3oW1PqPoxMwo0pLUsWM/UEGzON/NxeHywEfNXNP3Vw==}
     engines: {node: '>=0.10.0'}
+
+  source-map-js@1.3.0:
+    resolution: {integrity: sha512-pdUVfIWcK0kCgK831ibqkZDcL7I9zljjOu0TQFnA+fiQ6y1CYqYB7RkTOHHO45FGMg5P/Mvk/+4ToQ7gAYAL5Q==}
+    engines: {node: '>=6.0.0'}
 
   source-map-support@0.5.21:
     resolution: {integrity: sha512-uBHU3L3czsIyYXKX88fdrGovxdSCoTGDRZ6SYXtSRxLZUzHg5P/66Ht6uoUlHu9EZod+inXhKo3qQgwXUT/y1w==}
@@ -7611,9 +7647,13 @@ packages:
   vue2-teleport@1.1.4:
     resolution: {integrity: sha512-mGTszyQP6k3sSSk7MBq+PZdVojHYLwg5772hl3UVpu5uaLBqWIZ5eNP6/TjkDrf1XUTTxybvpXC6inpjwO+i/Q==}
 
-  vue@2.7.16:
-    resolution: {integrity: sha512-4gCtFXaAA3zYZdTp5s4Hl2sozuySsgz4jy1EnpBHNfpMa9dK1ZCG7viqBPCwXtmgc8nHqUsAu3G4gtmXkkY3Sw==}
-    deprecated: Vue 2 has reached EOL and is no longer actively maintained. See https://v2.vuejs.org/eol/ for more details.
+  vue@3.5.46:
+    resolution: {integrity: sha512-0kW5CgfjMPBqmH158049SaE1muufp+K/ZyrwvSEwrwYky6QB7zL2y8kXfruneKb9O12eh0xAJL6CVSpzb9o0Kg==}
+    peerDependencies:
+      typescript: '*'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
 
   vuedraggable@2.24.3:
     resolution: {integrity: sha512-6/HDXi92GzB+Hcs9fC6PAAozK1RLt1ewPTLjK0anTYguXLAeySDmcnqE8IC0xa7shvSzRjQXq3/+dsZ7ETGF3g==}
@@ -8744,6 +8784,8 @@ snapshots:
 
   '@babel/helper-string-parser@7.25.9': {}
 
+  '@babel/helper-string-parser@7.29.15': {}
+
   '@babel/helper-string-parser@7.29.7': {}
 
   '@babel/helper-validator-identifier@7.25.9': {}
@@ -8760,6 +8802,10 @@ snapshots:
   '@babel/parser@7.26.2':
     dependencies:
       '@babel/types': 7.26.0
+
+  '@babel/parser@7.29.15':
+    dependencies:
+      '@babel/types': 7.29.15
 
   '@babel/parser@7.29.7':
     dependencies:
@@ -8807,6 +8853,11 @@ snapshots:
     dependencies:
       '@babel/helper-string-parser': 7.25.9
       '@babel/helper-validator-identifier': 7.25.9
+
+  '@babel/types@7.29.15':
+    dependencies:
+      '@babel/helper-string-parser': 7.29.15
+      '@babel/helper-validator-identifier': 7.29.7
 
   '@babel/types@7.29.7':
     dependencies:
@@ -10016,10 +10067,10 @@ snapshots:
       '@parcel/watcher-win32-x64': 2.5.6
     optional: true
 
-  '@pdanpdan/vue-keyboard-trap@1.2.0(vue@2.7.16)':
+  '@pdanpdan/vue-keyboard-trap@1.2.0(vue@3.5.46(typescript@5.8.3))':
     dependencies:
-      vue: 2.7.16
-      vue-demi: 0.14.10(vue@2.7.16)
+      vue: 3.5.46(typescript@5.8.3)
+      vue-demi: 0.14.10(vue@3.5.46(typescript@5.8.3))
 
   '@peculiar/asn1-schema@2.8.0':
     dependencies:
@@ -10881,18 +10932,40 @@ snapshots:
       estree-walker: 2.0.2
       source-map-js: 1.2.2
 
+  '@vue/compiler-core@3.5.46':
+    dependencies:
+      '@babel/parser': 7.29.15
+      '@vue/shared': 3.5.46
+      entities: 7.0.1
+      estree-walker: 2.0.2
+      source-map-js: 1.3.0
+
   '@vue/compiler-dom@3.5.13':
     dependencies:
       '@vue/compiler-core': 3.5.13
       '@vue/shared': 3.5.13
 
-  '@vue/compiler-sfc@2.7.16':
+  '@vue/compiler-dom@3.5.46':
     dependencies:
-      '@babel/parser': 7.29.7
-      postcss: 8.5.31
-      source-map: 0.6.1
-    optionalDependencies:
-      prettier: 2.8.8
+      '@vue/compiler-core': 3.5.46
+      '@vue/shared': 3.5.46
+
+  '@vue/compiler-sfc@3.5.46':
+    dependencies:
+      '@babel/parser': 7.29.15
+      '@vue/compiler-core': 3.5.46
+      '@vue/compiler-dom': 3.5.46
+      '@vue/compiler-ssr': 3.5.46
+      '@vue/shared': 3.5.46
+      estree-walker: 2.0.2
+      magic-string: 0.30.21
+      postcss: 8.5.32
+      source-map-js: 1.3.0
+
+  '@vue/compiler-ssr@3.5.46':
+    dependencies:
+      '@vue/compiler-dom': 3.5.46
+      '@vue/shared': 3.5.46
 
   '@vue/compiler-vue2@2.7.16':
     dependencies:
@@ -10912,14 +10985,38 @@ snapshots:
     optionalDependencies:
       typescript: 5.8.3
 
+  '@vue/reactivity@3.5.46':
+    dependencies:
+      '@vue/shared': 3.5.46
+
+  '@vue/runtime-core@3.5.46':
+    dependencies:
+      '@vue/reactivity': 3.5.46
+      '@vue/shared': 3.5.46
+
+  '@vue/runtime-dom@3.5.46':
+    dependencies:
+      '@vue/reactivity': 3.5.46
+      '@vue/runtime-core': 3.5.46
+      '@vue/shared': 3.5.46
+      csstype: 3.2.4
+
+  '@vue/server-renderer@3.5.46':
+    dependencies:
+      '@vue/compiler-ssr': 3.5.46
+      '@vue/runtime-dom': 3.5.46
+      '@vue/shared': 3.5.46
+
   '@vue/shared@3.5.13': {}
 
-  '@vue/test-utils@1.3.6(vue-template-compiler@2.7.16)(vue@2.7.16)':
+  '@vue/shared@3.5.46': {}
+
+  '@vue/test-utils@1.3.6(vue-template-compiler@2.7.16)(vue@3.5.46(typescript@5.8.3))':
     dependencies:
       dom-event-types: 1.1.0
       lodash: 4.18.1
       pretty: 2.0.0
-      vue: 2.7.16
+      vue: 3.5.46(typescript@5.8.3)
       vue-template-compiler: 2.7.16
 
   '@vue/web-component-wrapper@https://codeload.github.com/beekeeper-studio/vue-web-component-wrapper/tar.gz/635e4b427b90e199c273b194cf9db6b744d63e95': {}
@@ -11627,7 +11724,7 @@ snapshots:
       css-tree: 3.2.1
       lru-cache: 11.5.2
 
-  csstype@3.2.3: {}
+  csstype@3.2.4: {}
 
   data-uri-to-buffer@4.0.1: {}
 
@@ -14038,9 +14135,9 @@ snapshots:
 
   popper.js@1.16.1: {}
 
-  portal-vue@2.1.7(vue@2.7.16):
+  portal-vue@2.1.7(vue@3.5.46(typescript@5.8.3)):
     dependencies:
-      vue: 2.7.16
+      vue: 3.5.46(typescript@5.8.3)
 
   portfinder@1.0.38(supports-color@8.1.1):
     dependencies:
@@ -14106,9 +14203,6 @@ snapshots:
     optional: true
 
   prelude-ls@1.2.1: {}
-
-  prettier@2.8.8:
-    optional: true
 
   pretty@2.0.0:
     dependencies:
@@ -14792,6 +14886,8 @@ snapshots:
 
   source-map-js@1.2.2: {}
 
+  source-map-js@1.3.0: {}
+
   source-map-support@0.5.21:
     dependencies:
       buffer-from: 1.1.2
@@ -15349,17 +15445,17 @@ snapshots:
 
   uuidv7@1.1.0: {}
 
-  v-hotkey@0.8.0(vue@2.7.16):
+  v-hotkey@0.8.0(vue@3.5.46(typescript@5.8.3)):
     dependencies:
       core-js: 2.6.12
-      vue: 2.7.16
+      vue: 3.5.46(typescript@5.8.3)
 
-  v-tooltip@2.1.3(vue@2.7.16):
+  v-tooltip@2.1.3(vue@3.5.46(typescript@5.8.3)):
     dependencies:
       '@babel/runtime': 7.28.6
       lodash: 4.18.1
       popper.js: 1.16.1
-      vue-resize: 1.0.1(vue@2.7.16)
+      vue-resize: 1.0.1(vue@3.5.46(typescript@5.8.3))
     transitivePeerDependencies:
       - vue
 
@@ -15369,15 +15465,15 @@ snapshots:
 
   vary@1.1.2: {}
 
-  vite-ng-plugin-vue2@1.0.0(vite@8.1.6(@types/node@22.19.11)(esbuild@0.25.12)(jiti@2.6.1)(sass-embedded@1.97.3)(sass@1.77.8)(tsx@4.21.0)(yaml@2.9.1))(vue@2.7.16):
+  vite-ng-plugin-vue2@1.0.0(vite@8.1.6(@types/node@22.19.11)(esbuild@0.25.12)(jiti@2.6.1)(sass-embedded@1.97.3)(sass@1.77.8)(tsx@4.21.0)(yaml@2.9.1))(vue@3.5.46(typescript@5.8.3)):
     dependencies:
       vite: 8.1.6(@types/node@22.19.11)(esbuild@0.25.12)(jiti@2.6.1)(sass-embedded@1.97.3)(sass@1.77.8)(tsx@4.21.0)(yaml@2.9.1)
-      vue: 2.7.16
+      vue: 3.5.46(typescript@5.8.3)
 
-  vite-ng-plugin-vue2@1.0.0(vite@8.3.5(@types/node@25.2.0)(esbuild@0.27.2)(jiti@2.6.1)(sass-embedded@1.97.3)(sass@1.77.8)(tsx@4.21.0)(yaml@2.9.1))(vue@2.7.16):
+  vite-ng-plugin-vue2@1.0.0(vite@8.3.5(@types/node@25.2.0)(esbuild@0.27.2)(jiti@2.6.1)(sass-embedded@1.97.3)(sass@1.77.8)(tsx@4.21.0)(yaml@2.9.1))(vue@3.5.46(typescript@5.8.3)):
     dependencies:
       vite: 8.3.5(@types/node@25.2.0)(esbuild@0.27.2)(jiti@2.6.1)(sass-embedded@1.97.3)(sass@1.77.8)(tsx@4.21.0)(yaml@2.9.1)
-      vue: 2.7.16
+      vue: 3.5.46(typescript@5.8.3)
 
   vite-plugin-commonjs@0.10.4:
     dependencies:
@@ -15495,17 +15591,17 @@ snapshots:
 
   vscode-uri@3.0.8: {}
 
-  vue-class-component@7.2.6(vue@2.7.16):
+  vue-class-component@7.2.6(vue@3.5.46(typescript@5.8.3)):
     dependencies:
-      vue: 2.7.16
+      vue: 3.5.46(typescript@5.8.3)
 
   vue-clipboard2@0.3.3:
     dependencies:
       clipboard: 2.0.11
 
-  vue-demi@0.14.10(vue@2.7.16):
+  vue-demi@0.14.10(vue@3.5.46(typescript@5.8.3)):
     dependencies:
-      vue: 2.7.16
+      vue: 3.5.46(typescript@5.8.3)
 
   vue-eslint-parser@9.4.3(eslint@8.57.1(supports-color@8.1.1))(supports-color@8.1.1):
     dependencies:
@@ -15520,28 +15616,28 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  vue-js-modal@1.3.35(vue@2.7.16):
+  vue-js-modal@1.3.35(vue@3.5.46(typescript@5.8.3)):
     dependencies:
-      vue: 2.7.16
+      vue: 3.5.46(typescript@5.8.3)
 
-  vue-js-modal@2.0.1(vue@2.7.16):
+  vue-js-modal@2.0.1(vue@3.5.46(typescript@5.8.3)):
     dependencies:
       resize-observer-polyfill: 1.5.1
-      vue: 2.7.16
+      vue: 3.5.46(typescript@5.8.3)
 
-  vue-property-decorator@8.5.1(vue@2.7.16):
+  vue-property-decorator@8.5.1(vue@3.5.46(typescript@5.8.3)):
     dependencies:
-      vue: 2.7.16
-      vue-class-component: 7.2.6(vue@2.7.16)
+      vue: 3.5.46(typescript@5.8.3)
+      vue-class-component: 7.2.6(vue@3.5.46(typescript@5.8.3))
 
-  vue-resize@1.0.1(vue@2.7.16):
+  vue-resize@1.0.1(vue@3.5.46(typescript@5.8.3)):
     dependencies:
       '@babel/runtime': 7.28.6
-      vue: 2.7.16
+      vue: 3.5.46(typescript@5.8.3)
 
-  vue-select@3.20.4(vue@2.7.16):
+  vue-select@3.20.4(vue@3.5.46(typescript@5.8.3)):
     dependencies:
-      vue: 2.7.16
+      vue: 3.5.46(typescript@5.8.3)
 
   vue-template-compiler@2.7.16:
     dependencies:
@@ -15557,25 +15653,30 @@ snapshots:
 
   vue-virtual-scroll-list@2.3.5: {}
 
-  vue2-datepicker@3.11.1(vue@2.7.16):
+  vue2-datepicker@3.11.1(vue@3.5.46(typescript@5.8.3)):
     dependencies:
       date-format-parse: 0.2.7
-      vue: 2.7.16
+      vue: 3.5.46(typescript@5.8.3)
 
   vue2-teleport@1.1.4: {}
 
-  vue@2.7.16:
+  vue@3.5.46(typescript@5.8.3):
     dependencies:
-      '@vue/compiler-sfc': 2.7.16
-      csstype: 3.2.3
+      '@vue/compiler-dom': 3.5.46
+      '@vue/compiler-sfc': 3.5.46
+      '@vue/runtime-dom': 3.5.46
+      '@vue/server-renderer': 3.5.46
+      '@vue/shared': 3.5.46
+    optionalDependencies:
+      typescript: 5.8.3
 
   vuedraggable@2.24.3:
     dependencies:
       sortablejs: 1.10.2
 
-  vuex@3.6.2(vue@2.7.16):
+  vuex@3.6.2(vue@3.5.46(typescript@5.8.3)):
     dependencies:
-      vue: 2.7.16
+      vue: 3.5.46(typescript@5.8.3)
 
   w3c-keyname@2.2.8: {}
 
