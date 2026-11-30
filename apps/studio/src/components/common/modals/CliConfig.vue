@@ -4,12 +4,12 @@
       Command-line tools and other apps can read from Beekeeper Studio
       through a local socket.
     </p>
-    <h3>Authorized Clients</h3>
+    <h3>Approved Clients</h3>
     <control-row
       v-for="client in clients"
       :key="client.id"
       :title="client.name"
-      :description="`Authorized ${$bks.timeAgo(client.authorizedAt)}`"
+      :description="`Approved ${$bks.timeAgo(client.approvedAt)}`"
     >
       <button
         type="button"
@@ -23,7 +23,7 @@
       v-if="!clients.length"
       class="text-muted"
     >
-      No authorized clients
+      No approved clients
     </p>
   </div>
 </template>

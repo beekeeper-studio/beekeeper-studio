@@ -526,8 +526,8 @@ export class UtilityApi {
 
     if (!access) {
       throw new CliError(
-        "ACCESS_DENIED",
-        `Access to "${selected.name}" was denied for ${clientName}.`,
+        "APPROVAL_DENIED",
+        `Approval for "${selected.name}" was denied for ${clientName}.`,
         {
           hint: "Run `bks request-approval` again to ask again.",
         },
@@ -573,7 +573,7 @@ export class UtilityApi {
       id: requester.clientId,
       name: requester.clientName,
       access,
-      authorizedAt: Date.now(),
+      approvedAt: Date.now(),
     });
     connectionState.port?.postMessage({
       type: "cli/grantsChanged",
@@ -586,7 +586,7 @@ export class UtilityApi {
     const id = Number(raw);
     if (!Number.isInteger(id) || id < 1) {
       throw new CliError("USAGE", `"${raw}" is not a saved query id.`, {
-        hint: "Run `saved-queries list` to see the ids.",
+        hint: "Run `bks saved-queries list` to see the ids.",
       });
     }
     return id;
@@ -600,7 +600,7 @@ export class UtilityApi {
       .getOne();
     if (!query) {
       throw new CliError("NOT_FOUND", `No saved query with id ${id}.`, {
-        hint: "Run `saved-queries list` to see the ids.",
+        hint: "Run `bks saved-queries list` to see the ids.",
       });
     }
     return query;
@@ -643,7 +643,7 @@ export class UtilityApi {
         signal,
       );
     } catch (error) {
-      if (signal.aborted || error.code === "ACCESS_DENIED") {
+      if (signal.aborted || error.code === "APPROVAL_DENIED") {
         return false;
       }
       throw error;
@@ -766,7 +766,7 @@ export class UtilityApi {
         "NOT_FOUND",
         `No table or view named "${name}"${where}.`,
         {
-          hint: "Run `entities` to see the available names.",
+          hint: "Run `bks entities` to see the available names.",
         },
       );
     }
@@ -822,7 +822,7 @@ export class UtilityApi {
           "AMBIGUOUS_CONNECTION",
           `${matches.length} open connections are named "${nameOrId}".`,
           {
-            hint: "Pass --connection <id> instead. Run `connections` to see the ids.",
+            hint: "Pass --connection <id> instead. Run `bks connections` to see the ids.",
             details,
           },
         );

@@ -35,7 +35,7 @@ The dialog shows the client's name and lets you choose what it may do:
 
 On a connection in read only mode, write query types can't be granted.
 
-**Deny** fails `request-approval` with `ACCESS_DENIED`; run it again to ask again. **Approve** keeps the choice for that client on that connection while the connection stays open. Disconnecting or closing the app revokes every approval, so the client has to ask again next time. **Revoke** next to a client under **Settings > CLI** removes its approvals on every connection. To change what a client may do, reconnect and run `request-approval` again.
+**Deny** fails `request-approval` with `APPROVAL_DENIED`; run it again to ask again. **Approve** keeps the choice for that client on that connection while the connection stays open. Disconnecting or closing the app revokes every approval, so the client has to ask again next time. **Revoke** next to a client under **Settings > CLI** removes its approvals on every connection. To change what a client may do, reconnect and run `request-approval` again.
 
 A command the client isn't allowed to run fails with `NOT_PERMITTED`.
 

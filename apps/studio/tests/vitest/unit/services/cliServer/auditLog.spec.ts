@@ -66,13 +66,13 @@ describe('buildAuditEntry', () => {
     const response: Reply = {
       id: null,
       type: 'error',
-      error: 'Access to "Prod" was denied for Claude Code.',
-      errorCode: 'ACCESS_DENIED',
+      error: 'Approval for "Prod" was denied for Claude Code.',
+      errorCode: 'APPROVAL_DENIED',
       errorHint: 'Run the command again to ask again.',
     }
     const entry = buildAuditEntry({ request: request('getEntities', { schema: 'public' }), clientId: '17366', response, durationMs: 3, responseBytes: 200 }, now)
     expect(entry.ok).toBe(false)
-    expect(entry.error).toEqual({ code: 'ACCESS_DENIED', message: 'Access to "Prod" was denied for Claude Code.' })
+    expect(entry.error).toEqual({ code: 'APPROVAL_DENIED', message: 'Approval for "Prod" was denied for Claude Code.' })
     expect(entry.result).toBeUndefined()
     expect(entry.params).toEqual({ schema: 'public' })
   })

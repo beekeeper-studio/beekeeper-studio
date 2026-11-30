@@ -2,20 +2,20 @@ import { state } from "@/handlers/handlerState";
 import { context } from "@/handlers/handlerContext";
 import type { Access } from "@beekeeperstudio/rpc";
 
-export interface AuthorizedClientSnapshot {
+export interface ApprovedClientSnapshot {
   id: string;
   name: string;
   access: Access;
-  authorizedAt: number;
+  approvedAt: number;
 }
 
 export interface ICliServerHandlers {
-  "cliServer/authorizedClients": (args: { sId: string; }) => Promise<AuthorizedClientSnapshot[]>;
+  "cliServer/approvedClients": (args: { sId: string; }) => Promise<ApprovedClientSnapshot[]>;
   "cliServer/revokeClient": (args: { sId: string; id: string; }) => Promise<void>;
 }
 
 export const CliServerHandlers: ICliServerHandlers = {
-  "cliServer/authorizedClients": async function ({ sId }) {
+  "cliServer/approvedClients": async function ({ sId }) {
     const grants = state(sId)?.cliClients;
     if (!grants) {
       return [];

@@ -12,7 +12,7 @@ import { FSWatcher } from "fs";
 import fs from "fs";
 import tmp from 'tmp';
 import rawLog from "@bksLogger";
-import type { AuthorizedClientSnapshot } from "@/handlers/cliServerHandlers";
+import type { ApprovedClientSnapshot } from "@/handlers/cliServerHandlers";
 import { RpcClient } from "@beekeeperstudio/rpc/internal";
 import type { RendererMethods } from "@/lib/utility/RendererMethods";
 
@@ -46,7 +46,7 @@ export class State {
   connectionAbortController: AbortController = null;
 
   /** CLI clients approved for this connection, by client name. */
-  cliClients: Map<string, AuthorizedClientSnapshot> = new Map();
+  cliClients: Map<string, ApprovedClientSnapshot> = new Map();
   /** The CLI client waiting for the user to answer its approval dialog. */
   pendingCliClient: { id: string; name: string } = null;
 

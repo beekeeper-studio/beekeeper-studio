@@ -7,16 +7,16 @@
     @closed="handleClosed"
     ref="modal"
   >
-    <template #title> CLI access request </template>
-    <div v-if="requester" class="cli-access-request">
-      <div class="cli-access-client">
+    <template #title> CLI approval request </template>
+    <div v-if="requester" class="cli-approval-request">
+      <div class="cli-approval-client">
         <i class="material-icons">smart_toy</i>
-        <span class="cli-access-client-name">{{ requester.clientName }}</span>
+        <span class="cli-approval-client-name">{{ requester.clientName }}</span>
       </div>
-      <p class="cli-access-summary">
+      <p class="cli-approval-summary">
         Requests access to <strong>{{ requester.connectionName }}</strong>.
         Choose what it may do. Access ends when the connection is closed or
-        the client is revoked.
+        the approval is revoked.
       </p>
       <cli-access-form
         v-model="access"
@@ -66,7 +66,7 @@ export default Vue.extend({
   components: { BaseModal, CliAccessForm },
   data() {
     return {
-      modalName: "cli-access-modal",
+      modalName: "cli-approval-modal",
       queue: [] as ApprovalRequest[],
       current: null as ApprovalRequest | null,
       requester: null as ApprovalRequester | null,
@@ -131,7 +131,7 @@ export default Vue.extend({
     handleBeforeClose() {
       const resolvers = this.current.resolvers;
       if (this.denied) {
-        resolvers.reject(new CliError("ACCESS_DENIED", "Access was denied."));
+        resolvers.reject(new CliError("APPROVAL_DENIED", "Approval was denied."));
       } else if (this.aborted) {
         resolvers.reject(
           new DOMException("The request was cancelled.", "AbortError"),
@@ -150,7 +150,7 @@ export default Vue.extend({
 </script>
 
 <style lang="scss" scoped>
-.cli-access-client {
+.cli-approval-client {
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -164,11 +164,11 @@ export default Vue.extend({
   }
 }
 
-.cli-access-client-name {
+.cli-approval-client-name {
   font-weight: 600;
 }
 
-.cli-access-summary {
+.cli-approval-summary {
   margin: 0 0 0.75rem;
 }
 </style>

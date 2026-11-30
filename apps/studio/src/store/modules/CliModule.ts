@@ -1,10 +1,10 @@
 import Vue from "vue";
 import { Module } from "vuex";
 import { State as RootState } from "../index";
-import type { AuthorizedClientSnapshot } from "@/handlers/cliServerHandlers";
+import type { ApprovedClientSnapshot } from "@/handlers/cliServerHandlers";
 
 interface State {
-  clients: AuthorizedClientSnapshot[];
+  clients: ApprovedClientSnapshot[];
 }
 
 export const CliModule: Module<State, RootState> = {
@@ -13,19 +13,19 @@ export const CliModule: Module<State, RootState> = {
     clients: [],
   }),
   getters: {
-    authorized(state) {
+    approved(state) {
       return state.clients.length > 0;
     },
   },
   mutations: {
-    setClients(state, clients: AuthorizedClientSnapshot[]) {
+    setClients(state, clients: ApprovedClientSnapshot[]) {
       state.clients = clients;
     },
   },
   actions: {
     async loadClients(context) {
-      const clients: AuthorizedClientSnapshot[] = await Vue.prototype.$util.send(
-        "cliServer/authorizedClients"
+      const clients: ApprovedClientSnapshot[] = await Vue.prototype.$util.send(
+        "cliServer/approvedClients"
       );
       context.commit("setClients", clients);
     },

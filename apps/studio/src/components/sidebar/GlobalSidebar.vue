@@ -30,8 +30,8 @@
     <span class="expand" />
     <x-button
       class="nav-item selectable"
-      :class="{ authorized }"
-      v-tooltip="authorized ? 'Authorized clients' : 'No authorized clients'"
+      :class="{ approved }"
+      v-tooltip="approved ? 'Approved clients' : 'No approved clients'"
       menu
     >
       <span class="material-icons-outlined">settings_remote</span>
@@ -46,7 +46,7 @@
           v-if="!clients.length"
           disabled
         >
-          <x-label>No authorized clients</x-label>
+          <x-label>No approved clients</x-label>
         </x-menuitem>
         <hr>
         <x-menuitem @click.prevent="openCliConfig">
@@ -71,7 +71,7 @@
     },
     computed: {
       ...mapState("cli", ["clients"]),
-      ...mapGetters("cli", ["authorized"]),
+      ...mapGetters("cli", ["approved"]),
     },
     mounted() {
       this.loadClients();

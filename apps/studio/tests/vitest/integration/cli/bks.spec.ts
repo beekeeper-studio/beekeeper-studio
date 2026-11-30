@@ -170,10 +170,10 @@ describe("bks", () => {
 
     it("fails when the user denies", async () => {
       rendererServer.register("cli/requestApproval", async () => {
-        throw new CliError("ACCESS_DENIED", "Denied.");
+        throw new CliError("APPROVAL_DENIED", "Denied.");
       });
       const result = await exec("bks request-approval");
-      expect(result.err).toContain("ACCESS_DENIED");
+      expect(result.err).toContain("APPROVAL_DENIED");
     });
   });
 
