@@ -52,23 +52,15 @@ function defaultAccess(): Access {
   };
 }
 
-/** A request waiting for, or showing in, the dialog. */
-interface ApprovalRequest {
-  params: ApprovalRequester;
-  resolvers: PromiseWithResolvers<Access>;
-}
-
 /**
  * Asks the user whether a CLI client may use this window's connection.
- * Requests that arrive while the dialog is open wait their turn.
  */
 export default Vue.extend({
   components: { BaseModal, CliAccessForm },
   data() {
     return {
       modalName: "cli-approval-modal",
-      queue: [] as ApprovalRequest[],
-      current: null as ApprovalRequest | null,
+      resolvers: null as PromiseWithResolvers<Access> | null,
       requester: null as ApprovalRequester | null,
       access: defaultAccess(),
       denied: false,
@@ -85,40 +77,26 @@ export default Vue.extend({
       params: ApprovalRequester,
       context: CallContext,
     ): Promise<Access> {
-      const request: ApprovalRequest = {
-        params,
-        resolvers: Promise.withResolvers<Access>(),
-      };
+      const resolvers = Promise.withResolvers<Access>();
       context.signal.addEventListener(
         "abort",
-        this.cancelRequest.bind(this, request),
+        this.cancelRequest.bind(this, resolvers),
         { once: true },
       );
-      this.queue.push(request);
-      this.showNext();
-      return request.resolvers.promise;
-    },
-    showNext() {
-      if (this.current || this.queue.length === 0) {
-        return;
-      }
-      this.current = this.queue.shift();
-      this.requester = this.current.params;
+      this.resolvers = resolvers;
+      this.requester = params;
       this.access = defaultAccess();
       this.denied = false;
       this.aborted = false;
       this.$modal.show(this.modalName);
+      return resolvers.promise;
     },
-    cancelRequest(request: ApprovalRequest) {
-      if (request === this.current) {
-        this.aborted = true;
-        this.$modal.hide(this.modalName);
+    cancelRequest(resolvers: PromiseWithResolvers<Access>) {
+      if (resolvers !== this.resolvers) {
         return;
       }
-      this.queue = this.queue.filter((queued) => queued !== request);
-      request.resolvers.reject(
-        new DOMException("The request was cancelled.", "AbortError"),
-      );
+      this.aborted = true;
+      this.$modal.hide(this.modalName);
     },
     approve() {
       this.denied = false;
@@ -129,21 +107,21 @@ export default Vue.extend({
       this.$refs.modal.close();
     },
     handleBeforeClose() {
-      const resolvers = this.current.resolvers;
       if (this.denied) {
-        resolvers.reject(new CliError("APPROVAL_DENIED", "Approval was denied."));
+        this.resolvers.reject(
+          new CliError("APPROVAL_DENIED", "Approval was denied."),
+        );
       } else if (this.aborted) {
-        resolvers.reject(
+        this.resolvers.reject(
           new DOMException("The request was cancelled.", "AbortError"),
         );
       } else {
-        resolvers.resolve(this.access);
+        this.resolvers.resolve(this.access);
       }
     },
     handleClosed() {
-      this.current = null;
+      this.resolvers = null;
       this.requester = null;
-      this.showNext();
     },
   },
 });
