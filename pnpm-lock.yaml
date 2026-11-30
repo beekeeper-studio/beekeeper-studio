@@ -615,8 +615,8 @@ importers:
         specifier: ^3.1.1
         version: 3.6.2(vue@2.7.16)
       ws:
-        specifier: ^8.20.1
-        version: 8.22.0
+        specifier: ^8.22.1
+        version: 8.22.1
       xel:
         specifier: git+https://github.com/beekeeper-studio/xel.git#fed8526aa0130cb6a5bf82f9857864bd615254c1
         version: https://codeload.github.com/beekeeper-studio/xel/tar.gz/fed8526aa0130cb6a5bf82f9857864bd615254c1
@@ -7753,8 +7753,8 @@ packages:
       utf-8-validate:
         optional: true
 
-  ws@8.22.0:
-    resolution: {integrity: sha512-Ydggc987+RO0AnWtZ/7Wq9FtNvcrL1b/RO0ud9mWjUPgDrsAAwQSF51sm2hm1XofbU/4jkpGEsLFsZZxU+1DOg==}
+  ws@8.22.1:
+    resolution: {integrity: sha512-oyL6OPYme/CmiFvNuGzeoxCJ4nOrZE2O1FwM9MWM1AsGri6nLXB2pg+lNA8aLeXMSav0J6eIVS1j6vUPzUtK9g==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -12750,7 +12750,7 @@ snapshots:
       buffer-image-size: 0.6.4
       entities: 7.0.1
       whatwg-mimetype: 3.0.0
-      ws: 8.22.0
+      ws: 8.22.1
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -13147,7 +13147,7 @@ snapshots:
       webidl-conversions: 8.0.1
       whatwg-mimetype: 4.0.0
       whatwg-url: 15.1.0
-      ws: 8.22.0
+      ws: 8.22.1
       xml-name-validator: 5.0.0
     transitivePeerDependencies:
       - '@noble/hashes'
@@ -15728,7 +15728,7 @@ snapshots:
 
   ws@7.5.10: {}
 
-  ws@8.22.0: {}
+  ws@8.22.1: {}
 
   wsl-utils@0.1.0:
     dependencies:
