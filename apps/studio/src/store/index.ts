@@ -42,6 +42,8 @@ import { WebPluginManagerStatus } from '@/services/plugin'
 import { MenuBarModule } from './modules/MenuBarModule'
 import { PluginsModule, PluginsState } from './modules/plugins'
 import { VimStoreModule } from './modules/VimStoreModule'
+import { CliModule } from "./modules/CliModule";
+import { TestModule } from "./modules/TestModule";
 import { pluralize } from '@/vendor/pluralize'
 
 
@@ -159,6 +161,8 @@ const store = new Vuex.Store<State>({
     menuBar: MenuBarModule,
     plugins: PluginsModule,
     vim: VimStoreModule,
+    cli: CliModule,
+    test: TestModule,
   },
   state: {
     connection: new ElectronUtilityConnectionClient(),

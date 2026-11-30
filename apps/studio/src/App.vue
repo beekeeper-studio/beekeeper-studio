@@ -17,6 +17,7 @@
         <upgrade-required-modal />
       </template>
     </div>
+    <test-options-button />
     <portal-target
       name="modals"
       multiple
@@ -103,6 +104,7 @@ import ShareModal from "@/components/common/modals/ShareModal.vue";
 import MoveItemModal from "@/components/common/modals/MoveItemModal.vue";
 import MoveFolderModal from "@/components/common/modals/MoveFolderModal.vue";
 import ConnectionFilesImportModal from '@/components/common/modals/ConnectionFilesImportModal.vue'
+import TestOptionsButton from '@/components/test/TestOptionsButton.vue'
 import ConnectionTypePickerModal from "@/components/common/modals/ConnectionTypePickerModal.vue";
 
 import rawLog from '@bksLogger'
@@ -115,6 +117,7 @@ export default Vue.extend({
   mixins: [assignContextMenuToAllInputs],
   components: {
     CoreInterface, ConnectionInterface, Titlebar, AutoUpdater, NotificationManager,
+    TestOptionsButton,
     DataManager, UpgradeRequiredModal, ConfirmationModalManager, Dropzone,
     UtilDiedModal, WorkspaceSignInModal, ImportQueriesModal, ImportConnectionsModal,
     EnterLicenseModal, TrialEndedModal, LicenseExpiredModal,
