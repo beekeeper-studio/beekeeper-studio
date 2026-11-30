@@ -45,6 +45,18 @@
       }
     }
 
+    .cli-acronym {
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      line-height: 1;
+    }
+
+    .cli-svg-icon {
+      width: 24px;
+      height: 24px;
+    }
+
     // Items with an Active state
     .nav-item.selectable {
       &:before {
