@@ -57,6 +57,7 @@ export default defineConfig({
         ),
         tree: resolve(__dirname, "lib/components/tree/define.ts"),
         "tree/helpers": resolve(__dirname, "lib/components/tree/tree.ts"),
+        "sql/statement-text": resolve(__dirname, "lib/sql/statement-text.ts"),
         "context-menu": resolve(
           __dirname,
           "lib/components/context-menu/define.ts"

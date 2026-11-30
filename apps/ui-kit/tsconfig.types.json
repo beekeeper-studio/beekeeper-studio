@@ -23,6 +23,7 @@
     "lib/components/surreal-text-editor/types.ts",
     "lib/components/tree/types.ts",
     "lib/components/tree/tree.ts",
+    "lib/sql/statement-text.ts",
     "lib/config/context-menu.ts",
     "lib/components/mongo-shell/state.ts"
   ],

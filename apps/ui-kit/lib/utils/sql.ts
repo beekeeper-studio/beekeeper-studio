@@ -1,12 +1,14 @@
 import { identify, Options } from 'sql-query-identifier'
 import { Dialect, IdentifyResult } from 'sql-query-identifier/lib/defines';
+import { withLeadingComments } from '../sql/statement-text';
 
 export function safelyIdentify(
   queryText: string,
   options: Options
 ): { queries: IdentifyResult[]; error: Error | null } {
   try {
-    return { queries: identify(queryText, { strict: false, ...options }), error: null }
+    const queries = identify(queryText, { strict: false, ...options })
+    return { queries: withLeadingComments(queryText, queries, options.dialect), error: null }
   } catch (error) {
     const fallback: IdentifyResult = {
       start: 0,

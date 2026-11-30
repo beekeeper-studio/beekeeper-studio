@@ -1,6 +1,7 @@
 import _ from 'lodash'
 import { identify, Options, Dialect as IdentifierDialect } from 'sql-query-identifier'
 import { IdentifyResult } from 'sql-query-identifier/lib/defines'
+import { withLeadingComments } from '@beekeeperstudio/ui-kit/sql/statement-text'
 import { EntityFilter } from '@/store/models'
 import { RoutineTypeNames } from "./models"
 import { format, ParamItems } from 'sql-formatter'
@@ -22,7 +23,8 @@ export function safelyIdentify(
 ): { queries: IdentifyResult[]; error: Error | null } {
   try {
     // We should really not be using strict mode anywhere, but I guess we can allow an override here just in case
-    return { queries: identify(queryText, { strict: false, ...options }), error: null }
+    const queries = identify(queryText, { strict: false, ...options })
+    return { queries: withLeadingComments(queryText, queries, options.dialect), error: null }
   } catch (error) {
     const fallback: IdentifyResult = {
       start: 0,
@@ -135,4 +137,3 @@ export function isTextSelected(
   }
   return false;
 }
-

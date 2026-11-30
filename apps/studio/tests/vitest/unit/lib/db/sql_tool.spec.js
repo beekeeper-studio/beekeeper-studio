@@ -29,6 +29,58 @@ describe("Query Splitter", () => {
   })
 })
 
+describe("Query Splitter - comments", () => {
+  // A statement is sent to the server with its own text, so comments that
+  // precede it have to travel with it. SQL Server stores exactly what it
+  // receives, and silently drops any comment the client trimmed off.
+  const testCases = {
+    "-- created by hand\nselect 1;": ["-- created by hand\nselect 1;"],
+    "/* created by hand */\nselect 1": ["/* created by hand */\nselect 1"],
+    "select 1;\n  -- second\nselect 2;": ["select 1;", "-- second\nselect 2;"],
+    "select 1;\n\n/* second */\nselect 2": ["select 1;", "/* second */\nselect 2"],
+    // Nothing to attach: the text is unchanged.
+    "select * from foo; select * from bar": ["select * from foo;", "select * from bar"],
+    "select 1; -- trailing only\n\nselect 2": ["select 1;", "-- trailing only\n\nselect 2"],
+    // A stray empty statement means we can not tell which side the comment
+    // belongs to, so leave the statement alone.
+    "select 1;;\nselect 2": ["select 1;", "select 2"],
+  }
+
+  it("should keep leading comments on the statement", () => {
+    Object.keys(testCases).forEach(query => {
+      const result = splitQueries(query)
+      expect(result.map(statement => statement.text)).toEqual(testCases[query])
+    })
+  })
+
+  it("should keep the statement offsets pointing at its text", () => {
+    const query = "-- created by hand\nselect 1;"
+    const result = splitQueries(query)
+    expect(result[0].start).toBe(0)
+    expect(result[0].end).toBe(query.length - 1)
+    expect(query.slice(result[0].start, result[0].end + 1)).toBe(result[0].text)
+  })
+
+  it("should keep '#' comments on MySQL", () => {
+    const query = "# created by hand\nselect 1;"
+    const result = splitQueries(query, "mysql")
+    expect(result.map(statement => statement.text)).toEqual([
+      "# created by hand\nselect 1;",
+    ])
+  })
+
+  it("should handle a long run of whitespace between statements", () => {
+    // The gap is whitespace followed by a stray ";", so it is not a comment run
+    // and nothing is attached - but it must be rejected without backtracking.
+    const query = `select 1;${" ".repeat(5000)};select 2;`
+    const result = splitQueries(query)
+    expect(result.map(statement => statement.text)).toEqual([
+      "select 1;",
+      "select 2;",
+    ])
+  })
+})
+
 const unquoteTestCases = {
   "SELECT * FROM foo;": `SELECT * FROM foo;`,
   "\"SELECT * FROM foo;\"": `SELECT * FROM foo;`,

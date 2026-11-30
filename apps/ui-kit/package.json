@@ -93,6 +93,11 @@
       "import": "./dist/tree/helpers.js",
       "default": "./dist/tree/helpers.js"
     },
+    "./sql/statement-text": {
+      "types": "./dist/sql/statement-text.d.ts",
+      "import": "./dist/sql/statement-text.js",
+      "default": "./dist/sql/statement-text.js"
+    },
     "./context-menu": {
       "types": "./dist/components/context-menu/index.d.ts",
       "import": "./dist/context-menu.js",

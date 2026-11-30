@@ -1,4 +1,5 @@
-import { removeQueryQuotes, splitRedisCommands } from "../../lib/utils/sql";
+import { removeQueryQuotes, safelyIdentify, splitRedisCommands } from "../../lib/utils/sql";
+import { withLeadingComments } from "../../lib/sql/statement-text";
 
 const unquoteTestCases = {
   "SELECT * FROM foo;": `SELECT * FROM foo;`,
@@ -50,3 +51,59 @@ describe("splitRedisCommands", () => {
   })
 })
 
+describe("safelyIdentify", () => {
+  // Comments before a statement are part of the text that gets executed: the
+  // server only keeps what it is sent.
+  const testCases = [
+    ["-- created by hand\nselect 1;", ["-- created by hand\nselect 1;"]],
+    ["/* created by hand */\nselect 1", ["/* created by hand */\nselect 1"]],
+    ["select 1;\n  -- second\nselect 2;", ["select 1;", "-- second\nselect 2;"]],
+    ["select 1;;\nselect 2", ["select 1;", "select 2"]],
+  ]
+
+  for (const [query, expected] of testCases) {
+    it(`keeps the leading comments of ${JSON.stringify(query)}`, () => {
+      const { queries, error } = safelyIdentify(query, { dialect: "mssql" })
+      expect(error).toBeNull()
+      expect(queries.map((statement) => statement.text)).toEqual(expected)
+      for (const statement of queries) {
+        expect(query.slice(statement.start, statement.end + 1)).toBe(statement.text)
+      }
+    })
+  }
+})
+
+describe("withLeadingComments", () => {
+  const query = "#note\nselect 1"
+  const statement = {
+    start: 6,
+    end: 13,
+    text: "select 1",
+    type: "UNKNOWN" as const,
+    executionType: "UNKNOWN" as const,
+    parameters: [],
+    tables: [],
+    columns: [],
+  }
+
+  it("treats '#' as a line comment on MySQL", () => {
+    const [result] = withLeadingComments(query, [statement], "mysql")
+    expect(result.text).toBe(query)
+    expect(result.start).toBe(0)
+  })
+
+  it("leaves '#' alone on other dialects", () => {
+    const [result] = withLeadingComments(query, [statement], "mssql")
+    expect(result).toEqual(statement)
+  })
+
+  it("keeps block comments on any dialect", () => {
+    const text = "/* note */\nselect 1"
+    const [result] = withLeadingComments(
+      text,
+      [{ ...statement, start: 11, end: text.length - 1 }],
+      "mssql"
+    )
+    expect(result.text).toBe(text)
+  })
+})
