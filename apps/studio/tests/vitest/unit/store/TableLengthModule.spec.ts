@@ -6,6 +6,11 @@ describe('TableLengthModule', () => {
   const usersTable = { name: 'users', schema: 'public', entityType: 'table' };
   const usersView = { name: 'users', schema: 'public', entityType: 'view' };
 
+  function getCachedEntry(target: { name?: string; schema?: string; entityType?: string }) {
+    const key = tableLengthKey(target, store.state.database, store.state.namespace);
+    return key ? store.state.tableLengths?.counts[key] ?? null : null;
+  }
+
   beforeEach(async () => {
     store.commit('clearConnection');
     store.commit('database', 'app_db');
@@ -28,23 +33,23 @@ describe('TableLengthModule', () => {
   });
 
   it('stores, reads, and invalidates table row counts', async () => {
-    expect(store.getters['tableLengths/getEntry'](usersTable)).toBeNull();
+    expect(getCachedEntry(usersTable)).toBeNull();
 
     await store.dispatch('tableLengths/setCount', { table: usersTable, count: 420 });
-    const entry = store.getters['tableLengths/getEntry'](usersTable);
+    const entry = getCachedEntry(usersTable);
     expect(entry?.count).toBe(420);
     expect(typeof entry?.fetchedAt).toBe('number');
-    expect(store.getters['tableLengths/getEntry'](usersView)).toBeNull();
+    expect(getCachedEntry(usersView)).toBeNull();
 
     await store.dispatch('tableLengths/invalidate', usersTable);
-    expect(store.getters['tableLengths/getEntry'](usersTable)).toBeNull();
+    expect(getCachedEntry(usersTable)).toBeNull();
   });
 
   it('clears cached counts on clearConnection', async () => {
     await store.dispatch('tableLengths/setCount', { table: usersTable, count: 99 });
-    expect(store.getters['tableLengths/getEntry'](usersTable)?.count).toBe(99);
+    expect(getCachedEntry(usersTable)?.count).toBe(99);
 
     store.commit('clearConnection');
-    expect(store.getters['tableLengths/getEntry'](usersTable)).toBeNull();
+    expect(getCachedEntry(usersTable)).toBeNull();
   });
 });

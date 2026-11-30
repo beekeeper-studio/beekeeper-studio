@@ -178,7 +178,7 @@ import TableSchemaValidationVue from './tableinfo/TableSchemaValidation.vue'
 import TableLength from '@/components/common/TableLength.vue'
 import { format as humanBytes } from 'bytes'
 import { AppEvent } from '@/common/AppEvent'
-import { mapState, mapGetters } from 'vuex'
+import { mapActions, mapState, mapGetters } from 'vuex'
 import rawLog from '@bksLogger'
 
 const log = rawLog.scope('TabTableProperties')
@@ -343,6 +343,7 @@ export default {
     },
   },
   methods: {
+    ...mapActions('tableLengths', { invalidateTableLength: 'invalidate' }),
     close() {
       this.$root.$emit(AppEvent.closeTab)
     },
@@ -377,7 +378,7 @@ export default {
       // this.properties = null
       try {
         await this.$store.dispatch('updateTableColumns', this.table)
-        await this.$store.dispatch('tableLengths/invalidate', this.table)
+        await this.invalidateTableLength(this.table)
         console.log("getting primary keys")
         this.primaryKeys = await this.connection.getPrimaryKeys(this.table.name, this.table.schema);
         if (this.table.entityType === 'table') {

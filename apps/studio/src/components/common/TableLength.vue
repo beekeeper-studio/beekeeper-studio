@@ -20,9 +20,9 @@
 </template>
 <script lang="ts">
 import Vue from 'vue'
-import { mapState } from 'vuex'
+import { mapActions, mapState } from 'vuex'
 import { joinFilters } from "@/common/utils"
-import type { TableLengthEntry } from '@/store/modules/TableLengthModule'
+import { tableLengthKey, type TableLengthEntry } from '@/store/modules/TableLengthModule'
 
 export default Vue.extend({
   props: ['table', 'filters'],
@@ -31,21 +31,25 @@ export default Vue.extend({
     fallbackTotalRecords: null as number | null,
     localFetchedAt: null as number | null,
     fetchingTotalRecords: false,
+    requestSeq: 0,
     error: null as Error | null
   }),
   computed: {
-    ...mapState(['connection', 'connected']),
+    ...mapState(['connection', 'connected', 'database', 'namespace']),
+    ...mapState('tableLengths', ['counts']),
     hasActiveFilters(): boolean {
       if (Array.isArray(this.filters)) return this.filters.length > 0
       if (typeof this.filters === 'string') return this.filters.trim().length > 0
       return false
     },
     hasStoreCache(): boolean {
-      return typeof this.$store?.getters?.['tableLengths/getEntry'] === 'function'
+      return this.counts !== undefined
     },
     cachedEntry(): TableLengthEntry | null {
       if (this.hasActiveFilters || !this.table || !this.hasStoreCache) return null
-      return this.$store.getters['tableLengths/getEntry'](this.table)
+      const key = tableLengthKey(this.table, this.database, this.namespace)
+      if (!key) return null
+      return this.counts[key] ?? null
     },
     totalRecords(): number | null {
       if (this.hasActiveFilters) return this.filteredTotalRecords
@@ -77,6 +81,8 @@ export default Vue.extend({
   },
   watch: {
     tableCacheId() {
+      this.requestSeq += 1
+      this.fetchingTotalRecords = false
       this.filteredTotalRecords = null
       this.fallbackTotalRecords = null
       this.localFetchedAt = null
@@ -98,6 +104,7 @@ export default Vue.extend({
     this.$nextTick(() => this.maybeAutoFetch())
   },
   methods: {
+    ...mapActions('tableLengths', { setCachedTableLength: 'setCount' }),
     maybeAutoFetch() {
       if (!this.table || this.hasActiveFilters || !this.autoFetchRowCount) return
       if (this.cachedEntry || this.fetchingTotalRecords) return
@@ -109,6 +116,7 @@ export default Vue.extend({
       const requestTable = this.table
       const requestFilters = this.filters
       const usingFilters = this.hasActiveFilters
+      const requestId = ++this.requestSeq
 
       this.fetchingTotalRecords = true
 
@@ -133,13 +141,14 @@ export default Vue.extend({
               requestFilters
             )
           }
-          if (this.isSameTarget(requestTable) && this.hasActiveFilters) {
+          if (this.requestSeq === requestId && this.isSameTarget(requestTable) && this.hasActiveFilters) {
             this.filteredTotalRecords = Number(count) || 0
           }
         } else {
           const count = await this.connection.getTableLength(requestTable.name, requestTable.schema)
+          if (this.requestSeq !== requestId) return
           if (this.hasStoreCache) {
-            await this.$store.dispatch('tableLengths/setCount', { table: requestTable, count })
+            await this.setCachedTableLength({ table: requestTable, count })
             if (this.isSameTarget(requestTable) && this.cachedEntry) {
               this.localFetchedAt = this.cachedEntry.fetchedAt
             }
@@ -149,11 +158,13 @@ export default Vue.extend({
         }
       } catch (ex) {
         console.error("unable to fetch total records", ex)
-        if (this.isSameTarget(requestTable)) {
+        if (this.requestSeq === requestId && this.isSameTarget(requestTable)) {
           this.error = ex as Error
         }
       } finally {
-        this.fetchingTotalRecords = false
+        if (this.requestSeq === requestId) {
+          this.fetchingTotalRecords = false
+        }
       }
     },
     isSameTarget(target: { name?: string; schema?: string; entityType?: string }) {

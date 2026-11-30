@@ -3,12 +3,18 @@ import Vue from 'vue';
 import { shallowMount } from '@vue/test-utils';
 import TableLength from '@/components/common/TableLength.vue';
 import store from '@/store';
+import { tableLengthKey } from '@/store/modules/TableLengthModule';
 import { createConfig } from '@tests/vitest/integration/utils/config';
 
 const flushPromises = async () => {
   await new Promise((resolve) => setTimeout(resolve, 0));
   await Vue.nextTick();
 };
+
+function getCachedEntry(target: { name?: string; schema?: string; entityType?: string }) {
+  const key = tableLengthKey(target, store.state.database, store.state.namespace);
+  return key ? store.state.tableLengths?.counts[key] ?? null : null;
+}
 
 describe('TableLength.vue', () => {
   const table = { name: 'orders', schema: 'public', entityType: 'table' };
@@ -116,7 +122,7 @@ describe('TableLength.vue', () => {
     expect(getFilteredDataCount).toHaveBeenCalledTimes(1);
     expect(filteredView.text()).toContain('~12');
     expect(filteredView.find('.cached-indicator').exists()).toBe(false);
-    expect(store.getters['tableLengths/getEntry'](table)?.count).toBe(500);
+    expect(getCachedEntry(table)?.count).toBe(500);
 
     await filteredView.setProps({ filters: [] });
     await Vue.nextTick();
@@ -134,7 +140,7 @@ describe('TableLength.vue', () => {
 
     expect(getFilteredDataCount).toHaveBeenCalledWith('orders', 'public', "status = 'open'");
     expect(filteredView.text()).toContain('~12');
-    expect(store.getters['tableLengths/getEntry'](table)).toBeNull();
+    expect(getCachedEntry(table)).toBeNull();
   });
 
   it('auto-fetches on mount only when autoFetchRowCount is enabled, unfiltered, and not cached', async () => {
@@ -158,5 +164,30 @@ describe('TableLength.vue', () => {
     expect(getTableLength).toHaveBeenCalledTimes(1);
     expect(getFilteredDataCount).not.toHaveBeenCalled();
     expect(filteredAutoView.text()).toContain('Unknown');
+  });
+
+  it('ignores stale in-flight responses when switching tables', async () => {
+    let resolveFirst!: (val: number) => void;
+    getTableLength
+      .mockImplementationOnce(() => new Promise<number>((resolve) => { resolveFirst = resolve; }))
+      .mockResolvedValueOnce(77);
+
+    const view = mountTableLength({ autoFetchRowCount: true });
+    await Vue.nextTick();
+    expect(getTableLength).toHaveBeenCalledTimes(1);
+
+    const nextTable = { name: 'customers', schema: 'public', entityType: 'table' };
+    await view.setProps({ table: nextTable });
+    await flushPromises();
+
+    expect(getTableLength).toHaveBeenCalledTimes(2);
+    expect(view.text()).toContain('~77');
+    expect(getCachedEntry(nextTable)?.count).toBe(77);
+
+    resolveFirst(999);
+    await flushPromises();
+
+    expect(view.text()).toContain('~77');
+    expect(getCachedEntry(table)).toBeNull();
   });
 });

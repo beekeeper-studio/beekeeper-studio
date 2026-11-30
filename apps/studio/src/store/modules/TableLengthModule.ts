@@ -40,13 +40,6 @@ export const TableLengthModule: Module<TableLengthState, RootState> = {
   state: () => ({
     counts: {},
   }),
-  getters: {
-    getEntry: (state, _getters, rootState) => (table: TableLengthTarget | null | undefined): TableLengthEntry | null => {
-      const key = tableLengthKey(table, rootState.database, rootState.namespace);
-      if (!key) return null;
-      return state.counts[key] ?? null;
-    },
-  },
   mutations: {
     setEntry(state, { key, count }: { key: string; count: number }) {
       Vue.set(state.counts, key, {
