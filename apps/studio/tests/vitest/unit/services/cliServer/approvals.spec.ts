@@ -9,6 +9,10 @@ import { UtilityApi } from "@/services/UtilityApi";
 import { newState, state, State } from "@/handlers/handlerState";
 
 const APPROVED: Access = {
+  entitiesRead: true,
+  columnsRead: true,
+  relationsRead: true,
+  queriesRun: true,
   queryTypes: ["SELECT"],
   savedQueriesRead: false,
   savedQueriesWrite: false,

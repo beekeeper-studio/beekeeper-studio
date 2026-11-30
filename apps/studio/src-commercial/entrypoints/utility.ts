@@ -281,20 +281,22 @@ async function init() {
     log.error("Error initializing driver dep manager", e);
   });
 
-  cliSocket
-    .start()
-    .then(() => {
-      log.info(`CLI calls are recorded in ${auditSink.filePath() ?? 'cli.log'}`);
-    })
-    .catch((e) => {
-      if (e instanceof SocketServerPortError) {
-        if (e.code === SocketServerPortError.SocketPathNotProvided) {
-          // we can ignore this error
-          return;
+  if (!BksConfig.cliSystem.disabled) {
+    cliSocket
+      .start()
+      .then(() => {
+        log.info(`CLI calls are recorded in ${auditSink.filePath() ?? 'cli.log'}`);
+      })
+      .catch((e) => {
+        if (e instanceof SocketServerPortError) {
+          if (e.code === SocketServerPortError.SocketPathNotProvided) {
+            // we can ignore this error
+            return;
+          }
         }
-      }
-      log.error('Failed to start the CLI socket server', e);
-    });
+        log.error('Failed to start the CLI socket server', e);
+      });
+  }
 
   process.parentPort.postMessage({ type: 'ready' });
 }

@@ -149,6 +149,10 @@ describe("bks", () => {
   describe("approval", () => {
     it("works with approval", async () => {
       rendererServer.register("cli/requestApproval", async () => ({
+        entitiesRead: true,
+        columnsRead: true,
+        relationsRead: true,
+        queriesRun: true,
         queryTypes: ["SELECT"],
         openTabs: false,
         savedQueriesRead: false,
@@ -226,6 +230,10 @@ describe("bks", () => {
 
     beforeEach(async () => {
       rendererServer.register("cli/requestApproval", async () => ({
+        entitiesRead: true,
+        columnsRead: true,
+        relationsRead: true,
+        queriesRun: true,
         queryTypes: ["SELECT"],
         openTabs: true,
         savedQueriesRead: false,

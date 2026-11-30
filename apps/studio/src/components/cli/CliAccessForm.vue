@@ -1,16 +1,46 @@
 <template>
   <div class="cli-access-form">
-    <label class="checkbox-group cli-access-always">
-      <input
-        type="checkbox"
-        checked
-        disabled
-      >
-      <span>Schemas and table structure</span>
-    </label>
+    <control-row
+      title="Read entities"
+      description="Schemas, tables, views, materialized views and routines"
+    >
+      <x-switch
+        :toggled="value.entitiesRead"
+        :disabled="disabled"
+        @click.prevent="update({ entitiesRead: !value.entitiesRead })"
+      />
+    </control-row>
 
-    <fieldset class="cli-access-box">
-      <legend>Query types the CLI may run</legend>
+    <control-row title="Read table columns">
+      <x-switch
+        :toggled="value.columnsRead"
+        :disabled="disabled"
+        @click.prevent="update({ columnsRead: !value.columnsRead })"
+      />
+    </control-row>
+
+    <control-row title="Read table relations">
+      <x-switch
+        :toggled="value.relationsRead"
+        :disabled="disabled"
+        @click.prevent="update({ relationsRead: !value.relationsRead })"
+      />
+    </control-row>
+
+    <control-row title="Run queries">
+      <x-switch
+        :toggled="value.queriesRun"
+        :disabled="disabled"
+        @click.prevent="update({ queriesRun: !value.queriesRun })"
+      />
+    </control-row>
+
+    <control-row
+      fieldset
+      direction="column"
+      title="Query types"
+      :description="readOnlyQueryNote"
+    >
       <div class="cli-access-grid">
         <label
           v-for="type in queryTypes"
@@ -21,53 +51,37 @@
           <input
             type="checkbox"
             :checked="hasQueryType(type.value)"
-            :disabled="disabled || isBlocked(type.value) || (type.value !== 'ANYTHING' && allowsAnything)"
+            :disabled="isQueryTypeDisabled(type.value)"
             @change="toggleQueryType(type.value, $event.target.checked)"
           >
           <span>{{ type.label }}</span>
         </label>
       </div>
-      <p
-        v-if="readOnlyMode"
-        class="cli-access-note"
-      >
-        Read only connection: write statements stay blocked.
-      </p>
-    </fieldset>
+    </control-row>
 
-    <fieldset class="cli-access-box">
-      <legend>Also allow</legend>
-      <div class="cli-access-group">
-        <span class="cli-access-group-label">Saved queries</span>
-        <label class="checkbox-group">
-          <input
-            type="checkbox"
-            :checked="value.savedQueriesRead"
-            :disabled="disabled"
-            @change="update({ savedQueriesRead: $event.target.checked })"
-          >
-          <span>Read</span>
-        </label>
-        <label class="checkbox-group">
-          <input
-            type="checkbox"
-            :checked="value.savedQueriesWrite"
-            :disabled="disabled"
-            @change="update({ savedQueriesWrite: $event.target.checked })"
-          >
-          <span>Create and edit</span>
-        </label>
-      </div>
-      <label class="checkbox-group">
-        <input
-          type="checkbox"
-          :checked="value.openTabs"
-          :disabled="disabled"
-          @change="update({ openTabs: $event.target.checked })"
-        >
-        <span>Open and switch tabs</span>
-      </label>
-    </fieldset>
+    <control-row title="Read saved queries">
+      <x-switch
+        :toggled="value.savedQueriesRead"
+        :disabled="disabled"
+        @click.prevent="update({ savedQueriesRead: !value.savedQueriesRead })"
+      />
+    </control-row>
+
+    <control-row title="Create and edit saved queries">
+      <x-switch
+        :toggled="value.savedQueriesWrite"
+        :disabled="disabled"
+        @click.prevent="update({ savedQueriesWrite: !value.savedQueriesWrite })"
+      />
+    </control-row>
+
+    <control-row title="Open and switch tabs">
+      <x-switch
+        :toggled="value.openTabs"
+        :disabled="disabled"
+        @click.prevent="update({ openTabs: !value.openTabs })"
+      />
+    </control-row>
   </div>
 </template>
 
@@ -78,6 +92,7 @@ import {
   WRITE_QUERY_PERMISSIONS,
 } from "@beekeeperstudio/rpc";
 import type { Access, QueryPermission } from "@beekeeperstudio/rpc";
+import ControlRow from "@/components/common/ControlRow.vue";
 
 function queryTypeOption(type: QueryPermission) {
   const label = type === "ANYTHING" ? "Allow anything" : type.replace(/_/g, " ");
@@ -85,6 +100,7 @@ function queryTypeOption(type: QueryPermission) {
 }
 
 export default Vue.extend({
+  components: { ControlRow },
   props: {
     value: {
       type: Object as PropType<Access>,
@@ -99,6 +115,12 @@ export default Vue.extend({
     };
   },
   computed: {
+    readOnlyQueryNote(): string {
+      if (!this.readOnlyMode) {
+        return "";
+      }
+      return "Read only connection: write statements stay blocked.";
+    },
     allowsAnything(): boolean {
       return this.value.queryTypes.includes("ANYTHING");
     },
@@ -106,6 +128,12 @@ export default Vue.extend({
   methods: {
     isBlocked(type: QueryPermission): boolean {
       return this.readOnlyMode && WRITE_QUERY_PERMISSIONS.includes(type);
+    },
+    isQueryTypeDisabled(type: QueryPermission): boolean {
+      if (this.disabled || !this.value.queriesRun || this.isBlocked(type)) {
+        return true;
+      }
+      return type !== "ANYTHING" && this.allowsAnything;
     },
     hasQueryType(type: QueryPermission): boolean {
       if (this.isBlocked(type)) {
@@ -125,52 +153,11 @@ export default Vue.extend({
 </script>
 
 <style lang="scss" scoped>
-.cli-access-form {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.cli-access-box {
-  border: 1px solid var(--border-color);
-  border-radius: 4px;
-  padding: 0.5rem 0.75rem 0.75rem;
-  margin: 0;
-
-  legend {
-    padding: 0 0.25rem;
-    font-size: 0.85rem;
-  }
-}
-
 .cli-access-grid {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
   gap: 0.25rem 1rem;
   max-height: 16rem;
   overflow-y: auto;
-}
-
-.cli-access-group {
-  margin-bottom: 0.5rem;
-
-  .checkbox-group {
-    margin-left: 1.25rem;
-  }
-}
-
-.cli-access-group-label {
-  display: block;
-  margin-bottom: 0.25rem;
-}
-
-.cli-access-always {
-  opacity: 0.7;
-}
-
-.cli-access-note {
-  margin: 0.5rem 0 0;
-  font-size: 0.8rem;
-  opacity: 0.7;
 }
 </style>

@@ -82,9 +82,16 @@ const NO_CONTEXT: CallContext = {
   clientId: "in-process",
 };
 
-type Permission = "openTabs" | "savedQueriesRead" | "savedQueriesWrite";
+type Permission =
+  | "entitiesRead"
+  | "queriesRun"
+  | "openTabs"
+  | "savedQueriesRead"
+  | "savedQueriesWrite";
 
 const PERMISSION_LABELS: Record<Permission, string> = {
+  entitiesRead: "read entities",
+  queriesRun: "run queries",
   openTabs: "open tabs",
   savedQueriesRead: "read saved queries",
   savedQueriesWrite: "write saved queries",
@@ -159,6 +166,8 @@ export class UtilityApi {
     context: CallContext = NO_CONTEXT,
   ): Promise<SchemasResult> {
     const state = await this.findActiveState(context, params.connection);
+    const access = state.cliClients.get(context.clientId).access;
+    this.require(access, "entitiesRead");
     const schemas = await state.connection.listSchemas();
     return { schemas: schemas || [] };
   }
@@ -175,6 +184,8 @@ export class UtilityApi {
       }
     }
     const state = await this.findActiveState(context, params.connection);
+    const access = state.cliClients.get(context.clientId).access;
+    this.require(access, "entitiesRead");
     const warnings: string[] = [];
     const types = params.entityTypes || [...ENTITY_TYPES];
     const filter = { schema: params.schema ?? null };
@@ -226,6 +237,8 @@ export class UtilityApi {
     context: CallContext = NO_CONTEXT,
   ): Promise<StructureResult> {
     const state = await this.findActiveState(context, params.connection);
+    const access = state.cliClients.get(context.clientId).access;
+    this.require(access, "entitiesRead");
     if (!params.name) {
       throw new CliError(
         "USAGE",
@@ -241,17 +254,20 @@ export class UtilityApi {
     const warnings = found.warnings;
     const target = entity.schema ?? undefined;
 
-    const rawColumns =
-      (await attempt("Could not list columns", warnings, () =>
-        entity.entityType === "materialized-view"
-          ? state.connection.listMaterializedViewColumns(entity.name, target)
-          : state.connection.listTableColumns(entity.name, target),
-      )) || [];
+    let rawColumns = [];
+    if (access.columnsRead) {
+      rawColumns =
+        (await attempt("Could not list columns", warnings, () =>
+          entity.entityType === "materialized-view"
+            ? state.connection.listMaterializedViewColumns(entity.name, target)
+            : state.connection.listTableColumns(entity.name, target),
+        )) || [];
+    }
     const columns = rawColumns.map(toColumn);
 
     let primaryKeys: string[] = [];
     let properties: TableProperties | null = null;
-    if (entity.entityType === "table") {
+    if (entity.entityType === "table" && access.columnsRead) {
       const keys = await attempt("Could not read primary keys", warnings, () =>
         state.connection.getPrimaryKeys(entity.name, target),
       );
@@ -270,10 +286,14 @@ export class UtilityApi {
       }
     }
 
+    // The create script spells out every column and foreign key
     const createScript = await attempt(
       "Could not read the create script",
       warnings,
       async () => {
+        if (!access.columnsRead || !access.relationsRead) {
+          return null;
+        }
         if (entity.entityType === "table") {
           return state.connection.getTableCreateScript(entity.name, target);
         }
@@ -296,7 +316,7 @@ export class UtilityApi {
       columns,
       primaryKeys,
       indexes: properties?.indexes ?? [],
-      relations: properties?.relations ?? [],
+      relations: access.relationsRead ? properties?.relations ?? [] : [],
       triggers: properties?.triggers ?? [],
       partitions: properties?.partitions ?? [],
       size: properties?.size ?? null,
@@ -317,6 +337,7 @@ export class UtilityApi {
     }
     const state = await this.findActiveState(context, params.connection);
     const access = state.cliClients.get(context.clientId).access;
+    this.require(access, "queriesRun");
     try {
       const checker = new QueryPermissionChecker(
         state.connection.dialect,
@@ -563,6 +584,10 @@ export class UtilityApi {
       return !(selected.readOnlyMode && WRITE_QUERY_PERMISSIONS.includes(type));
     });
     const access: Access = {
+      entitiesRead: !!answer.entitiesRead,
+      columnsRead: !!answer.columnsRead,
+      relationsRead: !!answer.relationsRead,
+      queriesRun: !!answer.queriesRun,
       queryTypes: [...new Set(queryTypes)],
       savedQueriesRead: !!answer.savedQueriesRead,
       savedQueriesWrite: !!answer.savedQueriesWrite,

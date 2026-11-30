@@ -70,8 +70,13 @@
   import Vue from 'vue'
   import RenameDatabaseElementModal from './common/modals/RenameDatabaseElementModal.vue'
   import PrivacyBanner from '@/components/PrivacyBanner.vue'
-  import { mapGetters, mapActions, mapState } from 'vuex'
+  import { mapGetters, mapActions, mapState, mapMutations } from 'vuex'
   import _ from "lodash"
+  import Noty from "noty";
+  import type { Access } from "@beekeeperstudio/rpc";
+  import type { ApprovalRequester } from "@beekeeperstudio/rpc";
+  import type { CallContext } from "@beekeeperstudio/rpc";
+  import { escapeHtml } from "@shared/lib/tabulator";
 
   export default Vue.extend({
     components: {
@@ -86,7 +91,7 @@
       SecondarySidebar,
       GlobalStatusBar,
       GlobalSidebar,
-      PrivacyBanner
+      PrivacyBanner,
     },
     data() {
       /* eslint-disable */
@@ -127,6 +132,9 @@
           this.$refs.content,
           this.$refs.secondarySidebar.$el
         ]
+      },
+      rpcMethods() {
+        return [{ "cli/requestApproval": this.requestCliApproval }];
       },
       rootBindings() {
         return [
@@ -250,6 +258,7 @@
         setGlobalSidebarActiveItem: "sidebar/setGlobalSidebarActiveItem",
         readjustWidths: "sidebar/readjustWidths",
       }),
+      ...mapMutations("cli", ["setPendingApproval"]),
       showQuickSearch() {
         this.quickSearchShown = true
       },
@@ -367,6 +376,57 @@
 
       getSplitContainerWidth() {
         return this.$refs.splitContainer.offsetWidth
+      },
+      requestCliApproval(
+        params: ApprovalRequester,
+        context: CallContext,
+      ): Promise<Access> {
+        const resolvers = Promise.withResolvers<Access>();
+        this.setPendingApproval({ requester: params, resolvers });
+        resolvers.promise.then(
+          this.clearCliApproval,
+          this.clearCliApproval,
+        );
+        context.signal.addEventListener(
+          "abort",
+          this.cancelCliApproval.bind(this, resolvers),
+          { once: true },
+        );
+        const clientName = escapeHtml(params.clientName);
+        const connectionName = escapeHtml(params.connectionName);
+        const notice = new Noty({
+          text:
+            '<i class="material-icons-outlined cli-approval-notice-icon">' +
+            "settings_remote</i>" +
+            `${clientName} requests access to ${connectionName}.`,
+          layout: "bottomRight",
+          timeout: false,
+          closeWith: ["button"],
+          queue: "cli-approval",
+          buttons: [
+            Noty.button("Configure...", "btn btn-flat", this.openCliConfig),
+            Noty.button("Review", "btn btn-primary", this.reviewCliApproval),
+          ],
+        });
+        notice.show();
+        return resolvers.promise;
+      },
+      openCliConfig() {
+        Noty.closeAll("cli-approval");
+        this.trigger(AppEvent.openCliConfig);
+      },
+      reviewCliApproval() {
+        Noty.closeAll("cli-approval");
+        this.trigger(AppEvent.openCliApproval);
+      },
+      cancelCliApproval(resolvers: PromiseWithResolvers<Access>) {
+        resolvers.reject(
+          new DOMException("The request was cancelled.", "AbortError"),
+        );
+      },
+      clearCliApproval() {
+        Noty.closeAll("cli-approval");
+        this.setPendingApproval(null);
       },
     }
   })

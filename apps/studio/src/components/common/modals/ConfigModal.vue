@@ -53,6 +53,7 @@ export default Vue.extend({
         { event: AppEvent.openAppearanceModal, handler: this.openAppearance },
         { event: AppEvent.openPluginManager, handler: this.openPlugins },
         { event: AppEvent.openCliConfig, handler: this.openCli },
+        { event: AppEvent.openCliApproval, handler: this.openCliApproval },
       ];
     },
   },
@@ -76,6 +77,10 @@ export default Vue.extend({
     },
     openCli() {
       this.activeId = "cli";
+      this.$modal.show(this.modalName);
+    },
+    openCliApproval() {
+      this.activeId = "cli-approval";
       this.$modal.show(this.modalName);
     },
   },

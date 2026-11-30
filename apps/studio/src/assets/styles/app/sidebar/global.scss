@@ -96,6 +96,7 @@
     .nav-item {
       $nav-item-size:     34px;
 
+      position: relative;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -113,6 +114,15 @@
       }
       &.approved {
         color: var(--primary-text);
+      }
+      .cli-pending-badge {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--primary-solid-bg);
       }
       &.active {
         color: var(--sidebar-rail-active-fg);

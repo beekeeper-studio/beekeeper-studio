@@ -77,6 +77,10 @@
         v-else
         class="material-icons-outlined"
       >settings_remote</span>
+      <span
+        v-if="pendingApproval"
+        class="cli-pending-badge"
+      />
       <x-menu>
         <x-menuitem
           v-for="client in clients"
@@ -112,7 +116,7 @@
       };
     },
     computed: {
-      ...mapState("cli", ["clients"]),
+      ...mapState("cli", ["clients", "pendingApproval"]),
       ...mapGetters("cli", ["approved"]),
       ...mapState("test", ["cliIcon"]),
     },

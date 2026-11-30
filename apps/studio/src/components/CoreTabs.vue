@@ -189,7 +189,6 @@
         />
       </div>
     </div>
-    <cli-approval-modal />
     <portal to="modals">
       <modal
         :name="modalName"
@@ -352,7 +351,6 @@ import _ from 'lodash'
 import QueryEditor from './TabQueryEditor.vue'
 import Statusbar from './common/StatusBar.vue'
 import CoreTabHeader from './CoreTabHeader.vue'
-import CliApprovalModal from './cli/CliApprovalModal.vue'
 import TableTable from './tableview/TableTable.vue'
 import TableProperties from './TabTableProperties.vue'
 import TableBuilder from './TabTableBuilder.vue'
@@ -394,7 +392,6 @@ const log = rawLog.scope('CoreTabs.vue')
 export default Vue.extend({
   props: [],
   components: {
-    CliApprovalModal,
     Statusbar,
     QueryEditor,
     CoreTabHeader,

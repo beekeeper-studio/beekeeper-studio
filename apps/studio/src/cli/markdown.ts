@@ -48,6 +48,10 @@ const markdownFormatters = {
     const lines = [
       "Approved.",
       "",
+      `- Read entities: ${yesNo(result.access.entitiesRead)}`,
+      `- Read table columns: ${yesNo(result.access.columnsRead)}`,
+      `- Read table relations: ${yesNo(result.access.relationsRead)}`,
+      `- Run queries: ${yesNo(result.access.queriesRun)}`,
       `- Query types: ${queryTypes}`,
       `- Read saved queries: ${yesNo(result.access.savedQueriesRead)}`,
       `- Write saved queries: ${yesNo(result.access.savedQueriesWrite)}`,

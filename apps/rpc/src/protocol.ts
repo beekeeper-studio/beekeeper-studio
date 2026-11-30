@@ -82,8 +82,12 @@ const READ_QUERY_PERMISSIONS: readonly QueryPermission[] = [
 export const WRITE_QUERY_PERMISSIONS: readonly QueryPermission[] =
   QUERY_PERMISSIONS.filter((type) => !READ_QUERY_PERMISSIONS.includes(type));
 
-/** What the user approved a client to do on one connection. Schemas and structure are always allowed. */
+/** What the user approved a client to do on one connection. */
 export interface Access {
+  entitiesRead: boolean;
+  columnsRead: boolean;
+  relationsRead: boolean;
+  queriesRun: boolean;
   queryTypes: QueryPermission[];
   savedQueriesRead: boolean;
   savedQueriesWrite: boolean;
