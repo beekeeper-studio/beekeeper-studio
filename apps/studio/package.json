@@ -175,7 +175,7 @@
     "vue2-datepicker": "^3.11.1",
     "vuedraggable": "^2.24.2",
     "vuex": "^3.1.1",
-    "ws": "^8.20.1",
+    "ws": "^8.22.1",
     "xel": "git+https://github.com/beekeeper-studio/xel.git#fed8526aa0130cb6a5bf82f9857864bd615254c1",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "yargs-parser": "^21.0.0"
