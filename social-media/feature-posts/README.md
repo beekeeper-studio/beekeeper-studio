@@ -9,3 +9,4 @@ branch only; it is not meant to be merged.
 | 01 | "SQL: Select Top" lists every column | v6.3.0 | Syogo-Suganoya (#5026) |
 | 02 | Fuzzy matching in Quick Search | v6.3.0 | json-nan (#4294) |
 | 03 | Unlimited table filters are free, plus 'not in' | v6.3.0 / v6.2.0 | team (#5091, #4903) |
+| 04 | Community Themes | v6.3.0 | team (#5018) |
