@@ -12,3 +12,4 @@ branch only; it is not meant to be merged.
 | 04 | Community Themes | v6.3.0 | team (#5018) |
 | 05 | Autocomplete keyword casing | v6.3.0 | AdityaBhosale22 (#4552) |
 | 06 | Reconnect prompt when the connection drops | v6.3.0 | team (#3958) |
+| 07 | Relative line numbers in Vim mode | v6.2.0 | austinwilcox (#4844) |
