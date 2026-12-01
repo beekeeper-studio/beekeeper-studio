@@ -7,3 +7,4 @@ branch only; it is not meant to be merged.
 | # | Feature | Release | Credit |
 |---|---------|---------|--------|
 | 01 | "SQL: Select Top" lists every column | v6.3.0 | Syogo-Suganoya (#5026) |
+| 02 | Fuzzy matching in Quick Search | v6.3.0 | json-nan (#4294) |
