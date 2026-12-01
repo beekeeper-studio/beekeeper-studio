@@ -11,3 +11,4 @@ branch only; it is not meant to be merged.
 | 03 | Unlimited table filters are free, plus 'not in' | v6.3.0 / v6.2.0 | team (#5091, #4903) |
 | 04 | Community Themes | v6.3.0 | team (#5018) |
 | 05 | Autocomplete keyword casing | v6.3.0 | AdityaBhosale22 (#4552) |
+| 06 | Reconnect prompt when the connection drops | v6.3.0 | team (#3958) |
