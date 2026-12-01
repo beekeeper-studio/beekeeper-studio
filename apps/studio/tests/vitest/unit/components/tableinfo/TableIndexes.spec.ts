@@ -49,4 +49,52 @@ describe("TableIndexes", () => {
     expect(nameCol.widthGrow).toBe(2);
     expect(nameCol.resizable).toBe(true);
   });
+
+  it("keeps ASC order for column names that end in an order keyword", () => {
+    const store = new Vuex.Store({
+      state: {
+        connectionType: "postgresql",
+        usedConfig: { readOnlyMode: false },
+        connection: {
+          supportedFeatures: () => ({ indexNullsNotDistinct: false }),
+        },
+      },
+      getters: {
+        dialect: () => "postgresql",
+        dialectData: () => ({
+          disabledFeatures: {},
+        }),
+      },
+    });
+
+    const wrapper = shallowMount(TableIndexes, {
+      localVue,
+      store,
+      propsData: {
+        table: { name: "users", columns: [] },
+        properties: { indexes: [] },
+        tabId: "test-tab",
+        active: false,
+        tabState: { dirty: false },
+      },
+      mocks: {
+        $vHotkeyKeymap: () => ({}),
+      },
+    });
+
+    const vm = wrapper.vm as any;
+    vm.newRows = [{
+      getData: () => ({
+        name: "users_index_1",
+        unique: false,
+        columns: JSON.stringify(["ITEM_DESC", "context", "title DESC"]),
+      }),
+    }];
+
+    expect(vm.getPayload().additions[0].columns).toEqual([
+      { name: "ITEM_DESC", order: "ASC" },
+      { name: "context", order: "ASC" },
+      { name: "title", order: "DESC" },
+    ]);
+  });
 });
