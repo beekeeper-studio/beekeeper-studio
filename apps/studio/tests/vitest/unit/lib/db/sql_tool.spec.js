@@ -218,3 +218,31 @@ describe("Postgres dollar-quoted function bodies", () => {
     expect(result[2].text).toMatch(/\$\$ language sql;/);
   });
 });
+
+describe("splitQueries with includeLeadingComments", () => {
+  it("keeps comments written before CREATE PROCEDURE", () => {
+    const query = "-- Author\n-- Description\ncreate procedure [dbo].[sp_name]\n  -- parameters\nas\nbegin\n  set nocount on;\nend"
+    const [statement] = splitQueries(query, "mssql", { includeLeadingComments: true })
+    expect(statement.text).toBe(query)
+  })
+
+  it("keeps a block comment before each statement in a script", () => {
+    const query = "/* first */\ncreate view v1 as select 1;\n-- second\ncreate view v2 as select 2"
+    const [first, second] = splitQueries(query, "mssql", { includeLeadingComments: true })
+    expect(first.text.startsWith("/* first */\ncreate view v1")).toBe(true)
+    expect(second.text.startsWith("-- second\ncreate view v2")).toBe(true)
+  })
+
+  it("starts at the first comment, not at preceding statements", () => {
+    const query = "select 1; -- note\ncreate view v as select 2"
+    const [first, second] = splitQueries(query, "mssql", { includeLeadingComments: true })
+    expect(second.text).toBe("-- note\ncreate view v as select 2")
+    expect(first.text).toBe("select 1;")
+  })
+
+  it("still starts at the first keyword by default", () => {
+    const query = "-- Author\ncreate view v as select 2"
+    const [statement] = splitQueries(query, "mssql")
+    expect(statement.text).toBe("create view v as select 2")
+  })
+})
