@@ -13,3 +13,6 @@ branch only; it is not meant to be merged.
 | 05 | Autocomplete keyword casing | v6.3.0 | AdityaBhosale22 (#4552) |
 | 06 | Reconnect prompt when the connection drops | v6.3.0 | team (#3958) |
 | 07 | Relative line numbers in Vim mode | v6.2.0 | austinwilcox (#4844) |
+| 08 | Plugins and the community registry | v6.2.0 | team; community plugins by Gldywn, JonathanHerSa, hugoalves-dev |
+| 09 | Bulk delete saved queries | v6.3.0 | ylyra (#4549) |
+| 10 | Type to start editing a cell | v6.1.5 | team (#4805) |
