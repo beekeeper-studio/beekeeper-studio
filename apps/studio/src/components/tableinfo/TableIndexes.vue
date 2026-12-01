@@ -347,8 +347,8 @@ export default Vue.extend({
             if (this.dialectData.disabledFeatures?.index?.desc) {
               return { name: c } as IndexColumn
             }
-            let order = c.endsWith('DESC') ? 'DESC' : 'ASC'
-            const addOrder = AdditionalMongoOrders.find((o) => c.toLowerCase().endsWith(o.toLowerCase()));
+            let order = c.endsWith(' DESC') ? 'DESC' : 'ASC'
+            const addOrder = AdditionalMongoOrders.find((o) => c.toLowerCase().endsWith(` ${o.toLowerCase()}`));
             if (addOrder) order = addOrder;
 
             let name = c.replaceAll(' DESC', '')
