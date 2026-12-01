@@ -1,7 +1,6 @@
 <template>
   <a
     class="btn statusbar-item"
-    :class="{ 'is-cached': isCached }"
     @click.prevent="fetchTotalRecords"
     v-tooltip="hoverTitle"
   >
@@ -9,13 +8,7 @@
     <span v-if="fetchingTotalRecords">loading...</span>
     <span v-else-if="error">error</span>
     <span v-else-if="totalRecords === null">Unknown</span>
-    <template v-else>
-      <span>~{{ Number(totalRecords).toLocaleString() }}</span>
-      <i
-        v-if="isCached"
-        class="material-icons cached-indicator"
-      >cached</i>
-    </template>
+    <span v-else>~{{ Number(totalRecords).toLocaleString() }}</span>
   </a>
 </template>
 <script lang="ts">
@@ -28,7 +21,6 @@ export default Vue.extend({
   props: ['table', 'filters'],
   data: () => ({
     filteredTotalRecords: null as number | null,
-    fallbackTotalRecords: null as number | null,
     localFetchedAt: null as number | null,
     fetchingTotalRecords: false,
     requestSeq: 0,
@@ -42,19 +34,15 @@ export default Vue.extend({
       if (typeof this.filters === 'string') return this.filters.trim().length > 0
       return false
     },
-    hasStoreCache(): boolean {
-      return this.counts !== undefined
-    },
     cachedEntry(): TableLengthEntry | null {
-      if (this.hasActiveFilters || !this.table || !this.hasStoreCache) return null
+      if (this.hasActiveFilters || !this.table) return null
       const key = tableLengthKey(this.table, this.database, this.namespace)
       if (!key) return null
       return this.counts[key] ?? null
     },
     totalRecords(): number | null {
       if (this.hasActiveFilters) return this.filteredTotalRecords
-      if (this.hasStoreCache) return this.cachedEntry ? this.cachedEntry.count : null
-      return this.fallbackTotalRecords
+      return this.cachedEntry ? this.cachedEntry.count : null
     },
     isCached(): boolean {
       if (this.hasActiveFilters || !this.cachedEntry) return false
@@ -84,7 +72,6 @@ export default Vue.extend({
       this.requestSeq += 1
       this.fetchingTotalRecords = false
       this.filteredTotalRecords = null
-      this.fallbackTotalRecords = null
       this.localFetchedAt = null
       this.error = null
       this.$nextTick(() => this.maybeAutoFetch())
@@ -113,66 +100,52 @@ export default Vue.extend({
     },
     async fetchTotalRecords() {
       if (!this.table || !this.connection) return
-      const requestTable = this.table
-      const requestFilters = this.filters
-      const usingFilters = this.hasActiveFilters
-      const requestId = ++this.requestSeq
+      const requestSeq = ++this.requestSeq
 
       this.fetchingTotalRecords = true
 
       try {
         this.error = null
-        if (usingFilters) {
+        if (this.hasActiveFilters) {
           let count: number
-          if (Array.isArray(requestFilters)) {
+          if (Array.isArray(this.filters)) {
             const allFilters = []
-            for (const filter of requestFilters) {
+            for (const filter of this.filters) {
               allFilters.push(await this.connection.getQueryForFilter(filter))
             }
             count = await this.connection.getFilteredDataCount(
-              requestTable.name,
-              requestTable.schema,
-              joinFilters(allFilters, requestFilters)
+              this.table.name,
+              this.table.schema,
+              joinFilters(allFilters, this.filters)
             )
           } else {
             count = await this.connection.getFilteredDataCount(
-              requestTable.name,
-              requestTable.schema,
-              requestFilters
+              this.table.name,
+              this.table.schema,
+              this.filters
             )
           }
-          if (this.requestSeq === requestId && this.isSameTarget(requestTable) && this.hasActiveFilters) {
+          if (this.requestSeq === requestSeq && this.hasActiveFilters) {
             this.filteredTotalRecords = Number(count) || 0
           }
         } else {
-          const count = await this.connection.getTableLength(requestTable.name, requestTable.schema)
-          if (this.requestSeq !== requestId) return
-          if (this.hasStoreCache) {
-            await this.setCachedTableLength({ table: requestTable, count })
-            if (this.isSameTarget(requestTable) && this.cachedEntry) {
-              this.localFetchedAt = this.cachedEntry.fetchedAt
-            }
-          } else if (this.isSameTarget(requestTable)) {
-            this.fallbackTotalRecords = count
+          const count = await this.connection.getTableLength(this.table.name, this.table.schema)
+          if (this.requestSeq !== requestSeq) return
+          await this.setCachedTableLength({ table: this.table, count })
+          if (this.cachedEntry) {
+            this.localFetchedAt = this.cachedEntry.fetchedAt
           }
         }
       } catch (ex) {
         console.error("unable to fetch total records", ex)
-        if (this.requestSeq === requestId && this.isSameTarget(requestTable)) {
+        if (this.requestSeq === requestSeq) {
           this.error = ex as Error
         }
       } finally {
-        if (this.requestSeq === requestId) {
+        if (this.requestSeq === requestSeq) {
           this.fetchingTotalRecords = false
         }
       }
-    },
-    isSameTarget(target: { name?: string; schema?: string; entityType?: string }) {
-      return (
-        this.table?.name === target?.name &&
-        this.table?.schema === target?.schema &&
-        this.table?.entityType === target?.entityType
-      )
     }
   }
 })

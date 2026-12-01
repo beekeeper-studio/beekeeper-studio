@@ -361,7 +361,7 @@ import PluginShell from './TabPluginShell.vue'
 import PluginBase from './TabPluginBase.vue'
 import { AppEvent } from '../common/AppEvent'
 import { managePluginsItem, noPluginsItem, openPluginManager } from '@/lib/menu/pluginMenuItems'
-import { mapGetters, mapState } from 'vuex'
+import { mapActions, mapGetters, mapState } from 'vuex'
 import Draggable from 'vuedraggable'
 import ShortcutHints from './editor/ShortcutHints.vue'
 import { FormatterDialect } from '@shared/lib/dialects/models'
@@ -585,6 +585,7 @@ export default Vue.extend({
     this.$root.$refs.CoreTabs = this;
   },
   methods: {
+    ...mapActions('tableLengths', { invalidateTableLength: 'invalidate' }),
     async updateTab(tab: TransportOpenTab) {
       const newTab = Object.assign({}, tab);
       await this.$store.commit('tabs/replaceTab', newTab);
@@ -603,6 +604,7 @@ export default Vue.extend({
         try {
           if (this.dbAction.toLowerCase() === 'drop') {
             await this.connection.dropElement(dbName, entityType?.toUpperCase(), schema);
+            await this.invalidateTableLength(this.dbDeleteElementParams);
             // timeout is more about aesthetics so it doesn't refresh the table right away.
 
               setTimeout(() => {
@@ -614,6 +616,7 @@ export default Vue.extend({
           // TODO (@day): is this right?
           if (this.dbAction.toLowerCase() === 'truncate') {
             await this.connection.truncateElement(dbName, entityType?.toUpperCase(), schema);
+            await this.invalidateTableLength(this.dbDeleteElementParams);
           }
 
           this.$noty.success(`${this.dbAction} completed successfully`)

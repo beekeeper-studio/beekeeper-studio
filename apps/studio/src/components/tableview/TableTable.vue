@@ -338,7 +338,6 @@ import {AppEvent} from '../../common/AppEvent';
 import { vueEditor } from '@shared/lib/tabulator/helpers';
 import NullableInputEditorVue from '@shared/components/tabulator/NullableInputEditor.vue'
 import TableLength from '@/components/common/TableLength.vue'
-import { tableLengthKey } from '@/store/modules/TableLengthModule'
 import { mapGetters, mapState } from 'vuex';
 import { TableUpdate, TableUpdateResult, ExtendedTableColumn } from '@/lib/db/models';
 import { dialectFor, formatOptionsFor, TableKey } from '@shared/lib/dialects/models'
@@ -426,8 +425,7 @@ export default Vue.extend({
     };
   },
   computed: {
-    ...mapState(['tables', 'tablesInitialLoaded', 'usedConfig', 'database', 'namespace', 'workspaceId', 'connectionType', 'connection']),
-    ...mapState('tableLengths', { tableLengthCounts: 'counts' }),
+    ...mapState(['tables', 'tablesInitialLoaded', 'usedConfig', 'database', 'workspaceId', 'connectionType', 'connection']),
     ...mapGetters(['dialectData', 'dialect', 'minimalMode']),
     ...mapGetters('popupMenu', ['getExtraPopupMenu']),
     canJumpToLastPage() {
@@ -2208,14 +2206,8 @@ export default Vue.extend({
           )
           totalRows = Number(count) || 0
         } else {
-          const cacheKey = tableLengthKey(this.table, this.database, this.namespace)
-          const cached = cacheKey ? this.tableLengthCounts?.[cacheKey] : null
-          if (cached) {
-            totalRows = cached.count
-          } else {
-            totalRows = await this.connection.getTableLength(this.table.name, this.table.schema)
-            await this.$store.dispatch('tableLengths/setCount', { table: this.table, count: totalRows })
-          }
+          totalRows = await this.connection.getTableLength(this.table.name, this.table.schema)
+          await this.$store.dispatch('tableLengths/setCount', { table: this.table, count: totalRows })
         }
 
         const lastPage = Math.max(1, Math.ceil(totalRows / this.limit))

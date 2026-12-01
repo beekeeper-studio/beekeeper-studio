@@ -68,7 +68,7 @@ describe('TableLength.vue', () => {
     await store.dispatch('tableLengths/clear');
   });
 
-  it('shows Unknown initially when autoFetchRowCount is false and shares fetched count across views with a cached indicator', async () => {
+  it('shows Unknown initially when autoFetchRowCount is false and shares fetched count across views with a cached tooltip', async () => {
     const dataView = mountTableLength();
     await Vue.nextTick();
 
@@ -80,7 +80,6 @@ describe('TableLength.vue', () => {
 
     expect(getTableLength).toHaveBeenCalledTimes(1);
     expect(dataView.text()).toContain('~1,234');
-    expect(dataView.find('.cached-indicator').exists()).toBe(false);
     expect((dataView.vm as any).hoverTitle).toBe('Approximately 1,234 Records (click to refresh)');
 
     const structureView = mountTableLength();
@@ -88,7 +87,6 @@ describe('TableLength.vue', () => {
 
     expect(getTableLength).toHaveBeenCalledTimes(1);
     expect(structureView.text()).toContain('~1,234');
-    expect(structureView.find('.cached-indicator').exists()).toBe(true);
     expect((structureView.vm as any).hoverTitle).toBe('Approximately 1,234 Records (cached - click to refresh)');
 
     getTableLength.mockResolvedValueOnce(1250);
@@ -97,9 +95,9 @@ describe('TableLength.vue', () => {
 
     expect(getTableLength).toHaveBeenCalledTimes(2);
     expect(structureView.text()).toContain('~1,250');
-    expect(structureView.find('.cached-indicator').exists()).toBe(false);
+    expect((structureView.vm as any).hoverTitle).toBe('Approximately 1,250 Records (click to refresh)');
     expect(dataView.text()).toContain('~1,250');
-    expect(dataView.find('.cached-indicator').exists()).toBe(true);
+    expect((dataView.vm as any).hoverTitle).toBe('Approximately 1,250 Records (cached - click to refresh)');
 
     await store.dispatch('tableLengths/invalidate', table);
     await Vue.nextTick();
@@ -121,14 +119,14 @@ describe('TableLength.vue', () => {
 
     expect(getFilteredDataCount).toHaveBeenCalledTimes(1);
     expect(filteredView.text()).toContain('~12');
-    expect(filteredView.find('.cached-indicator').exists()).toBe(false);
+    expect((filteredView.vm as any).hoverTitle).toBe('Approximately 12 Records (click to refresh)');
     expect(getCachedEntry(table)?.count).toBe(500);
 
     await filteredView.setProps({ filters: [] });
     await Vue.nextTick();
 
     expect(filteredView.text()).toContain('~500');
-    expect(filteredView.find('.cached-indicator').exists()).toBe(true);
+    expect((filteredView.vm as any).hoverTitle).toBe('Approximately 500 Records (cached - click to refresh)');
   });
 
   it('supports raw SQL string filters without overwriting the shared cache', async () => {
@@ -154,7 +152,7 @@ describe('TableLength.vue', () => {
     await flushPromises();
 
     expect(getTableLength).toHaveBeenCalledTimes(1);
-    expect(secondView.find('.cached-indicator').exists()).toBe(true);
+    expect((secondView.vm as any).hoverTitle).toBe('Approximately 1,234 Records (cached - click to refresh)');
 
     const filteredAutoView = mountTableLength({
       autoFetchRowCount: true,
