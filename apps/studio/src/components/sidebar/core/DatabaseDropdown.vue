@@ -1,6 +1,9 @@
 <template>
   <div class="fixed">
-    <div class="btn btn-flat data-select-wrap" :class="{'disabled-db-dropdown': isRefreshing}">
+    <div
+      class="btn btn-flat data-select-wrap"
+      :class="{ 'disabled-db-dropdown': isRefreshing }"
+    >
       <p
         v-if="!supportsMultipleDatabases"
         class="sqlite-db-name"
@@ -13,42 +16,24 @@
         :title="'Database: ' + selectedDatabase"
         v-model="selectedDatabase"
         :options="availableDatabases"
-        :components="{OpenIndicator}"
+        :components="{ OpenIndicator }"
         placeholder="Select a database..."
         class="dropdown-search"
       />
       <div class="db-actions">
-        <a
-          v-if="supportsMultipleDatabases"
-          class="refresh"
-          @click.prevent="refreshDatabases"
-          :title="'Refresh Databases'"
-        >
-          <i class="material-icons" :class="{'refreshing-db-icon': isRefreshing }">{{ isRefreshing ? 'sync' : 'refresh' }}</i>
-        </a>
         <button
-          v-if="
-            supportsMultipleDatabases &&
-            supportsDropDatabase &&
-            !usedConfig?.readOnlyMode &&
-            availableDatabases.length
-          "
-          class="btn btn-flat refresh"
+          class="db-menu-trigger"
           type="button"
-          @click.prevent="openDatabaseMenu"
+          @click.prevent="openDatabaseMenu($event)"
           title="Database actions"
           aria-label="Database actions"
         >
-          <i class="material-icons">more_vert</i>
+          <i
+            class="material-icons"
+            :class="{ 'refreshing-db-icon': isRefreshing }"
+            >{{ isRefreshing ? "sync" : "more_horiz" }}</i
+          >
         </button>
-        <a
-          v-if="!usedConfig?.readOnlyMode && supportsAddDatabase"
-          class="refresh"
-          @click.prevent="$modal.show('config-add-database')"
-          :title="'Add Database'"
-        >
-          <i class="material-icons">add</i>
-        </a>
       </div>
     </div>
     <portal to="modals">
@@ -65,12 +50,20 @@
           v-kbd-trap="true"
         >
           <p>
-            Oracle has a lot of <a
+            Oracle has a lot of
+            <a
               class="external-link"
               href="https://docs.oracle.com/cd/B19306_01/server.102/b14231/create.htm#i1008760"
-            >configuration requirements to create a new database</a> which makes it difficult for Beekeeper to do automatically.
+            >
+              configuration requirements to create a new database
+            </a>
+            which makes it difficult for Beekeeper to do automatically.
           </p>
-          <p>Beekeeper can generate you some boilerplate code to get you started if you like.</p>
+
+          <p>
+            Beekeeper can generate you some boilerplate code to get you started
+            if you like.
+          </p>
           <div class="vue-dialog-buttons">
             <button
               class="btn btn-flat"
@@ -88,11 +81,7 @@
             </button>
           </div>
         </div>
-        <div
-          v-else
-          class="dialog-content"
-          v-kbd-trap="true"
-        >
+        <div v-else class="dialog-content" v-kbd-trap="true">
           <add-database-form
             @databaseCreated="databaseCreated"
             @cancel="$modal.hide('config-add-database')"
@@ -104,160 +93,225 @@
 </template>
 
 <script type="text/javascript">
-  import _ from 'lodash'
-  import vSelect from 'vue-select'
-  import {AppEvent} from '@/common/AppEvent'
-  import AddDatabaseForm from "@/components/connection/AddDatabaseForm.vue"
-  import { mapActions, mapState, mapGetters } from 'vuex'
+import { AppEvent } from "@/common/AppEvent";
+import AddDatabaseForm from "@/components/connection/AddDatabaseForm.vue";
+import _ from "lodash";
+import vSelect from "vue-select";
+import { mapActions, mapGetters, mapState } from "vuex";
 
-  export default {
-    props: [ ],
-    data() {
-      return {
-        selectedDatabase: null,
-        isRefreshing: false,
-        OpenIndicator: {
-          render: createElement => createElement('i', {class: {'material-icons': true}}, 'arrow_drop_down')
-        }
+export default {
+  props: [],
+  data() {
+    return {
+      selectedDatabase: null,
+      isRefreshing: false,
+      OpenIndicator: {
+        render: (createElement) =>
+          createElement(
+            "i",
+            { class: { "material-icons": true } },
+            "arrow_drop_down"
+          ),
+      },
+    };
+  },
+  components: {
+    vSelect,
+    AddDatabaseForm,
+  },
+  methods: {
+    ...mapActions({ updateDatabaseList: "updateDatabaseList" }),
+    async refreshDatabases() {
+      if (this.isRefreshing) {
+        return;
+      }
+      this.isRefreshing = true;
+      try {
+        await this.updateDatabaseList();
+      } finally {
+        this.isRefreshing = false;
       }
     },
-    components: {
-      vSelect,
-      AddDatabaseForm
+    openDatabaseMenu(clickEvent) {
+      this.$bks.openMenu({
+        id: "database-dropdown-menu",
+        item: this.selectedDatabase,
+        options: this.databaseMenuOptions,
+        event: clickEvent,
+      });
     },
-    methods: {
-      ...mapActions({updateDatabaseList: 'updateDatabaseList'}),
-      async refreshDatabases() {
-        if (this.isRefreshing) {
-          return
-        }
-        this.isRefreshing = true
-        try {
-          await this.updateDatabaseList()
-        } finally {
-          this.isRefreshing = false
-        }
-      },
-      openDatabaseMenu(clickEvent) {
-        this.$bks.openMenu({
-          id: 'database-dropdown-menu',
-          item: this.selectedDatabase,
-          options: this.databaseMenuOptions,
-          event: clickEvent
-        })
-      },
-      async databaseCreated(db) {
-        this.$modal.hide('config-add-database')
-        if (this.dialect.disabledFeatures?.multipleDatabases) {
-          const fileLocation = this.selectedDatabase.split('/')
-          fileLocation.pop()
-          const url = this.connectionType === 'sqlite' ? `${fileLocation.join('/')}/${db}.db` : `${fileLocation.join('/')}/${db}`
-          return window.main.send(AppEvent.menuClick, 'newWindow', { url })
-        }
-        await this.refreshDatabases()
-        this.selectedDatabase = db
-      },
-      createDatabaseSQL() {
-        this.$root.$emit(AppEvent.newTab, this.connection.createDatabaseSQL())
-        this.$modal.hide('config-add-database')
+    async databaseCreated(db) {
+      this.$modal.hide("config-add-database");
+      if (this.dialect.disabledFeatures?.multipleDatabases) {
+        const fileLocation = this.selectedDatabase.split("/");
+        fileLocation.pop();
+        const url =
+          this.connectionType === "sqlite"
+            ? `${fileLocation.join("/")}/${db}.db`
+            : `${fileLocation.join("/")}/${db}`;
+        return window.main.send(AppEvent.menuClick, "newWindow", { url });
+      }
+      await this.refreshDatabases();
+      this.selectedDatabase = db;
+    },
+    createDatabaseSQL() {
+      this.$root.$emit(AppEvent.newTab, this.connection.createDatabaseSQL());
+      this.$modal.hide("config-add-database");
+    },
+  },
+  async mounted() {
+    this.selectedDatabase = this.currentDatabase;
+  },
+  computed: {
+    supportsMultipleDatabases() {
+      return !this.dialectData.disabledFeatures?.multipleDatabases;
+    },
+    supportsAddDatabase() {
+      return !this.dialectData.disabledFeatures?.addDatabase;
+    },
+    supportsDropDatabase() {
+      return this.dialectData.supportsDropDatabase === true;
+    },
+    databaseMenuOptions() {
+      const readOnly = this.usedConfig?.readOnlyMode;
+      const options = [];
+
+      if (!readOnly && this.supportsAddDatabase) {
+        options.push({
+          name: "Add Database",
+          slug: "add-database",
+          handler: () => this.$modal.show("config-add-database"),
+        });
+      }
+
+      options.push({
+        name: "Refresh Databases",
+        slug: "refresh-databases",
+        handler: () => this.refreshDatabases(),
+      });
+
+      if (
+        !readOnly &&
+        this.supportsDropDatabase &&
+        this.availableDatabases.length
+      ) {
+        options.push({
+          name: "Drop Databases",
+          slug: "drop-databases",
+          handler: () => this.trigger(AppEvent.openDropDatabasesModal),
+        });
+      }
+
+      return options;
+    },
+    availableDatabases() {
+      return _.without(this.dbs, this.selectedDatabase);
+    },
+    ...mapGetters(["dialect", "dialectData"]),
+    ...mapState({
+      currentDatabase: "database",
+      dbs: "databaseList",
+      connectionType: "connectionType",
+      usedConfig: "usedConfig",
+    }),
+  },
+  watch: {
+    currentDatabase(newValue) {
+      if (this.selectedDatabase !== newValue) {
+        this.selectedDatabase = newValue;
       }
     },
-    async mounted() {
-      this.selectedDatabase = this.currentDatabase
-    },
-    computed: {
-      supportsMultipleDatabases() {
-        return !this.dialectData.disabledFeatures?.multipleDatabases
-      },
-      supportsAddDatabase() {
-        return !this.dialectData.disabledFeatures?.addDatabase
-      },
-      supportsDropDatabase() {
-        return this.dialectData.supportsDropDatabase === true
-      },
-      databaseMenuOptions() {
-        return [
-          {
-            name: 'Drop Databases',
-            slug: 'drop-databases',
-            handler: () => this.trigger(AppEvent.openDropDatabasesModal)
-          }
-        ]
-      },
-      availableDatabases() {
-        return _.without(this.dbs, this.selectedDatabase)
-      },
-      ...mapGetters(['dialect', 'dialectData']),
-      ...mapState({currentDatabase: 'database', dbs: 'databaseList', connectionType: 'connectionType', usedConfig: 'usedConfig'}),
-    },
-    watch: {
-      currentDatabase(newValue) {
-        if (this.selectedDatabase !== newValue) {
-          this.selectedDatabase = newValue
-        }
-      },
-      selectedDatabase() {
-        // mongodb doesn't actually create the db until a collection has been added
-        if (this.selectedDatabase != this.currentDatabase && (this.dbs.includes(this.selectedDatabase) || this.connectionType === 'mongodb')) {
-          this.$emit('databaseSelected', this.selectedDatabase)
-        }
+    selectedDatabase() {
+      // mongodb doesn't actually create the db until a collection has been added
+      if (
+        this.selectedDatabase != this.currentDatabase &&
+        (this.dbs.includes(this.selectedDatabase) ||
+          this.connectionType === "mongodb")
+      ) {
+        this.$emit("databaseSelected", this.selectedDatabase);
       }
-    }
-  }
+    },
+  },
+};
 </script>
 
 <style lang="scss" scoped>
+.db-menu-trigger {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  color: var(--btn-fg);
+  cursor: pointer;
+  padding: 0.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 
-  .data-select-wrap {
-    position: relative;
-
-    .db-actions {
-      position: absolute;
-      right: 0;
-      display: flex;
-      align-items: center;
-      padding-right: 0.5rem;
-    }
-
-    .dropdown-search {
-      width: 100%;
-      padding-right: 3.5rem;
-    }
+  &:hover {
+    color: var(--btn-fg-hover);
   }
 
-  .disabled-db-dropdown {
-    pointer-events: none;
+  &:focus {
+    outline: none;
+  }
+}
+.data-select-wrap {
+  position: relative;
 
-    .refreshing-db-icon {
-      animation: spin 1s linear infinite;
-    }
-
-    @keyframes spin {
-      0% { transform: rotate(0deg); }
-      100% { transform: rotate(360deg); }
-    }
+  .db-actions {
+    position: absolute;
+    right: 0;
+    display: flex;
+    align-items: center;
+    padding-right: 0.25rem;
   }
 
-  .sqlite-db-name {
-    width: 90%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    padding-left: 0.75rem;
+  .dropdown-search {
+    width: 100%;
+    padding-right: 2rem;
+  }
+}
+
+.disabled-db-dropdown {
+  pointer-events: none;
+
+  .refreshing-db-icon {
+    animation: spin 1s linear infinite;
   }
 
-  .external-link {
-    text-decoration: underline;
-    & :hover {
-      text-decoration: none;
+  @keyframes spin {
+    0% {
+      transform: rotate(0deg);
+    }
+    100% {
+      transform: rotate(360deg);
     }
   }
+}
 
-  .refresh {
-    color: var(--btn-fg);
+.sqlite-db-name {
+  width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-left: 0.75rem;
+  padding-right: 3rem;
+}
 
-    &:hover, &:focus {
-      color: var(--btn-fg-hover);
-    }
+.external-link {
+  text-decoration: underline;
+  & :hover {
+    text-decoration: none;
   }
+}
+
+.refresh {
+  color: var(--btn-fg);
+
+  &:hover,
+  &:focus {
+    color: var(--btn-fg-hover);
+  }
+}
 </style>
