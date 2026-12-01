@@ -32,7 +32,7 @@
       class="nav-item selectable"
       :class="{ approved }"
       v-tooltip="approved ? 'Approved clients' : 'No approved clients'"
-      menu
+      @click="openCliConfig"
     >
       <span
         v-if="cliIcon === 'cli' || cliIcon === 'ai'"
@@ -81,24 +81,6 @@
         v-if="pendingApproval"
         class="cli-pending-badge"
       />
-      <x-menu>
-        <x-menuitem
-          v-for="client in clients"
-          :key="client.id"
-        >
-          <x-label>{{ client.name }}</x-label>
-        </x-menuitem>
-        <x-menuitem
-          v-if="!clients.length"
-          disabled
-        >
-          <x-label>No approved clients</x-label>
-        </x-menuitem>
-        <hr>
-        <x-menuitem @click.prevent="openCliConfig">
-          <x-label>Settings</x-label>
-        </x-menuitem>
-      </x-menu>
     </x-button>
     <core-account-button v-if="$store.state.workspaceId > 0" />
   </div>
@@ -116,7 +98,7 @@
       };
     },
     computed: {
-      ...mapState("cli", ["clients", "pendingApproval"]),
+      ...mapState("cli", ["pendingApproval"]),
       ...mapGetters("cli", ["approved"]),
       ...mapState("test", ["cliIcon"]),
     },

@@ -44,7 +44,7 @@ function warningsBlock(warnings?: string[]): string[] {
 
 const markdownFormatters = {
   approval(result: RequestApprovalResult): string {
-    const queryTypes = result.access.queryTypes.join(", ") || "none";
+    const executionTypes = result.access.executionTypes.join(", ") || "none";
     const lines = [
       "Approved.",
       "",
@@ -52,7 +52,7 @@ const markdownFormatters = {
       `- Read table columns: ${yesNo(result.access.columnsRead)}`,
       `- Read table relations: ${yesNo(result.access.relationsRead)}`,
       `- Run queries: ${yesNo(result.access.queriesRun)}`,
-      `- Query types: ${queryTypes}`,
+      `- Execution types: ${executionTypes}`,
       `- Read saved queries: ${yesNo(result.access.savedQueriesRead)}`,
       `- Write saved queries: ${yesNo(result.access.savedQueriesWrite)}`,
       `- Open tabs: ${yesNo(result.access.openTabs)}`,

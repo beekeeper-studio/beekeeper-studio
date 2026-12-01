@@ -36,27 +36,25 @@
     </control-row>
 
     <control-row
+      v-if="value.queriesRun"
       fieldset
       direction="column"
-      title="Query types"
       :description="readOnlyQueryNote"
     >
-      <div class="cli-access-grid">
-        <label
-          v-for="type in queryTypes"
-          :key="type.value"
-          class="checkbox-group"
-          :title="isBlocked(type.value) ? 'Not available on a read only connection' : null"
+      <label
+        v-for="type in executionTypes"
+        :key="type.value"
+        class="checkbox-group"
+        :title="isBlocked(type.value) ? 'Not available on a read only connection' : null"
+      >
+        <input
+          type="checkbox"
+          :checked="hasExecutionType(type.value)"
+          :disabled="disabled || isBlocked(type.value)"
+          @change="toggleExecutionType(type.value, $event.target.checked)"
         >
-          <input
-            type="checkbox"
-            :checked="hasQueryType(type.value)"
-            :disabled="isQueryTypeDisabled(type.value)"
-            @change="toggleQueryType(type.value, $event.target.checked)"
-          >
-          <span>{{ type.label }}</span>
-        </label>
-      </div>
+        <span>{{ type.label }}</span>
+      </label>
     </control-row>
 
     <control-row title="Read saved queries">
@@ -87,17 +85,21 @@
 
 <script lang="ts">
 import Vue, { PropType } from "vue";
-import {
-  QUERY_PERMISSIONS,
-  WRITE_QUERY_PERMISSIONS,
-} from "@beekeeperstudio/rpc";
-import type { Access, QueryPermission } from "@beekeeperstudio/rpc";
+import { WRITE_EXECUTION_TYPES } from "@beekeeperstudio/rpc";
+import type { Access } from "@beekeeperstudio/rpc";
+import type { ExecutionType } from "sql-query-identifier";
 import ControlRow from "@/components/common/ControlRow.vue";
 
-function queryTypeOption(type: QueryPermission) {
-  const label = type === "ANYTHING" ? "Allow anything" : type.replace(/_/g, " ");
-  return { value: type, label };
-}
+const EXECUTION_TYPE_OPTIONS: { value: ExecutionType; label: string }[] = [
+  { value: "LISTING", label: "Listing (SELECT, SHOW)" },
+  { value: "INFORMATION", label: "Information (EXPLAIN, DESCRIBE)" },
+  {
+    value: "MODIFICATION",
+    label: "Modification (INSERT, UPDATE, DELETE, CREATE, ALTER, DROP)",
+  },
+  { value: "ANON_BLOCK", label: "Anonymous blocks" },
+  { value: "UNKNOWN", label: "Unrecognized statements" },
+];
 
 export default Vue.extend({
   components: { ControlRow },
@@ -111,7 +113,7 @@ export default Vue.extend({
   },
   data() {
     return {
-      queryTypes: QUERY_PERMISSIONS.map(queryTypeOption),
+      executionTypes: EXECUTION_TYPE_OPTIONS,
     };
   },
   computed: {
@@ -121,29 +123,20 @@ export default Vue.extend({
       }
       return "Read only connection: write statements stay blocked.";
     },
-    allowsAnything(): boolean {
-      return this.value.queryTypes.includes("ANYTHING");
-    },
   },
   methods: {
-    isBlocked(type: QueryPermission): boolean {
-      return this.readOnlyMode && WRITE_QUERY_PERMISSIONS.includes(type);
+    isBlocked(type: ExecutionType): boolean {
+      return this.readOnlyMode && WRITE_EXECUTION_TYPES.includes(type);
     },
-    isQueryTypeDisabled(type: QueryPermission): boolean {
-      if (this.disabled || !this.value.queriesRun || this.isBlocked(type)) {
-        return true;
-      }
-      return type !== "ANYTHING" && this.allowsAnything;
-    },
-    hasQueryType(type: QueryPermission): boolean {
+    hasExecutionType(type: ExecutionType): boolean {
       if (this.isBlocked(type)) {
         return false;
       }
-      return this.allowsAnything || this.value.queryTypes.includes(type);
+      return this.value.executionTypes.includes(type);
     },
-    toggleQueryType(type: QueryPermission, checked: boolean) {
-      const others = this.value.queryTypes.filter((t) => t !== type);
-      this.update({ queryTypes: checked ? [...others, type] : others });
+    toggleExecutionType(type: ExecutionType, checked: boolean) {
+      const others = this.value.executionTypes.filter((t) => t !== type);
+      this.update({ executionTypes: checked ? [...others, type] : others });
     },
     update(patch: Partial<Access>) {
       this.$emit("input", { ...this.value, ...patch });
@@ -151,13 +144,3 @@ export default Vue.extend({
   },
 });
 </script>
-
-<style lang="scss" scoped>
-.cli-access-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 0.25rem 1rem;
-  max-height: 16rem;
-  overflow-y: auto;
-}
-</style>

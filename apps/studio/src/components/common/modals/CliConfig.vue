@@ -109,6 +109,7 @@
           the approval is revoked.
         </p>
         <cli-access-form
+          :key="pendingApproval.clientId"
           v-model="access"
           :read-only-mode="pendingApproval.readOnlyMode"
         />
@@ -149,7 +150,7 @@ function defaultAccess(): Access {
     columnsRead: true,
     relationsRead: true,
     queriesRun: true,
-    queryTypes: ["SELECT"],
+    executionTypes: ["LISTING", "INFORMATION"],
     savedQueriesRead: false,
     savedQueriesWrite: false,
     openTabs: false,

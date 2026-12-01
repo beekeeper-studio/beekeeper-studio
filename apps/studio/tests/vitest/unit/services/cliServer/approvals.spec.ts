@@ -13,7 +13,7 @@ const APPROVED: Access = {
   columnsRead: true,
   relationsRead: true,
   queriesRun: true,
-  queryTypes: ["SELECT"],
+  executionTypes: ["LISTING"],
   savedQueriesRead: false,
   savedQueriesWrite: false,
   openTabs: false,

@@ -20,8 +20,8 @@ import {
   connectionDisplayName,
 } from "./cliServer/commands";
 import {
-  QUERY_PERMISSIONS,
-  WRITE_QUERY_PERMISSIONS,
+  EXECUTION_TYPES,
+  WRITE_EXECUTION_TYPES,
   Access,
   OpenConnection,
   SavedQuery,
@@ -341,7 +341,7 @@ export class UtilityApi {
     try {
       const checker = new QueryPermissionChecker(
         state.connection.dialect,
-        access.queryTypes,
+        access.executionTypes,
       );
       checker.assert(params.sql);
     } catch (error) {
@@ -577,18 +577,18 @@ export class UtilityApi {
   ): Access {
     // The renderer's answer may hold unknown permissions, or write
     // permissions on a read only connection.
-    const queryTypes = (answer.queryTypes || []).filter((type) => {
-      if (!(QUERY_PERMISSIONS as readonly string[]).includes(type)) {
+    const executionTypes = (answer.executionTypes || []).filter((type) => {
+      if (!EXECUTION_TYPES.includes(type)) {
         return false;
       }
-      return !(selected.readOnlyMode && WRITE_QUERY_PERMISSIONS.includes(type));
+      return !(selected.readOnlyMode && WRITE_EXECUTION_TYPES.includes(type));
     });
     const access: Access = {
       entitiesRead: !!answer.entitiesRead,
       columnsRead: !!answer.columnsRead,
       relationsRead: !!answer.relationsRead,
       queriesRun: !!answer.queriesRun,
-      queryTypes: [...new Set(queryTypes)],
+      executionTypes: [...new Set(executionTypes)],
       savedQueriesRead: !!answer.savedQueriesRead,
       savedQueriesWrite: !!answer.savedQueriesWrite,
       openTabs: !!answer.openTabs,

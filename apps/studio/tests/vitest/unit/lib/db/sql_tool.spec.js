@@ -220,64 +220,63 @@ describe("Postgres dollar-quoted function bodies", () => {
 });
 
 describe("QueryPermissionChecker", () => {
-  it("allows a statement whose type was granted", () => {
-    const checker = new QueryPermissionChecker("psql", ["DELETE"]);
+  it("allows a statement whose execution type was granted", () => {
+    const checker = new QueryPermissionChecker("psql", ["MODIFICATION"]);
     expect(() => checker.assert("delete from t")).not.toThrow();
   });
 
-  it("rejects a statement whose type was not granted", () => {
-    const checker = new QueryPermissionChecker("psql", ["SELECT"]);
+  it("rejects a statement whose execution type was not granted", () => {
+    const checker = new QueryPermissionChecker("psql", ["LISTING"]);
     expect(() => checker.assert("delete from t")).toThrow(
       QueryPermissionError,
     );
     expect(() => checker.assert("delete from t")).toThrow(
-      "Not allowed to run DELETE statements on this connection.",
+      "Not allowed to run MODIFICATION statements on this connection.",
     );
   });
 
   it("reports only the statements and types that are missing", () => {
-    const checker = new QueryPermissionChecker("psql", ["SELECT", "UPDATE"]);
+    const checker = new QueryPermissionChecker("psql", ["LISTING"]);
     let error;
     try {
-      checker.assert("select 1; delete from t; update t set a = 1");
+      checker.assert("select 1; delete from t;");
     } catch (e) {
       error = e;
     }
-    expect(error.needs).toEqual(["DELETE"]);
+    expect(error.needs).toEqual(["MODIFICATION"]);
     expect(error.statements).toEqual([
-      { text: "delete from t;", needs: ["DELETE"] },
+      { text: "delete from t;", needs: ["MODIFICATION"] },
     ]);
   });
 
   it("needs the explained statement too for EXPLAIN ANALYZE, since it runs it", () => {
-    const allowed = new QueryPermissionChecker("psql", ["EXPLAIN", "SELECT"]);
+    const allowed = new QueryPermissionChecker("psql", [
+      "INFORMATION",
+      "LISTING",
+    ]);
     expect(() => allowed.assert("explain analyze select 1")).not.toThrow();
-
-    const explainOnly = new QueryPermissionChecker("psql", ["EXPLAIN"]);
     expect(() =>
-      explainOnly.assert("explain (analyze, buffers) delete from t"),
+      allowed.assert("explain (analyze, buffers) delete from t"),
     ).toThrow(QueryPermissionError);
   });
 
   it("sees writes hidden in a CTE", () => {
     const sql = "with d as (delete from t returning *) select * from d";
 
-    const selectOnly = new QueryPermissionChecker("psql", ["SELECT"]);
-    expect(() => selectOnly.assert(sql)).toThrow(QueryPermissionError);
+    const listingOnly = new QueryPermissionChecker("psql", ["LISTING"]);
+    expect(() => listingOnly.assert(sql)).toThrow(QueryPermissionError);
 
-    const withDelete = new QueryPermissionChecker("psql", ["SELECT", "DELETE"]);
-    expect(() => withDelete.assert(sql)).not.toThrow();
+    const withModification = new QueryPermissionChecker("psql", [
+      "LISTING",
+      "MODIFICATION",
+    ]);
+    expect(() => withModification.assert(sql)).not.toThrow();
   });
 
   it("lets transaction control through", () => {
-    const checker = new QueryPermissionChecker("psql", ["UPDATE"]);
+    const checker = new QueryPermissionChecker("psql", ["MODIFICATION"]);
     expect(() =>
       checker.assert("begin; update t set a = 1; commit;"),
     ).not.toThrow();
-  });
-
-  it("allows everything with ANYTHING", () => {
-    const checker = new QueryPermissionChecker("psql", ["ANYTHING"]);
-    expect(() => checker.assert("drop table t")).not.toThrow();
   });
 });
