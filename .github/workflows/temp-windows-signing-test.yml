@@ -125,7 +125,11 @@ jobs:
       - name: Check signatures
         shell: powershell
         run: |
-          $files = Get-ChildItem apps/studio/dist_electron -Recurse -File -Include *.node,*.exe,*.dll
+          # Only Windows PE files ("MZ" header); packages also ship macOS/Linux .node binaries
+          $files = Get-ChildItem apps/studio/dist_electron -Recurse -File -Include *.node,*.exe,*.dll | Where-Object {
+            $s = [IO.File]::OpenRead($_.FullName)
+            try { $b = New-Object byte[] 2; [void]$s.Read($b, 0, 2); [Text.Encoding]::ASCII.GetString($b) -eq 'MZ' } finally { $s.Dispose() }
+          }
           $results = $files | Get-AuthenticodeSignature
           $results | Sort-Object Status, Path | Format-Table Status, @{n='Signer';e={$_.SignerCertificate.Subject}}, Path -AutoSize -Wrap | Out-String -Width 4096
           $unsignedNode = $results | Where-Object { $_.Path -like '*.node' -and $_.Status -ne 'Valid' }
