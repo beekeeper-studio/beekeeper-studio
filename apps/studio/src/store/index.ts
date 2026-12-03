@@ -403,6 +403,7 @@ const store = new Vuex.Store<State>({
       state.routines = []
       if (state.tableLengths) {
         state.tableLengths.counts = {}
+        state.tableLengths.fetching = {}
       }
       state.entityFilter = {
         filterQuery: undefined,

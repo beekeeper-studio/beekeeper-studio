@@ -585,7 +585,10 @@ export default Vue.extend({
     this.$root.$refs.CoreTabs = this;
   },
   methods: {
-    ...mapActions('tableLengths', { invalidateTableLength: 'invalidate' }),
+    ...mapActions('tableLengths', {
+      invalidateTableLength: 'invalidate',
+      invalidateSchemaTableLengths: 'invalidateSchema',
+    }),
     async updateTab(tab: TransportOpenTab) {
       const newTab = Object.assign({}, tab);
       await this.$store.commit('tabs/replaceTab', newTab);
@@ -604,7 +607,11 @@ export default Vue.extend({
         try {
           if (this.dbAction.toLowerCase() === 'drop') {
             await this.connection.dropElement(dbName, entityType?.toUpperCase(), schema);
-            await this.invalidateTableLength(this.dbDeleteElementParams);
+            if (dbName) {
+              await this.invalidateTableLength({ name: dbName, schema, entityType });
+            } else if (schema) {
+              await this.invalidateSchemaTableLengths(schema);
+            }
             // timeout is more about aesthetics so it doesn't refresh the table right away.
 
               setTimeout(() => {
@@ -616,7 +623,7 @@ export default Vue.extend({
           // TODO (@day): is this right?
           if (this.dbAction.toLowerCase() === 'truncate') {
             await this.connection.truncateElement(dbName, entityType?.toUpperCase(), schema);
-            await this.invalidateTableLength(this.dbDeleteElementParams);
+            await this.invalidateTableLength({ name: dbName, schema, entityType });
           }
 
           this.$noty.success(`${this.dbAction} completed successfully`)

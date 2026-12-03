@@ -338,7 +338,7 @@ import {AppEvent} from '../../common/AppEvent';
 import { vueEditor } from '@shared/lib/tabulator/helpers';
 import NullableInputEditorVue from '@shared/components/tabulator/NullableInputEditor.vue'
 import TableLength from '@/components/common/TableLength.vue'
-import { mapGetters, mapState } from 'vuex';
+import { mapActions, mapGetters, mapState } from 'vuex';
 import { TableUpdate, TableUpdateResult, ExtendedTableColumn } from '@/lib/db/models';
 import { dialectFor, formatOptionsFor, TableKey } from '@shared/lib/dialects/models'
 import { normalizeFilters, safeSqlFormat, createTableFilter, isNumericDataType, isDateDataType, rowHeaderField, joinFilters } from '@/common/utils'
@@ -779,6 +779,10 @@ export default Vue.extend({
     this.registerHandlers(this.rootBindings)
   },
   methods: {
+    ...mapActions('tableLengths', {
+      invalidateTableLength: 'invalidate',
+      setCachedTableLength: 'setCount',
+    }),
     onTableWrapperContextMenu(e: MouseEvent) {
       const target = e.target as HTMLElement;
       // Do not show custom menu if click is on a row, header, row header, or corner.
@@ -1935,7 +1939,7 @@ export default Vue.extend({
           this.resetPendingChanges()
 
           if (rowCountChanged) {
-            await this.$store.dispatch('tableLengths/invalidate', this.table)
+            await this.invalidateTableLength(this.table)
             if (this.$bksConfig?.ui?.tableTable?.autoFetchRowCount) {
               (this.$refs.tableLength as any)?.maybeAutoFetch?.()
             }
@@ -2207,7 +2211,7 @@ export default Vue.extend({
           totalRows = Number(count) || 0
         } else {
           totalRows = await this.connection.getTableLength(this.table.name, this.table.schema)
-          await this.$store.dispatch('tableLengths/setCount', { table: this.table, count: totalRows })
+          await this.setCachedTableLength({ table: this.table, count: totalRows })
         }
 
         const lastPage = Math.max(1, Math.ceil(totalRows / this.limit))
@@ -2232,7 +2236,7 @@ export default Vue.extend({
       // Re-fetch column metadata on explicit refresh so renames show up without
       // reopening the connection (issue #4567). No-ops when columns are unchanged.
       await this.$store.dispatch('updateTableColumns', this.table)
-      await this.$store.dispatch('tableLengths/invalidate', this.table)
+      await this.invalidateTableLength(this.table)
 
       await this.tabulator.replaceData()
       const layout = this.tabulator.getColumnLayout();

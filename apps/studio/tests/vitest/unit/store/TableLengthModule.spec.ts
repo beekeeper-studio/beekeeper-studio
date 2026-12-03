@@ -52,4 +52,43 @@ describe('TableLengthModule', () => {
     store.commit('clearConnection');
     expect(getCachedEntry(usersTable)).toBeNull();
   });
+
+  it('tracks in-flight fetches with ref-counting and resets on clearConnection', () => {
+    const key = tableLengthKey(usersTable, store.state.database, store.state.namespace)!;
+    expect(store.state.tableLengths?.fetching[key]).toBeUndefined();
+
+    store.commit('tableLengths/startFetch', key);
+    store.commit('tableLengths/startFetch', key);
+    expect(store.state.tableLengths?.fetching[key]).toBe(2);
+
+    store.commit('tableLengths/endFetch', key);
+    expect(store.state.tableLengths?.fetching[key]).toBe(1);
+
+    store.commit('tableLengths/endFetch', key);
+    expect(store.state.tableLengths?.fetching[key]).toBeUndefined();
+
+    store.commit('tableLengths/startFetch', key);
+    store.commit('clearConnection');
+    expect(store.state.tableLengths?.fetching).toEqual({});
+  });
+
+  it('invalidates only entries in the dropped schema for the active database', async () => {
+    const otherSchemaTable = { name: 'orders', schema: 'analytics', entityType: 'table' };
+    await store.dispatch('tableLengths/setCount', { table: usersTable, count: 10 });
+    await store.dispatch('tableLengths/setCount', { table: usersView, count: 20 });
+    await store.dispatch('tableLengths/setCount', { table: otherSchemaTable, count: 30 });
+
+    store.commit('database', 'other_db');
+    await store.dispatch('tableLengths/setCount', { table: usersTable, count: 40 });
+
+    store.commit('database', 'app_db');
+    await store.dispatch('tableLengths/invalidateSchema', 'public');
+
+    expect(getCachedEntry(usersTable)).toBeNull();
+    expect(getCachedEntry(usersView)).toBeNull();
+    expect(getCachedEntry(otherSchemaTable)?.count).toBe(30);
+
+    store.commit('database', 'other_db');
+    expect(getCachedEntry(usersTable)?.count).toBe(40);
+  });
 });

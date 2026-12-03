@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Vue from 'vue';
 import { shallowMount } from '@vue/test-utils';
 import TableLength from '@/components/common/TableLength.vue';
@@ -21,6 +21,7 @@ describe('TableLength.vue', () => {
   let getTableLength: ReturnType<typeof vi.fn>;
   let getFilteredDataCount: ReturnType<typeof vi.fn>;
   let getQueryForFilter: ReturnType<typeof vi.fn>;
+  const wrappers: Array<ReturnType<typeof shallowMount>> = [];
 
   function mountTableLength({
     filters = [],
@@ -32,7 +33,7 @@ describe('TableLength.vue', () => {
     const $bksConfig = createConfig();
     $bksConfig.ui.tableTable.autoFetchRowCount = autoFetchRowCount;
 
-    return shallowMount(TableLength, {
+    const wrapper = shallowMount(TableLength, {
       store,
       propsData: {
         table,
@@ -45,7 +46,13 @@ describe('TableLength.vue', () => {
         $bksConfig,
       },
     });
+    wrappers.push(wrapper);
+    return wrapper;
   }
+
+  afterEach(() => {
+    wrappers.splice(0).forEach((wrapper) => wrapper.destroy());
+  });
 
   beforeEach(async () => {
     getTableLength = vi.fn().mockResolvedValue(1234);
@@ -187,5 +194,89 @@ describe('TableLength.vue', () => {
 
     expect(view.text()).toContain('~77');
     expect(getCachedEntry(table)).toBeNull();
+  });
+
+  it('deduplicates concurrent auto-fetches across multiple instances for the same table', async () => {
+    let resolveCount!: (val: number) => void;
+    getTableLength.mockImplementationOnce(() => new Promise<number>((resolve) => { resolveCount = resolve; }));
+
+    const pillA = mountTableLength({ autoFetchRowCount: true });
+    const pillB = mountTableLength({ autoFetchRowCount: true });
+    await Vue.nextTick();
+
+    expect(getTableLength).toHaveBeenCalledTimes(1);
+    expect(pillA.text()).toContain('loading...');
+    expect(pillB.text()).toContain('loading...');
+
+    resolveCount(1234);
+    await flushPromises();
+
+    expect(pillA.text()).toContain('~1,234');
+    expect(pillB.text()).toContain('~1,234');
+  });
+
+  it('ignores stale filtered responses on filter changes and auto-fetches unfiltered when cleared', async () => {
+    let resolveFirstFilter!: (val: number) => void;
+    getFilteredDataCount
+      .mockImplementationOnce(() => new Promise<number>((resolve) => { resolveFirstFilter = resolve; }))
+      .mockResolvedValueOnce(5);
+
+    const view = mountTableLength({ autoFetchRowCount: true, filters: "status = 'a'" });
+    await Vue.nextTick();
+
+    await view.trigger('click');
+    await Vue.nextTick();
+    expect(view.text()).toContain('loading...');
+
+    await view.setProps({ filters: "status = 'b'" });
+    await view.trigger('click');
+    await flushPromises();
+
+    expect(view.text()).toContain('~5');
+
+    resolveFirstFilter(999);
+    await flushPromises();
+    expect(view.text()).toContain('~5');
+
+    let resolveSecondFilter!: (val: number) => void;
+    getFilteredDataCount.mockImplementationOnce(() => new Promise<number>((resolve) => { resolveSecondFilter = resolve; }));
+    await view.trigger('click');
+    await Vue.nextTick();
+
+    await view.setProps({ filters: [] });
+    await flushPromises();
+
+    expect(getTableLength).toHaveBeenCalledTimes(1);
+    expect(view.text()).toContain('~1,234');
+
+    resolveSecondFilter(42);
+    await flushPromises();
+    expect(view.text()).toContain('~1,234');
+  });
+
+  it('ignores stale in-flight responses when switching database', async () => {
+    let resolveMainDb!: (val: number) => void;
+    getTableLength
+      .mockImplementationOnce(() => new Promise<number>((resolve) => { resolveMainDb = resolve; }))
+      .mockResolvedValueOnce(55);
+
+    const view = mountTableLength({ autoFetchRowCount: true });
+    await Vue.nextTick();
+    expect(getTableLength).toHaveBeenCalledTimes(1);
+
+    store.commit('database', 'other_db');
+    await flushPromises();
+
+    expect(getTableLength).toHaveBeenCalledTimes(2);
+    expect(view.text()).toContain('~55');
+    expect(getCachedEntry(table)?.count).toBe(55);
+
+    resolveMainDb(999);
+    await flushPromises();
+
+    expect(view.text()).toContain('~55');
+    expect(getCachedEntry(table)?.count).toBe(55);
+    const mainDbKey = tableLengthKey(table, 'main_db', null)!;
+    expect(store.state.tableLengths?.counts[mainDbKey]).toBeUndefined();
   });
 });

@@ -5,7 +5,7 @@
     v-tooltip="hoverTitle"
   >
     <i class="material-icons">tag</i>
-    <span v-if="fetchingTotalRecords">loading...</span>
+    <span v-if="isFetching">loading...</span>
     <span v-else-if="error">error</span>
     <span v-else-if="totalRecords === null">Unknown</span>
     <span v-else>~{{ Number(totalRecords).toLocaleString() }}</span>
@@ -13,7 +13,7 @@
 </template>
 <script lang="ts">
 import Vue from 'vue'
-import { mapActions, mapState } from 'vuex'
+import { mapActions, mapMutations, mapState } from 'vuex'
 import { joinFilters } from "@/common/utils"
 import { tableLengthKey, type TableLengthEntry } from '@/store/modules/TableLengthModule'
 
@@ -23,22 +23,31 @@ export default Vue.extend({
     filteredTotalRecords: null as number | null,
     localFetchedAt: null as number | null,
     fetchingTotalRecords: false,
+    hadActiveFilters: false,
     requestSeq: 0,
     error: null as Error | null
   }),
   computed: {
     ...mapState(['connection', 'connected', 'database', 'namespace']),
-    ...mapState('tableLengths', ['counts']),
+    ...mapState('tableLengths', ['counts', 'fetching']),
     hasActiveFilters(): boolean {
       if (Array.isArray(this.filters)) return this.filters.length > 0
       if (typeof this.filters === 'string') return this.filters.trim().length > 0
       return false
     },
+    cacheKey(): string | null {
+      return tableLengthKey(this.table, this.database, this.namespace)
+    },
     cachedEntry(): TableLengthEntry | null {
-      if (this.hasActiveFilters || !this.table) return null
-      const key = tableLengthKey(this.table, this.database, this.namespace)
-      if (!key) return null
-      return this.counts[key] ?? null
+      if (this.hasActiveFilters || !this.cacheKey) return null
+      return this.counts[this.cacheKey] ?? null
+    },
+    isKeyFetching(): boolean {
+      if (this.hasActiveFilters || !this.cacheKey) return false
+      return (this.fetching[this.cacheKey] ?? 0) > 0
+    },
+    isFetching(): boolean {
+      return this.fetchingTotalRecords || this.isKeyFetching
     },
     totalRecords(): number | null {
       if (this.hasActiveFilters) return this.filteredTotalRecords
@@ -50,9 +59,6 @@ export default Vue.extend({
     },
     autoFetchRowCount(): boolean {
       return Boolean(this.$bksConfig?.ui?.tableTable?.autoFetchRowCount)
-    },
-    tableCacheId(): string {
-      return `${this.table?.schema ?? ''}::${this.table?.entityType ?? ''}::${this.table?.name ?? ''}`
     },
     hoverTitle(): string {
       if (this.error) return this.error.message
@@ -68,7 +74,7 @@ export default Vue.extend({
     }
   },
   watch: {
-    tableCacheId() {
+    cacheKey() {
       this.requestSeq += 1
       this.fetchingTotalRecords = false
       this.filteredTotalRecords = null
@@ -79,6 +85,11 @@ export default Vue.extend({
     filters: {
       deep: true,
       handler() {
+        const wasFiltered = this.hadActiveFilters
+        this.hadActiveFilters = this.hasActiveFilters
+        if (!wasFiltered && !this.hasActiveFilters) return
+        this.requestSeq += 1
+        this.fetchingTotalRecords = false
         this.filteredTotalRecords = null
         this.error = null
         if (!this.hasActiveFilters) {
@@ -87,19 +98,27 @@ export default Vue.extend({
       }
     }
   },
+  created() {
+    this.hadActiveFilters = this.hasActiveFilters
+  },
   mounted() {
     this.$nextTick(() => this.maybeAutoFetch())
   },
   methods: {
     ...mapActions('tableLengths', { setCachedTableLength: 'setCount' }),
+    ...mapMutations('tableLengths', {
+      startTableLengthFetch: 'startFetch',
+      endTableLengthFetch: 'endFetch',
+    }),
     maybeAutoFetch() {
       if (!this.table || this.hasActiveFilters || !this.autoFetchRowCount) return
-      if (this.cachedEntry || this.fetchingTotalRecords) return
+      if (this.cachedEntry || this.isFetching) return
       if (!this.connection || !this.connected) return
       this.fetchTotalRecords()
     },
     async fetchTotalRecords() {
       if (!this.table || !this.connection) return
+      if (!this.hasActiveFilters && !this.cacheKey) return
       const requestSeq = ++this.requestSeq
 
       this.fetchingTotalRecords = true
@@ -129,11 +148,18 @@ export default Vue.extend({
             this.filteredTotalRecords = Number(count) || 0
           }
         } else {
-          const count = await this.connection.getTableLength(this.table.name, this.table.schema)
-          if (this.requestSeq !== requestSeq) return
-          await this.setCachedTableLength({ table: this.table, count })
-          if (this.cachedEntry) {
-            this.localFetchedAt = this.cachedEntry.fetchedAt
+          const fetchKey = this.cacheKey!
+          const targetTable = this.table
+          this.startTableLengthFetch(fetchKey)
+          try {
+            const count = await this.connection.getTableLength(targetTable.name, targetTable.schema)
+            if (this.requestSeq !== requestSeq || this.cacheKey !== fetchKey) return
+            await this.setCachedTableLength({ table: targetTable, count })
+            if (this.cachedEntry) {
+              this.localFetchedAt = this.cachedEntry.fetchedAt
+            }
+          } finally {
+            this.endTableLengthFetch(fetchKey)
           }
         }
       } catch (ex) {
