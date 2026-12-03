@@ -8,10 +8,7 @@
       title="Enable CLI"
       description="Let the bks command and AI agents use your open connections."
     >
-      <x-switch
-        :toggled="enabled"
-        @click.prevent="enabled = !enabled"
-      />
+      <x-switch :toggled="enabled" @click.prevent="enabled = !enabled" />
     </control-row>
     <control-row
       description="Give your AI agent access to your database without sharing your credentials."
@@ -80,9 +77,9 @@
             </button>
           </li>
           <li>
-            <strong>Link the agent.</strong> A notification shows up here
-            when your agent asks for access. Review it and choose what the agent
-            may do.
+            <strong>Link the agent.</strong> A notification shows up here when
+            your agent asks for access. Review it and choose what the agent may
+            do.
           </li>
           <li>
             <strong>Let your agent work.</strong> It can now read schemas and
@@ -96,16 +93,14 @@
     </config-page>
     <config-page id="cli-approval" title="Review Request">
       <div v-if="pendingApproval" class="cli-approval-request">
-        <div class="cli-approval-client">
-          <i class="material-icons">smart_toy</i>
-          <span class="cli-approval-client-name">
-            {{ pendingApproval.clientName }}
-          </span>
-        </div>
         <p class="cli-approval-summary">
-          Requests access to
+          <strong>{{ pendingApproval.clientName }}</strong>
+          requests access to
           <strong>{{ pendingApproval.connectionName }}</strong
-          >. Choose what it may do. Access ends when the connection is closed or
+          >.
+        </p>
+        <p>
+          Choose what it may do. Access ends when the connection is closed or
           the link is revoked.
         </p>
         <cli-access-form
@@ -113,6 +108,9 @@
           v-model="access"
           :read-only-mode="pendingApproval.readOnlyMode"
         />
+      </div>
+      <p v-else class="text-muted">No pending request</p>
+      <template v-if="pendingApproval" #footer>
         <div class="cli-approval-actions">
           <button type="button" class="btn btn-flat" @click.prevent="deny">
             Deny
@@ -125,8 +123,7 @@
             Link
           </button>
         </div>
-      </div>
-      <p v-else class="text-muted">No pending request</p>
+      </template>
     </config-page>
   </div>
 </template>
@@ -242,25 +239,11 @@ export default Vue.extend({
 }
 
 .cli-approval-request {
-  padding: 0 0.5rem;
-}
+  padding: 0 0.5rem 1rem;
 
-.cli-approval-client {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  border: 1px solid var(--border-color);
-  border-radius: 4px;
-  padding: 0.75rem 1rem;
-  margin-bottom: 0.75rem;
-
-  .material-icons {
-    font-size: 1.5rem;
+  .client-name {
+    font-weight: 600;
   }
-}
-
-.cli-approval-client-name {
-  font-weight: 600;
 }
 
 .cli-approval-summary {
@@ -271,7 +254,6 @@ export default Vue.extend({
   display: flex;
   justify-content: flex-end;
   gap: 0.5rem;
-  margin-top: 0.75rem;
 }
 
 .pending-approval {

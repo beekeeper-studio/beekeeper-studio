@@ -10,6 +10,9 @@
       <h2>{{ title }}</h2>
     </template>
     <slot :open="config.open" />
+    <template v-if="$scopedSlots.footer" #footer="{ close }">
+      <slot name="footer" :close="close" />
+    </template>
   </slideover>
   <div
     v-else
@@ -153,21 +156,6 @@ export default Vue.extend({
 .config-page-body {
   flex: 1 1 auto;
   min-height: 0;
-
-  ::v-deep > .config-page-content {
-    height: 100%;
-  }
-
-  ::v-deep h3 {
-    margin-block: 0.75rem;
-    padding-inline: 0.5rem;
-    font-size: 1rem;
-  }
-
-  ::v-deep p {
-    margin-block: 0.5rem;
-    padding-inline: 0.5rem;
-  }
 }
 
 // While a nested page is active, hide everything else on this page
