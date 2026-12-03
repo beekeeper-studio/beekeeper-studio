@@ -29,28 +29,13 @@
     </a>
     <span class="expand" />
     <x-button
+      ref="cliButton"
       class="nav-item selectable"
       :class="{ approved }"
-      v-tooltip="approved ? 'Approved clients' : 'No approved clients'"
+      v-tooltip="cliTooltip"
       @click="openCliConfig"
     >
-      <span
-        v-if="cliIcon === 'cli' || cliIcon === 'ai'"
-        class="cli-acronym"
-      >{{ cliIcon === 'cli' ? 'CLI' : 'AI' }}</span>
-      <span
-        v-else-if="cliIcon === 'bot'"
-        class="material-icons-outlined"
-      >smart_toy</span>
       <svg
-        v-else-if="cliIcon === 'remote-control'"
-        class="cli-svg-icon"
-        xmlns="http://www.w3.org/2000/svg"
-        viewBox="0 0 24 24"
-        fill="currentColor"
-      ><path d="M17.0001 12C17.5524 12 18.0001 12.4477 18.0001 13V22H16.0001V14H8.00015V22H6.00015V13C6.00015 12.4477 6.44786 12 7.00015 12H17.0001ZM12.0001 16V18H10.0001V16H12.0001ZM12.0001 6C14.3491 6 16.3827 7.34978 17.3678 9.31602L15.5787 10.2108C14.922 8.89991 13.5662 8 12.0001 8C10.4341 8 9.07833 8.89991 8.42163 10.2108L6.63247 9.31602C7.61755 7.34978 9.65122 6 12.0001 6ZM12.0001 2C15.9153 2 19.3049 4.24991 20.9466 7.5273L19.1576 8.42242C17.8443 5.80019 15.1325 4 12.0001 4C8.86783 4 6.15596 5.80019 4.84271 8.42242L3.05371 7.5273C4.69541 4.24991 8.08503 2 12.0001 2Z" /></svg>
-      <svg
-        v-else-if="cliIcon === 'lucide-bot'"
         class="cli-svg-icon"
         xmlns="http://www.w3.org/2000/svg"
         viewBox="0 0 24 24"
@@ -60,28 +45,41 @@
         stroke-linecap="round"
         stroke-linejoin="round"
       >
-        <path d="M12 8V4H8" />
-        <rect
-          width="16"
-          height="12"
-          x="4"
-          y="8"
-          rx="2"
-        />
-        <path d="M2 14h2" />
-        <path d="M20 14h2" />
-        <path d="M15 13v2" />
-        <path d="M9 13v2" />
+        <path d="M3 7C3 5.89543 3.89543 5 5 5H19C20.10457 5 21 5.89543 21 7V17C21 18.10457 20.10457 19 19 19H5C3.89543 19 3 18.10457 3 17ZM7 9L10 12L7 15M13 15H17" />
       </svg>
-      <span
-        v-else
-        class="material-icons-outlined"
-      >settings_remote</span>
       <span
         v-if="pendingApproval"
         class="cli-pending-badge"
       />
     </x-button>
+    <x-popover
+      ref="spotlight"
+      class="cli-spotlight"
+    >
+      <main>
+        <button
+          type="button"
+          class="cli-spotlight-close"
+          title="Close"
+          @click="spotlightDismissed = true"
+        >
+          <i class="material-icons">close</i>
+        </button>
+        <div class="cli-spotlight-body">
+          <template v-if="pendingApproval">
+            {{ pendingApproval.clientName }} requests access
+          </template>
+        </div>
+        <div class="cli-spotlight-actions">
+          <button class="btn btn-flat" @click="spotlightConfigure">
+            Configure...
+          </button>
+          <button class="btn btn-primary" @click="spotlightReview">
+            Review
+          </button>
+        </div>
+      </main>
+    </x-popover>
     <core-account-button v-if="$store.state.workspaceId > 0" />
   </div>
 </template>
@@ -90,19 +88,57 @@
   import { mapActions, mapGetters, mapState } from "vuex";
   import { AppEvent } from "@/common/AppEvent";
   import CoreAccountButton from './core/CoreAccountButton.vue'
+
+  // The arrow lives in x-popover's shadow DOM, so the popover's box-shadow
+  // misses it. drop-shadow has no spread, so a spread-only ring uses it as blur.
+  function boxShadowToDropShadow(boxShadow) {
+    const layers = boxShadow.split(/,(?![^(]*\))/);
+    return layers.map(toDropShadow).join(" ");
+  }
+
+  function toDropShadow(layer) {
+    const color = layer.match(/rgba?\([^)]*\)|#[0-9a-f]+/i)[0];
+    const lengths = layer.replace(color, "").trim().split(/\s+/);
+    const blur = lengths[2] === "0px" ? lengths[3] : lengths[2];
+    return `drop-shadow(${lengths[0]} ${lengths[1]} ${blur} ${color})`;
+  }
   export default {
     props: ['activeItem'],
     data() {
       return {
         grantsListenerId: null,
+        spotlightDismissed: false,
       };
     },
     computed: {
-      ...mapState("cli", ["pendingApproval"]),
+      ...mapState("cli", ["pendingApproval", "clients"]),
       ...mapGetters("cli", ["approved"]),
-      ...mapState("test", ["cliIcon"]),
+      cliTooltip() {
+        const count = this.clients.length;
+        let tooltip;
+        if (count === 0) {
+          tooltip = "No linked clients";
+        } else if (count === 1) {
+          tooltip = "1 linked client";
+        } else {
+          tooltip = `${count} linked clients`;
+        }
+        return tooltip;
+      },
+      spotlightOpen() {
+        return !!this.pendingApproval && !this.spotlightDismissed;
+      },
+    },
+    watch: {
+      pendingApproval() {
+        this.spotlightDismissed = false;
+      },
+      spotlightOpen() {
+        this.updateSpotlight();
+      },
     },
     mounted() {
+      this.updateSpotlight();
       this.loadClients();
       this.grantsListenerId = this.$util.addListener(
         "cli/grantsChanged",
@@ -117,7 +153,100 @@
       openCliConfig() {
         this.trigger(AppEvent.openCliConfig);
       },
+      async updateSpotlight() {
+        // Wait for the request text to render, or the popover is placed too low
+        await this.$nextTick();
+        if (this.spotlightOpen) {
+          this.$refs.spotlight.open(this.$refs.cliButton);
+          this.applySpotlightArrowShadow();
+        } else {
+          this.$refs.spotlight.close();
+        }
+      },
+      applySpotlightArrowShadow() {
+        const popover = this.$refs.spotlight;
+        const boxShadow = getComputedStyle(popover).boxShadow;
+        const arrow = popover.shadowRoot.querySelector("#arrow");
+        arrow.style.filter = boxShadowToDropShadow(boxShadow);
+        // Keep the shadow off the box; the arrow sits below it with --align: top
+        arrow.style.clipPath = "inset(0 -30px -30px -30px)";
+      },
+      spotlightConfigure() {
+        this.spotlightDismissed = true;
+        this.trigger(AppEvent.openCliConfig);
+      },
+      spotlightReview() {
+        this.spotlightDismissed = true;
+        this.trigger(AppEvent.openCliApproval);
+      },
     },
     components: { CoreAccountButton },
   }
 </script>
+
+<style lang="scss" scoped>
+// Extra selectors outweigh .interface-wrap .global-items .nav-item in global.scss
+.global-items .nav-item.selectable.approved {
+  isolation: isolate;
+  color: var(--primary-contrast);
+
+  // 34px square, inset from the 44px button
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 5px;
+    z-index: -1;
+    border-radius: 6px;
+    background: var(--primary-solid-bg);
+  }
+}
+
+// Matches the Noty approval notification in noty.scss
+.cli-spotlight {
+  --align: top;
+  width: 325px;
+  background: var(--notif-bg);
+  color: var(--notif-fg);
+  border: 0;
+  border-radius: 4px;
+  box-shadow: var(--notif-shadow);
+
+  > main {
+    position: relative;
+    padding: 0;
+  }
+}
+
+.cli-spotlight-body {
+  font-size: 1rem;
+  line-height: 1.6;
+  padding: 1rem 2.25rem 1rem 1rem;
+}
+
+.cli-spotlight-close {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  display: flex;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--notif-close-fg);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--notif-close-fg-hover);
+  }
+
+  .material-icons {
+    font-size: 20px;
+  }
+}
+
+.cli-spotlight-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0 0.8rem 1rem;
+}
+</style>

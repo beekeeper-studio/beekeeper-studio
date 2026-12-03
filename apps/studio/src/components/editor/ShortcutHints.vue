@@ -61,6 +61,13 @@
     >
       View all shortcuts ...
     </button>
+    <button
+      class="btn btn-small btn-view-all"
+      @click="openCliAgentSetup"
+    >
+      Link your agent ...
+      <i class="material-icons sparkle-icon">auto_awesome</i>
+    </button>
   </div>
 </template>
 <script lang="ts">
@@ -80,6 +87,9 @@ type ShortcutHintsType = 'core-tabs' | 'query-editor'
       ShortcutDisplayHelper
     },
     methods : {
+      openCliAgentSetup() {
+        this.trigger(AppEvent.openCliAgentSetup);
+      },
       openKeyboardShortcuts() {
         this.trigger(AppEvent.openKeyboardShortcuts)
       },
@@ -97,6 +107,15 @@ type ShortcutHintsType = 'core-tabs' | 'query-editor'
   }
 </script>
 <style lang="scss" scoped>
+.sparkle-icon {
+  color: inherit;
+}
+
+.shortcut-hints {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
 .btn.btn-view-all {
   margin-top: 0.5rem;
   margin-left: -0.25rem;

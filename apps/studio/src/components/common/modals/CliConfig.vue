@@ -17,7 +17,7 @@
       description="Give your AI agent access to your database without sharing your credentials."
     >
       <template #title>
-        Connect an AI agent
+        Link an AI agent
         <i class="material-icons ai-icon">auto_awesome</i>
       </template>
       <button
@@ -47,7 +47,7 @@
       v-for="client in clients"
       :key="client.id"
       :title="client.name"
-      :description="`Approved ${$bks.timeAgo(client.approvedAt)}`"
+      :description="`Linked ${$bks.timeAgo(client.approvedAt)}`"
     >
       <button
         type="button"
@@ -58,9 +58,9 @@
       </button>
     </control-row>
     <p v-if="!clients.length && !pendingApproval" class="text-muted">
-      No approved clients. Clients you approve will show here.
+      No linked clients.
     </p>
-    <config-page id="cli-agent-setup" title="Connect an AI Agent">
+    <config-page id="cli-agent-setup" title="Link an AI Agent">
       <div class="agent-setup">
         <p>
           You can let your agent work with your database that's already open in
@@ -80,7 +80,7 @@
             </button>
           </li>
           <li>
-            <strong>Approve the request.</strong> A notification shows up here
+            <strong>Link the agent.</strong> A notification shows up here
             when your agent asks for access. Review it and choose what the agent
             may do.
           </li>
@@ -106,7 +106,7 @@
           Requests access to
           <strong>{{ pendingApproval.connectionName }}</strong
           >. Choose what it may do. Access ends when the connection is closed or
-          the approval is revoked.
+          the link is revoked.
         </p>
         <cli-access-form
           :key="pendingApproval.clientId"
@@ -122,7 +122,7 @@
             class="btn btn-primary"
             @click.prevent="approve"
           >
-            Approve
+            Link
           </button>
         </div>
       </div>
@@ -202,6 +202,7 @@ export default Vue.extend({
     approve() {
       this.approvePendingApproval(this.access);
       this.config.openTab("cli");
+      this.$modal.hide("config-modal");
     },
     deny() {
       this.denyPendingApproval();
@@ -274,7 +275,6 @@ export default Vue.extend({
 }
 
 .pending-approval {
-  border: 1px solid var(--primary-border-a);
   border-radius: 6px;
   background: var(--primary-bg-a);
 }

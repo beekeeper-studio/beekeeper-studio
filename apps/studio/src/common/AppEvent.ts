@@ -74,6 +74,7 @@ export enum AppEvent {
   openAppearanceModal = 'openAppearanceModal',
   openCliConfig = 'openCliConfig',
   openCliApproval = 'openCliApproval',
+  openCliAgentSetup = 'openCliAgentSetup',
   cliSavedQueryChanged = "cliSavedQueryChanged",
   themeFileChanged = 'themeFileChanged',
   updateJsonViewerSidebar = 'updateJsonViewerSidebar',

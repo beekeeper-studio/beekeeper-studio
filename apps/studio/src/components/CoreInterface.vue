@@ -72,11 +72,9 @@
   import PrivacyBanner from '@/components/PrivacyBanner.vue'
   import { mapGetters, mapActions, mapState, mapMutations } from 'vuex'
   import _ from "lodash"
-  import Noty from "noty";
   import type { Access } from "@beekeeperstudio/rpc";
   import type { ApprovalRequester } from "@beekeeperstudio/rpc";
   import type { CallContext } from "@beekeeperstudio/rpc";
-  import { escapeHtml } from "@shared/lib/tabulator";
 
   export default Vue.extend({
     components: {
@@ -392,32 +390,7 @@
           this.cancelCliApproval.bind(this, resolvers),
           { once: true },
         );
-        const clientName = escapeHtml(params.clientName);
-        const connectionName = escapeHtml(params.connectionName);
-        const notice = new Noty({
-          text:
-            '<i class="material-icons-outlined cli-approval-notice-icon">' +
-            "settings_remote</i>" +
-            `${clientName} requests access to ${connectionName}.`,
-          layout: "bottomRight",
-          timeout: false,
-          closeWith: ["button"],
-          queue: "cli-approval",
-          buttons: [
-            Noty.button("Configure...", "btn btn-flat", this.openCliConfig),
-            Noty.button("Review", "btn btn-primary", this.reviewCliApproval),
-          ],
-        });
-        notice.show();
         return resolvers.promise;
-      },
-      openCliConfig() {
-        Noty.closeAll("cli-approval");
-        this.trigger(AppEvent.openCliConfig);
-      },
-      reviewCliApproval() {
-        Noty.closeAll("cli-approval");
-        this.trigger(AppEvent.openCliApproval);
       },
       cancelCliApproval(resolvers: PromiseWithResolvers<Access>) {
         resolvers.reject(
@@ -425,7 +398,6 @@
         );
       },
       clearCliApproval() {
-        Noty.closeAll("cli-approval");
         this.setPendingApproval(null);
       },
     }

@@ -18,10 +18,12 @@
           :aria-selected="page.containsActivePage ? 'true' : 'false'"
           @click="openTab(page.id)"
         >
-          <i
-            v-if="page.icon"
-            class="material-icons"
-          >{{ page.icon }}</i>
+          <slot :name="`tab-icon-${page.id}`">
+            <i
+              v-if="page.icon"
+              class="material-icons"
+            >{{ page.icon }}</i>
+          </slot>
           <span :class="{ 'no-icon': !page.icon }">
             {{ page.title }}
           </span>
