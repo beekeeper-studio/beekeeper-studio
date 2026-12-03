@@ -75,6 +75,9 @@
   import type { Access } from "@beekeeperstudio/rpc";
   import type { ApprovalRequester } from "@beekeeperstudio/rpc";
   import type { CallContext } from "@beekeeperstudio/rpc";
+  import Noty from "noty";
+  import { escapeHtml } from "@shared/lib/tabulator";
+  import terminalIcon from "@coolicons/svg/line/regular/terminal.svg?raw";
 
   export default Vue.extend({
     components: {
@@ -390,7 +393,35 @@
           this.cancelCliApproval.bind(this, resolvers),
           { once: true },
         );
+        this.showCliApprovalNotice(params);
         return resolvers.promise;
+      },
+      showCliApprovalNotice(params: ApprovalRequester) {
+        const clientName = escapeHtml(params.clientName);
+        const iconHtml = terminalIcon.replace(
+          "<svg",
+          '<svg class="cli-approval-notice-icon"',
+        );
+        const notice = new Noty({
+          text: iconHtml + `${clientName} requests access`,
+          layout: "bottomRight",
+          timeout: false,
+          closeWith: ["button"],
+          queue: "cli-approval",
+          buttons: [
+            Noty.button("Configure...", "btn btn-flat", this.openCliConfig),
+            Noty.button("Review", "btn btn-primary", this.reviewCliApproval),
+          ],
+        });
+        notice.show();
+      },
+      openCliConfig() {
+        Noty.closeAll("cli-approval");
+        this.trigger(AppEvent.openCliConfig);
+      },
+      reviewCliApproval() {
+        Noty.closeAll("cli-approval");
+        this.trigger(AppEvent.openCliApproval);
       },
       cancelCliApproval(resolvers: PromiseWithResolvers<Access>) {
         resolvers.reject(
@@ -398,6 +429,7 @@
         );
       },
       clearCliApproval() {
+        Noty.closeAll("cli-approval");
         this.setPendingApproval(null);
       },
     }
