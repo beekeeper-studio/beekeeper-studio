@@ -77,7 +77,7 @@ export class RpcServer<
    * Runs the handler registered under `name` with `args` and a context whose
    * signal `cancel(id)` aborts.
    */
-  private async call<K extends keyof MethodMap>(
+  async call<K extends keyof MethodMap>(
     id: string,
     name: K,
     args: unknown,

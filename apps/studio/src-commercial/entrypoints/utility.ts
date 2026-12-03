@@ -268,6 +268,7 @@ async function init() {
   context.pluginManager = pluginManager;
   context.themeManager = themeManager;
   context.cliSocket = cliSocket;
+  context.cliServer = cliServer;
 
   pluginManager.initialize().catch((e) => {
     log.error("Error initializing plugin manager", e);
