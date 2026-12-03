@@ -24,18 +24,33 @@ A client has to be approved before it can use a connection. Until then every com
 bks request-approval --connection "Local Postgres"
 ```
 
-`request-approval` opens a dialog in the window that holds the connection and waits for your answer. If `bks` is stopped while it waits, the dialog closes and nothing is approved. If the client is already approved it returns right away with the current access.
+`request-approval` shows a notification in the window that holds the connection and waits for your answer. **Review** opens the request under **Settings > CLI**. If `bks` is stopped while it waits, the request closes and nothing is approved. If the client is already approved it returns right away with the current access.
 
-The dialog shows the client's name and lets you choose what it may do:
+The request shows the client's name and a preset to start from:
 
-- **Schemas and table structure** are always allowed.
-- **Query types**: one checkbox per statement type, such as `SELECT`, `INSERT`, `UPDATE`, `CREATE TABLE` or `DROP TABLE`, or **Allow anything**. Transaction control (`BEGIN`, `COMMIT`, `ROLLBACK`) is always allowed. `EXPLAIN ANALYZE` runs the statement it explains, so that statement's type has to be allowed too.
-- **Saved queries**: read them, create and edit them, or both.
+- **Read only** (the default): read entities, columns and relations, and run listing and information queries.
+- **Full access**: every option below.
+- **Custom**: pick each option yourself. The options are saved when you click **Link** and filled in the next time you pick **Custom**.
+
+The last preset you linked with is selected for the next request. The options are:
+
+- **Read entities**: names of schemas, tables, views and routines. No row data.
+- **Read table columns**: column names and types. No row data.
+- **Read table relations**: foreign keys between tables.
+- **Run queries**: the only way to read or change data in tables. One checkbox per statement type:
+    - **Listing**: `SELECT`, `SHOW`
+    - **Information**: `EXPLAIN`, `DESCRIBE`
+    - **Modification**: `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `DROP`
+    - **Anonymous blocks**
+    - **Unrecognized statements**
+
+    Transaction control (`BEGIN`, `COMMIT`, `ROLLBACK`) is always allowed. `EXPLAIN ANALYZE` runs the statement it explains, so that statement's type has to be allowed too.
+- **Read saved queries** and **Create and edit saved queries**.
 - **Open and switch tabs** in the app.
 
-On a connection in read only mode, write query types can't be granted.
+On a connection in read only mode, write statement types can't be granted, whatever the preset.
 
-**Deny** fails `request-approval` with `APPROVAL_DENIED`; run it again to ask again. **Approve** keeps the choice for that client on that connection while the connection stays open. Disconnecting or closing the app revokes every approval, so the client has to ask again next time. **Revoke** next to a client under **Settings > CLI** removes its approvals on every connection. To change what a client may do, reconnect and run `request-approval` again.
+**Deny** fails `request-approval` with `APPROVAL_DENIED`; run it again to ask again. **Link** keeps the choice for that client on that connection while the connection stays open. Disconnecting or closing the app revokes every approval, so the client has to ask again next time. **Revoke** next to a client under **Settings > CLI** removes its approvals on every connection. To change what a client may do, reconnect and run `request-approval` again.
 
 A command the client isn't allowed to run fails with `NOT_PERMITTED`.
 
@@ -275,7 +290,7 @@ bks switch-tab <id> [options]
 
 ### `request-approval`
 
-Also available as `bks a`. Asks for access to a connection: opens the approval dialog in the app and waits for the answer. Prints the access that was granted. See [Approving clients](#approving-clients).
+Also available as `bks r`. Asks for access to a connection: shows the request in the app and waits for the answer. Prints the access that was granted. See [Approving clients](#approving-clients).
 
 ```bash
 bks request-approval [options]
@@ -370,15 +385,15 @@ so I can reconnect and approve it again with that access.
 
 Each time it runs, `bks` walks up its parent processes to find the program that started it. It skips shells and launchers such as `env`, `npx` or `pnpm`, and stops at the first program it recognizes: a coding agent, an editor or a terminal app. If it finds none, the nearest shell is the client. If there's no shell either, or the parent processes can't be read, its own parent process is the client, named `Unknown client`.
 
-That program's process id is the client id. `bks` sends it with every request. The client's name is only sent with `request-approval`, to show in the dialog.
+That program's process id is the client id. `bks` sends it with every request. The client's name is only sent with `request-approval`, to show in the request.
 
 Every command a program runs comes from the same process, so they share one client id. An agent that runs `bks` a hundred times is approved once.
 
 ### Asking for approval
 
-`request-approval` returns right away if the client id is already approved for the connection. Otherwise the app shows the dialog in the window that holds the connection. If the same client asks again while the dialog is open, both requests wait for the same dialog.
+`request-approval` returns right away if the client id is already approved for the connection. Otherwise the app shows the request in the window that holds the connection. If the same client asks again while the request is open, both wait for the same answer.
 
-**Approve** stores the access you chose under the client id, for that connection only. The same client has to be approved again for each other connection.
+**Link** stores the access you chose under the client id, for that connection only. The same client has to be approved again for each other connection.
 
 ### Checking each command
 

@@ -91,40 +91,7 @@
         </a>
       </div>
     </config-page>
-    <config-page id="cli-approval" title="Review Request">
-      <div v-if="pendingApproval" class="cli-approval-request">
-        <p class="cli-approval-summary">
-          <strong>{{ pendingApproval.clientName }}</strong>
-          requests access to
-          <strong>{{ pendingApproval.connectionName }}</strong
-          >.
-        </p>
-        <p>
-          Choose what it may do. Access ends when the connection is closed or
-          the link is revoked.
-        </p>
-        <cli-access-form
-          :key="pendingApproval.clientId"
-          v-model="access"
-          :read-only-mode="pendingApproval.readOnlyMode"
-        />
-      </div>
-      <p v-else class="text-muted">No pending request</p>
-      <template v-if="pendingApproval" #footer>
-        <div class="cli-approval-actions">
-          <button type="button" class="btn btn-flat" @click.prevent="deny">
-            Deny
-          </button>
-          <button
-            type="button"
-            class="btn btn-primary"
-            @click.prevent="approve"
-          >
-            Link
-          </button>
-        </div>
-      </template>
-    </config-page>
+    <cli-approval-page />
   </div>
 </template>
 
@@ -132,38 +99,23 @@
 import Vue from "vue";
 import { mapActions, mapState } from "vuex";
 import ControlRow from "@/components/common/ControlRow.vue";
-import ConfigPage from "@/components/common/config/ConfigPage.vue";
-import CliAccessForm from "@/components/cli/CliAccessForm.vue";
-import type { Access } from "@beekeeperstudio/rpc";
+import ConfigPage from "@/components/config/ConfigPage.vue";
+import CliApprovalPage from "@/components/config/pages/CliApprovalPage.vue";
 
 const AGENT_PROMPT =
   "Use the `bks` command to work with my database through Beekeeper " +
   "Studio. Run `bks --help` to see the commands, then run " +
   "`bks request-approval` and wait for me to approve it.";
 
-function defaultAccess(): Access {
-  return {
-    entitiesRead: true,
-    columnsRead: true,
-    relationsRead: true,
-    queriesRun: true,
-    executionTypes: ["LISTING", "INFORMATION"],
-    savedQueriesRead: false,
-    savedQueriesWrite: false,
-    openTabs: false,
-  };
-}
-
 export default Vue.extend({
   components: {
     ControlRow,
     ConfigPage,
-    CliAccessForm,
+    CliApprovalPage,
   },
   inject: ["config"],
   data() {
     return {
-      access: defaultAccess(),
       agentPrompt: AGENT_PROMPT,
     };
   },
@@ -182,28 +134,10 @@ export default Vue.extend({
       },
     },
   },
-  watch: {
-    pendingApproval() {
-      this.access = defaultAccess();
-    },
-  },
   methods: {
-    ...mapActions("cli", [
-      "revokeClient",
-      "approvePendingApproval",
-      "denyPendingApproval",
-    ]),
+    ...mapActions("cli", ["revokeClient"]),
     async copyAgentPrompt() {
       await this.$native.clipboard.writeText(AGENT_PROMPT);
-    },
-    approve() {
-      this.approvePendingApproval(this.access);
-      this.config.openTab("cli");
-      this.$modal.hide("config-modal");
-    },
-    deny() {
-      this.denyPendingApproval();
-      this.config.openTab("cli");
     },
   },
 });
@@ -236,24 +170,6 @@ export default Vue.extend({
   margin: 0.5rem 0;
   border: 1px solid var(--border-color);
   border-radius: 4px;
-}
-
-.cli-approval-request {
-  padding: 0 0.5rem 1rem;
-
-  .client-name {
-    font-weight: 600;
-  }
-}
-
-.cli-approval-summary {
-  margin: 0 0 0.75rem;
-}
-
-.cli-approval-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
 }
 
 .pending-approval {

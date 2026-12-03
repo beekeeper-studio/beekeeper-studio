@@ -33,11 +33,11 @@
 import Vue from "vue";
 import { AppEvent } from "@/common/AppEvent";
 import BaseModal from "@/components/common/modals/BaseModal.vue";
-import Config from "@/components/common/config/Config.vue";
-import ConfigPage from "@/components/common/config/ConfigPage.vue";
-import ThemesConfig from "./ThemesConfig.vue";
-import PluginsConfig from "./PluginsConfig.vue";
-import CliConfig from "./CliConfig.vue";
+import Config from "@/components/config/Config.vue";
+import ConfigPage from "@/components/config/ConfigPage.vue";
+import ThemesConfig from "@/components/config/pages/ThemesConfig.vue";
+import PluginsConfig from "@/components/config/pages/PluginsConfig.vue";
+import CliConfig from "@/components/config/pages/CliConfig.vue";
 import terminalIcon from "@coolicons/svg/fill/regular/terminal.svg?raw";
 
 export default Vue.extend({
