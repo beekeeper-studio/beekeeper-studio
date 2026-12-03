@@ -36,8 +36,8 @@
       @click="openCliConfig"
     >
       <span
-        class="cli-svg-icon cli-mask-icon"
-        :style="{ maskImage: `url(${terminalIcon})` }"
+        class="cli-raw-icon"
+        v-html="terminalIcon"
       />
       <span
         v-if="pendingApproval"
@@ -80,7 +80,7 @@
   import { mapActions, mapGetters, mapState } from "vuex";
   import { AppEvent } from "@/common/AppEvent";
   import CoreAccountButton from './core/CoreAccountButton.vue'
-  import terminalIcon from "@coolicons/svg/line/regular/terminal.svg";
+  import terminalIcon from "@coolicons/svg/line/regular/terminal.svg?raw";
 
   // The arrow lives in x-popover's shadow DOM, so the popover's box-shadow
   // misses it. drop-shadow has no spread, so a spread-only ring uses it as blur.
@@ -195,13 +195,10 @@
   }
 }
 
-// Masked so the icon file takes the text colour, like DatabaseIcon
-.cli-mask-icon {
-  display: inline-block;
-  background-color: currentColor;
-  mask-size: contain;
-  mask-repeat: no-repeat;
-  mask-position: center;
+// The raw SVG keeps stroke="currentColor", so it follows the text colour
+.cli-raw-icon ::v-deep svg {
+  width: 24px;
+  height: 24px;
 }
 
 // Matches the Noty approval notification in noty.scss

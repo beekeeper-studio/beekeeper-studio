@@ -17,8 +17,8 @@
       <template #tab-icon-cli>
         <span class="cli-tab-icon">
           <span
-            class="cli-svg-icon cli-mask-icon"
-            :style="{ maskImage: `url(${terminalIcon})` }"
+            class="cli-raw-icon"
+            v-html="terminalIcon"
           />
         </span>
       </template>
@@ -38,7 +38,7 @@ import ConfigPage from "@/components/common/config/ConfigPage.vue";
 import ThemesConfig from "./ThemesConfig.vue";
 import PluginsConfig from "./PluginsConfig.vue";
 import CliConfig from "./CliConfig.vue";
-import terminalIcon from "@coolicons/svg/fill/regular/terminal.svg";
+import terminalIcon from "@coolicons/svg/fill/regular/terminal.svg?raw";
 
 export default Vue.extend({
   components: {
@@ -115,13 +115,9 @@ export default Vue.extend({
     height: 1.1rem;
   }
 
-  // Masked so the icon file takes the text colour, like DatabaseIcon
-  .cli-mask-icon {
-    display: inline-block;
-    background-color: currentColor;
-    mask-size: contain;
-    mask-repeat: no-repeat;
-    mask-position: center;
+  .cli-raw-icon ::v-deep svg {
+    width: 1.1rem;
+    height: 1.1rem;
   }
 }
 
