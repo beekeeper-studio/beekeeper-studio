@@ -42,6 +42,11 @@ function buildStore() {
     state: { workspaceId: WORKSPACE_ID },
     modules: {
       'data/usedconnections': UtilUsedConnectionModule,
+      // load() asks this module to load the saved connections behind the recents
+      'data/connections': {
+        namespaced: true,
+        actions: { loadLinkedSavedConnections() {} },
+      },
     }
   })
 }
