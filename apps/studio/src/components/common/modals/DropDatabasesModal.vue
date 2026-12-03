@@ -5,15 +5,9 @@
     :closable="!loading"
     @submit="drop"
   >
-    <template #title>
-      <span class="text-danger">Drop Databases</span>
-    </template>
+    <template #title> Drop Databases </template>
 
     <error-alert :error="error" />
-
-    <p class="alert alert-warning" aria-role="alert">
-      Warning: You are about to permanently drop the selected databases.
-    </p>
 
     <p>Select the databases you want to drop:</p>
 
@@ -52,7 +46,7 @@
       </button>
 
       <button
-        class="btn btn-danger"
+        class="btn btn-primary btn-danger"
         type="submit"
         :disabled="loading || selectedDatabases.length === 0"
       >
@@ -234,13 +228,14 @@ export default Vue.extend({
           );
         }
         const confirmed = await this.$confirm(
-          `Permanently drop ${selected.length} selected database${
+          `Permanently drop ${selected.length} database${
             selected.length === 1 ? "" : "s"
-          }? This action cannot be undone.`,
+          }?`,
           undefined,
           {
             confirmLabel: "Drop Databases",
             cancelLabel: "Cancel",
+            variant: "danger",
           }
         );
         if (!confirmed) return;
