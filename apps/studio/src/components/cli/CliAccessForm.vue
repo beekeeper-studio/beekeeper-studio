@@ -2,7 +2,7 @@
   <div class="cli-access-form">
     <control-row
       title="Read entities"
-      description="Schemas, tables, views, materialized views and routines"
+      description="Names of schemas, tables, views and routines. No row data."
     >
       <x-switch
         :toggled="value.entitiesRead"
@@ -11,7 +11,10 @@
       />
     </control-row>
 
-    <control-row title="Read table columns">
+    <control-row
+      title="Read table columns"
+      description="Column names and types. No row data."
+    >
       <x-switch
         :toggled="value.columnsRead"
         :disabled="disabled"
@@ -19,7 +22,10 @@
       />
     </control-row>
 
-    <control-row title="Read table relations">
+    <control-row
+      title="Read table relations"
+      description="Foreign keys between tables"
+    >
       <x-switch
         :toggled="value.relationsRead"
         :disabled="disabled"
@@ -27,7 +33,10 @@
       />
     </control-row>
 
-    <control-row title="Run queries">
+    <control-row
+      title="Run queries"
+      description="The only way to read or change data in tables"
+    >
       <x-switch
         :toggled="value.queriesRun"
         :disabled="disabled"
