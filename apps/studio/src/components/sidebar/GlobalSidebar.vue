@@ -35,18 +35,10 @@
       v-tooltip="cliTooltip"
       @click="openCliConfig"
     >
-      <svg
-        class="cli-svg-icon"
-        xmlns="http://www.w3.org/2000/svg"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      >
-        <path d="M3 7C3 5.89543 3.89543 5 5 5H19C20.10457 5 21 5.89543 21 7V17C21 18.10457 20.10457 19 19 19H5C3.89543 19 3 18.10457 3 17ZM7 9L10 12L7 15M13 15H17" />
-      </svg>
+      <span
+        class="cli-svg-icon cli-mask-icon"
+        :style="{ maskImage: `url(${terminalIcon})` }"
+      />
       <span
         v-if="pendingApproval"
         class="cli-pending-badge"
@@ -88,6 +80,7 @@
   import { mapActions, mapGetters, mapState } from "vuex";
   import { AppEvent } from "@/common/AppEvent";
   import CoreAccountButton from './core/CoreAccountButton.vue'
+  import terminalIcon from "@coolicons/svg/line/regular/terminal.svg";
 
   // The arrow lives in x-popover's shadow DOM, so the popover's box-shadow
   // misses it. drop-shadow has no spread, so a spread-only ring uses it as blur.
@@ -108,6 +101,7 @@
       return {
         grantsListenerId: null,
         spotlightDismissed: false,
+        terminalIcon,
       };
     },
     computed: {
@@ -199,6 +193,15 @@
     border-radius: 6px;
     background: var(--primary-solid-bg);
   }
+}
+
+// Masked so the icon file takes the text colour, like DatabaseIcon
+.cli-mask-icon {
+  display: inline-block;
+  background-color: currentColor;
+  mask-size: contain;
+  mask-repeat: no-repeat;
+  mask-position: center;
 }
 
 // Matches the Noty approval notification in noty.scss

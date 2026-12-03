@@ -273,6 +273,9 @@ importers:
       '@commander-js/extra-typings':
         specifier: ^15.1.0
         version: 15.1.0(commander@15.1.0)
+      '@coolicons/svg':
+        specifier: ^5.5.0
+        version: 5.5.0
       '@coresql/mysql2-auth-ed25519':
         specifier: ^1.0.0
         version: 1.0.0(mysql2@3.23.1(@types/node@22.19.11))
@@ -1526,6 +1529,9 @@ packages:
     resolution: {integrity: sha512-FsI7l5tFON52RyyDKyCkvwFl+peHZuP5TZ7AhxbDFGo/5T6KQd4+KE48aJ8jrDSSAQDvZ8hYKX47fmwZ5bGFNw==}
     peerDependencies:
       commander: ~15.1.0
+
+  '@coolicons/svg@5.5.0':
+    resolution: {integrity: sha512-h0FdhDaQ0cOxadb7KtbGxUzaFeffTRPNELfuTRTZNzy3Rnsa/5bQpuuDbXTwoHnm1BI4up+dyxj+SD6HYCPo/g==}
 
   '@coresql/mysql2-auth-ed25519@1.0.0':
     resolution: {integrity: sha512-pqH/XGycnw5QrVf/SmU2vhsGp6B4E898/4IjACQ2ENA7wZpiN4sQjNXA6C+mjW5xJuH3ss7NCSab2NX7s2DkNg==}
@@ -8976,6 +8982,8 @@ snapshots:
   '@commander-js/extra-typings@15.1.0(commander@15.1.0)':
     dependencies:
       commander: 15.1.0
+
+  '@coolicons/svg@5.5.0': {}
 
   '@coresql/mysql2-auth-ed25519@1.0.0(mysql2@3.23.1(@types/node@22.19.11))':
     dependencies:
