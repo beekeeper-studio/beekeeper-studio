@@ -124,6 +124,8 @@ The table view allows you to copy
 - An entire row
 - An arbitrary set of selected cells.
 
+With a cell selected, press `ctrl+a` (or `cmd+a`) to select every cell on the current page.
+
 If you press the `copy` keyboard shortcut (`ctrl+c` or `cmd+c`), you will copy the data in a spreadsheet-friendly format (it will paste beautifully into Google Sheets or Excel)
 
 Alternatively, right-click any cell to copy that row (or all selected cells) in a range of formats like CSV, JSON, and Markdown.

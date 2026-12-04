@@ -69,7 +69,7 @@
   import intervalParse from 'postgres-interval'
   import * as td from 'tinyduration'
   import { copyActionsMenu, commonColumnMenu, resizeAllColumnsToFitContent, resizeAllColumnsToFixedWidth, createMenuItem, pasteRange } from '@/lib/menu/tableMenu';
-  import { tabulatorForTableData } from '@/common/tabulator';
+  import { selectAllCells, tabulatorForTableData } from '@/common/tabulator';
   import EditorModal from '../tableview/EditorModal.vue'
   import { AppEvent } from "@/common/AppEvent";
   import XLSX from 'xlsx';
@@ -177,6 +177,7 @@
           'general.save': this.saveChanges.bind(this),
           'general.openInSqlEditor': this.copyToSql.bind(this),
           'general.pasteSelection': this.pasteSelection.bind(this),
+          'general.selectAll': this.selectAll.bind(this),
           'tableTable.openEditorModal': this.openEditorMenuByShortcut.bind(this),
           'tableTable.nullSelection': this.nullTableSelection.bind(this)
         });
@@ -873,6 +874,12 @@
         const isFocusingTable = this.checkTableFocus();
         if (!this.active || !isFocusingTable) return
         this.tabulator.copyRanges({ type: 'plain' })
+      },
+      selectAll(event: KeyboardEvent) {
+        if (!this.active || !this.checkTableFocus()) return
+        // Keeps the Edit menu's Select All from also selecting the page text
+        event.preventDefault()
+        selectAllCells(this.tabulator)
       },
       pasteSelection() {
         if (!this.checkTableFocus() || !this.editingData) return;
