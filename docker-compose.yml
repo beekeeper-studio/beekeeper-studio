@@ -19,6 +19,7 @@ volumes:
   firebird:
   mongodb:
   anywhere:
+  sybase:
   redis:
   greengage:
   greengage7:
@@ -26,6 +27,28 @@ volumes:
   surreal:
 
 services:
+  # SAP ASE 16.0 SP03 with sample data in database sakila_ase.
+  # Logins: beekeeper / example1 (owns sakila_ase), sa / sybase.
+  # On macOS port 5000 is often taken by AirPlay: set SYBASE_PORT=5055.
+  sybase:
+    image: ${SYBASE_IMAGE:-blieusong/ase-server:latest}
+    platform: linux/amd64
+    hostname: ase-server
+    working_dir: /home/sybase
+    entrypoint: ["/bin/bash", "/docker_init/entrypoint.sh"]
+    tty: true
+    volumes:
+      - sybase:/data
+      - ./dev/docker_sybase:/docker_init:ro
+    ports:
+      - ${SYBASE_PORT:-5000}:5000
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/ase-ready"]
+      interval: 3s
+      timeout: 2s
+      retries: 100
+      start_period: 10s
+
   anywhere:
     image: jaschweder/sybase
     platform: linux/amd64
