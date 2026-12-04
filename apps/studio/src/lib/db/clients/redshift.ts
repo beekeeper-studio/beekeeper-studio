@@ -189,8 +189,8 @@ export class RedshiftClient extends PostgresClient {
     // Foreign keys defined on this table (referencing other tables)
     const sql = `
       ${foreignKeyColumnsSql}
-      AND kcu.table_schema = $2
-      AND kcu.table_name = $1
+      AND n.nspname = $2
+      AND t.relname = $1
     `;
     const data = await this.driverExecuteSingle(sql, { params: [table, schema] });
     return this.parseForeignKeys(data.rows);
@@ -203,7 +203,7 @@ export class RedshiftClient extends PostgresClient {
     const sql = `
       SELECT * FROM (
         ${foreignKeyColumnsSql}
-        AND rc.unique_constraint_schema = $2
+        AND nf.nspname = $2
       ) AS fk
       WHERE fk.to_table = $1
     `;
