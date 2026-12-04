@@ -51,6 +51,11 @@
           </span>
         </div>
       </div>
+      <i
+        v-if="displayConfig.readOnlyMode"
+        class="material-icons read-only-indicator"
+        title="Read Only Mode"
+      >lock</i>
       <span class="badge"><span>{{ displayConfig.connectionType }}</span></span>
       <span
         v-if="!isRecentList"
@@ -386,6 +391,13 @@ export default {
 
 .connection-label {
   margin-left: 0.5rem;
+}
+
+.read-only-indicator {
+  flex-shrink: 0;
+  margin-right: 0.35rem;
+  font-size: 0.9rem;
+  opacity: 0.6;
 }
 
 .btn-icon.pin, .btn-icon.pinned {
