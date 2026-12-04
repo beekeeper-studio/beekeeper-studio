@@ -11,6 +11,24 @@ describe("Redshift composite foreign keys", () => {
     expect(sql).not.toContain('(SELECT kcu2.column_name');
   });
 
+  it("filters outgoing and incoming key queries through the catalog aliases", async () => {
+    const client = new RedshiftClient(null, null);
+    const queries = [];
+    client.driverExecuteSingle = async (sql, options) => {
+      queries.push({ sql: sql.replace(/\s+/g, ' '), options });
+      return { rows: [] };
+    };
+
+    await client.getOutgoingKeys('order_lines', 'public');
+    await client.getIncomingKeys('orders', 'public');
+
+    expect(queries[0].sql).toContain('AND n.nspname = $2 AND t.relname = $1');
+    expect(queries[0].options.params).toEqual(['order_lines', 'public']);
+    expect(queries[1].sql).toContain('AND nf.nspname = $2');
+    expect(queries[1].sql).toContain('WHERE fk.to_table = $1');
+    expect(queries[1].options.params).toEqual(['orders', 'public']);
+  });
+
   it("groups rows returned for a composite key without cross-pairing columns", () => {
     const client = new RedshiftClient(null, null);
     const rows = [
