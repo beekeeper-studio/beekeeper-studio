@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { TabulatorFull } from 'tabulator-tables'
-import { onSelectedCellsChange, selectedCells, selectedRange, visibleCells } from '@/common/tabulator'
+import { onSelectedCellsChange, selectAllCells, selectedCells, selectedRange, visibleCells } from '@/common/tabulator'
 
 type Row = Record<string, unknown>
 
@@ -142,5 +142,73 @@ describe('Tabulator internals', () => {
     table.destroy()
     el.remove()
     expect(selecting).toBe('cell')
+  })
+})
+
+describe('selectAllCells', () => {
+  async function buildTable(options: Record<string, unknown> = {}) {
+    const el = document.createElement('div')
+    document.body.appendChild(el)
+    const table = new TabulatorFull(el, {
+      data: [{ c0: 1, c1: 'Seattle', c2: 'x' }, { c0: 2, c1: 'Brooklyn', c2: 'y' }, { c0: 3, c1: 'Austin', c2: 'z' }],
+      columns: [
+        { field: '--row-header--bks', title: '' },
+        { field: 'c0', title: 'id' },
+        { field: 'c1', title: 'city' },
+        { field: 'c2', title: 'hidden', visible: false },
+      ],
+      selectableRange: true,
+      selectableRangeColumns: true,
+      selectableRangeRows: true,
+      ...options,
+    })
+    await new Promise((resolve) => table.on('tableBuilt', resolve))
+    // Ranges take their bounds in a timeout
+    await new Promise((resolve) => setTimeout(resolve))
+    return { table, destroy: () => { table.destroy(); el.remove() } }
+  }
+
+  it('selects every visible data cell', async () => {
+    const { table, destroy } = await buildTable()
+
+    selectAllCells(table)
+
+    expect(table.getRanges()).toHaveLength(1)
+    expect(selectedCells(table)).toEqual({
+      rows: [1, 2, 3],
+      columns: ['id', 'city'],
+      value: [[1, 'Seattle'], [2, 'Brooklyn'], [3, 'Austin']],
+    })
+    destroy()
+  })
+
+  it('replaces several ranges with one', () => {
+    const range = { setBounds: vi.fn(), remove: vi.fn() }
+    const extra = { setBounds: vi.fn(), remove: vi.fn() }
+    const cells = data.map((d) => ({ ...row(d, 0), getCell: () => ({}) }))
+    const tabulator = { getColumns: () => columns, getRows: () => cells, getRanges: () => [range, extra] } as any
+
+    selectAllCells(tabulator)
+
+    expect(extra.remove).toHaveBeenCalled()
+    expect(range.remove).not.toHaveBeenCalled()
+    expect(range.setBounds).toHaveBeenCalledOnce()
+  })
+
+  it('stays on the current page of a paginated table', async () => {
+    const { table, destroy } = await buildTable({ pagination: true, paginationSize: 2 })
+    await table.setPage(2)
+
+    selectAllCells(table)
+
+    expect(table.getRanges()[0].getRows().map((row) => row.getData().c1)).toEqual(['Austin'])
+    destroy()
+  })
+
+  it('does nothing to an empty table', async () => {
+    const { table, destroy } = await buildTable({ data: [] })
+
+    expect(() => selectAllCells(table)).not.toThrow()
+    destroy()
   })
 })
