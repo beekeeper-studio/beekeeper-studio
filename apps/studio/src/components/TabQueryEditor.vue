@@ -78,6 +78,7 @@
         :quote-character="autocompleteQuoteCharacter"
         :disable-keyword-completion="disableKeywordCompletion"
         :disable-schema-completion="disableSchemaCompletion"
+        :activate-on-typing="autocompleteActivateOnTyping"
         :clipboard="$native.clipboard"
         :replace-extensions="replaceExtensions"
         :context-menu-items="editorContextMenu"
@@ -1096,6 +1097,9 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
       },
       disableSchemaCompletion() {
         return this.$bksConfig.ui.queryEditor?.autocomplete?.disableSchemaCompletion;
+      },
+      autocompleteActivateOnTyping() {
+        return this.$bksConfig.ui.queryEditor?.autocomplete?.activateOnTyping;
       },
     },
     watch: {
