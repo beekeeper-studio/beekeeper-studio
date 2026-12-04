@@ -166,6 +166,18 @@ export const CloudConnectionModule: DataStore<ICloudSavedConnection, State> = {
 
       context.commit('linkedSavedConnectionIds', ids);
     },
+    async loadLinkedSavedConnections(context) {
+      await context.dispatch('loadLinkedSavedConnectionIds');
+
+      const loadedIds = context.state.items.map((c) => c.id);
+      const missingIds = _.difference(_.compact(context.state.linkedSavedConnectionIds), loadedIds);
+      if (missingIds.length === 0) return;
+
+      await context.dispatch('load', {
+        params: { ids: missingIds },
+        replaceIf: (item: ICloudSavedConnection) => missingIds.includes(item.id),
+      });
+    },
     async loadByParentIds(context, parentIds: number[]) {
       if (context.state.linkedSavedConnectionIds?.length === 0) {
         await context.dispatch('loadLinkedSavedConnectionIds');
