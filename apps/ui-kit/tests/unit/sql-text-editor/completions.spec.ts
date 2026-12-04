@@ -533,6 +533,40 @@ describe("SQL completion", () => {
   })
 
   // ---------------------------------------------------------------------------
+  // Column completion in UPDATE ... SET / WHERE (#2732)
+  // ---------------------------------------------------------------------------
+
+  it("suggests columns after SET for UPDATE table", async () => {
+    const list = get('update users set |', {
+      schema: schema1,
+      explicit: true,
+      columnsGetter: (entity) =>
+        entity.name === "users" ? ["set_col"] : [],
+    })
+    ist((await str(list)).includes("set_col"))
+  })
+
+  it("suggests columns after a comma in SET for quoted UPDATE table", async () => {
+    const list = get(`update "users" set name = 'x', |`, {
+      schema: schema1,
+      explicit: true,
+      columnsGetter: (entity) =>
+        entity.name === "users" ? ["set_comma_col"] : [],
+    })
+    ist((await str(list)).includes("set_comma_col"))
+  })
+
+  it("suggests columns in WHERE clause of UPDATE", async () => {
+    const list = get(`update users set name = 'x' where |`, {
+      schema: schema1,
+      explicit: true,
+      columnsGetter: (entity) =>
+        entity.name === "users" ? ["update_where_col"] : [],
+    })
+    ist((await str(list)).includes("update_where_col"))
+  })
+
+  // ---------------------------------------------------------------------------
   // Negative tests for the table-name-position guard
   // ---------------------------------------------------------------------------
 
@@ -571,6 +605,17 @@ describe("SQL completion", () => {
       columnsGetter: () => ["should_not_appear_after_join"],
     })
     ist(!(await str(list)).includes("should_not_appear_after_join"))
+  })
+
+  it("does not suggest columns when cursor is right after UPDATE (no table yet)", async () => {
+    // The SET in the previous statement would otherwise make this look like a
+    // column position.
+    const list = get('update users set name = 1;\nupdate |', {
+      schema: schema1,
+      explicit: true,
+      columnsGetter: () => ["should_not_appear_after_update"],
+    })
+    ist(!(await str(list)).includes("should_not_appear_after_update"))
   })
 
   // ---------------------------------------------------------------------------
