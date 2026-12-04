@@ -526,9 +526,18 @@ const store = new Vuex.Store<State>({
 
     updateWindowTitle(context) {
       const config = context.state.usedConfig
-      let title = config
-        ? `${BeekeeperPlugin.buildConnectionName(config)} - Beekeeper Studio`
-        : 'Beekeeper Studio'
+      let title = 'Beekeeper Studio'
+      if (config) {
+        let name = BeekeeperPlugin.buildConnectionName(config)
+        const database = context.state.database
+        if (database !== config.defaultDatabase) {
+          const switched = BeekeeperPlugin.buildConnectionName({ ...config, defaultDatabase: database })
+          // Custom names, URLs and socket paths don't include the database
+          if (switched !== name) name = switched
+          else if (database) name = `${name} (${database})`
+        }
+        title = `${name} - Beekeeper Studio`
+      }
       if (context.getters.isTrial && context.getters.isUltimate) {
         const days = context.rootGetters['licenses/licenseDaysLeft']
         title += ` - Free Trial (${pluralize('day', days, true)} left)`
@@ -775,6 +784,7 @@ const store = new Vuex.Store<State>({
 
       await Vue.prototype.$util.send('conn/changeDatabase', { newDatabase: databaseForServer });
       context.commit('database', newDatabase)
+      await context.dispatch('updateWindowTitle')
       await context.dispatch('tableLengths/clear')
       await context.dispatch('updateTables')
       await context.dispatch('updateDatabaseList')
@@ -789,6 +799,7 @@ const store = new Vuex.Store<State>({
       context.commit('databaseList', dbs);
       context.commit('namespace', newNamespace);
       context.commit('database', null);
+      await context.dispatch('updateWindowTitle');
       context.commit('tables', []);
       context.commit('routines', []);
       await context.dispatch('tableLengths/clear');
