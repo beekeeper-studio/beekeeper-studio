@@ -542,6 +542,7 @@ declare interface IBksConfig {
         };
         queryEditor: {
             autocomplete: {
+                activateOnTyping: boolean;
                 disableKeywordCompletion: boolean;
                 disableSchemaCompletion: boolean;
                 keywordCasing: string;

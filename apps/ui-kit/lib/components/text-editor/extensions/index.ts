@@ -125,6 +125,7 @@ export function extensions(config: ExtensionConfiguration = {}) {
     closeBrackets(),
     language(config.languageId),
     autocompletion({
+      activateOnTyping: config.activateOnTyping ?? true,
       tooltipClass: () => "BksTextEditor-hints",
       optionClass: (completion: any) => {
         return completion.type ? `bks-autocomplete-option-${completion.type}` : "";
