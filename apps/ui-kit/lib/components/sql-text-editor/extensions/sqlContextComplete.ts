@@ -56,8 +56,10 @@ function sqlContextComplete(): Extension {
           const line = update.state.doc.lineAt(cursor);
           const textBefore = line.text.slice(0, cursor - line.from);
 
-          // Check if we just typed a space after FROM or JOIN
-          if (/\b(FROM|JOIN)\s$/i.test(textBefore)) {
+          // Check if we just typed a space after FROM or JOIN, or after an
+          // UPDATE that starts a statement (not `FOR UPDATE`, `DO UPDATE`
+          // or `ON DUPLICATE KEY UPDATE`)
+          if (/\b(FROM|JOIN)\s$/i.test(textBefore) || /(?:^|;)\s*UPDATE\s$/i.test(textBefore)) {
             // Trigger autocomplete
             startCompletion(update.view);
           } else {
@@ -169,18 +171,19 @@ async function loadColumnsFromQueryContext(
  * Check if cursor is at a position where column completion makes sense
  */
 function isColumnCompletionPosition(textBeforeCursor: string): boolean {
-  // If we're directly after FROM/JOIN (i.e. in a table-name position),
+  // If we're directly after FROM/JOIN/UPDATE (i.e. in a table-name position),
   // the cursor is not on a column — bail out so we don't suggest columns
   // while the user is typing a table identifier.
-  // Matches FROM/JOIN followed by whitespace and an optional partial
+  // Matches FROM/JOIN/UPDATE followed by whitespace and an optional partial
   // identifier (including an opening quote/bracket) at end of input.
-  if (/\b(?:FROM|JOIN)\s+["`\[]?[a-zA-Z0-9_]*$/i.test(textBeforeCursor)) {
+  if (/\b(?:FROM|JOIN|UPDATE)\s+["`\[]?[a-zA-Z0-9_]*$/i.test(textBeforeCursor)) {
     return false;
   }
 
   const completionPatterns = [
     /\bSELECT\s+/i, // After SELECT (with or without trailing content)
     /\bSELECT[\s\S]+,\s*/i, // After comma in SELECT (may span lines)
+    /\bSET\s+/i, // After SET in UPDATE (including after a comma)
     /\b(WHERE|AND|OR)\s+/i, // After WHERE/AND/OR
     /\b(ORDER\s+BY|GROUP\s+BY|HAVING)\s+/i, // After ORDER BY/GROUP BY/HAVING
     /\bJOIN[\s\S]+\bON\s+/i, // After JOIN...ON (may span lines)
@@ -234,10 +237,10 @@ function getTablesFromContext(
     }
   }
 
-  // Add tables from FROM and JOIN clauses, optionally schema-qualified.
+  // Add tables from FROM, JOIN and UPDATE clauses, optionally schema-qualified.
   // Supports unquoted, "double quotes", `backticks`, and [brackets]
   const tableRegex = new RegExp(
-    /\b(?:FROM|JOIN)\s+(?:"([^"]+)"|`([^`]+)`|\[([^\]]+)\]|([a-zA-Z0-9_]+))/.source +
+    /\b(?:FROM|JOIN|UPDATE)\s+(?:"([^"]+)"|`([^`]+)`|\[([^\]]+)\]|([a-zA-Z0-9_]+))/.source +
       /(?:\s*\.\s*(?:"([^"]+)"|`([^`]+)`|\[([^\]]+)\]|([a-zA-Z0-9_]+)))?/.source,
     "gi"
   );
