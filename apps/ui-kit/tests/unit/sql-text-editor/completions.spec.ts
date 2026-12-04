@@ -384,6 +384,20 @@ describe("SQL completion", () => {
     ist(await str(list), "dynamic_a, dynamic_b, email, id")
   })
 
+  it("completes column names when schema-qualified table is specified after from", async () => {
+    const getter = (entity) =>
+      entity.schema === "public" && entity.name === "userAccounts" ? ["userId"] : []
+    for (const doc of [
+      'select | from public."userAccounts";',
+      'select | from "public"."userAccounts";',
+      'select | from "public" . "userAccounts";',
+      'select | from public."userAccounts" u',
+    ]) {
+      const list = get(doc, {schema: {}, explicit: true, columnsGetter: getter})
+      ist((await str(list)).includes('"userId"'))
+    }
+  })
+
   it("uses alias resolution for aliased schema-qualified table", async () => {
     const list = get("select u.| from public.users u", {
       schema: schema2,

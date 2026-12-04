@@ -155,8 +155,9 @@ async function loadColumnsFromQueryContext(
 
   // Request columns for all tables and combine results
   const columns = [];
-  for (const tableName of tables) {
-    const gotColumns = await columnsGetter(getEntity(state, tableName), []);
+  for (const table of tables.values()) {
+    const entity = getEntity(state, table.name, table.schema);
+    const gotColumns = await columnsGetter(entity, []);
     if (gotColumns) {
       columns.push(...gotColumns);
     }
@@ -188,6 +189,16 @@ function isColumnCompletionPosition(textBeforeCursor: string): boolean {
   return completionPatterns.some((pattern) => pattern.test(textBeforeCursor));
 }
 
+type TableRef = { name: string; schema?: string };
+
+function addTable(
+  tables: Map<string, TableRef>,
+  name: string,
+  schema?: string
+) {
+  tables.set(`${schema ?? ""}.${name}`, { name, schema });
+}
+
 /**
  * Collect all tables from the current SQL context
  */
@@ -196,7 +207,7 @@ function getTablesFromContext(
   doc: Text,
   line: any,
   cursor: number
-): Set<string> {
+): Map<string, TableRef> {
   // Get the statement node and any table aliases
   const node = syntaxTree(state).resolveInner(cursor, -1);
   const aliases = getAliases(doc, node);
@@ -207,24 +218,38 @@ function getTablesFromContext(
   const contextText = getContextText(doc, contextStart, contextEnd);
 
   // Collect tables from different sources
-  const tables = new Set<string>();
+  const tables = new Map<string, TableRef>();
 
   // Add tables from aliases
   if (aliases) {
     for (const [_, tablePath] of Object.entries(aliases)) {
-      if (Array.isArray(tablePath) && tablePath.length > 0) {
-        tables.add(tablePath[0]);
+      if (Array.isArray(tablePath) && tablePath.length === 2) {
+        const name = tablePath[1];
+        const schema = tablePath[0];
+        addTable(tables, name, schema);
+      } else if (Array.isArray(tablePath) && tablePath.length > 0) {
+        const name = tablePath[0];
+        addTable(tables, name);
       }
     }
   }
 
-  // Add tables from FROM and JOIN clauses
+  // Add tables from FROM and JOIN clauses, optionally schema-qualified.
   // Supports unquoted, "double quotes", `backticks`, and [brackets]
-  const tableRegex = /\b(?:FROM|JOIN)\s+(?:"([^"]+)"|`([^`]+)`|\[([^\]]+)\]|([a-zA-Z0-9_]+))/gi;
+  const tableRegex = new RegExp(
+    /\b(?:FROM|JOIN)\s+(?:"([^"]+)"|`([^`]+)`|\[([^\]]+)\]|([a-zA-Z0-9_]+))/.source +
+      /(?:\s*\.\s*(?:"([^"]+)"|`([^`]+)`|\[([^\]]+)\]|([a-zA-Z0-9_]+)))?/.source,
+    "gi"
+  );
   let m: RegExpExecArray | null;
   while ((m = tableRegex.exec(contextText)) !== null) {
-    const tableName = m[1] || m[2] || m[3] || m[4];
-    if (tableName) tables.add(tableName);
+    const first = m[1] || m[2] || m[3] || m[4];
+    const second = m[5] || m[6] || m[7] || m[8];
+    if (second) {
+      addTable(tables, second, first);
+    } else if (first) {
+      addTable(tables, first);
+    }
   }
 
   return tables;
