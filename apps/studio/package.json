@@ -156,6 +156,7 @@
     "ssh-config": "5.2.0",
     "ssh2": "^1.17.0",
     "surrealdb": "^2.2.1",
+    "sybase-ase-node": "github:rathboma/sybase-ase-node#a904360ed057749f95f6fc17c7e1211124ce1124",
     "tabulator-tables": "^6.7.1",
     "tinyduration": "^3.2.4",
     "typeface-roboto": "^0.0.75",
