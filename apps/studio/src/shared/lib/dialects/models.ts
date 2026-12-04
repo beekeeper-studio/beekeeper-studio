@@ -4,7 +4,7 @@ import { Version } from '@/common/version'
 import { ExtendedTableColumn } from '@/lib/db/models'
 
 const communityDialects = ['postgresql', 'greengage', 'sqlite', 'sqlserver', 'mysql', 'starrocks', 'redshift', 'bigquery', 'bedrock', 'redis'] as const
-const ultimateDialects = ['oracle', 'cassandra', 'firebird', 'clickhouse', 'mongodb', 'duckdb', 'sqlanywhere', 'surrealdb', 'trino', 'dynamodb', 'snowflake'] as const
+const ultimateDialects = ['oracle', 'cassandra', 'firebird', 'clickhouse', 'mongodb', 'duckdb', 'sqlanywhere', 'sybase', 'surrealdb', 'trino', 'dynamodb', 'snowflake'] as const
 
 export const Dialects = [...communityDialects, ...ultimateDialects] as const
 
@@ -65,6 +65,7 @@ export const DialectTitles: {[K in Dialect]: string} = {
   clickhouse: "ClickHouse",
   mongodb: "MongoDB",
   sqlanywhere: 'SqlAnywhere',
+  sybase: 'Sybase ASE',
   trino: 'Trino',
   surrealdb: 'SurrealDB',
   bedrock: 'Bedrock',
@@ -79,6 +80,7 @@ export type KnexDialect = typeof KnexDialects[number]
 export function KnexDialect(d: Dialect): KnexDialect {
   if (d === 'sqlserver') return 'mssql'
   if (d === 'sqlanywhere') return 'mssql';
+  if (d === 'sybase') return 'mssql';
   if (d === 'sqlite') return 'sqlite3'
   if (d === 'oracle') return 'oracledb'
   if (d === 'cassandra') return 'cassandra-knex'
@@ -90,6 +92,7 @@ export type FormatterDialect = 'postgresql' | 'mysql' | 'mariadb' | 'sql' | 'tsq
 export function FormatterDialect(d: Dialect): FormatterDialect {
   if (!d) return 'mysql'
   if (d === 'sqlserver') return 'tsql'
+  if (d === 'sybase') return 'tsql'
   if (d === 'sqlite') return 'sqlite'
   if (d === 'oracle') return 'plsql'
   if (d === 'postgresql') return 'postgresql'

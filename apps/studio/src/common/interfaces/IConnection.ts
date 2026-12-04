@@ -15,6 +15,7 @@ export function isUltimateType(s: ConnectionType) {
     'clickhouse',
     'mongodb',
     'sqlanywhere',
+    'sybase',
     'trino',
     'surrealdb',
     'dynamodb',

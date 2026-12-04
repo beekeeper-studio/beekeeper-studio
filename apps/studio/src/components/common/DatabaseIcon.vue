@@ -75,6 +75,7 @@ const icons: Record<ConnectionType, SimpleIcon | DevIcon | null> = {
   libsql: null,
   redshift: null,
   sqlanywhere: null,
+  sybase: null,
   starrocks: null,
 };
 

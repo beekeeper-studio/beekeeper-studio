@@ -122,6 +122,9 @@ export class DbConnectionBase extends ApplicationEntity {
       case 'sqlanywhere':
         port = 2638
         break
+      case 'sybase':
+        port = 5000
+        break
       case 'trino':
         port = 8080
         break

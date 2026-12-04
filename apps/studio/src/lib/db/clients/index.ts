@@ -274,6 +274,18 @@ export const CLIENTS: ClientConfig[] = [
     ]
   },
   {
+    key: 'sybase',
+    name: 'Sybase ASE',
+    defaultPort: 5000,
+    disabledFeatures: [
+      'server:socketPath',
+      'server:socketPathWithCustomPort',
+      'server:schema',
+      'server:domain',
+      'scriptCreateTable',
+    ],
+  },
+  {
     key: 'surrealdb',
     name: 'SurrealDB',
     defaultPort: 8000,
