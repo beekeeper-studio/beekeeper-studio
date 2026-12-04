@@ -280,7 +280,7 @@ export type WebPluginContext = {
     warning(text: string, options?: any): Noty;
     info(text: string, options?: any): Noty;
   };
-  confirm(title?: string, message?: string, options?: { confirmLabel?: string, cancelLabel?: string }): Promise<boolean>;
+  confirm(title?: string, message?: string, options?: { confirmLabel?: string, cancelLabel?: string, variant?: string }): Promise<boolean>;
   createNewTab(viewId: string, command: string, params?: JsonValue): void;
 }
 
