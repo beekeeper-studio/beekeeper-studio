@@ -1,5 +1,6 @@
 import { readFileSync } from "fs";
 import BksConfig from "@/common/bksConfig";
+import globals from "@/common/globals";
 import sql, { ConnectionError, ConnectionPool, Request, Transaction } from "mssql";
 import { ConnectOptions, DatabaseConnector } from "../DatabaseConnector";
 import { IDbConnectionServer } from "../../backendTypes";
@@ -410,9 +411,20 @@ export class SqlServerConnector extends DatabaseConnector<
       const options = getEntraOptions(server, { signal })
       const authType = server.config.azureAuthOptions.azureAuthType
 
-      config.authentication = authType === AzureAuthType.CLI
-        ? { type: 'token-credential', options: { credential: new AzureCliTokenCredential(options.cliPath) } }
-        : await this.authService.auth(authType, options);
+      if (authType === AzureAuthType.CLI) {
+        config.authentication = { type: 'token-credential', options: { credential: new AzureCliTokenCredential(options.cliPath) } };
+      } else if (authType === AzureAuthType.AccessToken) {
+        // tedious asks the credential for a token on every new pool connection, so connections
+        // opened after the first token has expired get a fresh one instead of failing with
+        // "Token is expired" (#5128).
+        const credential = this.authService.createTokenCredential(authType, options);
+        // Sign in now rather than inside tedious's connect timeout -- the browser flow can
+        // take longer than that.
+        await credential.getToken(globals.azureCloudScopes);
+        config.authentication = { type: 'token-credential', options: { credential } };
+      } else {
+        config.authentication = await this.authService.auth(authType, options);
+      }
 
       config.options = {
         encrypt: true

@@ -129,6 +129,11 @@ export abstract class BasicDatabaseClient<RawResultType extends BaseQueryResult,
       // terminate any previous lost connection for this DB
       if (this.database.connected) {
         await this.disconnect();
+      } else if (this.connector.isConnected && !(this.connector instanceof NoopConnector)) {
+        // Not every client sets database.connected. Without this a reconnect returns early
+        // from connector.connect() and keeps the old pool and its credentials, so it should
+        // build them again the way a fresh connect does (#5128).
+        await this.connector.disconnect();
       }
 
       await this.connector.connect({ signal });

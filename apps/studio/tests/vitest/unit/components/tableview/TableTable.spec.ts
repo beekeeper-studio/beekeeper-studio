@@ -169,6 +169,7 @@ describe("TableTable.vue — refreshTable re-fetches columns (#4567)", () => {
       forceRedraw: false,
       // sibling method refreshTable calls:
       getTableKeys: vi.fn().mockResolvedValue(undefined),
+      invalidateTableLength: vi.fn().mockResolvedValue(undefined),
       // the store dispatch we are asserting on:
       $store: { dispatch: vi.fn().mockResolvedValue(undefined) },
     };
@@ -181,6 +182,7 @@ describe("TableTable.vue — refreshTable re-fetches columns (#4567)", () => {
     await refreshTable.call(ctx);
 
     expect(ctx.$store.dispatch).toHaveBeenCalledWith("updateTableColumns", table);
+    expect(ctx.invalidateTableLength).toHaveBeenCalledWith(table);
   });
 });
 
