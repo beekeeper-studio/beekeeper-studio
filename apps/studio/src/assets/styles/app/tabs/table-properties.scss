@@ -19,6 +19,12 @@
     flex-direction: column;
     height: 100%;
   }
+  .table-info-error {
+    flex-shrink: 0;
+    padding: 0 1.5rem;
+    max-height: 35%;
+    overflow-y: auto;
+  }
   .table-info-table-wrap {
     padding: 0 1.5rem 3rem;
     overflow: hidden;
