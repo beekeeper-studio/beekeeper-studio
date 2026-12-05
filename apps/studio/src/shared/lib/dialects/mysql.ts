@@ -24,6 +24,7 @@ const UNWRAPPER = /^`(.*)`$/
 
 export const MysqlData: DialectData = {
   sqlLabel: "SQL",
+  systemDatabases: ["mysql", "information_schema", "performance_schema", "sys"],
   columnTypes: types.map((t) => new ColumnType(t, supportsLength.includes(t), defaultLength(t))),
   constraintActions: [...defaultConstraintActions, 'RESTRICT'],
   wrapIdentifier(value: string) {

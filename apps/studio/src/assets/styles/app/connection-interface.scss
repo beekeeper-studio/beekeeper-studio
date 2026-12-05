@@ -15,7 +15,6 @@
   }
 }
 
-
 // Connection Body
 // --------------------------------
 .connection-main {
@@ -45,7 +44,7 @@
       position: relative;
       padding-top: 2.5rem;
       &::before {
-        content: '';
+        content: "";
         position: absolute;
         inset: 0 0 auto;
         height: 1rem;
@@ -70,7 +69,6 @@
   .text-connect {
     padding-top: 0.25rem;
   }
-
 
   label {
     .material-icons.has-tooltip {
@@ -162,7 +160,6 @@
     margin-bottom: -$gutter-h;
   }
   &.bastion-host {
-
     .advanced-heading {
       font-size: 0.831rem;
       font-weight: 500;
@@ -222,4 +219,10 @@
 }
 .form-group-password {
   position: relative;
+}
+
+.save-add-database {
+  .save-actions {
+    margin-top: 16px;
+  }
 }

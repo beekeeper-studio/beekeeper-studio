@@ -36,6 +36,7 @@ export const BigQueryData: DialectData = {
   unwrapIdentifier: (s) => s,
   textEditorMode: "text/x-sql",
   disabledFeatures: {
+    dropDatabase: true,
     manualCommit: true,
     resultEditing: true,
     shell: true,
