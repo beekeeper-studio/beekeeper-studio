@@ -20,9 +20,13 @@ import {
   connectionDisplayName,
 } from "./cliServer/commands";
 import {
-  EXECUTION_TYPES,
+  QUERY_ACCESS_EXECUTION_TYPES,
   WRITE_EXECUTION_TYPES,
   Access,
+  ActionAnswer,
+  ActionRequest,
+  Permission,
+  QueryAccess,
   OpenConnection,
   SavedQuery,
   SavedQuerySummary,
@@ -58,6 +62,7 @@ import type {
   OpenTabParams as RendererOpenTabParams,
   RendererMethods,
 } from "@/lib/utility/RendererMethods";
+import type { ExecutionType } from "sql-query-identifier";
 import {
   QueryPermissionChecker,
   QueryPermissionError,
@@ -82,20 +87,37 @@ const NO_CONTEXT: CallContext = {
   clientId: "in-process",
 };
 
-type Permission =
-  | "entitiesRead"
-  | "queriesRun"
-  | "openTabs"
-  | "savedQueriesRead"
-  | "savedQueriesWrite";
+type AccessKey = Exclude<keyof Access, "queriesRun">;
 
-const PERMISSION_LABELS: Record<Permission, string> = {
+const PERMISSION_LABELS: Record<AccessKey, string> = {
   entitiesRead: "read entities",
-  queriesRun: "run queries",
+  columnsRead: "read table columns",
+  relationsRead: "read table relations",
   openTabs: "open tabs",
   savedQueriesRead: "read saved queries",
   savedQueriesWrite: "write saved queries",
 };
+
+const PERMISSIONS: Permission[] = ["allow", "always-ask", "deny"];
+
+function toPermission(value: unknown): Permission {
+  if (PERMISSIONS.includes(value as Permission)) {
+    return value as Permission;
+  }
+  return "deny";
+}
+
+function executionTypesWith(
+  queryAccess: QueryAccess,
+  permission: Permission,
+): ExecutionType[] {
+  const keys = Object.keys(
+    QUERY_ACCESS_EXECUTION_TYPES,
+  ) as (keyof QueryAccess)[];
+  return keys
+    .filter((key) => queryAccess[key] === permission)
+    .map((key) => QUERY_ACCESS_EXECUTION_TYPES[key]);
+}
 
 function toSavedQuerySummary(query: FavoriteQuery): SavedQuerySummary {
   return {
@@ -166,8 +188,7 @@ export class UtilityApi {
     context: CallContext = NO_CONTEXT,
   ): Promise<SchemasResult> {
     const state = await this.findActiveState(context, params.connection);
-    const access = state.cliClients.get(context.clientId).access;
-    this.require(access, "entitiesRead");
+    await this.require(state, context, "entitiesRead");
     const schemas = await state.connection.listSchemas();
     return { schemas: schemas || [] };
   }
@@ -184,8 +205,7 @@ export class UtilityApi {
       }
     }
     const state = await this.findActiveState(context, params.connection);
-    const access = state.cliClients.get(context.clientId).access;
-    this.require(access, "entitiesRead");
+    await this.require(state, context, "entitiesRead");
     const warnings: string[] = [];
     const types = params.entityTypes || [...ENTITY_TYPES];
     const filter = { schema: params.schema ?? null };
@@ -237,8 +257,7 @@ export class UtilityApi {
     context: CallContext = NO_CONTEXT,
   ): Promise<StructureResult> {
     const state = await this.findActiveState(context, params.connection);
-    const access = state.cliClients.get(context.clientId).access;
-    this.require(access, "entitiesRead");
+    await this.require(state, context, "entitiesRead");
     if (!params.name) {
       throw new CliError(
         "USAGE",
@@ -254,8 +273,15 @@ export class UtilityApi {
     const warnings = found.warnings;
     const target = entity.schema ?? undefined;
 
+    const columnsRead = await this.isAllowed(state, context, "columnsRead");
+    const relationsRead = await this.isAllowed(
+      state,
+      context,
+      "relationsRead",
+    );
+
     let rawColumns = [];
-    if (access.columnsRead) {
+    if (columnsRead) {
       rawColumns =
         (await attempt("Could not list columns", warnings, () =>
           entity.entityType === "materialized-view"
@@ -267,7 +293,7 @@ export class UtilityApi {
 
     let primaryKeys: string[] = [];
     let properties: TableProperties | null = null;
-    if (entity.entityType === "table" && access.columnsRead) {
+    if (entity.entityType === "table" && columnsRead) {
       const keys = await attempt("Could not read primary keys", warnings, () =>
         state.connection.getPrimaryKeys(entity.name, target),
       );
@@ -291,7 +317,7 @@ export class UtilityApi {
       "Could not read the create script",
       warnings,
       async () => {
-        if (!access.columnsRead || !access.relationsRead) {
+        if (!columnsRead || !relationsRead) {
           return null;
         }
         if (entity.entityType === "table") {
@@ -316,7 +342,7 @@ export class UtilityApi {
       columns,
       primaryKeys,
       indexes: properties?.indexes ?? [],
-      relations: access.relationsRead ? properties?.relations ?? [] : [],
+      relations: relationsRead ? properties?.relations ?? [] : [],
       triggers: properties?.triggers ?? [],
       partitions: properties?.partitions ?? [],
       size: properties?.size ?? null,
@@ -337,12 +363,15 @@ export class UtilityApi {
     }
     const state = await this.findActiveState(context, params.connection);
     const access = state.cliClients.get(context.clientId).access;
-    this.require(access, "queriesRun");
+    const allowed = executionTypesWith(access.queriesRun, "allow");
+    const asked = executionTypesWith(access.queriesRun, "always-ask");
+    // The user's own edit runs without checks, the same as in a query tab.
+    let editedSql: string | undefined;
     try {
-      const checker = new QueryPermissionChecker(
-        state.connection.dialect,
-        access.executionTypes,
-      );
+      const checker = new QueryPermissionChecker(state.connection.dialect, [
+        ...allowed,
+        ...asked,
+      ]);
       checker.assert(params.sql);
     } catch (error) {
       if (error instanceof QueryPermissionError) {
@@ -353,7 +382,29 @@ export class UtilityApi {
       }
       throw error;
     }
-    const query = await state.connection.query(params.sql, undefined);
+    try {
+      const checker = new QueryPermissionChecker(
+        state.connection.dialect,
+        allowed,
+      );
+      checker.assert(params.sql);
+    } catch (error) {
+      if (!(error instanceof QueryPermissionError)) {
+        throw error;
+      }
+      const needs = error.needs.join(", ");
+      const answer = await this.confirm(
+        state,
+        context,
+        `run ${needs} statements`,
+        params.sql,
+      );
+      editedSql = answer.editedSql;
+    }
+    const query = await state.connection.query(
+      editedSql ?? params.sql,
+      undefined,
+    );
     const onAbort = cancelQuery.bind(null, query);
     context.signal.addEventListener("abort", onAbort, { once: true });
     let results: NgQueryResult[];
@@ -384,7 +435,10 @@ export class UtilityApi {
     } finally {
       context.signal.removeEventListener("abort", onAbort);
     }
-    return { results: (results || []).map(formatQueryResult) };
+    return {
+      results: (results || []).map(formatQueryResult),
+      editedSql,
+    };
   }
 
   async openTab(
@@ -398,8 +452,7 @@ export class UtilityApi {
       });
     }
     const state = await this.findActiveState(context, params.connection);
-    const access = state.cliClients.get(context.clientId).access;
-    this.require(access, "openTabs");
+    await this.require(state, context, "openTabs");
     const request: RendererOpenTabParams = { tab, sql: params.sql };
     const tabId = await this.askRendererToCreateTab(state, request);
     return { tabId };
@@ -413,8 +466,7 @@ export class UtilityApi {
       throw new CliError("USAGE", "switch-tab needs the id of a tab.");
     }
     const state = await this.findActiveState(context, params.connection);
-    const access = state.cliClients.get(context.clientId).access;
-    this.require(access, "openTabs");
+    await this.require(state, context, "openTabs");
     await this.askRendererToSwitchTab(state, params.tabId);
   }
 
@@ -423,8 +475,7 @@ export class UtilityApi {
     context: CallContext = NO_CONTEXT,
   ): Promise<SavedQueriesResult> {
     const state = await this.findActiveState(context, params.connection);
-    const access = state.cliClients.get(context.clientId).access;
-    this.require(access, "savedQueriesRead");
+    await this.require(state, context, "savedQueriesRead");
     const queries = await FavoriteQuery.find({ order: { title: "ASC" } });
     return { savedQueries: queries.map(toSavedQuerySummary) };
   }
@@ -435,8 +486,7 @@ export class UtilityApi {
   ): Promise<SavedQueryResult> {
     const id = this.savedQueryId(params.id);
     const state = await this.findActiveState(context, params.connection);
-    const access = state.cliClients.get(context.clientId).access;
-    this.require(access, "savedQueriesRead");
+    await this.require(state, context, "savedQueriesRead");
     return { savedQuery: await this.loadSavedQuery(id) };
   }
 
@@ -452,8 +502,7 @@ export class UtilityApi {
       throw new CliError("USAGE", "A saved query needs SQL text.");
     }
     const state = await this.findActiveState(context, params.connection);
-    const access = state.cliClients.get(context.clientId).access;
-    this.require(access, "savedQueriesWrite");
+    await this.require(state, context, "savedQueriesWrite");
     const query = new FavoriteQuery().withProps({
       title,
       text: params.text,
@@ -484,8 +533,7 @@ export class UtilityApi {
       );
     }
     const state = await this.findActiveState(context, params.connection);
-    const access = state.cliClients.get(context.clientId).access;
-    this.require(access, "savedQueriesWrite");
+    await this.require(state, context, "savedQueriesWrite");
     const query = await this.findSavedQuery(id);
     if (title !== undefined) {
       query.title = title;
@@ -577,21 +625,26 @@ export class UtilityApi {
   ): Access {
     // The renderer's answer may hold unknown permissions, or write
     // permissions on a read only connection.
-    const executionTypes = (answer.executionTypes || []).filter((type) => {
-      if (!EXECUTION_TYPES.includes(type)) {
-        return false;
+    const queriesRun = {} as QueryAccess;
+    const queryKeys = Object.keys(
+      QUERY_ACCESS_EXECUTION_TYPES,
+    ) as (keyof QueryAccess)[];
+    for (const key of queryKeys) {
+      const type = QUERY_ACCESS_EXECUTION_TYPES[key];
+      if (selected.readOnlyMode && WRITE_EXECUTION_TYPES.includes(type)) {
+        queriesRun[key] = "deny";
+      } else {
+        queriesRun[key] = toPermission(answer.queriesRun?.[key]);
       }
-      return !(selected.readOnlyMode && WRITE_EXECUTION_TYPES.includes(type));
-    });
+    }
     const access: Access = {
-      entitiesRead: !!answer.entitiesRead,
-      columnsRead: !!answer.columnsRead,
-      relationsRead: !!answer.relationsRead,
-      queriesRun: !!answer.queriesRun,
-      executionTypes: [...new Set(executionTypes)],
-      savedQueriesRead: !!answer.savedQueriesRead,
-      savedQueriesWrite: !!answer.savedQueriesWrite,
-      openTabs: !!answer.openTabs,
+      entitiesRead: toPermission(answer.entitiesRead),
+      columnsRead: toPermission(answer.columnsRead),
+      relationsRead: toPermission(answer.relationsRead),
+      queriesRun,
+      savedQueriesRead: toPermission(answer.savedQueriesRead),
+      savedQueriesWrite: toPermission(answer.savedQueriesWrite),
+      openTabs: toPermission(answer.openTabs),
     };
     const connectionState = state(selected.id);
     connectionState.cliClients.set(requester.clientId, {
@@ -644,13 +697,97 @@ export class UtilityApi {
     });
   }
 
-  private require(access: Access, permission: Permission): void {
-    if (!access[permission]) {
+  private async require(
+    connectionState: State,
+    context: CallContext,
+    key: AccessKey,
+  ): Promise<void> {
+    const permission =
+      connectionState.cliClients.get(context.clientId).access[key];
+    if (permission === "deny") {
       throw new CliError(
         "NOT_PERMITTED",
-        `This client is not allowed to ${PERMISSION_LABELS[permission]} on this connection.`,
+        `This client is not allowed to ${PERMISSION_LABELS[key]} on this connection.`,
         { hint: CHANGE_ACCESS_HINT },
       );
+    }
+    if (permission === "always-ask") {
+      await this.confirm(connectionState, context, PERMISSION_LABELS[key]);
+    }
+  }
+
+  /** Like require, but resolves false instead of throwing when not allowed. */
+  private async isAllowed(
+    connectionState: State,
+    context: CallContext,
+    key: AccessKey,
+  ): Promise<boolean> {
+    const permission =
+      connectionState.cliClients.get(context.clientId).access[key];
+    if (permission === "allow") {
+      return true;
+    }
+    if (permission === "deny") {
+      return false;
+    }
+    const request: ActionRequest = {
+      clientName: connectionState.cliClients.get(context.clientId).name,
+      connectionName: connectionDisplayName(connectionState),
+      action: PERMISSION_LABELS[key],
+    };
+    const answer = await this.askRendererToConfirm(
+      connectionState,
+      request,
+      context.signal,
+    );
+    return answer.allowed;
+  }
+
+  /** Asks the user to allow this one call. Throws when they deny it. */
+  private async confirm(
+    connectionState: State,
+    context: CallContext,
+    action: string,
+    sql?: string,
+  ): Promise<ActionAnswer> {
+    const request: ActionRequest = {
+      clientName: connectionState.cliClients.get(context.clientId).name,
+      connectionName: connectionDisplayName(connectionState),
+      action,
+      sql,
+    };
+    const answer = await this.askRendererToConfirm(
+      connectionState,
+      request,
+      context.signal,
+    );
+    if (!answer.allowed) {
+      throw new CliError(
+        "ACTION_DENIED",
+        `The request to ${action} was denied.`,
+      );
+    }
+    return answer;
+  }
+
+  /** Answers not allowed when the user denies or the request is cancelled. */
+  protected async askRendererToConfirm(
+    connectionState: State,
+    request: ActionRequest,
+    signal: AbortSignal,
+  ): Promise<ActionAnswer> {
+    try {
+      return await this.askRenderer(
+        connectionState,
+        "cli/confirmAction",
+        { ...request },
+        signal,
+      );
+    } catch (error) {
+      if (signal.aborted) {
+        return { allowed: false };
+      }
+      throw error;
     }
   }
 

@@ -1,0 +1,40 @@
+<template>
+  <select
+    class="auto-width"
+    :value="value"
+    :disabled="disabled"
+    @change="$emit('input', $event.target.value)"
+  >
+    <option
+      v-for="option in options"
+      :key="option.value"
+      :value="option.value"
+    >
+      {{ option.label }}
+    </option>
+  </select>
+</template>
+
+<script lang="ts">
+import Vue, { PropType } from "vue";
+import type { Permission } from "@beekeeperstudio/rpc";
+
+export default Vue.extend({
+  props: {
+    value: {
+      type: String as PropType<Permission>,
+      required: true,
+    },
+    disabled: Boolean,
+  },
+  computed: {
+    options() {
+      return [
+        { value: "allow", label: "Allow" },
+        { value: "always-ask", label: "Always ask" },
+        { value: "deny", label: "Deny" },
+      ];
+    },
+  },
+});
+</script>

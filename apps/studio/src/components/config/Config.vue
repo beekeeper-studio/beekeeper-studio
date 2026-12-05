@@ -165,6 +165,7 @@ export default Vue.extend({
   .material-icons {
     width: var(--icon-width);
     font-size: 1.1rem;
+    text-align: center;
   }
 
   .no-icon {
@@ -179,8 +180,18 @@ export default Vue.extend({
   // Stops the slide-in from adding a horizontal scrollbar
   overflow-x: clip;
   position: relative;
+  // Reaches over the modal padding, so a slideover's scrollbar sits at the edge
+  margin-right: -1.2rem;
 
   ::v-deep {
+    .config-page:not(.slideover) {
+      padding-right: 1.2rem;
+    }
+
+    .slideover-footer {
+      padding-right: 2.4rem;
+    }
+
     .slideover-header {
       height: 2.6rem;
       padding: 0 0.5rem 0.4rem;
@@ -191,8 +202,10 @@ export default Vue.extend({
       }
     }
 
+    // The 12px scrollbar sits in its reserved gutter, so content keeps its width
     .slideover-body {
-      padding: 0;
+      scrollbar-gutter: stable;
+      padding: 0 calc(1.2rem - 12px) 0 0;
     }
 
     x-progressbar {

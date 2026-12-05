@@ -4,12 +4,22 @@ import { State as RootState } from "../index";
 import type { ApprovedClientSnapshot } from "@/handlers/cliServerHandlers";
 import { CliError } from "@beekeeperstudio/rpc";
 import type { Access } from "@beekeeperstudio/rpc";
-import type { ApprovalRequester } from "@beekeeperstudio/rpc";
+import type {
+  ActionAnswer,
+  ActionRequest,
+  ApprovalRequester,
+} from "@beekeeperstudio/rpc";
+
+interface ReviewingAction {
+  request: ActionRequest;
+  resolvers: PromiseWithResolvers<ActionAnswer>;
+}
 
 interface State {
   clients: ApprovedClientSnapshot[];
   pendingApproval: ApprovalRequester | null;
   approvalResolvers: PromiseWithResolvers<Access> | null;
+  reviewingAction: ReviewingAction | null;
 }
 
 export const CliModule: Module<State, RootState> = {
@@ -18,6 +28,7 @@ export const CliModule: Module<State, RootState> = {
     clients: [],
     pendingApproval: null,
     approvalResolvers: null,
+    reviewingAction: null,
   }),
   getters: {
     approved(state) {
@@ -38,6 +49,9 @@ export const CliModule: Module<State, RootState> = {
       state.pendingApproval = pending?.requester ?? null;
       state.approvalResolvers = pending?.resolvers ?? null;
     },
+    setReviewingAction(state, action: ReviewingAction | null) {
+      state.reviewingAction = action;
+    },
   },
   actions: {
     async loadClients(context) {
@@ -53,6 +67,18 @@ export const CliModule: Module<State, RootState> = {
       context.state.approvalResolvers.reject(
         new CliError("APPROVAL_DENIED", "Approval was denied."),
       );
+    },
+    allowReviewingAction(context) {
+      context.state.reviewingAction.resolvers.resolve({ allowed: true });
+    },
+    runEditedReviewingAction(context, sql: string) {
+      context.state.reviewingAction.resolvers.resolve({
+        allowed: true,
+        editedSql: sql,
+      });
+    },
+    denyReviewingAction(context) {
+      context.state.reviewingAction.resolvers.resolve({ allowed: false });
     },
     async revokeClient(_context, id: string) {
       await Vue.prototype.$util.send("cliServer/revokeClient", { id });

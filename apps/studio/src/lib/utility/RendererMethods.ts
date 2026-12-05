@@ -1,5 +1,9 @@
 import type { Access, CallContext, TabType } from "@beekeeperstudio/rpc";
-import type { ApprovalRequester } from "@beekeeperstudio/rpc";
+import type {
+  ActionAnswer,
+  ActionRequest,
+  ApprovalRequester,
+} from "@beekeeperstudio/rpc";
 
 /** What the renderer is asked to open. */
 export interface OpenTabParams {
@@ -25,4 +29,8 @@ export interface RendererMethods {
     params: ApprovalRequester,
     context: CallContext,
   ) => Promise<Access>;
+  "cli/confirmAction": (
+    params: ActionRequest,
+    context: CallContext,
+  ) => Promise<ActionAnswer>;
 }

@@ -9,14 +9,19 @@ import { UtilityApi } from "@/services/UtilityApi";
 import { newState, state, State } from "@/handlers/handlerState";
 
 const APPROVED: Access = {
-  entitiesRead: true,
-  columnsRead: true,
-  relationsRead: true,
-  queriesRun: true,
-  executionTypes: ["LISTING"],
-  savedQueriesRead: false,
-  savedQueriesWrite: false,
-  openTabs: false,
+  entitiesRead: "allow",
+  columnsRead: "allow",
+  relationsRead: "allow",
+  queriesRun: {
+    listing: "allow",
+    information: "deny",
+    modification: "deny",
+    anonBlock: "deny",
+    unknown: "deny",
+  },
+  savedQueriesRead: "deny",
+  savedQueriesWrite: "deny",
+  openTabs: "deny",
 };
 
 /** Every approval dialog shown, and a promise the fake user waits on before answering APPROVED. */

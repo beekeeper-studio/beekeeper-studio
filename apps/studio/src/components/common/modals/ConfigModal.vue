@@ -115,6 +115,10 @@ export default Vue.extend({
     height: 1.1rem;
   }
 
+  .cli-raw-icon {
+    display: flex;
+  }
+
   .cli-raw-icon ::v-deep svg {
     width: 1.1rem;
     height: 1.1rem;

@@ -51,6 +51,7 @@
     <ExportManager />
     <lost-connection-modal />
     <rename-database-element-modal />
+    <cli-action-modal />
   </div>
 </template>
 
@@ -69,11 +70,16 @@
   import GlobalStatusBar from './GlobalStatusBar.vue'
   import Vue from 'vue'
   import RenameDatabaseElementModal from './common/modals/RenameDatabaseElementModal.vue'
+  import CliActionModal from '@/components/common/modals/CliActionModal.vue'
   import PrivacyBanner from '@/components/PrivacyBanner.vue'
   import { mapGetters, mapActions, mapState, mapMutations } from 'vuex'
   import _ from "lodash"
   import type { Access } from "@beekeeperstudio/rpc";
-  import type { ApprovalRequester } from "@beekeeperstudio/rpc";
+  import type {
+    ActionAnswer,
+    ActionRequest,
+    ApprovalRequester,
+  } from "@beekeeperstudio/rpc";
   import type { CallContext } from "@beekeeperstudio/rpc";
   import Noty from "noty";
   import { escapeHtml } from "@shared/lib/tabulator";
@@ -89,6 +95,7 @@
       ProgressBar,
       LostConnectionModal,
       RenameDatabaseElementModal,
+      CliActionModal,
       SecondarySidebar,
       GlobalStatusBar,
       GlobalSidebar,
@@ -109,6 +116,7 @@
     },
     computed: {
       ...mapState(['usedConfig']),
+      ...mapState("cli", ["reviewingAction"]),
       ...mapGetters(['minimalMode']),
       ...mapState("sidebar", [
         "primarySidebarOpen",
@@ -135,7 +143,10 @@
         ]
       },
       rpcMethods() {
-        return [{ "cli/requestApproval": this.requestCliApproval }];
+        return [
+          { "cli/requestApproval": this.requestCliApproval },
+          { "cli/confirmAction": this.confirmCliAction },
+        ];
       },
       rootBindings() {
         return [
@@ -259,7 +270,7 @@
         setGlobalSidebarActiveItem: "sidebar/setGlobalSidebarActiveItem",
         readjustWidths: "sidebar/readjustWidths",
       }),
-      ...mapMutations("cli", ["setPendingApproval"]),
+      ...mapMutations("cli", ["setPendingApproval", "setReviewingAction"]),
       showQuickSearch() {
         this.quickSearchShown = true
       },
@@ -427,6 +438,79 @@
         resolvers.reject(
           new DOMException("The request was cancelled.", "AbortError"),
         );
+      },
+      confirmCliAction(
+        params: ActionRequest,
+        context: CallContext,
+      ): Promise<ActionAnswer> {
+        const resolvers = Promise.withResolvers<ActionAnswer>();
+        const clientName = escapeHtml(params.clientName);
+        const action = escapeHtml(params.action);
+        const iconHtml = terminalIcon.replace(
+          "<svg",
+          '<svg class="cli-approval-notice-icon"',
+        );
+        let buttons: Noty.Button[];
+        if (params.sql) {
+          buttons = [
+            Noty.button(
+              "Review",
+              "btn btn-primary",
+              this.reviewCliAction.bind(this, params, resolvers),
+            ),
+          ];
+        } else {
+          buttons = [
+            Noty.button(
+              "Deny",
+              "btn btn-flat",
+              resolvers.resolve.bind(null, { allowed: false }),
+            ),
+            Noty.button(
+              "Allow",
+              "btn btn-primary",
+              resolvers.resolve.bind(null, { allowed: true }),
+            ),
+          ];
+        }
+        const notice = new Noty({
+          text:
+            iconHtml +
+            `<strong>${clientName}</strong> wants to <strong>${action}</strong>.`,
+          layout: "bottomRight",
+          timeout: false,
+          closeWith: [],
+          queue: "cli-action",
+          buttons,
+        });
+        resolvers.promise.then(
+          this.finishCliAction.bind(this, notice, resolvers),
+        );
+        context.signal.addEventListener(
+          "abort",
+          resolvers.resolve.bind(null, { allowed: false }),
+          { once: true },
+        );
+        notice.show();
+        return resolvers.promise;
+      },
+      reviewCliAction(
+        params: ActionRequest,
+        resolvers: PromiseWithResolvers<ActionAnswer>,
+        notice: Noty,
+      ) {
+        notice.close();
+        this.setReviewingAction({ request: params, resolvers });
+        this.$modal.show("cli-action-modal");
+      },
+      finishCliAction(
+        notice: Noty,
+        resolvers: PromiseWithResolvers<ActionAnswer>,
+      ) {
+        notice.close();
+        if (this.reviewingAction?.resolvers === resolvers) {
+          this.$modal.hide("cli-action-modal");
+        }
       },
       clearCliApproval() {
         Noty.closeAll("cli-approval");

@@ -52,16 +52,54 @@ export const WRITE_EXECUTION_TYPES: readonly ExecutionType[] = [
   "UNKNOWN",
 ];
 
+export type Permission = "allow" | "always-ask" | "deny";
+
+/** One permission per execution type a query may need. */
+export interface QueryAccess {
+  listing: Permission;
+  information: Permission;
+  modification: Permission;
+  anonBlock: Permission;
+  unknown: Permission;
+}
+
+export const QUERY_ACCESS_EXECUTION_TYPES: Record<
+  keyof QueryAccess,
+  ExecutionType
+> = {
+  listing: "LISTING",
+  information: "INFORMATION",
+  modification: "MODIFICATION",
+  anonBlock: "ANON_BLOCK",
+  unknown: "UNKNOWN",
+};
+
 /** What the user approved a client to do on one connection. */
 export interface Access {
-  entitiesRead: boolean;
-  columnsRead: boolean;
-  relationsRead: boolean;
-  queriesRun: boolean;
-  executionTypes: ExecutionType[];
-  savedQueriesRead: boolean;
-  savedQueriesWrite: boolean;
-  openTabs: boolean;
+  entitiesRead: Permission;
+  columnsRead: Permission;
+  relationsRead: Permission;
+  queriesRun: QueryAccess;
+  savedQueriesRead: Permission;
+  savedQueriesWrite: Permission;
+  openTabs: Permission;
+}
+
+/** What the notice for an "always-ask" permission shows. */
+export interface ActionRequest {
+  clientName: string;
+  connectionName: string;
+  /** Finishes "<client> wants to ...", e.g. "read entities". */
+  action: string;
+  /** The SQL about to run, when the request is for a query. */
+  sql?: string;
+}
+
+/** The user's answer to an ActionRequest. */
+export interface ActionAnswer {
+  allowed: boolean;
+  /** Set when the user edited the SQL and ran their version instead. */
+  editedSql?: string;
 }
 
 /** What the approval dialog shows. */
@@ -144,6 +182,8 @@ export interface QueryParams {
 
 export interface QueryResult {
   results: StatementResult[];
+  /** Set when the user edited the query, so these results are for this SQL. */
+  editedSql?: string;
 }
 
 export interface SwitchTabParams {
@@ -270,6 +310,7 @@ export type ErrorCode =
   | "NOT_APPROVED"
   | "APPROVAL_DENIED"
   | "APPROVAL_PENDING"
+  | "ACTION_DENIED"
   | "NOT_PERMITTED"
   | "UNKNOWN_CONNECTION"
   | "AMBIGUOUS_CONNECTION"

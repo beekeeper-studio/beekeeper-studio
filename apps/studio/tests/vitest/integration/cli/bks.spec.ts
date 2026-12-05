@@ -149,14 +149,19 @@ describe("bks", () => {
   describe("approval", () => {
     it("works with approval", async () => {
       rendererServer.register("cli/requestApproval", async () => ({
-        entitiesRead: true,
-        columnsRead: true,
-        relationsRead: true,
-        queriesRun: true,
-        executionTypes: ["LISTING"],
-        openTabs: false,
-        savedQueriesRead: false,
-        savedQueriesWrite: false,
+        entitiesRead: "allow",
+        columnsRead: "allow",
+        relationsRead: "allow",
+        queriesRun: {
+          listing: "allow",
+          information: "deny",
+          modification: "deny",
+          anonBlock: "deny",
+          unknown: "deny",
+        },
+        openTabs: "deny",
+        savedQueriesRead: "deny",
+        savedQueriesWrite: "deny",
       }));
 
       await exec("bks r");
@@ -230,14 +235,19 @@ describe("bks", () => {
 
     beforeEach(async () => {
       rendererServer.register("cli/requestApproval", async () => ({
-        entitiesRead: true,
-        columnsRead: true,
-        relationsRead: true,
-        queriesRun: true,
-        executionTypes: ["LISTING"],
-        openTabs: true,
-        savedQueriesRead: false,
-        savedQueriesWrite: false,
+        entitiesRead: "allow",
+        columnsRead: "allow",
+        relationsRead: "allow",
+        queriesRun: {
+          listing: "allow",
+          information: "deny",
+          modification: "deny",
+          anonBlock: "deny",
+          unknown: "deny",
+        },
+        openTabs: "allow",
+        savedQueriesRead: "deny",
+        savedQueriesWrite: "deny",
       }));
       rendererServer.register("cli/openTab", async (params) => {
         created.push(params);

@@ -9,9 +9,10 @@
         <div
           v-if="open"
           class="slideover"
+          :class="mainClass"
         >
           <x-progressbar v-if="loading && open" />
-          <div class="slideover-header">
+          <div class="slideover-header" :class="headerClass">
             <a
               href="#"
               class="slideover-back"
@@ -23,7 +24,7 @@
           </div>
           <div
             class="slideover-body"
-            :class="{ 'slideover-body-flex': flexBody }"
+            :class="[{ 'slideover-body-flex': flexBody }, bodyClass]"
           >
             <slot />
           </div>
@@ -63,7 +64,10 @@ export default Vue.extend({
       default: ".v--modal-box"
     },
     loading: Boolean,
-    flexBody: Boolean
+    flexBody: Boolean,
+    mainClass: null,
+    headerClass: null,
+    bodyClass: null,
   },
   computed: {
   },

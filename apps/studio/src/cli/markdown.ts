@@ -44,18 +44,22 @@ function warningsBlock(warnings?: string[]): string[] {
 
 const markdownFormatters = {
   approval(result: RequestApprovalResult): string {
-    const executionTypes = result.access.executionTypes.join(", ") || "none";
+    const access = result.access;
     const lines = [
       "Approved.",
       "",
-      `- Read entities: ${yesNo(result.access.entitiesRead)}`,
-      `- Read table columns: ${yesNo(result.access.columnsRead)}`,
-      `- Read table relations: ${yesNo(result.access.relationsRead)}`,
-      `- Run queries: ${yesNo(result.access.queriesRun)}`,
-      `- Execution types: ${executionTypes}`,
-      `- Read saved queries: ${yesNo(result.access.savedQueriesRead)}`,
-      `- Write saved queries: ${yesNo(result.access.savedQueriesWrite)}`,
-      `- Open tabs: ${yesNo(result.access.openTabs)}`,
+      `- Read entities: ${access.entitiesRead}`,
+      `- Read table columns: ${access.columnsRead}`,
+      `- Read table relations: ${access.relationsRead}`,
+      "- Run queries:",
+      `  - Listing: ${access.queriesRun.listing}`,
+      `  - Information: ${access.queriesRun.information}`,
+      `  - Modification: ${access.queriesRun.modification}`,
+      `  - Anonymous blocks: ${access.queriesRun.anonBlock}`,
+      `  - Unrecognized statements: ${access.queriesRun.unknown}`,
+      `- Read saved queries: ${access.savedQueriesRead}`,
+      `- Write saved queries: ${access.savedQueriesWrite}`,
+      `- Open tabs: ${access.openTabs}`,
     ];
     return lines.join("\n");
   },
@@ -227,6 +231,15 @@ const markdownFormatters = {
   query(result: QueryResult): string {
     const lines: string[] = [];
     const results = result.results || [];
+    if (result.editedSql !== undefined) {
+      lines.push(
+        "The user edited the query and ran this instead:",
+        "```sql",
+        result.editedSql.trimEnd(),
+        "```",
+        "",
+      );
+    }
     if (results.length === 0) {
       lines.push("The query returned no results.");
     }

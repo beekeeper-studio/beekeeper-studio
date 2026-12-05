@@ -5,6 +5,9 @@
     mount-to-nearest=".config > .config-content"
     :loading="loading"
     @close="onSlideoverClose"
+    main-class="config-page"
+    header-class="config-page-header"
+    body-class="config-page-body"
   >
     <template #title>
       <h2>{{ title }}</h2>

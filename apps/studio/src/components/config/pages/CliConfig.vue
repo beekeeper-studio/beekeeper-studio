@@ -57,41 +57,8 @@
     <p v-if="!clients.length && !pendingApproval" class="text-muted">
       No linked clients.
     </p>
-    <config-page id="cli-agent-setup" title="Link an AI Agent">
-      <div class="agent-setup">
-        <p>
-          You can let your agent work with your database that's already open in
-          Beekeeper Studio. It never sees your credentials and can only do what
-          you approve.
-        </p>
-        <ol class="agent-steps">
-          <li>
-            <strong>Copy the prompt</strong> and paste it into your agent.
-            <pre class="agent-prompt">{{ agentPrompt }}</pre>
-            <button
-              type="button"
-              class="btn btn-primary"
-              @click.prevent="copyAgentPrompt"
-            >
-              Copy prompt
-            </button>
-          </li>
-          <li>
-            <strong>Link the agent.</strong> A notification shows up here when
-            your agent asks for access. Review it and choose what the agent may
-            do.
-          </li>
-          <li>
-            <strong>Let your agent work.</strong> It can now read schemas and
-            run the queries you allowed. Revoke it here at any time.
-          </li>
-        </ol>
-        <a href="https://docs.beekeeperstudio.io/user_guide/cli/">
-          Learn more about the CLI
-        </a>
-      </div>
-    </config-page>
-    <cli-approval-page />
+    <agent-setup-page />
+    <approval-page />
   </div>
 </template>
 
@@ -99,26 +66,16 @@
 import Vue from "vue";
 import { mapActions, mapState } from "vuex";
 import ControlRow from "@/components/common/ControlRow.vue";
-import ConfigPage from "@/components/config/ConfigPage.vue";
-import CliApprovalPage from "@/components/config/pages/CliApprovalPage.vue";
-
-const AGENT_PROMPT =
-  "Use the `bks` command to work with my database through Beekeeper " +
-  "Studio. Run `bks --help` to see the commands, then run " +
-  "`bks request-approval` and wait for me to approve it.";
+import ApprovalPage from "@/components/config/pages/cli/ApprovalPage.vue";
+import AgentSetupPage from "@/components/config/pages/cli/AgentSetupPage.vue";
 
 export default Vue.extend({
   components: {
     ControlRow,
-    ConfigPage,
-    CliApprovalPage,
+    ApprovalPage,
+    AgentSetupPage,
   },
   inject: ["config"],
-  data() {
-    return {
-      agentPrompt: AGENT_PROMPT,
-    };
-  },
   computed: {
     ...mapState("cli", ["clients", "pendingApproval"]),
     enabled: {
@@ -136,9 +93,6 @@ export default Vue.extend({
   },
   methods: {
     ...mapActions("cli", ["revokeClient"]),
-    async copyAgentPrompt() {
-      await this.$native.clipboard.writeText(AGENT_PROMPT);
-    },
   },
 });
 </script>
@@ -146,30 +100,6 @@ export default Vue.extend({
 <style lang="scss" scoped>
 .ai-icon {
   color: var(--primary-text);
-}
-
-.agent-setup {
-  padding: 0 0.5rem;
-
-  a {
-    text-decoration: underline;
-  }
-}
-
-.agent-steps {
-  padding-left: 1.25rem;
-
-  li {
-    margin-bottom: 1rem;
-  }
-}
-
-.agent-prompt {
-  white-space: pre-wrap;
-  padding: 0.75rem;
-  margin: 0.5rem 0;
-  border: 1px solid var(--border-color);
-  border-radius: 4px;
 }
 
 .pending-approval {

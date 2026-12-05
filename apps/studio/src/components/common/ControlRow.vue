@@ -8,7 +8,7 @@
     :aria-describedby="description ? descriptionId : null"
   >
     <div class="control-info">
-      <span :id="titleId" class="control-title">
+      <span :id="titleId" class="control-title" v-if="title || $slots.title">
         <slot name="title">{{ title }}</slot>
       </span>
       <span v-if="description" :id="descriptionId" class="control-description">

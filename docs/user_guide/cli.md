@@ -4,7 +4,7 @@ summary: "Inspect the database that is open in Beekeeper Studio from a terminal,
 icon: material/console
 ---
 
-`bks` is a command line tool that ships with Beekeeper Studio. It runs commands against a connection that is **already open in the app**, and prints JSON by default. Each client that uses it, such as an AI coding agent or a terminal, is approved separately and only gets the access you choose.
+`bks` is a command line tool that ships with Beekeeper Studio. It runs commands against a connection that is **already open in the app**, and prints JSON by default. Each client that uses it, such as an AI coding agent or a terminal, is approved separately, with granular access control over what it may read and run.
 
 It's a good fit for scripts and AI coding agents: they can inspect a schema or check some data without being given database credentials.
 
@@ -32,7 +32,7 @@ The request shows the client's name and a preset to start from:
 - **Full access**: every option below.
 - **Custom**: pick each option yourself. The options are saved when you click **Link** and filled in the next time you pick **Custom**.
 
-The last preset you linked with is selected for the next request. The options are:
+The last preset you linked with is selected for the next request. **Custom** unlocks granular access control:
 
 - **Read entities**: names of schemas, tables, views and routines. No row data.
 - **Read table columns**: column names and types. No row data.
