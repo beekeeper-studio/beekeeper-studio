@@ -170,7 +170,7 @@ export default {
       return !this.dialectData.disabledFeatures?.addDatabase;
     },
     supportsDropDatabase() {
-      return this.dialectData.supportsDropDatabase === true;
+      return !this.dialectData.disabledFeatures?.dropDatabase;
     },
     databaseMenuOptions() {
       const readOnly = this.usedConfig?.readOnlyMode;

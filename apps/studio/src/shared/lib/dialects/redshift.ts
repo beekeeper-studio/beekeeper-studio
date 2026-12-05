@@ -24,6 +24,7 @@ const defaultLength = (t: string) => {
 export const RedshiftData: DialectData = {
   sqlLabel: "SQL",
   supportsDropDatabase: true,
+  systemDatabases: ["dev", "padb_harvest", "template0", "template1", "sys:internal"],
   columnTypes: types.map((t) => new ColumnType(t, supportsLength.includes(t), defaultLength(t))),
   constraintActions: [],
   wrapIdentifier: (id: string) => `"${id.replaceAll(/"/g, '""')}"`,

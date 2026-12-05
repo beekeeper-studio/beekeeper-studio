@@ -1,14 +1,25 @@
 <template>
-  <form class="save-connection expand" @submit.prevent="save">
+  <form
+    class="save-connection expand"
+    @submit.prevent="save"
+  >
     <h3
       class="dialog-c-title"
       v-if="['cassandra', 'scylladb'].includes(this.connectionType)"
     >
       Add Keyspace
     </h3>
-    <h3 class="dialog-c-title" v-else>Add database</h3>
+    <h3
+      class="dialog-c-title"
+      v-else
+    >
+      Add database
+    </h3>
 
-    <div v-if="error" class="alert alert-danger">
+    <div
+      v-if="error"
+      class="alert alert-danger"
+    >
       {{ error }}
     </div>
 
@@ -19,17 +30,23 @@
         @keydown.enter.prevent.stop="save"
         type="text"
         placeholder="Database Name"
-      />
+      >
     </div>
 
-    <div class="form-group" v-if="charsets.length > 0">
+    <div
+      class="form-group"
+      v-if="charsets.length > 0"
+    >
       <label
         for="addDatabaseCharset"
         v-if="['cassandra', 'scylladb'].includes(this.connectionType)"
       >
         Select Replication Strategy
       </label>
-      <select v-model="selectedCharset" id="addDatabaseCollation">
+      <select
+        v-model="selectedCharset"
+        id="addDatabaseCollation"
+      >
         <option
           v-for="charset in charsets"
           :key="charset"
@@ -41,7 +58,10 @@
       </select>
     </div>
 
-    <div class="form-group" v-if="collations.length > 0">
+    <div
+      class="form-group"
+      v-if="collations.length > 0"
+    >
       <select v-model="selectedCollation">
         <option
           v-for="collation in collations"
@@ -73,65 +93,47 @@
 </template>
 
 <script>
-import { mapState } from "vuex";
+  import { mapState } from 'vuex';
 
-export default {
-  data() {
-    return {
-      charsets: [],
-      collations: [],
-      databaseName: null,
-      selectedCharset: null,
-      selectedCollation: null,
-      error: null,
-    };
-  },
-  computed: {
-    ...mapState(["connection", "connectionType"]),
-  },
-  async mounted() {
-    this.charsets = await this.connection.listCharsets();
-    this.selectedCharset = await this.connection.getDefaultCharset();
-    await this.updateCollations();
-  },
-  methods: {
-    async updateCollations() {
-      if (this.$store.getters.dialectData.disabledFeatures?.collations) return;
-      this.collations = await this.connection.listCollations(
-        this.selectedCharset
-      );
-      this.selectedCollation = this.collations[0];
-    },
-    async save() {
-      try {
-        const createdDb = await this.connection.createDatabase(
-          this.databaseName,
-          this.selectedCharset,
-          this.selectedCollation
-        );
-        this.$noty.success("The database was created");
-        this.$emit("databaseCreated", createdDb);
-      } catch (err) {
-        this.error = `The database could not be created: ${err.message}"`;
+  export default {
+    data() {
+      return {
+        charsets: [],
+        collations: [],
+        databaseName: null,
+        selectedCharset: null,
+        selectedCollation: null,
+        error: null
       }
     },
-  },
-  watch: {
-    selectedCharset() {
-      this.updateCollations();
+    computed: {
+      ...mapState(['connection', 'connectionType'])
     },
-  },
-};
-</script>
-
-<style lang="scss" scoped>
-.save-actions .btn-primary {
-  background-color: #ffffff;
-  color: #000000;
-  border-color: #ffffff;
-
-  &:hover {
-    background-color: #eeeeee;
+    async mounted(){
+      this.charsets = await this.connection.listCharsets();
+      this.selectedCharset = await this.connection.getDefaultCharset();
+      await this.updateCollations()
+    },
+    methods: {
+      async updateCollations() {
+        if (this.$store.getters.dialectData.disabledFeatures?.collations) return
+        this.collations = await this.connection.listCollations(this.selectedCharset);
+        this.selectedCollation = this.collations[0]
+      },
+      async save() {
+        try {
+          const createdDb = await this.connection.createDatabase(this.databaseName, this.selectedCharset, this.selectedCollation);
+          this.$noty.success('The database was created')
+          this.$emit('databaseCreated', createdDb)
+        } catch (err) {
+          this.error = `The database could not be created: ${err.message}"`
+        }
+      }
+    },
+    watch: {
+      selectedCharset() {
+        this.updateCollations()
+      }
+    }
   }
-}
-</style>
+</script>

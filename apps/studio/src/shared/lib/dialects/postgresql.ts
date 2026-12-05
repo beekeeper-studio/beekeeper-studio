@@ -32,6 +32,7 @@ const UNWRAPPER = /^"(.*)"$/
 export const PostgresData: DialectData = {
   sqlLabel: "SQL",
   supportsDropDatabase: true,
+  systemDatabases: ["template0", "template1"],
   columnTypes: types.map((t) => new ColumnType(t, supportsLength.includes(t), defaultLength(t))),
   constraintActions: [...defaultConstraintActions, 'RESTRICT'],
   wrapIdentifier: (id: string) => id ? `"${id.replaceAll(/"/g, '""')}"` : null,
@@ -67,4 +68,9 @@ export const PostgresData: DialectData = {
   },
   charsets
 }
+
+export const CockroachData: DialectData = {
+  ...PostgresData,
+  systemDatabases: ["system"],
+};
 

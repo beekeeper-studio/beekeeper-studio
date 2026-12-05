@@ -61,8 +61,10 @@ import { AppEvent } from "@/common/AppEvent";
 import { IConnection } from "@/common/interfaces/IConnection";
 import ErrorAlert from "@/components/common/ErrorAlert.vue";
 import BaseModal from "@/components/common/modals/BaseModal.vue";
-import { DatabaseElement } from "@/lib/db/types";
-import { getDialectData } from "@shared/lib/dialects";
+import {
+  getDialectData,
+  getDialectDataForConnectionType,
+} from "@shared/lib/dialects";
 import { dialectFor } from "@shared/lib/dialects/models";
 import Vue from "vue";
 import { mapState } from "vuex";
@@ -105,7 +107,10 @@ export default Vue.extend({
     ]),
     ...mapState({ currentDatabase: "database" }),
     selectedDatabases(): DatabaseRow[] {
-      return this.databases.filter((database) => database.checked);
+      return this.databases.filter(
+        (database) =>
+          database.checked && database.name !== this.currentDatabase
+      );
     },
 
     rootBindings() {
@@ -148,37 +153,14 @@ export default Vue.extend({
       connectionType: string,
       checkedNames: string[] = []
     ): DatabaseRow[] {
-      const protectedNamesByConnectionType: Record<string, string[]> = {
-        mysql: ["mysql", "information_schema", "performance_schema", "sys"],
-        mariadb: ["mysql", "information_schema", "performance_schema", "sys"],
-        tidb: ["mysql", "information_schema", "performance_schema", "sys"],
-        starrocks: ["mysql", "information_schema", "performance_schema", "sys"],
-        postgresql: ["template0", "template1"],
-        cockroachdb: ["system"],
-        greengage: ["template0", "template1"],
-        sqlserver: ["master", "model", "msdb", "tempdb"],
-        redshift: [
-          "dev",
-          "padb_harvest",
-          "template0",
-          "template1",
-          "sys:internal",
-        ],
-        clickhouse: ["system", "information_schema"],
-        snowflake: ["snowflake"],
-      };
       const protectedNames =
-        protectedNamesByConnectionType[connectionType] || [];
+        getDialectDataForConnectionType(connectionType)?.systemDatabases || [];
       return (databaseList || [])
-        .filter(
-          (name) =>
-            name !== currentDatabase &&
-            !protectedNames.includes(String(name).toLowerCase())
-        )
+        .filter((name) => !protectedNames.includes(String(name).toLowerCase()))
         .map((name, index) => ({
           name,
           id: `drop-db-${index}`,
-          checked: checkedNames.includes(name),
+          checked: name !== currentDatabase && checkedNames.includes(name),
         }));
     },
 
@@ -240,39 +222,29 @@ export default Vue.extend({
         );
         if (!confirmed) return;
 
-        for (let index = 0; index < selected.length; index += 1) {
-          const name = selected[index];
-          if (this.isBeingDestroyed) {
-            skipped.push(
-              ...selected.slice(index).map((database) => ({
-                name: database,
-                reason: "component was closed",
-              }))
-            );
-            break;
-          }
-          if (!isOriginalConnectionActive()) {
-            skipped.push(
-              ...selected.slice(index).map((database) => ({
-                name: database,
-                reason: "connection changed",
-              }))
-            );
-            break;
-          }
-          if (name === this.currentDatabase) {
-            skipped.push({ name, reason: "it became the current database" });
-            continue;
-          }
-          attemptedDrop = true;
-          try {
-            await originalConnection.dropElement(
+        if (this.isBeingDestroyed) {
+          skipped.push(
+            ...selected.map((name) => ({
               name,
-              DatabaseElement.DATABASE
-            );
-            completed.push(name);
-          } catch (error) {
-            failed.push({ name, message: getErrorMessage(error) });
+              reason: "component was closed",
+            }))
+          );
+        } else if (!isOriginalConnectionActive()) {
+          skipped.push(
+            ...selected.map((name) => ({
+              name,
+              reason: "connection changed",
+            }))
+          );
+        } else {
+          attemptedDrop = true;
+          const results = await originalConnection.dropDatabases(selected);
+          for (const { name, error } of results) {
+            if (error) {
+              failed.push({ name, message: error });
+            } else {
+              completed.push(name);
+            }
           }
         }
         closeAfterDrop = !failed.length && !skipped.length;
