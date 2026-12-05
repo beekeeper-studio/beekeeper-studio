@@ -21,7 +21,7 @@ Queries and Connections stored in a workspace are only available for use through
 3. **Workspace Admin** - A workspace member with additional privileges, including the ability to invite new users to the workspace.
 4. **Workspace Owner** - The person who created the workspace. Owners can add and remove members, promote members to admins, and manage the workspace.
 5. **Personal Folder** - Every workspace member has a `personal` folder where new queries and connections are saved by default. Items in your personal folder are *not* shared with others.
-6. **Team Folder** - If you want to share a connection or query with teammates, move it to the team folder. Everyone in the workspace has access to this folder.
+6. **Team Folder** - If you want to share a connection or query with teammates, move it to the team folder. Each item has its own access settings; new team items are view-only for other members by default.
 
 ## Workspace Access
 
@@ -62,7 +62,7 @@ By default when you add a connection or query to a workspace they will be stored
 
 If you want to share something with your workspace team, right click the connection/query and select `Move to team`.
 
-Items in your `team` folder are accessible by all workspace members.
+New items in your `team` folder are **view-only** for other workspace members by default, so they can open the item but not change it. Existing team items keep the previous behavior and remain editable by everyone in the workspace. See [Sharing & Permissions](./sharing.md) to change team access or add per-member view and edit grants.
 
 ## Managing Workspace Members
 

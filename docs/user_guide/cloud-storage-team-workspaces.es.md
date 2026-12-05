@@ -21,7 +21,7 @@ Las consultas y conexiones almacenadas en un espacio de trabajo solo estan dispo
 3. **Administrador del espacio de trabajo** - Un miembro del espacio de trabajo con privilegios adicionales, incluyendo la capacidad de invitar nuevos usuarios al espacio de trabajo.
 4. **Propietario del espacio de trabajo** - La persona que creo el espacio de trabajo. Los propietarios pueden agregar y eliminar miembros, promover miembros a administradores y gestionar el espacio de trabajo.
 5. **Carpeta personal** - Cada miembro del espacio de trabajo tiene una carpeta `personal` donde se guardan las nuevas consultas y conexiones por defecto. Los elementos en tu carpeta personal *no* se comparten con otros.
-6. **Carpeta de equipo** - Si quieres compartir una conexion o consulta con companeros de equipo, mueela a la carpeta de equipo. Todos en el espacio de trabajo tienen acceso a esta carpeta.
+6. **Carpeta de equipo** - Si quieres compartir una conexion o consulta con companeros de equipo, mueela a la carpeta de equipo. Cada elemento tiene sus propios permisos de acceso; los nuevos elementos de equipo son de solo lectura para los demas miembros por defecto.
 
 ## Acceso al espacio de trabajo
 
@@ -62,7 +62,7 @@ Por defecto, cuando agregas una conexion o consulta a un espacio de trabajo, se 
 
 Si quieres compartir algo con el equipo de tu espacio de trabajo, haz clic derecho en la conexion/consulta y selecciona `Mover a equipo`.
 
-Los elementos en tu carpeta de `equipo` son accesibles por todos los miembros del espacio de trabajo.
+Los nuevos elementos en tu carpeta de `equipo` son **de solo lectura** para los demas miembros del espacio de trabajo por defecto, por lo que pueden abrirlos pero no modificarlos. Los elementos de equipo existentes conservan el comportamiento anterior y siguen siendo editables por todos los miembros del espacio de trabajo. Consulta [Compartir y permisos](./sharing.md) para cambiar el acceso del equipo o agregar permisos de lectura y edicion para miembros concretos.
 
 ## Gestionar miembros del espacio de trabajo
 
