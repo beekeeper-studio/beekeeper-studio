@@ -328,6 +328,13 @@ export function runCommonTests(getUtil, opts = {}) {
       }
       await getUtil().createDatabaseTests()
     })
+
+    test("Should drop multiple databases", async () => {
+      if (dbReadOnlyMode) return
+      if (getUtil().options.skipCreateDatabase) return
+      if (getUtil().dialect.match(/sqlite|firebird|duckdb/)) return
+      await getUtil().dropDatabasesTests()
+    })
   })
 
   describe("Truncate Table Tests", () => {
