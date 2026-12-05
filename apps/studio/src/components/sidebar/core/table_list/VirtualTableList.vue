@@ -324,10 +324,12 @@ export default Vue.extend({
       this.generateDisplayItems();
     },
     hiddenEntities() {
+      if (!this.generated) return;
       this.generateItems();
       this.generateDisplayItems();
     },
     hiddenSchemas() {
+      if (!this.generated) return;
       this.generateItems();
       this.generateDisplayItems();
     },
