@@ -61,11 +61,7 @@ import { AppEvent } from "@/common/AppEvent";
 import { IConnection } from "@/common/interfaces/IConnection";
 import ErrorAlert from "@/components/common/ErrorAlert.vue";
 import BaseModal from "@/components/common/modals/BaseModal.vue";
-import {
-  getDialectData,
-  getDialectDataForConnectionType,
-} from "@shared/lib/dialects";
-import { dialectFor } from "@shared/lib/dialects/models";
+import { getDialectDataForConnectionType } from "@shared/lib/dialects";
 import Vue from "vue";
 import { mapState } from "vuex";
 
@@ -176,12 +172,12 @@ export default Vue.extend({
       const originalUsedConfigId = originalUsedConfig?.id;
       const originalConnectionType = this.sourceConnectionType;
       const originalConnected = this.sourceConnected;
-      const originalDialect = originalConnectionType
-        ? dialectFor(originalConnectionType)
+      const originalDialectData = originalConnectionType
+        ? getDialectDataForConnectionType(originalConnectionType)
         : null;
       const supportsDropDatabase =
-        originalDialect &&
-        getDialectData(originalDialect).supportsDropDatabase === true;
+        originalDialectData &&
+        !originalDialectData.disabledFeatures?.dropDatabase;
       const isOriginalConnectionActive = () =>
         !this.isBeingDestroyed &&
         this.connection === originalConnection &&

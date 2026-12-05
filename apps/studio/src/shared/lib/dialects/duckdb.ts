@@ -48,6 +48,7 @@ export const DuckDBData: DialectData = {
   },
   textEditorMode: "text/x-sql",
   disabledFeatures: {
+    dropDatabase: true,
     manualCommit: true,
     shell: true,
     triggers: true,

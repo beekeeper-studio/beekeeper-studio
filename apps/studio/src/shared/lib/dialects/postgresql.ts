@@ -31,7 +31,6 @@ const UNWRAPPER = /^"(.*)"$/
 
 export const PostgresData: DialectData = {
   sqlLabel: "SQL",
-  supportsDropDatabase: true,
   systemDatabases: ["template0", "template1"],
   columnTypes: types.map((t) => new ColumnType(t, supportsLength.includes(t), defaultLength(t))),
   constraintActions: [...defaultConstraintActions, 'RESTRICT'],

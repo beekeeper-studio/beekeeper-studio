@@ -30,6 +30,7 @@ export const DynamoDBData: DialectData = {
   wrapIdentifier: (id: string) => id ? `"${id.replaceAll(/"/g, '""')}"` : null,
   unwrapIdentifier: (s) => s,
   disabledFeatures: {
+    dropDatabase: true,
     manualCommit: true,
     rawFilters: true,
     truncateElement: true,

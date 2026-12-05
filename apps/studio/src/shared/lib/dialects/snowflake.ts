@@ -22,7 +22,6 @@ const UNWRAPPER = /^"(.*)"$/
 
 export const SnowflakeData: DialectData = {
   sqlLabel: 'SQL',
-  supportsDropDatabase: true,
   systemDatabases: ['snowflake'],
   columnTypes: types.map((t) => new ColumnType(t, supportsLength.includes(t), defaultLength(t))),
   constraintActions: [],

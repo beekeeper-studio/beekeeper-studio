@@ -53,6 +53,7 @@ export const SqlAnywhereData: DialectData = {
   usesOffsetPagination: true,
   textEditorMode: "text/x-sql",
   disabledFeatures: {
+    dropDatabase: true,
     shell: true,
     manualCommit: true,
     comments: true,
