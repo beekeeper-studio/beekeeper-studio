@@ -50,20 +50,17 @@ export function createProgram(options: {
         "Socket the app listens on. Defaults to the app's socket.",
       ).env("BKS_CLI_SOCKET"),
     )
-    .addHelpText(
-      "after",
-      `
-Examples:
-  bks connections
-  bks tables --schema public
-  bks structure users --schema public
-  bks query "select id, email from users limit 10"
-  bks create-tab query "select id, email from users limit 10"
-  bks request-approval
-  bks saved-queries list
-
-The client is the program that runs bks, such as a coding agent, found from
-the parent processes. Approvals are kept per client process.`,
+    .addOption(
+      new Option(
+        "-i, --client-id <id>",
+        "Client id the app approves. Defaults to the calling program's process id.",
+      ),
+    )
+    .addOption(
+      new Option(
+        "-n, --client-name <name>",
+        "Name shown in the approval request. Defaults to the calling program's name.",
+      ),
     );
 
   let client: Client;
@@ -71,7 +68,11 @@ the parent processes. Approvals are kept per client process.`,
 
   program.hook("preAction", () => {
     const globals = program.opts();
-    client = new Client({ socketPath: globals.socket });
+    client = new Client({
+      socketPath: globals.socket,
+      id: globals.clientId,
+      name: globals.clientName,
+    });
     client.on("error", (error) => {
       if (isConnectError(error)) {
         program.error(notRunningMessage(client.socketPath));

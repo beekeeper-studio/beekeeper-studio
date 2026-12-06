@@ -49,6 +49,8 @@ export function isConnectError(error: any): boolean {
 export interface ClientOptions {
   /** Defaults to the installed app's socket. */
   socketPath?: string;
+  /** What the app approves. Defaults to the calling program's process id. */
+  id?: string;
   /** Shown in the approval dialog. Defaults to the calling program's name. */
   name?: string;
 }
@@ -67,7 +69,7 @@ export class Client extends EventEmitter<{ error: (error: unknown) => void }> {
     const port = new SocketClientPort(this.socketPath);
 
     this.clientName = options.name ?? caller.name;
-    this.rpc = new RpcClient<Methods>(port, String(caller.pid));
+    this.rpc = new RpcClient<Methods>(port, options.id ?? String(caller.pid));
   }
 
   getConnections(options: RequestOptions = {}): Promise<ConnectionsResult> {

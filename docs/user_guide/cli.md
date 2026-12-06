@@ -78,19 +78,22 @@ A command the client isn't allowed to run fails with `NOT_PERMITTED`.
     ```
 
 === "macOS"
-    Link it onto your `PATH` once:
+    Choose **Help > Install 'bks' Command in PATH** once. It asks for administrator privileges, then links `bks` into `/usr/local/bin`:
 
     ```bash
-    ln -s "/Applications/Beekeeper Studio.app/Contents/Resources/bin/bks" /usr/local/bin/bks
     bks connections
     ```
 
+    **Help > Uninstall 'bks' Command from PATH** removes the link.
+
 === "Windows"
-    Run `bks.cmd` from the `resources\bin` folder, or add that folder to your `PATH`:
+    The installer adds the `resources\bin` folder to your `PATH`. Open a new terminal after installing:
 
     ```powershell
-    & "$env:LOCALAPPDATA\Programs\beekeeper-studio\resources\bin\bks.cmd" connections
+    bks connections
     ```
+
+    The portable build doesn't change `PATH`. Run `bks.cmd` from its `resources\bin` folder instead.
 
 !!! tip "Run `beekeeper-studio cli` to print where `bks` is installed and the socket the app listens on."
 
@@ -108,6 +111,10 @@ Options:
   -v, --version                 Output the version number
   --socket <path>               Socket the app listens on. Defaults to the app's
                                 socket. (env: BKS_CLI_SOCKET)
+  -i, --client-id <id>          Client id the app approves. Defaults to the
+                                calling program's process id.
+  -n, --client-name <name>      Name shown in the approval request. Defaults to
+                                the calling program's name.
   -h, --help                    display help for command
 
 Commands:
@@ -175,6 +182,8 @@ bks saved-queries update 12 "select * from orders where total > 5000"
 | Option | Description |
 | ------ | ------- |
 | `--socket <path>` | Socket the app listens on. Defaults to `BKS_CLI_SOCKET` or the app's socket |
+| `-i, --client-id <id>` | Client id the app approves. Defaults to the calling program's process id |
+| `-n, --client-name <name>` | Name shown in the approval request. Defaults to the calling program's name |
 | `-h, --help` | Prints usage |
 
 ## Commands
@@ -387,6 +396,13 @@ Each time it runs, `bks` walks up its parent processes to find the program that 
 
 That program's process id is the client id. `bks` sends it with every request. The client's name is only sent with `request-approval`, to show in the request.
 
+`--client-id` and `--client-name` replace the id and name found this way. Pass the same `--client-id` to every command, so a program whose commands don't share a parent process is still approved once:
+
+```bash
+bks -i my-agent -n "My Agent" request-approval
+bks -i my-agent tables
+```
+
 Every command a program runs comes from the same process, so they share one client id. An agent that runs `bks` a hundred times is approved once.
 
 ### Asking for approval
@@ -416,7 +432,7 @@ Approvals are kept in memory only. Nothing about a client is saved to disk.
 
 ### What the client id doesn't prove
 
-The app has no way to check the client id or name that `bks` sends. Any program running as your user account can open the socket and send an approved client's id. Other user accounts can't open the socket at all.
+The app has no way to check the client id or name that `bks` sends. Any program running as your user account can open the socket and send an approved client's id, or pass it with `--client-id`. Other user accounts can't open the socket at all.
 
 A process id can also be reused. If an approved program exits while its connection stays open, a later program that gets the same id is treated as the same client. Close the connection, or revoke the client, once you're done with it.
 
