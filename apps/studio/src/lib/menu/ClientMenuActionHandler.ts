@@ -38,6 +38,8 @@ export default class ClientMenuActionHandler implements IMenuActionHandler {
   contactSupport = () => send('contactSupport')
   openGettingStarted = () => send('openGettingStarted')
   showUserConfig = () => send('showUserConfig')
+  installMacBksCommand = () => send('installMacBksCommand')
+  uninstallMacBksCommand = () => send('uninstallMacBksCommand')
   newWindow = () => send('newWindow')
   newQuery = () => send('newQuery')
   newTab = () => send('newTab')

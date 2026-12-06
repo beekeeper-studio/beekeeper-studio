@@ -5,11 +5,17 @@
     mount-to-nearest=".config > .config-content"
     :loading="loading"
     @close="onSlideoverClose"
+    main-class="config-page"
+    header-class="config-page-header"
+    body-class="config-page-body"
   >
     <template #title>
       <h2>{{ title }}</h2>
     </template>
     <slot :open="config.open" />
+    <template v-if="$scopedSlots.footer" #footer="{ close }">
+      <slot name="footer" :close="close" />
+    </template>
   </slideover>
   <div
     v-else
@@ -153,10 +159,6 @@ export default Vue.extend({
 .config-page-body {
   flex: 1 1 auto;
   min-height: 0;
-
-  ::v-deep > .config-page-content {
-    height: 100%;
-  }
 }
 
 // While a nested page is active, hide everything else on this page

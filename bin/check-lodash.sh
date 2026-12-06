@@ -3,11 +3,23 @@
 ROOT_DIR="${1:-.}"
 has_issues=0
 
+# Text that looks like lodash but isn't, e.g. PowerShell's $_ in CallerLookup.ts
+ALLOWED=(
+  '$_.ProcessId'
+  '$_.ParentProcessId'
+  '$_.Name'
+  '$_.CommandLine'
+)
+
 echo "Scanning directory (excluding node_modules, dist, dist_electron): $ROOT_DIR"
 
 # Use process substitution to avoid subshell issue
 while IFS= read -r file; do
-  if grep -qE '\W_\.[a-zA-Z0-9_]+' "$file"; then
+  content=$(cat "$file")
+  for allowed in "${ALLOWED[@]}"; do
+    content=${content//"$allowed"/}
+  done
+  if grep -qE '\W_\.[a-zA-Z0-9_]+' <<< "$content"; then
     if ! grep -qE "import\s+_\s+from\s+['\"]lodash['\"]" "$file"; then
       echo "❌ Missing lodash import in: $file"
       has_issues=1

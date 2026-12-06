@@ -7,6 +7,8 @@ import rawLog from '@bksLogger'
 import platformInfo from '@/common/platform_info'
 import { NativePluginMenuItem } from '@/services/plugin/types'
 import _ from 'lodash'
+import fs from 'fs'
+import globals from '@/common/globals'
 
 const log = rawLog.scope('NativeMenuBuilder')
 
@@ -160,6 +162,17 @@ export default class NativeMenuBuilder {
     this.injectPluginMenuItems(template);
     this.menu = this.electron.Menu.buildFromTemplate(template);
     this.electron.Menu.setApplicationMenu(this.menu);
+
+    let bksCommandInstalled = false;
+    try {
+      bksCommandInstalled =
+        fs.realpathSync(globals.macBksCommandPath) === platformInfo.bksPath;
+    } catch (e) {
+      // A missing or broken link means it isn't installed
+    }
+    this.menu.getMenuItemById("installMacBksCommand").visible = !bksCommandInstalled;
+    this.menu.getMenuItemById("uninstallMacBksCommand").visible = bksCommandInstalled;
+
     this.toggleConnectionMenuItems(this.connected ? "enable" : "disable");
     this.toggleAppMenuItems(this.connected ? "disable" : "enable");
   }

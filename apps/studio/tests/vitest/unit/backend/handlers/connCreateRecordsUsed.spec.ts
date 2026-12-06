@@ -15,7 +15,7 @@ vi.mock('@commercial/backend/lib/connection-provider', () => ({
 }))
 
 import { ConnHandlers } from '@commercial/backend/handlers/connHandlers'
-import { newState, removeState } from '@/handlers/handlerState'
+import { newState, removeState, state } from '@/handlers/handlerState'
 import { TestOrmConnection } from '@tests/lib/TestOrmConnection'
 import { SavedConnection } from '@/common/appdb/models/saved_connection'
 import { UsedConnection } from '@/common/appdb/models/used_connection'
@@ -57,6 +57,7 @@ describe('conn/create records the used connection', () => {
     await TestOrmConnection.connect()
     mockConnection.connect.mockReset().mockResolvedValue(undefined)
     newState(SID)
+    state(SID).port = { postMessage: vi.fn() } as any
   })
 
   afterEach(async () => {

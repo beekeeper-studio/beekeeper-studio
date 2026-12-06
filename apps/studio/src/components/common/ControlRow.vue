@@ -8,8 +8,8 @@
     :aria-describedby="description ? descriptionId : null"
   >
     <div class="control-info">
-      <span :id="titleId" class="control-title">
-        {{ title }}
+      <span :id="titleId" class="control-title" v-if="title || $slots.title">
+        <slot name="title">{{ title }}</slot>
       </span>
       <span v-if="description" :id="descriptionId" class="control-description">
         {{ description }}
@@ -29,7 +29,7 @@ export default Vue.extend({
   props: {
     title: {
       type: String,
-      required: true,
+      default: "",
     },
     description: {
       type: String,
@@ -98,6 +98,12 @@ export default Vue.extend({
 
 .control-title {
   color: var(--text-contrast);
+
+  // Icons come from the title slot, which carries the parent's scope id
+  ::v-deep .material-icons {
+    font-size: 1rem;
+    vertical-align: middle;
+  }
 }
 
 .control-description {
