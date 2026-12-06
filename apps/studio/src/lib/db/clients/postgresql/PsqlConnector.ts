@@ -143,7 +143,14 @@ export class PsqlConnector extends DatabaseConnector<PoolClient> {
     if (server.config.azureAuthOptions?.azureAuthEnabled) {
       const authService = new AzureAuthService();
       config.user = server.config.user;
-      return authService.configDB(server, config);
+      const azureConfig = await authService.configDB(server, config);
+      const credential = authService.tokenCredential;
+      if (credential) {
+        // pg calls this for every new pool connection, so connections opened after the
+        // first token has expired log in with a fresh one (#5128).
+        azureConfig.password = async () => (await credential.getToken(globals.azureCloudScopes)).token;
+      }
+      return azureConfig;
     }
 
     if (
