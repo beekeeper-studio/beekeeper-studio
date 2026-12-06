@@ -132,7 +132,7 @@ export interface ElectronLogSink extends CliAuditSink {
 }
 
 /**
- * A separate electron-log instance so the entries land in their own file,
+ * A separate logger instance so the entries land in their own file,
  * next to main.log and utility.log, with the usual rotation.
  */
 export function createElectronLogSink(rawLog: ElectronLogLike): ElectronLogSink {
