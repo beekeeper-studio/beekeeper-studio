@@ -291,7 +291,13 @@ describe("SocketServerPort", () => {
     app.server.register("method1", () => new Promise(() => {}));
     await app.adapter.start();
 
-    send({ id: "id-123", name: "method1" });
+    // Raw, because this request never gets a reply: parsing the empty text
+    // left when the server stops would be an unhandled rejection
+    sendRawString(JSON.stringify({
+      type: "request",
+      input: { id: "id-123", name: "method1" },
+      clientId: "test-client",
+    }) + "\n");
     await new Promise((resolve) => setTimeout(resolve, 20));
     await expect(send({ id: "id-123", name: "method1" })).resolves.toEqual({
       id: null,
