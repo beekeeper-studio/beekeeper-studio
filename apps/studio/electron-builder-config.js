@@ -310,7 +310,7 @@ module.exports = {
   },
   nsis: {
     oneClick: false,
-    include: './build/win/msvc-redist.nsh',
+    include: './build/win/installer.nsh',
     // Uploaded to GitHub as Beekeeper-Studio-Setup-X.Y.Z(-arm64).exe
     "artifactName": "${productName} Setup ${version}" + windowsArchSuffix + ".${ext}",
   },
