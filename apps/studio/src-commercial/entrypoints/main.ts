@@ -41,8 +41,8 @@ log.transports.file.level = platformInfo.logLevel;
 // Prints the bks help and exits before any window opens.
 const cliMode = isCliLaunch()
 if (cliMode) {
-  // Only the help text belongs on the terminal (mainLogger already silenced
-  // the console transport while the modules loaded).
+  // Only the help text belongs on the terminal (the main logger already
+  // silenced the console transport while the modules loaded).
   log.transports.console.level = false
   app.dock?.hide()
   new Command('beekeeper-studio cli')
