@@ -27,6 +27,7 @@ export default {
   iamRefreshBeforeTime: 2 * 60 * 1000, // 2 minutes
   azureCloudTokenUrl: 'https://app.beekeeperstudio.io/api/cloud_tokens',
   azureCloudScopes: ['https://database.windows.net/.default', 'offline_access'],
+  macBksCommandPath: "/usr/local/bin/bks",
   firebird: {
     poolSize: 5,
   },

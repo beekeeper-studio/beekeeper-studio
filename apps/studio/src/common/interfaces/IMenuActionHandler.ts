@@ -33,6 +33,8 @@ export interface IMenuActionHandler {
   contactSupport: (menuItem: Electron.MenuItem, win: ElectronWindow) => void
   openGettingStarted: (menuItem: Electron.MenuItem, win: ElectronWindow) => void
   showUserConfig: (menuItem: Electron.MenuItem, win: ElectronWindow) => void
+  installMacBksCommand: (menuItem: Electron.MenuItem, win: ElectronWindow) => void
+  uninstallMacBksCommand: (menuItem: Electron.MenuItem, win: ElectronWindow) => void
   newWindow: (menuItem: Electron.MenuItem, win: ElectronWindow) => void
   newQuery: (menuItem: Electron.MenuItem, win: ElectronWindow) => void
   newTab: (menuItem: Electron.MenuItem, win: ElectronWindow) => void
