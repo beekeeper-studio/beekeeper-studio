@@ -416,10 +416,11 @@ describe("TableTable.vue — issue #4843 UX fixes", () => {
 });
 
 describe("TableTable.vue — onSaveEditorModal", () => {
-  it("parses edited JSON back into arrays and objects for structured cells", () => {
+  it("parses edited JSON back into arrays and objects for structured mongodb cells", () => {
     const onSaveEditorModal = (TableTable as any).options.methods.onSaveEditorModal;
     const setValue = vi.fn();
     const ctx = {
+      dialect: "mongodb",
       table: {
         columns: [
           { columnName: "tags", dataType: "array", array: true },
@@ -443,10 +444,20 @@ describe("TableTable.vue — onSaveEditorModal", () => {
     expect(setValue).toHaveBeenLastCalledWith({ nested: true });
   });
 
-  it("keeps plain text strings unchanged and falls back safely on invalid JSON", () => {
+  it("keeps json/jsonb strings unparsed on non-mongodb dialects and falls back on invalid JSON", () => {
     const onSaveEditorModal = (TableTable as any).options.methods.onSaveEditorModal;
     const setValue = vi.fn();
-    const ctx = {
+    const pgCtx = {
+      dialect: "postgresql",
+      table: {
+        columns: [
+          { columnName: "payload", dataType: "jsonb" },
+          { columnName: "notes", dataType: "varchar" },
+        ],
+      },
+    };
+    const mongoCtx = {
+      dialect: "mongodb",
       table: {
         columns: [
           { columnName: "notes", dataType: "varchar" },
@@ -455,14 +466,21 @@ describe("TableTable.vue — onSaveEditorModal", () => {
       },
     };
 
-    onSaveEditorModal.call(ctx, '["literal","string"]', {}, {
+    onSaveEditorModal.call(pgCtx, '{"nested":true}', {}, {
+      getField: () => "payload",
+      getValue: () => ({ nested: false }),
+      setValue,
+    });
+    expect(setValue).toHaveBeenLastCalledWith('{"nested":true}');
+
+    onSaveEditorModal.call(mongoCtx, '["literal","string"]', {}, {
       getField: () => "notes",
       getValue: () => "old note",
       setValue,
     });
     expect(setValue).toHaveBeenLastCalledWith('["literal","string"]');
 
-    onSaveEditorModal.call(ctx, "[invalid json", {}, {
+    onSaveEditorModal.call(mongoCtx, "[invalid json", {}, {
       getField: () => "tags",
       getValue: () => ["a"],
       setValue,

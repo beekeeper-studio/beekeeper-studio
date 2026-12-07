@@ -1455,7 +1455,7 @@ export default Vue.extend({
       }
 
       const dataType = column?.dataType?.toLowerCase() ?? '';
-      const isStructured = Boolean(
+      const isMongoStructured = this.dialect === 'mongodb' && Boolean(
         column?.array ||
         dataType === 'array' ||
         dataType === 'object' ||
@@ -1464,7 +1464,7 @@ export default Vue.extend({
       );
 
       let value: unknown = content;
-      if (isStructured) {
+      if (isMongoStructured) {
         try {
           value = JSON.parse(content);
         } catch {
