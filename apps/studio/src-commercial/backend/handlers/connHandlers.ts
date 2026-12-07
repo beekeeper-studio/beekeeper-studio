@@ -308,6 +308,8 @@ export const ConnHandlers: IConnectionHandlers = {
     s.database = null;
     s.generator = null;
     s.cliClients.clear();
+    s.cliRequestsAbort.abort();
+    s.cliRequestsAbort = new AbortController();
     s.port?.postMessage({ type: "cli/grantsChanged", input: {} });
   },
   'conn/getServerConfig': async function({ sId }: { sId: string }) {

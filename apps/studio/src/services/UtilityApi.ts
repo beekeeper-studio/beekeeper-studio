@@ -82,11 +82,6 @@ function cancelQuery(query: CancelableQuery): void {
 }
 
 /** For calls made without a socket, e.g. from tests. */
-const NO_CONTEXT: CallContext = {
-  signal: new AbortController().signal,
-  clientId: "in-process",
-};
-
 type AccessKey = Exclude<keyof Access, "queriesRun">;
 
 const PERMISSION_LABELS: Record<AccessKey, string> = {
@@ -164,7 +159,7 @@ export class UtilityApi {
 
   async getConnections(
     _params: ConnectionsParams,
-    context: CallContext = NO_CONTEXT,
+    context: CallContext,
   ): Promise<ConnectionsResult> {
     const connections = getConnectedStates().map((connectionState) => ({
       id: connectionState.id,
@@ -185,7 +180,7 @@ export class UtilityApi {
 
   async getSchemas(
     params: SchemasParams,
-    context: CallContext = NO_CONTEXT,
+    context: CallContext,
   ): Promise<SchemasResult> {
     const state = await this.findActiveState(context, params.connection);
     await this.require(state, context, "entitiesRead");
@@ -195,7 +190,7 @@ export class UtilityApi {
 
   async getEntities(
     params: EntitiesParams,
-    context: CallContext = NO_CONTEXT,
+    context: CallContext,
   ): Promise<EntitiesResult> {
     for (const type of params.entityTypes || []) {
       if (!(ENTITY_TYPES as readonly string[]).includes(type)) {
@@ -254,7 +249,7 @@ export class UtilityApi {
 
   async getTableStructure(
     params: StructureParams,
-    context: CallContext = NO_CONTEXT,
+    context: CallContext,
   ): Promise<StructureResult> {
     const state = await this.findActiveState(context, params.connection);
     await this.require(state, context, "entitiesRead");
@@ -356,7 +351,7 @@ export class UtilityApi {
 
   async runQuery(
     params: QueryParams,
-    context: CallContext = NO_CONTEXT,
+    context: CallContext,
   ): Promise<QueryResult> {
     if (!params.sql || !params.sql.trim()) {
       throw new CliError("USAGE", "No SQL was given to run.");
@@ -406,7 +401,7 @@ export class UtilityApi {
       undefined,
     );
     const onAbort = cancelQuery.bind(null, query);
-    context.signal.addEventListener("abort", onAbort, { once: true });
+    context.signal?.addEventListener("abort", onAbort, { once: true });
     let results: NgQueryResult[];
     try {
       results = await query.execute();
@@ -433,7 +428,7 @@ export class UtilityApi {
         ),
       });
     } finally {
-      context.signal.removeEventListener("abort", onAbort);
+      context.signal?.removeEventListener("abort", onAbort);
     }
     return {
       results: (results || []).map(formatQueryResult),
@@ -443,7 +438,7 @@ export class UtilityApi {
 
   async openTab(
     params: OpenTabParams,
-    context: CallContext = NO_CONTEXT,
+    context: CallContext,
   ): Promise<OpenTabResult> {
     const tab = params.tab;
     if (!(TAB_TYPES as readonly string[]).includes(tab)) {
@@ -460,7 +455,7 @@ export class UtilityApi {
 
   async switchTab(
     params: SwitchTabParams,
-    context: CallContext = NO_CONTEXT,
+    context: CallContext,
   ): Promise<void> {
     if (!params.tabId) {
       throw new CliError("USAGE", "switch-tab needs the id of a tab.");
@@ -472,7 +467,7 @@ export class UtilityApi {
 
   async getSavedQueries(
     params: SavedQueriesParams,
-    context: CallContext = NO_CONTEXT,
+    context: CallContext,
   ): Promise<SavedQueriesResult> {
     const state = await this.findActiveState(context, params.connection);
     await this.require(state, context, "savedQueriesRead");
@@ -482,7 +477,7 @@ export class UtilityApi {
 
   async getSavedQuery(
     params: SavedQueryParams,
-    context: CallContext = NO_CONTEXT,
+    context: CallContext,
   ): Promise<SavedQueryResult> {
     const id = this.savedQueryId(params.id);
     const state = await this.findActiveState(context, params.connection);
@@ -492,7 +487,7 @@ export class UtilityApi {
 
   async createSavedQuery(
     params: CreateSavedQueryParams,
-    context: CallContext = NO_CONTEXT,
+    context: CallContext,
   ): Promise<SavedQueryResult> {
     const title = params.title?.trim();
     if (!title) {
@@ -516,7 +511,7 @@ export class UtilityApi {
 
   async updateSavedQuery(
     params: UpdateSavedQueryParams,
-    context: CallContext = NO_CONTEXT,
+    context: CallContext,
   ): Promise<SavedQueryResult> {
     const id = this.savedQueryId(params.id);
     const title = params.title?.trim();
@@ -550,7 +545,7 @@ export class UtilityApi {
   /** Shows the approval dialog, unless the client is already approved for the connection. */
   async requestAccess(
     params: RequestAccessParams,
-    context: CallContext = NO_CONTEXT,
+    context: CallContext,
   ): Promise<RequestAccessResult> {
     const selected = await this.selectConnection(context, params.connection);
     const connectionState = state(selected.id);
@@ -599,7 +594,7 @@ export class UtilityApi {
     connectionState: State,
     selected: OpenConnection,
     requester: ApprovalRequester,
-    signal: AbortSignal,
+    signal?: AbortSignal,
   ): Promise<Access | null> {
     const answer = (async () => {
       try {
@@ -789,7 +784,7 @@ export class UtilityApi {
   protected async askRendererToConfirm(
     connectionState: State,
     request: ActionRequest,
-    signal: AbortSignal,
+    signal?: AbortSignal,
   ): Promise<ActionAnswer> {
     try {
       return await this.askRenderer(
@@ -799,7 +794,7 @@ export class UtilityApi {
         signal,
       );
     } catch (error) {
-      if (signal.aborted) {
+      if (signal?.aborted) {
         return { allowed: false };
       }
       throw error;
@@ -810,7 +805,7 @@ export class UtilityApi {
   protected async askRendererForAccess(
     connectionState: State,
     request: ApprovalRequester,
-    signal: AbortSignal,
+    signal?: AbortSignal,
   ): Promise<Access | false> {
     try {
       return await this.askRenderer(
@@ -820,7 +815,7 @@ export class UtilityApi {
         signal,
       );
     } catch (error) {
-      if (signal.aborted || error.code === "APPROVAL_DENIED") {
+      if (signal?.aborted || error.code === "APPROVAL_DENIED") {
         return false;
       }
       throw error;
@@ -1036,9 +1031,22 @@ export class UtilityApi {
         "The window that owns this connection is not reachable.",
       );
     }
+    const closed = connectionState.cliRequestsAbort.signal;
+    const connectionName = connectionDisplayName(connectionState);
     try {
-      return await client.request(name, args, { signal });
+      return await client.request(name, args, {
+        signal: signal ? AbortSignal.any([signal, closed]) : closed,
+      });
     } catch (error) {
+      if (closed.aborted) {
+        throw new CliError(
+          "CONNECTION_CLOSED",
+          `The connection "${connectionName}" was closed in Beekeeper Studio before the request was answered.`,
+          {
+            hint: "Connect again in Beekeeper Studio, then run the command again.",
+          },
+        );
+      }
       const code = error.code ?? "INTERNAL";
       throw new CliError(code, error.message);
     }

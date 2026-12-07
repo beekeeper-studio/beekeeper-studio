@@ -276,7 +276,7 @@ export type Method = (...args: unknown[]) => unknown;
 /** What RpcServer passes to a handler after its args. */
 export interface CallContext {
   /** Aborted when the request is cancelled. */
-  signal: AbortSignal;
+  signal?: AbortSignal;
   /** The request being handled. Missing for notifications. */
   request?: Request;
   /** Who sent it? */
@@ -310,6 +310,7 @@ export type ErrorCode =
   | "NOT_APPROVED"
   | "APPROVAL_DENIED"
   | "APPROVAL_PENDING"
+  | "CONNECTION_CLOSED"
   | "ACTION_DENIED"
   | "NOT_PERMITTED"
   | "UNKNOWN_CONNECTION"

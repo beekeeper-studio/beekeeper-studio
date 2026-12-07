@@ -48,6 +48,8 @@ export class State {
 
   /** CLI clients approved for this connection, by client name. */
   cliClients: Map<string, ApprovedClientSnapshot> = new Map();
+  /** Aborted when the connection closes, so CLI requests waiting on its window end with it. */
+  cliRequestsAbort: AbortController = new AbortController();
   /** The CLI client waiting for the user to answer its approval dialog. Null access means denied. */
   pendingCliClient: { id: string; name: string; answer: Promise<Access | null> } = null;
 

@@ -1,10 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import type {
-  Access,
-  ApprovalRequester,
-  CallContext,
-} from "@beekeeperstudio/rpc";
+import type { Access, ApprovalRequester } from "@beekeeperstudio/rpc";
 import { UtilityApi } from "@/services/UtilityApi";
 import { newState, state, State } from "@/handlers/handlerState";
 
@@ -28,14 +24,6 @@ const APPROVED: Access = {
 let asked: ApprovalRequester[];
 let hold: Promise<void> | null;
 
-function contextFor(clientId: string): CallContext {
-  return {
-    signal: new AbortController().signal,
-    request: { name: "test", args: {} },
-    clientId,
-  };
-}
-
 function openConnection(id: string, name: string): State {
   newState(id);
   const connectionState = state(id);
@@ -46,10 +34,19 @@ function openConnection(id: string, name: string): State {
   connectionState.usedConfig = { name, readOnlyMode: false } as any;
   connectionState.port = { postMessage: vi.fn() } as any;
   connectionState.rendererClient = {
-    request: async (_name: string, request: ApprovalRequester) => {
+    request: async (
+      _name: string,
+      request: ApprovalRequester,
+      options?: { signal?: AbortSignal },
+    ) => {
       asked.push(request);
       if (hold) {
-        await hold;
+        await new Promise<void>((resolve, reject) => {
+          hold.then(resolve);
+          options?.signal?.addEventListener("abort", () =>
+            reject(new Error("aborted")),
+          );
+        });
       }
       return APPROVED;
     },
@@ -58,7 +55,10 @@ function openConnection(id: string, name: string): State {
 }
 
 async function errorOf(promise: Promise<unknown>): Promise<any> {
-  return promise.then(() => null, (error) => error);
+  return promise.then(
+    () => null,
+    (error) => error,
+  );
 }
 
 let api: UtilityApi;
@@ -82,38 +82,38 @@ describe("requestAccess", () => {
   it("asks once per client id and connection", async () => {
     const first = await api.requestAccess(
       { connection: "Dev" },
-      contextFor("100"),
+      { clientId: "100" },
     );
     expect(first).toEqual({ access: APPROVED });
 
     const again = await api.requestAccess(
       { connection: "Dev" },
-      contextFor("100"),
+      { clientId: "100" },
     );
     expect(again).toEqual({ access: APPROVED });
     expect(asked).toHaveLength(1);
   });
 
   it("lets the id reach data commands on the approved connection only", async () => {
-    await api.requestAccess({ connection: "Dev" }, contextFor("100"));
+    await api.requestAccess({ connection: "Dev" }, { clientId: "100" });
 
     await expect(
-      api.getSchemas({ connection: "Dev" }, contextFor("100")),
+      api.getSchemas({ connection: "Dev" }, { clientId: "100" }),
     ).resolves.toEqual({ schemas: ["main"] });
     const error = await errorOf(
-      api.getSchemas({ connection: "Prod" }, contextFor("100")),
+      api.getSchemas({ connection: "Prod" }, { clientId: "100" }),
     );
     expect(error.code).toBe("NOT_APPROVED");
   });
 
   it("keeps two clients with the same name apart by id", async () => {
-    await api.requestAccess({ connection: "Dev" }, contextFor("100"));
+    await api.requestAccess({ connection: "Dev" }, { clientId: "100" });
 
     const error = await errorOf(
-      api.getSchemas({ connection: "Dev" }, contextFor("200")),
+      api.getSchemas({ connection: "Dev" }, { clientId: "200" }),
     );
     expect(error.code).toBe("NOT_APPROVED");
-    await api.requestAccess({ connection: "Dev" }, contextFor("200"));
+    await api.requestAccess({ connection: "Dev" }, { clientId: "200" });
     expect(dev.cliClients.size).toBe(2);
   });
 
@@ -121,10 +121,10 @@ describe("requestAccess", () => {
     const released = Promise.withResolvers<void>();
     hold = released.promise;
 
-    const first = api.requestAccess({ connection: "Dev" }, contextFor("100"));
+    const first = api.requestAccess({ connection: "Dev" }, { clientId: "100" });
     await vi.waitFor(() => expect(asked).toHaveLength(1));
     await expect(
-      api.requestAccess({ connection: "Dev" }, contextFor("200")),
+      api.requestAccess({ connection: "Dev" }, { clientId: "200" }),
     ).rejects.toMatchObject({ code: "APPROVAL_PENDING" });
     released.resolve();
     await first;
@@ -132,13 +132,30 @@ describe("requestAccess", () => {
     expect(asked).toHaveLength(1);
   });
 
+  it("ends a waiting request when its connection closes", async () => {
+    hold = new Promise(() => undefined);
+
+    const waiting = api.requestAccess(
+      { connection: "Dev" },
+      { clientId: "100" },
+    );
+    await vi.waitFor(() => expect(asked).toHaveLength(1));
+    dev.cliRequestsAbort.abort();
+
+    expect(await errorOf(waiting)).toMatchObject({ code: "CONNECTION_CLOSED" });
+    expect(dev.pendingCliClient).toBeNull();
+  });
+
   it("lets the same client wait for the open dialog's answer", async () => {
     const released = Promise.withResolvers<void>();
     hold = released.promise;
 
-    const first = api.requestAccess({ connection: "Dev" }, contextFor("100"));
+    const first = api.requestAccess({ connection: "Dev" }, { clientId: "100" });
     await vi.waitFor(() => expect(asked).toHaveLength(1));
-    const second = api.requestAccess({ connection: "Dev" }, contextFor("100"));
+    const second = api.requestAccess(
+      { connection: "Dev" },
+      { clientId: "100" },
+    );
     released.resolve();
 
     expect(await second).toEqual(await first);
@@ -148,7 +165,7 @@ describe("requestAccess", () => {
   it("keeps the name sent with request-access", async () => {
     await api.requestAccess(
       { connection: "Dev", clientName: "Nightly report" },
-      contextFor("100"),
+      { clientId: "100" },
     );
 
     expect(asked[0].clientName).toBe("Nightly report");
@@ -159,8 +176,8 @@ describe("requestAccess", () => {
 
 describe("revokeClient", () => {
   it("removes its approvals on every connection", async () => {
-    await api.requestAccess({ connection: "Dev" }, contextFor("100"));
-    await api.requestAccess({ connection: "Prod" }, contextFor("100"));
+    await api.requestAccess({ connection: "Dev" }, { clientId: "100" });
+    await api.requestAccess({ connection: "Prod" }, { clientId: "100" });
 
     api.revokeClient("100");
 
@@ -173,10 +190,10 @@ describe("revokeClient", () => {
   });
 
   it("makes the next request-access ask again", async () => {
-    await api.requestAccess({ connection: "Dev" }, contextFor("100"));
+    await api.requestAccess({ connection: "Dev" }, { clientId: "100" });
     api.revokeClient("100");
 
-    await api.requestAccess({ connection: "Dev" }, contextFor("100"));
+    await api.requestAccess({ connection: "Dev" }, { clientId: "100" });
 
     expect(asked).toHaveLength(2);
     expect(dev.cliClients.has("100")).toBe(true);
