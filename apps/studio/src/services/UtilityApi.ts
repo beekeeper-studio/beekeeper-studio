@@ -138,8 +138,6 @@ function normalizeClientName(raw: unknown): string {
   return name || UNKNOWN_CLIENT_NAME;
 }
 
-const FILE_BASED_TYPES = ["sqlite", "duckdb", "libsql"];
-
 function connectionDisplayName(state: State): string {
   const config = state.usedConfig;
   if (config?.name) {
@@ -149,7 +147,7 @@ function connectionDisplayName(state: State): string {
     config?.connectionType || state.connection?.connectionType || "database";
   const database = state.database || config?.defaultDatabase;
   // The host is a placeholder for file based databases; the path says it all.
-  const location = FILE_BASED_TYPES.includes(type)
+  const location = state.dialectData?.localFile
     ? database
     : [config?.host, database].filter(Boolean).join("/");
   return location ? `${type} ${location}` : `${type} ${state.id.slice(0, 8)}`;
@@ -288,20 +286,26 @@ export class UtilityApi {
     _params: ConnectionsParams,
     context: CallContext,
   ): Promise<ConnectionsResult> {
-    const connections = getConnectedStates().map((connectionState) => ({
-      id: connectionState.id,
-      name: connectionDisplayName(connectionState),
-      connectionType:
+    const connections = getConnectedStates().map((connectionState) => {
+      const connectionType =
         connectionState.usedConfig?.connectionType ||
         connectionState.connection?.connectionType ||
-        null,
-      defaultDatabase:
-        connectionState.usedConfig?.defaultDatabase ||
-        connectionState.database ||
-        undefined,
-      readOnlyMode: !!connectionState.usedConfig?.readOnlyMode,
-      approved: connectionState.cliClients.has(context.clientId),
-    }));
+        null;
+      // For a file based database this is a path on the user's machine.
+      const defaultDatabase = connectionState.dialectData?.localFile
+        ? undefined
+        : connectionState.usedConfig?.defaultDatabase ||
+          connectionState.database ||
+          undefined;
+      return {
+        id: connectionState.id,
+        name: connectionDisplayName(connectionState),
+        connectionType,
+        defaultDatabase,
+        readOnlyMode: !!connectionState.usedConfig?.readOnlyMode,
+        approved: connectionState.cliClients.has(context.clientId),
+      };
+    });
     return { connections };
   }
 
@@ -1100,7 +1104,6 @@ export class UtilityApi {
     const result = await this.getConnections({}, context);
     const all = result.connections;
     const details = { connections: all };
-    const openNames = all.map((item) => `"${item.name}"`).join(", ");
 
     if (all.length === 0) {
       throw new CliError(
@@ -1123,7 +1126,7 @@ export class UtilityApi {
           "UNKNOWN_CONNECTION",
           `No open connection is named "${nameOrId}".`,
           {
-            hint: `Open connections: ${openNames}. Run \`connections\` to list them with their ids.`,
+            hint: "Pass --connection with the name or id of one of the open connections below.",
             details,
           },
         );
@@ -1133,7 +1136,7 @@ export class UtilityApi {
           "AMBIGUOUS_CONNECTION",
           `${matches.length} open connections are named "${nameOrId}".`,
           {
-            hint: "Pass --connection <id> instead. Run `bks connections` to see the ids.",
+            hint: "Pass --connection with the id of one of the open connections below.",
             details,
           },
         );
@@ -1151,8 +1154,11 @@ export class UtilityApi {
     }
     throw new CliError(
       "AMBIGUOUS_CONNECTION",
-      `${all.length} connections are open: ${openNames}.`,
-      { hint: "Pass --connection <name> to pick one.", details },
+      `${all.length} connections are open.`,
+      {
+        hint: "Pass --connection with the name or id of one of the open connections below.",
+        details,
+      },
     );
   }
 

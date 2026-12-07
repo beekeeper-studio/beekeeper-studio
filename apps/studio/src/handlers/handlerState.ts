@@ -7,6 +7,7 @@ import { IDbConnectionPublicServer } from "@/lib/db/serverTypes";
 import { Export } from "@/lib/export";
 import ImportClass from "@/lib/import"
 import { SqlGenerator } from "@shared/lib/sql/SqlGenerator";
+import type { DialectData } from "@shared/lib/dialects/models";
 import { ChildProcessWithoutNullStreams } from "child_process";
 import { MessagePortMain } from "electron";
 import { FSWatcher } from "fs";
@@ -45,6 +46,9 @@ export class State {
   workspaceId: number = null;
 
   connectionAbortController: AbortController = null;
+
+  /** Set when connected. */
+  dialectData: DialectData = null;
 
   /** CLI clients approved for this connection, by client name. */
   cliClients: Map<string, ApprovedClientSnapshot> = new Map();

@@ -32,6 +32,7 @@ import {
   RpcServer,
   RpcClient,
 } from "@beekeeperstudio/rpc/internal";
+import { getDialectData } from "@shared/lib/dialects";
 
 const socketPath =
   process.platform === "win32"
@@ -126,6 +127,7 @@ describe("bks", () => {
       readOnlyMode: false,
     } as any;
     state("test-state").database = ":memory:";
+    state("test-state").dialectData = getDialectData("sqlite");
     state("test-state").rendererClient = rendererClient;
   });
 
@@ -275,6 +277,11 @@ describe("bks", () => {
       expect(after.json().connections).toEqual([
         expect.objectContaining({ name: "Local Dev", approved: true }),
       ]);
+    });
+
+    it("leaves out the file path of a file based database", async () => {
+      const result = await exec("bks connections");
+      expect(result.json().connections[0]).not.toHaveProperty("defaultDatabase");
     });
 
     it("lists tables", async () => {
