@@ -593,5 +593,13 @@ export default Vue.extend({
   padding-top: 1rem;
   border-top: 1px solid var(--border-subtle);
   color: var(--text-muted);
+
+  &::v-deep .upsell-buttons {
+    margin-top: 0.5rem;
+
+    .alert {
+      margin-inline: 0;
+    }
+  }
 }
 </style>

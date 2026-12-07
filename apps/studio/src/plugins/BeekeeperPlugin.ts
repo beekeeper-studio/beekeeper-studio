@@ -106,8 +106,25 @@ export const BeekeeperPlugin = {
       targetElement: args.elementId,
     })
   },
-  buildConnectionName(config: IConnection) {
-    return config.name || this.simpleConnectionString(config)
+  /**
+   * The connection's custom name, or a short connection string. Pass the active
+   * database to have it included: after a custom name, or in place of the
+   * default database in the connection string.
+   */
+  buildConnectionName(config: IConnection, database?: string | null): string {
+    if (database === undefined) return config.name || this.simpleConnectionString(config)
+
+    if (config.name) {
+      // For file databases the "database" is the file's full path
+      const isFile = config.connectionType?.match(/sqlite|libsql|duckdb/)
+      return database && !isFile ? `${config.name} (${database})` : config.name
+    }
+
+    const result = this.simpleConnectionString({ ...config, defaultDatabase: database })
+    // URLs and socket paths don't include the database
+    const missing = database && database !== config.defaultDatabase &&
+      result === this.simpleConnectionString(config)
+    return missing ? `${result} (${database})` : result
   },
   dynamoConnectionLabel(config: IConnection): string {
     const endpoint = config.dynamoDbOptions?.endpoint
