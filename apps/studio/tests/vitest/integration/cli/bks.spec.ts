@@ -22,12 +22,9 @@ import { newState, state } from "@/handlers/handlerState";
 import { createProgram } from "@/cli/program";
 import { abortOnInterrupt } from "@/cli/interrupt";
 
-vi.mock("../../../../../rpc/src/CallerLookup", () => ({
-  CallerLookup: class {
-    lookup() {
-      return { pid: 1000, name: "Test Runner" };
-    }
-  },
+vi.mock("../../../../../rpc/src/process", () => ({
+  listProcessAncestry: () => [],
+  findBksProcess: () => ({ pid: 1000, name: "Test Runner" }),
 }));
 import { CliError } from "@beekeeperstudio/rpc";
 import {

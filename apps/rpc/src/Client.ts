@@ -26,7 +26,7 @@ import {
 import { RpcClient } from "./RpcClient";
 import { SocketClientPort } from "./SocketClientPort";
 import { defaultCliSocketPath } from "./socketPath";
-import { CallerLookup } from "./CallerLookup";
+import { findBksProcess, listProcessAncestry } from "./process";
 
 export const CLI_EXIT_OK = 0;
 export const CLI_EXIT_ERROR = 1;
@@ -68,7 +68,10 @@ export class Client extends EventEmitter<{ error: (error: unknown) => void }> {
     const caller =
       options.id && options.name
         ? null
-        : new CallerLookup(process.ppid).lookup();
+        : (findBksProcess(listProcessAncestry(process.ppid)) ?? {
+            pid: process.ppid,
+            name: "Unknown client",
+          });
     this.socketPath = options.socketPath ?? defaultCliSocketPath();
     const port = new SocketClientPort(this.socketPath);
 
