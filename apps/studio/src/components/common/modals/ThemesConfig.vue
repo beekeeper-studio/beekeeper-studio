@@ -71,6 +71,17 @@
           @view="openPage"
           @uninstall="uninstall"
         />
+        <div class="get-more-themes">
+          <span class="get-more-spacer" aria-hidden="true" />
+          <button
+            type="button"
+            class="get-more-button"
+            @click="config.open('community-themes')"
+          >
+            <i class="material-icons">add</i>
+            <span>Get more themes</span>
+          </button>
+        </div>
       </div>
       <!-- Show the upsell buttons even if there are no license disabled themes -->
       <template v-if="isCommunity">
@@ -584,6 +595,55 @@ export default Vue.extend({
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.75rem;
   padding-top: 1rem;
+}
+
+.get-more-themes {
+  display: flex;
+  flex-direction: column;
+
+  // Matches the theme name row above each ThemePreview, so the button lines
+  // up with the preview frames
+  .get-more-spacer {
+    height: 1.15rem;
+    margin-bottom: 0.35rem;
+  }
+}
+
+.get-more-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px dashed var(--border-subtle);
+  border-radius: 4px;
+  cursor: pointer;
+  transition:
+    color 0.15s ease-in-out,
+    border-color 0.15s ease-in-out,
+    background 0.15s ease-in-out;
+
+  .material-icons {
+    font-size: 1.5rem;
+    margin: 0;
+  }
+
+  &:hover {
+    color: var(--text-contrast);
+    border-color: var(--border-hover);
+    background: var(--btn-flat-bg);
+  }
+
+  &:focus-visible {
+    outline: var(--focus-ring);
+  }
 }
 
 .license-notice {
