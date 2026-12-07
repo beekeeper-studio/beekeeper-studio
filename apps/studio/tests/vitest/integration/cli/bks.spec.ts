@@ -281,7 +281,9 @@ describe("bks", () => {
 
     it("leaves out the file path of a file based database", async () => {
       const result = await exec("bks connections");
-      expect(result.json().connections[0]).not.toHaveProperty("defaultDatabase");
+      expect(result.json().connections[0]).not.toHaveProperty(
+        "defaultDatabase",
+      );
     });
 
     it("lists tables", async () => {
@@ -323,6 +325,13 @@ describe("bks", () => {
       ]);
     });
 
+    it("warns that --schema is ignored on a database without schemas", async () => {
+      const result = (await exec("bks structure users --schema nope")).json();
+      expect(result.warnings).toContain(
+        "This connection has no schemas, so --schema was ignored.",
+      );
+    });
+
     it("keeps a dotted name whole when --schema is given", async () => {
       const result = await exec("bks structure main.users --schema main");
       expect(result.err).toContain("main.users");
@@ -357,8 +366,12 @@ describe("bks", () => {
     });
 
     it("says the --file can't be read instead of printing a stack trace", async () => {
-      const result = await exec("bks create-tab query --file /nonexistent/report.sql");
-      expect(result.err).toContain("error: cannot read /nonexistent/report.sql: no such file");
+      const result = await exec(
+        "bks create-tab query --file /nonexistent/report.sql",
+      );
+      expect(result.err).toContain(
+        "error: cannot read /nonexistent/report.sql: no such file",
+      );
       expect(result.err).not.toContain("at ");
       expect(result.sent).toBe(false);
     });

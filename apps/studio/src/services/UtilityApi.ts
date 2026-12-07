@@ -153,6 +153,13 @@ function connectionDisplayName(state: State): string {
   return location ? `${type} ${location}` : `${type} ${state.id.slice(0, 8)}`;
 }
 
+function schemaWarnings(state: State, schema: string | undefined): string[] {
+  if (schema && state.dialectData?.disabledFeatures?.schema) {
+    return ["This connection has no schemas, so --schema was ignored."];
+  }
+  return [];
+}
+
 /** Runs `fn`, turning a failure into a warning instead of failing the whole command. */
 async function attempt<T>(
   label: string,
@@ -332,7 +339,7 @@ export class UtilityApi {
     }
     const state = await this.findActiveState(context, params.connection);
     await this.require(state, context, "entitiesRead");
-    const warnings: string[] = [];
+    const warnings: string[] = schemaWarnings(state, params.schema);
     const types = params.entityTypes || [...ENTITY_TYPES];
     const filter = { schema: params.schema ?? null };
     const all: Entity[] = [];
@@ -396,7 +403,7 @@ export class UtilityApi {
       params.schema,
     );
     const entity = found.entity;
-    const warnings = found.warnings;
+    const warnings = [...schemaWarnings(state, params.schema), ...found.warnings];
     const target = entity.schema ?? undefined;
 
     const columnsRead = await this.isAllowed(state, context, "columnsRead");
@@ -1131,7 +1138,7 @@ export class UtilityApi {
           "UNKNOWN_CONNECTION",
           `No open connection is named "${nameOrId}".`,
           {
-            hint: "Pass --connection with the name or id of one of the open connections below.",
+            hint: "Pass --connection with the exact name or id of one of the open connections below.",
             details,
           },
         );
