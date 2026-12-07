@@ -577,6 +577,9 @@ declare interface IBksConfig {
         tableTriggers: {
             maxColumnWidth: number;
         };
+        tabs: {
+            switchingOrder: string;
+        };
     };
 }
 
