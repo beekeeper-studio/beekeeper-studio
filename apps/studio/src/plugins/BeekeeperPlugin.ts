@@ -4,6 +4,7 @@ import { openMenu, MenuItem, DividerItem } from "@beekeeperstudio/ui-kit"
 import { IConnection } from "@/common/interfaces/IConnection"
 import { ConnectionType } from "@/lib/db/types"
 import { isBksInternalColumn } from "@/common/utils"
+import { uniqueColumnNames } from "@shared/lib/uniqueColumnNames"
 import store from '@/store'
 import TimeAgo from "javascript-time-ago"
 import { pluralize } from "@/vendor/pluralize"
@@ -184,16 +185,21 @@ export const BeekeeperPlugin = {
     return connectionString
   },
 
-  cleanData(data: any, columns: {title: string, field: string}[] = []) {
+  /** Output key for each data field: its column's title, made unique so
+   * columns that share a title don't overwrite each other. Rows of one result
+   * share their fields, so build this once and pass it to cleanData. */
+  jsonKeys(fields: string[], columns: {title: string, field: string}[] = []): Map<string, string> {
+    // internal table fields used just for us
+    const keys = fields.filter((key) => !isBksInternalColumn(key))
+    const titleByField = new Map(columns.map((c) => [c.field, c.title]))
+    const names = uniqueColumnNames(keys.map((key) => titleByField.get(key) ?? key))
+    return new Map(keys.map((key, idx) => [key, names[idx]]))
+  },
+
+  cleanData(data: any, columns: {title: string, field: string}[] = [], keys?: Map<string, string>) {
     const fixed = {}
-    Object.keys(data).forEach((key) => {
-      const v = data[key]
-      // internal table fields used just for us
-      if (!isBksInternalColumn(key)) {
-        const column = columns.find((c) => c.field === key)
-        const nuKey = column ? column.title : key
-        fixed[nuKey] = v
-      }
+    ;(keys ?? BeekeeperPlugin.jsonKeys(Object.keys(data), columns)).forEach((nuKey, key) => {
+      if (key in data) fixed[nuKey] = data[key]
     })
     return fixed
   },
