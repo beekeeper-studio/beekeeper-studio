@@ -199,7 +199,7 @@ export function createProgram(options: {
   program
     .command("query")
     .description(
-      "Run SQL and print the results (at most 20,000 rows per result). Only the statement types the client was approved for run",
+      "Run SQL and print the results, at most 20,000 rows per result. Runs only the statement types the client was approved for",
     )
     .addArgument(
       new Argument("[sql...]", "SQL to run, or - to read it from stdin"),

@@ -36,9 +36,9 @@ Commands:
                               routines
   structure [options] <name>  Columns, keys, indexes, relations, triggers and
                               DDL of a table or view
-  query [options] [sql...]    Run SQL and print the results (at most 20,000 rows
-                              per result). Only the statement types the client
-                              was approved for run
+  query [options] [sql...]    Run SQL and print the results, at most 20,000 rows
+                              per result. Runs only the statement types the
+                              client was approved for
   create-tab                  Open a new tab and switch to that tab
   switch-tab [options] <id>   Switch to an open tab
   request-access|r [options]  Ask for access to a connection. Opens a dialog in
@@ -83,17 +83,7 @@ Choose **Help > Uninstall 'bks' Command from PATH** to uninstall it.
 
 #### Windows portable
 
-Run `bks.cmd` from the folder that contains the portable `.exe`:
-
-=== "cmd"
-    ```bat
-    beekeeper_studio_data\bin\bks.cmd -v
-    ```
-
-=== "PowerShell"
-    ```powershell
-    .\beekeeper_studio_data\bin\bks.cmd -v
-    ```
+`bks` isn't available in the portable build. Please use the Windows installer instead.
 
 ### Approving clients
 
@@ -334,7 +324,7 @@ Every CLI call is logged as one line of JSON in `cli.log`, next to the app's oth
 Each line records the request and a summary of the result, never the data:
 
 ```json
-{"time":"2026-10-30T13:12:40.512Z","method":"structure","clientId":"17366","clientName":"claude","params":{"name":"users","schema":"public"},"ok":true,"durationMs":14,"responseBytes":412,"result":{"schema":"public","name":"users","entityType":"table","columns":4,"warnings":0}}
+{"time":"2026-10-30T13:12:40.512Z","method":"getTableStructure","clientId":"17366","clientName":"claude","params":{"name":"users","schema":"public"},"ok":true,"durationMs":14,"responseBytes":412,"result":{"schema":"public","name":"users","entityType":"table","columns":4,"warnings":0}}
 ```
 
 !!! note "SQL longer than 10,000 characters is cut in the log."

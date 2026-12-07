@@ -48,18 +48,17 @@ const markdownFormatters = {
     const lines = [
       "Approved.",
       "",
-      `- Read entities: ${access.entitiesRead}`,
-      `- Read table columns: ${access.columnsRead}`,
+      `- Read entity names: ${access.entitiesRead}`,
+      `- Read columns: ${access.columnsRead}`,
       `- Read table relations: ${access.relationsRead}`,
-      "- Run queries:",
-      `  - Listing: ${access.queriesRun.listing}`,
-      `  - Information: ${access.queriesRun.information}`,
-      `  - Modification: ${access.queriesRun.modification}`,
-      `  - Anonymous blocks: ${access.queriesRun.anonBlock}`,
-      `  - Unrecognized statements: ${access.queriesRun.unknown}`,
+      `- Queries: Listing: ${access.queriesRun.listing}`,
+      `- Queries: Information: ${access.queriesRun.information}`,
+      `- Queries: Modification: ${access.queriesRun.modification}`,
+      `- Queries: Anonymous blocks: ${access.queriesRun.anonBlock}`,
+      `- Queries: Unknown: ${access.queriesRun.unknown}`,
       `- Read saved queries: ${access.savedQueriesRead}`,
-      `- Write saved queries: ${access.savedQueriesWrite}`,
-      `- Open tabs: ${access.openTabs}`,
+      `- Create and edit saved queries: ${access.savedQueriesWrite}`,
+      `- Open and switch tabs: ${access.openTabs}`,
     ];
     return lines.join("\n");
   },
@@ -255,7 +254,7 @@ const markdownFormatters = {
       if (r.columns.length > 0) {
         parts.push(
           r.truncated
-            ? `first ${r.rowCount} of ${r.totalRowCount} rows (limit ${r.maxRows})`
+            ? `first ${r.rowCount} of ${r.totalRowCount} rows`
             : `${r.rowCount} row${r.rowCount === 1 ? "" : "s"}`,
         );
       }

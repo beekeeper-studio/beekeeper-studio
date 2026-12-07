@@ -176,7 +176,7 @@ export function tableTarget(
 
 export function notRunningMessage(socketPath: string): string {
   return [
-    "Beekeeper Studio is not running (or is still starting up).",
+    "Error (NOT_RUNNING): Beekeeper Studio is not running (or is still starting up).",
     `The CLI talks to the running desktop app through ${socketPath}, and nothing is listening there.`,
     "Start Beekeeper Studio, connect to a database, then run the command again.",
     "If the app is running, it may use another data directory: pass its socket with --socket or the BKS_CLI_SOCKET environment variable.",
