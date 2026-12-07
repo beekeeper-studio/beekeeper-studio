@@ -132,7 +132,7 @@ export class MySqlBackupClient extends BaseCommandClient {
       ]);
     }
 
-    if (BaseCommandClient.ssl) {
+    if (BaseCommandClient.usesSsl) {
       command.options.push(...[
         '--ssl-mode=REQUIRED'
       ]);

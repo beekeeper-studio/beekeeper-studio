@@ -16,7 +16,7 @@
  */
 
 import * as path from 'path'
-import { BaseAgent, Client, type AuthenticationType, type ConnectConfig } from 'ssh2'
+import { BaseAgent, Client, type AuthenticationType, type ClientChannel, type ConnectConfig } from 'ssh2'
 import * as net from 'net'
 import * as fs from 'fs'
 import * as os from 'os'
@@ -67,6 +67,9 @@ interface SocketForwardingOptions {
   /** Path of the Unix socket on the far side of the SSH connection. */
   socketPath: string
 }
+
+/** Opens a channel to the forward's target and hands it to the callback. */
+type OpenChannel = (callback: (error: Error | undefined, stream: ClientChannel) => void) => void
 
 class SSHConnection {
 
@@ -288,37 +291,9 @@ class SSHConnection {
     this.debug("Starting forward")
     const connection = await this.establish()
     this.debug("connection established")
-    return new Promise<any>((resolve, reject) => {
-      this.server = net.createServer((socket) => {
-        this.debug('Forwarding connection from "localhost:%d" to "%s:%d"', options.fromPort, options.toHost, options.toPort)
-        socket.on('error', (err) => {
-          this.debug('socket error: %s', err.message)
-        })
-        try {
-          connection.forwardOut(this.options.bindHost, options.fromPort, options.toHost || '127.0.0.1', options.toPort, (error, stream) => {
-            if (error) {
-              this.debug('forwardOut error: %s', error.message)
-              socket.destroy(error)
-              return
-            }
-            socket.pipe(stream)
-            stream.pipe(socket)
-            stream.on('error', (err) => {
-              this.debug('stream error: %s', err.message)
-              socket.destroy()
-            })
-          })
-        } catch (err) {
-          this.debug('forwardOut threw: %s', err.message)
-          socket.destroy(err)
-        }
-      }).on('error', (err) => {
-        reject(err)
-      }).listen(options.fromPort, this.options.bindHost, () => {
-        this.debug("Tunnel listening configured")
-        resolve({})
-      })
-
+    const toHost = options.toHost || '127.0.0.1'
+    return this.listen(options.fromPort, `${toHost}:${options.toPort}`, (callback) => {
+      connection.forwardOut(this.options.bindHost, options.fromPort, toHost, options.toPort, callback)
     })
   }
 
@@ -332,39 +307,73 @@ class SSHConnection {
     this.debug("Starting socket forward")
     const connection = await this.establish()
     this.debug("connection established")
+    // ssh2's forwardOut only speaks direct-tcpip; the OpenSSH channel
+    // extension is the only way to ask the server for a Unix socket.
+    const open: OpenChannel = (callback) => {
+      connection.openssh_forwardOutStreamLocal(options.socketPath, callback)
+    }
+
+    // A TCP forward that can't reach the database fails with a connection
+    // error the driver understands. A socket forward that can't open (wrong
+    // path, no permission, forwarding turned off) only looks like a dropped
+    // connection, so open the socket once now and report the real reason.
+    await new Promise<void>((resolve, reject) => {
+      try {
+        open((error, stream) => {
+          if (error) {
+            // OpenSSH answers "open failed" whatever the reason, so list them.
+            return reject(new Error(
+              `Could not open socket ${options.socketPath} on the SSH server (${error.message}). ` +
+              'Check the socket path, that the SSH user can access the socket, ' +
+              'and that the server allows socket forwarding (AllowStreamLocalForwarding).',
+              { cause: error }
+            ))
+          }
+          stream.on('error', () => { /* closing it anyway */ })
+          stream.destroy()
+          resolve()
+        })
+      } catch (err) {
+        reject(err)
+      }
+    })
+
+    return this.listen(options.fromPort, `unix socket ${options.socketPath}`, open)
+  }
+
+  /**
+   * Listen on a local port and pipe each connection to a channel on the far
+   * side of the SSH connection.
+   */
+  private listen(fromPort: number, target: string, open: OpenChannel) {
     return new Promise<any>((resolve, reject) => {
       this.server = net.createServer((socket) => {
-        this.debug('Forwarding connection from "localhost:%d" to unix socket "%s"', options.fromPort, options.socketPath)
+        this.debug('Forwarding connection from "localhost:%d" to "%s"', fromPort, target)
         socket.on('error', (err) => {
           this.debug('socket error: %s', err.message)
         })
         try {
-          // ssh2's forwardOut only speaks direct-tcpip; the OpenSSH channel
-          // extension is the only way to ask the server for a Unix socket.
-          (connection as any).openssh_forwardOutStreamLocal(
-            options.socketPath,
-            (error: Error, stream: any) => {
-              if (error) {
-                this.debug('openssh_forwardOutStreamLocal error: %s', error.message)
-                socket.destroy(error)
-                return
-              }
-              socket.pipe(stream)
-              stream.pipe(socket)
-              stream.on('error', (err) => {
-                this.debug('stream error: %s', err.message)
-                socket.destroy()
-              })
+          open((error, stream) => {
+            if (error) {
+              this.debug('forward error: %s', error.message)
+              socket.destroy(error)
+              return
             }
-          )
+            socket.pipe(stream)
+            stream.pipe(socket)
+            stream.on('error', (err) => {
+              this.debug('stream error: %s', err.message)
+              socket.destroy()
+            })
+          })
         } catch (err) {
-          this.debug('openssh_forwardOutStreamLocal threw: %s', err.message)
+          this.debug('forward threw: %s', err.message)
           socket.destroy(err)
         }
       }).on('error', (err) => {
         reject(err)
-      }).listen(options.fromPort, this.options.bindHost, () => {
-        this.debug("Socket tunnel listening configured")
+      }).listen(fromPort, this.options.bindHost, () => {
+        this.debug("Tunnel listening configured")
         resolve({})
       })
     })

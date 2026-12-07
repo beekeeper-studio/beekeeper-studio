@@ -48,6 +48,12 @@ export abstract class BaseCommandClient {
     return !!BaseCommandClient.socketPathEnabled && !BaseCommandClient._localHost;
   }
 
+  // SSL settings are for TCP connections. A socket connection ignores them,
+  // tunnelled or not, as the drivers do.
+  protected static get usesSsl(): boolean {
+    return !!BaseCommandClient.ssl && !BaseCommandClient.socketPathEnabled;
+  }
+
   protected static ssl?: boolean;
   protected static sslCA?: string;
   protected static sslCert?: string;

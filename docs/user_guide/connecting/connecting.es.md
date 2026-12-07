@@ -28,15 +28,25 @@ La pantalla de conexion de Beekeeper Studio
 
 ## Modo de conexion
 
-Puedes conectarte a algunas bases de datos con una conexion `socket` o `TCP`. Las conexiones socket usan un socket Unix en la maquina local (es la configuracion predeterminada para una instalacion de MySQL, por ejemplo). Las conexiones TCP requieren un nombre de host y puerto.
-
-Las conexiones socket tambien funcionan a traves de un tunel SSH, que reenvia el socket del otro lado a un puerto local.
+Puedes conectarte a algunas bases de datos con una conexion `socket` o `TCP`. Las conexiones socket usan un socket Unix en la maquina donde se ejecuta la base de datos (es la configuracion predeterminada para una instalacion de MySQL, por ejemplo). Las conexiones TCP requieren un nombre de host y puerto.
 
 ![Image Alt Tag](../../assets/images/first-page-6.png)
 
 Ejemplo de conexion TCP (Host/Puerto)
 
-Ten en cuenta que SSL y las demas opciones de conexion avanzadas solo estan disponibles con una conexion TCP.
+SSL solo esta disponible con una conexion TCP. Beekeeper Studio ignora tu configuracion de SSL en modo socket.
+
+### Conexiones socket por SSH
+
+Puedes usar una conexion socket con un [tunel SSH](#ssh). Beekeeper Studio se conecta a tu servidor SSH y luego al socket en ese servidor.
+
+Escribe la ruta del socket tal como esta en el servidor SSH. Para PostgreSQL puedes escribir el directorio del socket (`/var/run/postgresql`) o el archivo del socket (`/var/run/postgresql/.s.PGSQL.5432`).
+
+Algunas cosas que revisar si no se conecta:
+
+- Tu usuario de SSH necesita permiso para usar el socket.
+- La base de datos ve tu usuario de SSH, no tu usuario local. Si la base de datos usa autenticacion `peer` (PostgreSQL) o `unix_socket` (MySQL y MariaDB), tu usuario de la base de datos debe ser igual a tu usuario de SSH.
+- El servidor SSH debe ser OpenSSH 6.7 o mas nuevo con `AllowStreamLocalForwarding` activado. Esta activado de forma predeterminada.
 
 ## SSL
 

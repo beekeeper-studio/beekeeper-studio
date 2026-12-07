@@ -125,6 +125,60 @@ describe("SSH Tunnel Tests", () => {
     })
   })
 
+  // Socket mode through the tunnel: postgres shares its socket directory with
+  // the ssh container (the pg_socket volume in ssh.yml), and the tunnel
+  // forwards that socket instead of a host and port.
+  describe("Can SSH to a Unix socket and run a query", () => {
+    const socketConfig = (overrides = {}) => ({
+      connectionType: 'postgresql',
+      // not reachable from here, so a query can only work through the socket
+      host: 'not-a-real-host',
+      port: 5432,
+      username: 'postgres',
+      password: 'example',
+      socketPathEnabled: true,
+      socketPath: '/var/run/postgresql',
+      sshEnabled: true,
+      sshMode: 'userpass',
+      sshHost: container.getHost(),
+      sshPort: container.getMappedPort(2222),
+      sshUsername: 'beekeeper',
+      sshPassword: 'password',
+      ...overrides,
+    })
+
+    async function selectOne(config) {
+      const db = ConnectionProvider.for(config).createConnection('integration_test')
+      try {
+        await db.connect()
+        const query = await db.query('select 1 as one')
+        const results = await query.execute()
+        return results[0].rows[0]
+      } finally {
+        await db.disconnect().catch(() => { /* never connected */ })
+      }
+    }
+
+    it("should work with the socket directory", async () => {
+      expect(await selectOne(socketConfig())).toBeTruthy()
+    })
+
+    it("should work with the full path of the socket file", async () => {
+      const config = socketConfig({ socketPath: '/var/run/postgresql/.s.PGSQL.5432', port: null })
+      expect(await selectOne(config)).toBeTruthy()
+    })
+
+    // PostgreSQL has no SSL on a Unix socket, so the SSL settings are ignored.
+    it("should work with SSL turned on", async () => {
+      expect(await selectOne(socketConfig({ ssl: true }))).toBeTruthy()
+    })
+
+    it("should say which socket could not be opened", async () => {
+      await expect(selectOne(socketConfig({ socketPath: '/not/a/socket/dir' })))
+        .rejects.toThrow(/Could not open socket \/not\/a\/socket\/dir\/\.s\.PGSQL\.5432 on the SSH server/)
+    })
+  })
+
   afterAll(async () => {
     if (database) {
       await database.disconnect()

@@ -28,15 +28,25 @@ The Beekeeper Studio Connection Screen
 
 ## Connection Mode
 
-You can connect to some databases with either a `socket` or a `TCP` connection. Socket connections use a Unix socket on the local machine (it's the default set-up for a MySQL installation for example). TCP connections require a hostname and port.
-
-Socket connections also work through an SSH tunnel, which forwards the socket on the far side to a local port.
+You can connect to some databases with either a `socket` or a `TCP` connection. Socket connections use a Unix socket on the machine running the database (it's the default set-up for a MySQL installation for example). TCP connections require a hostname and port.
 
 ![Image Alt Tag](../../assets/images/first-page-6.png)
 
 TCP (Host/Port) connection example
 
-Note that SSL and the other advanced connection options are only available with a TCP connection.
+SSL is only available with a TCP connection. Beekeeper Studio ignores your SSL settings in socket mode.
+
+### Socket connections over SSH
+
+You can use a socket connection with an [SSH tunnel](#ssh). Beekeeper Studio connects to your SSH server, then to the socket on that server.
+
+Enter the socket path as it is on the SSH server. For PostgreSQL you can enter the socket directory (`/var/run/postgresql`) or the socket file (`/var/run/postgresql/.s.PGSQL.5432`).
+
+A few things to check if it doesn't connect:
+
+- Your SSH user needs permission to use the socket.
+- The database sees your SSH user, not your local user. If the database uses `peer` (PostgreSQL) or `unix_socket` (MySQL and MariaDB) authentication, your database username must match your SSH username.
+- The SSH server must be OpenSSH 6.7 or newer with `AllowStreamLocalForwarding` turned on. It is on by default.
 
 ## SSL
 

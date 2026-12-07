@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { PsqlConnector } from '@/lib/db/clients/postgresql/PsqlConnector'
 import { MySqlConnector } from '@/lib/db/clients/mysql/MySqlConnector'
+import { NoopConnector } from '@/lib/db/clients/DatabaseConnector'
 import { IDbConnectionDatabase, IDbConnectionServerConfig } from '@/lib/db/types'
 import { IDbConnectionServer } from '@/lib/db/backendTypes'
 
@@ -87,6 +88,47 @@ describe('postgres driver config - socket mode and SSH tunnel', () => {
     expect(config.port).toBe(15432)
   })
 
+  it('takes the directory and port from a full socket file path', async () => {
+    const config = await pgConfig({
+      socketPathEnabled: true,
+      socketPath: '/var/run/postgresql/.s.PGSQL.5433',
+    })
+    expect(config.host).toBe('/var/run/postgresql')
+    expect(config.port).toBe(5433)
+  })
+
+  // PostgreSQL has no SSL on a Unix socket, so a ticked SSL box must not break
+  // a socket connection, with or without a tunnel.
+  it('ignores SSL in socket mode', async () => {
+    const local = await pgConfig({ socketPathEnabled: true, ssl: true })
+    expect(local.ssl).toBeUndefined()
+
+    const tunnelled = await pgConfig(
+      { socketPathEnabled: true, ssl: true, localHost: TUNNEL.localHost, localPort: TUNNEL.localPort },
+      TUNNEL
+    )
+    expect(tunnelled.ssl).toBeUndefined()
+  })
+
+  it('keeps SSL for a TCP connection through a tunnel', async () => {
+    const config = await pgConfig(
+      { ssl: true, localHost: TUNNEL.localHost, localPort: TUNNEL.localPort },
+      TUNNEL
+    )
+    expect(config.ssl).toBeDefined()
+  })
+
+  it('gives the tunnel the socket file, not the directory', () => {
+    const server = buildServer({ socketPathEnabled: true, port: 5433 })
+    const connector = new PsqlConnector({ server, database: DATABASE })
+    expect((connector as any).tunnelSocketPath()).toBe('/var/run/postgresql/.s.PGSQL.5433')
+  })
+
+  it('gives the tunnel no socket when socket mode is off', () => {
+    const connector = new PsqlConnector({ server: buildServer(), database: DATABASE })
+    expect((connector as any).tunnelSocketPath()).toBeUndefined()
+  })
+
   it('keeps the host and port with neither a tunnel nor socket mode', async () => {
     const config = await pgConfig({ host: 'db.example.com', port: 6543 })
     expect(config.host).toBe('db.example.com')
@@ -114,5 +156,33 @@ describe('mysql driver config - socket mode and SSH tunnel', () => {
     expect(config.socketPath).toBeUndefined()
     expect(config.host).toBe('127.0.0.1')
     expect(config.port).toBe(15432)
+  })
+
+  it('ignores SSL in socket mode', async () => {
+    const config = await mysqlConfig(
+      { socketPathEnabled: true, ssl: true, localHost: TUNNEL.localHost, localPort: TUNNEL.localPort },
+      TUNNEL
+    )
+    expect(config.ssl).toBeUndefined()
+  })
+
+  it('gives the tunnel the socket path as it is', () => {
+    const server = buildServer({
+      client: 'mysql',
+      socketPathEnabled: true,
+      socketPath: '/var/run/mysqld/mysqld.sock',
+    })
+    const connector = new MySqlConnector({ server, database: DATABASE })
+    expect((connector as any).tunnelSocketPath()).toBe('/var/run/mysqld/mysqld.sock')
+  })
+})
+
+describe('connectors without socket support', () => {
+  // A stale socketPathEnabled flag on a database with no socket mode keeps the
+  // TCP forward it always had.
+  it('give the tunnel no socket', () => {
+    const server = buildServer({ client: 'mongodb', socketPathEnabled: true })
+    const connector = new NoopConnector({ server, database: DATABASE })
+    expect((connector as any).tunnelSocketPath()).toBeUndefined()
   })
 })

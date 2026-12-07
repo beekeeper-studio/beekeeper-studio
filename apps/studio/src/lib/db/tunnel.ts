@@ -118,32 +118,20 @@ function maybeBuildFilteringAgent(
 const log = rawLog.scope('db:tunnel');
 const logger = () => log;
 
-// The socket path is resolved on the far side of the tunnel, so it has to be
-// absolute in POSIX terms -- `path.join` would use `\` on Windows.
-//
-// PostgreSQL follows libpq's convention: a host that names a directory has
-// `/.s.PGSQL.<port>` appended. The socket field accepts either the directory or
-// the full socket path, so normalise the directory form here.
-function remoteSocketPath(config: IDbConnectionServerConfig): string {
-  const socketPath = config.socketPath;
-  if (!socketPath) {
-    throw new Error('Socket path is required for a socket connection');
-  }
-  const isPostgres = config.client === 'postgresql' || config.client === 'greengage';
-  if (!isPostgres) return socketPath;
-
-  const trimmed = socketPath.replace(/\/+$/, '');
-  const name = trimmed.slice(trimmed.lastIndexOf('/') + 1);
-  if (name.startsWith('.s.PGSQL.')) return trimmed;
-  const port = Number(config.port) || 5432;
-  return `${trimmed}/.s.PGSQL.${port}`;
+export interface TunnelOptions {
+  /**
+   * Path of a Unix socket on the far side of the tunnel. When set, the tunnel
+   * forwards that socket instead of the database host and port.
+   */
+  socketPath?: string
 }
 
-export default function connectTunnel(config: IDbConnectionServerConfig): Promise<IDbSshTunnel> {
+export default function connectTunnel(config: IDbConnectionServerConfig, options: TunnelOptions = {}): Promise<IDbSshTunnel> {
   logger().debug('setting up ssh tunnel')
 
   return new Promise((resolve, reject) => {
     (async () => {
+      let connection: SSHConnection | undefined
       try {
         if (!config.ssh) {
           throw new Error('Missing ssh config')
@@ -226,7 +214,7 @@ export default function connectTunnel(config: IDbConnectionServerConfig): Promis
           hasPassword: !!ssh.bastionPassword,
         })
 
-        const connection = new SSHConnection(sshConfig)
+        connection = new SSHConnection(sshConfig)
         logger().debug("connection created!")
 
         const localPort = await pf.getPortPromise({ port: 10000, stopPort: 60000 })
@@ -236,13 +224,8 @@ export default function connectTunnel(config: IDbConnectionServerConfig): Promis
         // A socket connection forwards the socket on the far side to a local
         // port; a TCP connection forwards host:port. Either way the driver
         // connects to localHost:localPort.
-        const remoteSocket = config.socketPathEnabled ? remoteSocketPath(config) : undefined
-        const tunnelConfig = remoteSocket
-          ? { fromPort: localPort, socketPath: remoteSocket }
-          : { fromPort: localPort, toPort: config.port || 22, toHost: config.host }
-        console.log("tunnel config: ", tunnelConfig)
-        const tunnel = remoteSocket
-          ? await connection.forwardSocket({ fromPort: localPort, socketPath: remoteSocket })
+        const tunnel = options.socketPath
+          ? await connection.forwardSocket({ fromPort: localPort, socketPath: options.socketPath })
           : await connection.forward({
               fromPort: localPort,
               toPort: config.port || 22,
@@ -258,6 +241,8 @@ export default function connectTunnel(config: IDbConnectionServerConfig): Promis
         resolve(result)
 
       } catch (ex) {
+        // Don't leave the SSH session open behind a tunnel that never started.
+        await connection?.shutdown().catch(() => { /* already failing */ })
         const message = ex.message || ex.code
         reject(new Error('SSH Tunnel Connection Error: ' + message, {
           cause: ex

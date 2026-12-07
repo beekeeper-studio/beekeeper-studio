@@ -1,5 +1,6 @@
 import { BackupConfig } from "../models/BackupConfig";
 import { BaseCommandClient } from "../BaseCommandClient";
+import { resolvePgSocket } from "../clients/postgresql/socketPath";
 import { Command, CommandSettingSection, SupportedBackupFeatures } from "../models";
 
 export class PostgresRestoreClient extends BaseCommandClient {
@@ -105,7 +106,7 @@ export class PostgresRestoreClient extends BaseCommandClient {
       isSql: false,
       env: {
         PGPASSWORD: BaseCommandClient._password,
-        PGSSLMODE: BaseCommandClient.ssl ? 'require' : 'prefer',
+        PGSSLMODE: BaseCommandClient.usesSsl ? 'require' : 'prefer',
         PGSSLROOTCERT: BaseCommandClient.sslCA ? BaseCommandClient.sslCA : null,
         PGSSLCERT: BaseCommandClient.sslCert ? BaseCommandClient.sslCert : null,
         PGSSLKEY: BaseCommandClient.sslKey ? BaseCommandClient.sslKey : null,
@@ -118,8 +119,11 @@ export class PostgresRestoreClient extends BaseCommandClient {
     });
 
     if (BaseCommandClient.usesSocket) {
+      // pg_dump and pg_restore take the socket directory and the port.
+      const socket = resolvePgSocket(BaseCommandClient.socket, BaseCommandClient.port);
       command.options.push(...[
-        `--host=${BaseCommandClient.socket}`
+        `--host=${socket.directory}`,
+        `--port=${socket.port}`,
       ]);
     } else {
       command.options.push(...[

@@ -70,7 +70,9 @@ export abstract class DatabaseConnector<
     // reuse existing tunnel
     if (this.server.config.ssh && !this.server.sshTunnel) {
       logger().debug("creating ssh tunnel");
-      this.server.sshTunnel = await connectTunnel(this.server.config);
+      this.server.sshTunnel = await connectTunnel(this.server.config, {
+        socketPath: this.tunnelSocketPath(),
+      });
 
       this.server.config.localHost = this.server.sshTunnel.localHost;
       this.server.config.localPort = this.server.sshTunnel.localPort;
@@ -79,6 +81,32 @@ export abstract class DatabaseConnector<
     await this.doConnect(options);
 
     this.connected = true;
+  }
+
+  /**
+   * The socket on the far side of the SSH tunnel, or undefined to forward the
+   * host and port.
+   */
+  private tunnelSocketPath(): string | undefined {
+    const { socketPathEnabled, socketPath } = this.server.config;
+    if (!socketPathEnabled || !this.supportsSocketPath) return undefined;
+    if (!socketPath) {
+      throw new Error("Socket path is required for a socket connection");
+    }
+    return this.remoteSocketPath(socketPath);
+  }
+
+  /** Only connectors whose driver can use a socket turn this on. */
+  protected get supportsSocketPath(): boolean {
+    return false;
+  }
+
+  /**
+   * Turns the socket path from the connection form into the path of the socket
+   * file. Most databases take the path as is.
+   */
+  protected remoteSocketPath(socketPath: string): string {
+    return socketPath;
   }
 
   async disconnect() {

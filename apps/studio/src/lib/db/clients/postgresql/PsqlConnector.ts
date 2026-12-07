@@ -10,6 +10,7 @@ import { AzureAuthService } from "@/lib/db/authentication/azure";
 // FIXME (azmi): use BksConfig
 import globals from "@/common/globals";
 import { HasPool } from "@/lib/db/clients/postgresql/types";
+import { resolvePgSocket } from "@/lib/db/clients/postgresql/socketPath";
 
 const log = logRaw.scope("PsqlConnector");
 
@@ -142,6 +143,14 @@ export class PsqlConnector extends DatabaseConnector<PoolClient> {
     return this.configurePool(config, server, null);
   }
 
+  protected get supportsSocketPath(): boolean {
+    return true;
+  }
+
+  protected remoteSocketPath(socketPath: string): string {
+    return resolvePgSocket(socketPath, this.server.config.port).file;
+  }
+
   protected configurePool(
     config: PoolConfig,
     server: IDbConnectionServer,
@@ -162,8 +171,13 @@ export class PsqlConnector extends DatabaseConnector<PoolClient> {
       config.host = server.config.localHost;
       config.port = server.config.localPort;
     } else if (server.config.socketPathEnabled) {
-      config.host = server.config.socketPath;
-      config.port = server.config.port;
+      const socket = resolvePgSocket(server.config.socketPath, server.config.port);
+      config.host = socket.directory;
+      config.port = socket.port;
+    }
+
+    // PostgreSQL has no SSL on a Unix socket, tunnelled or not.
+    if (server.config.socketPathEnabled) {
       return config;
     }
 

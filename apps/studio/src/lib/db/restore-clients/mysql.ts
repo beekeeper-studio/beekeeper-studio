@@ -92,7 +92,7 @@ export class MySqlRestoreClient extends BaseCommandClient {
       ]);
     }
 
-    if (BaseCommandClient.ssl) {
+    if (BaseCommandClient.usesSsl) {
       command.options.push(`--ssl`);
 
       if (BaseCommandClient.sslCA) {
@@ -143,7 +143,7 @@ export class MySqlRestoreClient extends BaseCommandClient {
       ]);
     }
 
-    if (BaseCommandClient.ssl) {
+    if (BaseCommandClient.usesSsl) {
       command.options.push(...[
         '--ssl',
         '--ssl-mode=required'

@@ -1,6 +1,7 @@
 version: '3'
 volumes:
   psql:
+  pg_socket:
 networks:
   testrunner_ssh:
   testrunner_bastion:
@@ -14,6 +15,9 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: example
       POSTGRES_DB: integration_test
+    volumes:
+      # shared with the ssh container, for the socket tunnel test
+      - pg_socket:/var/run/postgresql
     networks:
       - ssh_postgres
   ssh:
@@ -31,6 +35,8 @@ services:
       - SUDO_ACCESS=true
     ports:
       - 2222
+    volumes:
+      - pg_socket:/var/run/postgresql
     networks:
       - testrunner_ssh
       - bastion_ssh

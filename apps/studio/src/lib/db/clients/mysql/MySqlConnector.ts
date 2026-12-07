@@ -166,6 +166,10 @@ export class MySqlConnector extends DatabaseConnector<mysql.PoolConnection> {
     );
   }
 
+  protected get supportsSocketPath(): boolean {
+    return true;
+  }
+
   protected async configDatabase(
     server: IDbConnectionServer,
     database: IDbConnectionDatabase
@@ -212,6 +216,11 @@ export class MySqlConnector extends DatabaseConnector<mysql.PoolConnection> {
       config.socketPath = server.config.socketPath;
       config.host = null;
       config.port = null;
+    }
+
+    // SSL settings are for TCP connections. A socket connection ignores them,
+    // tunnelled or not.
+    if (server.config.socketPathEnabled) {
       return config;
     }
 

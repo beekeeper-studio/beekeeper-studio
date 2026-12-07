@@ -6,9 +6,10 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import type { IDbConnectionServerConfig, IDbConnectionServerSSHConfig } from "@/lib/db/types";
 
-const { mockForward, mockForwardSocket } = vi.hoisted(() => ({
+const { mockForward, mockForwardSocket, mockShutdown } = vi.hoisted(() => ({
   mockForward: vi.fn().mockResolvedValue({}),
   mockForwardSocket: vi.fn().mockResolvedValue({}),
+  mockShutdown: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock("@/vendor/node-ssh-forward/index", () => ({
@@ -16,6 +17,7 @@ vi.mock("@/vendor/node-ssh-forward/index", () => ({
     constructor(_opts: any) {}
     forward = mockForward;
     forwardSocket = mockForwardSocket;
+    shutdown = mockShutdown;
   },
 }));
 
@@ -95,10 +97,13 @@ describe("connectTunnel socket forwarding", () => {
   beforeEach(() => {
     mockForward.mockClear();
     mockForwardSocket.mockClear();
+    mockShutdown.mockClear();
   });
 
-  it("forwards the remote socket when socket mode is on", async () => {
-    await connectTunnel(buildConfig({ socketPathEnabled: true }));
+  it("forwards the remote socket it is given", async () => {
+    await connectTunnel(buildConfig({ socketPathEnabled: true }), {
+      socketPath: "/var/run/postgresql/.s.PGSQL.5432",
+    });
 
     expect(mockForwardSocket).toHaveBeenCalledTimes(1);
     expect(mockForwardSocket).toHaveBeenCalledWith({
@@ -106,41 +111,6 @@ describe("connectTunnel socket forwarding", () => {
       socketPath: "/var/run/postgresql/.s.PGSQL.5432",
     });
     expect(mockForward).not.toHaveBeenCalled();
-  });
-
-  it("appends .s.PGSQL.<port> using the configured port", async () => {
-    await connectTunnel(
-      buildConfig({ socketPathEnabled: true, socketPath: "/tmp/pgsockets", port: 5433 })
-    );
-
-    expect(mockForwardSocket.mock.calls[0][0].socketPath).toBe("/tmp/pgsockets/.s.PGSQL.5433");
-  });
-
-  it("leaves a full socket file path alone", async () => {
-    await connectTunnel(
-      buildConfig({
-        socketPathEnabled: true,
-        socketPath: "/var/run/postgresql/.s.PGSQL.5433",
-        port: 5432,
-      })
-    );
-
-    expect(mockForwardSocket.mock.calls[0][0].socketPath).toBe(
-      "/var/run/postgresql/.s.PGSQL.5433"
-    );
-  });
-
-  it("does not append .s.PGSQL for non-postgres clients", async () => {
-    await connectTunnel(
-      buildConfig({
-        client: "mysql" as any,
-        socketPathEnabled: true,
-        socketPath: "/var/run/mysqld/mysqld.sock",
-        port: 3306,
-      })
-    );
-
-    expect(mockForwardSocket.mock.calls[0][0].socketPath).toBe("/var/run/mysqld/mysqld.sock");
   });
 
   it("forwards a TCP port when socket mode is off", async () => {
@@ -152,5 +122,25 @@ describe("connectTunnel socket forwarding", () => {
       toHost: "db.example.com",
     });
     expect(mockForwardSocket).not.toHaveBeenCalled();
+  });
+
+  // The connector decides whether its driver can use a socket. A stale
+  // socketPathEnabled flag on its own must not change the forward.
+  it("forwards a TCP port when no socket path is passed", async () => {
+    await connectTunnel(buildConfig({ socketPathEnabled: true, host: "db.example.com" }));
+
+    expect(mockForward).toHaveBeenCalledTimes(1);
+    expect(mockForwardSocket).not.toHaveBeenCalled();
+  });
+
+  it("reports why the socket could not be opened and closes the SSH session", async () => {
+    mockForwardSocket.mockRejectedValueOnce(
+      new Error("Could not open socket /nope on the SSH server: open failed")
+    );
+
+    await expect(
+      connectTunnel(buildConfig({ socketPathEnabled: true }), { socketPath: "/nope" })
+    ).rejects.toThrow("SSH Tunnel Connection Error: Could not open socket /nope on the SSH server: open failed");
+    expect(mockShutdown).toHaveBeenCalledTimes(1);
   });
 });
