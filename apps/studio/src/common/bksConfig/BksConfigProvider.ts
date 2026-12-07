@@ -2,6 +2,7 @@ import rawLog from "@bksLogger";
 import _ from "lodash";
 import type { IPlatformInfo } from "../IPlatformInfo";
 import type { KeybindingTarget, Platform } from "@/types";
+import { EventEmitter } from "@/common/EventEmitter";
 
 export interface BksConfigSource {
   defaultConfig: IBksConfig;
@@ -12,15 +13,20 @@ export interface BksConfigSource {
 
 export type BksConfig = BksConfigProvider & IBksConfig;
 
+export interface BksConfigEventMap {
+  reload: (config: BksConfig) => void;
+}
+
 export type IniArray = {
   [key: number]: string | number;
 };
 
 export interface ConfigEntryDetailWarning {
-  type: "unrecognized-key" | "system-user-conflict";
+  type: "unrecognized-key" | "system-user-conflict" | "deprecated-key";
   sourceName: "system" | "user";
   section: string;
   path: string;
+  value?: string;
 }
 
 type IniValue = string | number | boolean | IniArray | undefined;
@@ -29,6 +35,7 @@ export type ConfigValue = IniValue | Record<string, IniValue>;
 
 export type KeybindingPath = DeepKeyOf<IBksConfig["keybindings"]>;
 
+/** A key must be an uppercased string */
 type ModifierMap = Record<string, string | ((isMac: boolean) => string)>;
 
 interface IBksConfigDebugInfo {
@@ -54,6 +61,10 @@ const codeMirrorModifierMap = {
   COMMANDORCONTROL: "Mod",
   SHIFT: "Shift",
   ALT: "Alt",
+  ALTORCMD: (isMac) => (isMac ? "Cmd" : "Alt"),
+  CMDORALT: (isMac) => (isMac ? "Cmd" : "Alt"),
+  ALTORCOMMAND: (isMac) => (isMac ? "Cmd" : "Alt"),
+  COMMANDORALT: (isMac) => (isMac ? "Cmd" : "Alt"),
   OPTION: "Option",
   ALTGR: "AltGraph",
   SUPER: "Meta",
@@ -74,6 +85,10 @@ const electronModifierMap = {
   COMMANDORCONTROL: "CommandOrControl",
   SHIFT: "Shift",
   ALT: "Alt",
+  ALTORCMD: (isMac) => (isMac ? "Command" : "Alt"),
+  CMDORALT: (isMac) => (isMac ? "Command" : "Alt"),
+  ALTORCOMMAND: (isMac) => (isMac ? "Command" : "Alt"),
+  COMMANDORALT: (isMac) => (isMac ? "Command" : "Alt"),
   OPTION: "Option",
   ALTGR: "AltGr",
   SUPER: "Super",
@@ -84,30 +99,35 @@ const electronModifierMap = {
 const vHotkeyModifierMap: ModifierMap = {
   CTRL: "ctrl",
   CMD: "cmd",
-  CTRLORCMD: "ctrlOrCmd",
-  CMDORCTRL: "ctrlOrCmd",
+  CTRLORCMD: (isMac) => (isMac ? "meta" : "ctrl"),
+  CMDORCTRL: (isMac) => (isMac ? "meta" : "ctrl"),
   CONTROL: "ctrl",
   COMMAND: "cmd",
-  CONTROLORCOMMAND: "ctrlOrCmd",
-  COMMANDORCONTROL: "ctrlOrCmd",
+  CONTROLORCOMMAND: (isMac) => (isMac ? "meta" : "ctrl"),
+  COMMANDORCONTROL: (isMac) => (isMac ? "meta" : "ctrl"),
   SHIFT: "shift",
   ALT: "alt",
+  ALTORCMD: (isMac) => (isMac ? "meta" : "alt"),
+  CMDORALT: (isMac) => (isMac ? "meta" : "alt"),
+  ALTORCOMMAND: (isMac) => (isMac ? "meta" : "alt"),
+  COMMANDORALT: (isMac) => (isMac ? "meta" : "alt"),
   OPTION: "option",
   ALTGR: "altgr",
   SUPER: "super",
   META: "meta",
   WINDOWS: "windows",
+  DELETE: (isMac) => (isMac ? "backspace" : "delete"),
 } as const;
 
-export const tabulatorModifierMap = {
+export const tabulatorModifierMap: ModifierMap = {
   CTRL: "ctrl",
-  CMD: "ctrl",
-  CTRLORCMD: "ctrl",
-  CMDORCTRL: "ctrl",
+  CMD: (isMac) => (isMac ? "meta" : "ctrl"),
+  CTRLORCMD: (isMac) => (isMac ? "meta" : "ctrl"),
+  CMDORCTRL: (isMac) => (isMac ? "meta" : "ctrl"),
   CONTROL: "ctrl",
-  COMMAND: "ctrl",
-  CONTROLORCOMMAND: "ctrl",
-  COMMANDORCONTROL: "ctrl",
+  COMMAND: (isMac) => (isMac ? "meta" : "ctrl"),
+  CONTROLORCOMMAND: (isMac) => (isMac ? "meta" : "ctrl"),
+  COMMANDORCONTROL: (isMac) => (isMac ? "meta" : "ctrl"),
   SHIFT: "shift",
   ALT: "alt",
   OPTION: "18",
@@ -115,7 +135,7 @@ export const tabulatorModifierMap = {
   SUPER: "91",
   META: "224",
   WINDOWS: "91",
-} as const;
+};
 
 const uiModifierMap: ModifierMap = {
   CTRL: (isMac) => (isMac ? "⌘" : "Ctrl"),
@@ -128,6 +148,10 @@ const uiModifierMap: ModifierMap = {
   COMMANDORCONTROL: (isMac) => (isMac ? "⌘" : "Ctrl"),
   SHIFT: (isMac) => (isMac ? "⇧" : "Shift"),
   ALT: (isMac) => (isMac ? "⌥" : "Alt"),
+  ALTORCMD: (isMac) => (isMac ? "⌘" : "Alt"),
+  CMDORALT: (isMac) => (isMac ? "⌘" : "Alt"),
+  ALTORCOMMAND: (isMac) => (isMac ? "⌘" : "Alt"),
+  COMMANDORALT: (isMac) => (isMac ? "⌘" : "Alt"),
   OPTION: (isMac) => (isMac ? "⌥" : "Alt"),
   ALTGR: "AltGr",
   SUPER: (isMac) => (isMac ? "⌘" : "Super"),
@@ -136,8 +160,27 @@ const uiModifierMap: ModifierMap = {
   PAGEDOWN: "PageDown",
 };
 
+const contextMenuModifierMap: ModifierMap = {
+  CTRL: "Control",
+  CMD: "Control",
+  CTRLORCMD: "Control",
+  CMDORCTRL: "Control",
+  COMMAND: "Control",
+  CONTROLORCOMMAND: "Control",
+  COMMANDORCONTROL: "Control",
+  SHIFT: "Shift",
+  ALT: "Alt",
+  OPTION: "Alt",
+  ALTGR: "AltGraph",
+  SUPER: "Super",
+  META: "Meta",
+  PAGEUP: "PageUp",
+  PAGEDOWN: "PageDown",
+  ENTER: "Enter"
+}
+
 export function convertKeybinding(
-  target: KeybindingTarget,
+  target: Omit<KeybindingTarget, "ui">,
   keybinding: string,
   platform: Platform
 ): string;
@@ -147,7 +190,7 @@ export function convertKeybinding(
   platform: Platform
 ): string[];
 export function convertKeybinding(
-  target: "electron" | "v-hotkey" | "codemirror" | "ui",
+  target: KeybindingTarget,
   keybinding: string,
   platform: Platform
 ): string[] | string {
@@ -169,8 +212,13 @@ export function convertKeybinding(
     case "tabulator":
       modifierMap = tabulatorModifierMap;
       joinChar = ' + ';
+      break;
     case "ui":
       modifierMap = uiModifierMap;
+      break;
+    case "context-menu":
+      modifierMap = contextMenuModifierMap;
+      joinChar = '+'
       break;
     default:
       log.error("Unrecognized target for keybinding conversion: ", target)
@@ -181,17 +229,11 @@ export function convertKeybinding(
   for (const _key of keybinding.split("+")) {
     const key = _key.toUpperCase().trim();
 
-    let mod = modifierMap[key] ?? key;
-
-    if (typeof mod === "function") {
-      mod = mod(platform === "mac");
-    }
+    const mappedMod = modifierMap[key];
+    let mod = typeof mappedMod === "function" ? mappedMod(platform === "mac") : (mappedMod ?? key);
 
     if (target === "v-hotkey") {
       mod = mod.toLowerCase();
-      if (mod === "ctrlorcmd") {
-        mod = platform === "mac" ? "meta" : "ctrl";
-      }
     }
 
     if (target === "codemirror" && !modifierMap[key]) {
@@ -201,8 +243,8 @@ export function convertKeybinding(
     if (target === "tabulator" && !modifierMap[key]) {
       mod = mod.toLowerCase();
     }
-    
-    if (target === "ui" && !modifierMap[key]) {
+
+    if ((target === "ui" || target === "context-menu") && !modifierMap[key]) {
       mod = _.upperFirst(mod.toLowerCase());
     }
 
@@ -217,10 +259,9 @@ export function convertKeybinding(
 }
 
 /**
- * Array that is parsed by ini.parse is not exactly an array because
- * it doesn't have `length` property. Testing it with `Array.isArray` or
- * `_.isArray` will fail. Use this to test it.
- */
+ * `ini.parse` encodes arrays as objects without a `.length` property.
+ * This checks whether a value matches that structure.
+ **/
 export function isIniArray(value: any): value is IniArray {
   return (
     _.isObject(value) &&
@@ -253,17 +294,24 @@ class Config {
   }
 }
 
-export class BksConfigProvider {
+export class BksConfigProvider extends EventEmitter<BksConfigEventMap> {
+  public source: BksConfigSource;
   private defaultConfig: Config;
   private systemConfig: Config;
   private userConfig: Config;
   private mergedConfig: IBksConfig;
 
-  constructor(public readonly source: BksConfigSource, private platformInfo: IPlatformInfo) {
+  constructor(source: BksConfigSource, private platformInfo: IPlatformInfo) {
+    super();
+    this.apply(source);
+  }
+
+  private apply(source: BksConfigSource) {
+    this.source = source;
     this.defaultConfig = new Config("default", source.defaultConfig);
     this.systemConfig = new Config("system", source.systemConfig);
     this.userConfig = new Config(
-      platformInfo.isDevelopment ? "dev" : "user",
+      this.platformInfo.isDevelopment ? "dev" : "user",
       source.userConfig
     );
     this.mergedConfig = _.merge(
@@ -280,13 +328,31 @@ export class BksConfigProvider {
     return provider as BksConfig;
   }
 
+  reload(source: BksConfigSource) {
+    // This should make Vue observability play nice
+    const previousKeys = Object.keys(this.mergedConfig);
+    this.apply(source);
+
+    for (const key of previousKeys) {
+      if (!(key in this.mergedConfig)) this[key] = undefined;
+    }
+    for (const [key, value] of Object.entries(this.mergedConfig)) {
+      this[key] = value;
+    }
+
+    this.emit("reload", this as unknown as BksConfig);
+  }
+
+  userCanOverride(path: string): boolean {
+    return _.isNil(_.get(this.systemConfig, path));
+  }
+
   has(path: string): boolean {
-    return this.userConfig.has(path);
+    return !_.isNil(_.get(this.mergedConfig, path));
   }
 
   get(path: string): ConfigValue {
-    const { value } = this.resolvePath(path);
-    return value;
+    return this.resolvePath(path).value;
   }
 
   getAll(): IBksConfig {

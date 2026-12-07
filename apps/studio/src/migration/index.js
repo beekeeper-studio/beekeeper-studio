@@ -15,6 +15,9 @@ import dev7 from './dev-7'
 import dev8 from './dev-8'
 import dev9 from './dev-9'
 import dev10 from './dev-10'
+import dev11Greengage from './dev-11-greengage'
+import dev12 from './dev-12'
+import dev13 from './dev-13'
 import domains from './20200519'
 import encrypt from './20200917-encrypt-passwords'
 import sslFiles from './20201008-add-ssl-files'
@@ -71,6 +74,7 @@ import createFormatterPresets from './20250831_create_formatter_presets'
 import populateFormatterPresets from './20250831_populate_formatter_presets'
 import surrealDbOptions from './20250702_add_surrealdb_options'
 import upgradeSqliteExtensions from './20250911_upgrade_sqlite_extensions'
+import addOnboardingNotyShown from "./20251008_add_onboarding_noty_shown_setting"
 import uniqueNameFormatterPresets from './20251013_unique_name_formatter_presets'
 import addUsedQueryId from './20250620_add_used_query_id'
 import addPluginIdGeneratedColumn from './20251003_add_plugin_id_generated_column'
@@ -83,6 +87,23 @@ import migrateRedshiftToIamOptions from './20250820_migrate_redshift_to_iam_opti
 import createConnectionFolders from './20260223_create_connection_folders'
 import createQueryFolders from './20260223_create_query_folders'
 import addPositionToItems from './20260227_add_position_to_items'
+import addBastionAuth from './20260324_add_bastion_auth'
+import addDynamodbOptions from './20260417_add_dynamodb_options'
+import addLicenseInvalidatedAt from './20260421_add_license_invalidated_at'
+import cleanupDuplicateLicenseKeys from './20260421_cleanup_duplicate_license_keys'
+import createTabulatorPersistence from './20260424_create_tabulator_persistence'
+import createQueryAudits from './20260526_create_query_audits'
+import clearLogFiles from './20260527_clear_log_files'
+import addSnowflakeOptions from './20260501_add_snowflake_options'
+import addWindowsAuthToConnections from './20260618_add_windows_auth_to_connections'
+import addSqlServerOptions from './20260626_add_sqlserver_options'
+import fixQueryAuditAppendOnlyTrigger from './20260914_fix_query_audit_append_only_trigger'
+import addScopeToPluginData from './20261011_add_scope_to_plugin_data'
+import splitThemeDarkFlag from './20260908_split_theme_dark_flag'
+import addGithubPluginSetting from './20261021_add_github_plugin_setting.js'
+import addConfirmWindowCloseSetting from './20260929_add_confirm_window_close_setting'
+import addPluginEntryCache from './20261026_add_plugin_entry_cache.js'
+import addThemeEntryCache from './20261105_add_theme_entry_cache.js'
 
 import ultimate from './ultimate/index'
 
@@ -128,6 +149,24 @@ const realMigrations = [
   addIamAuthOptions, migrateRedshiftToIamOptions, addEditorFontSize,
   createConnectionFolders, createQueryFolders,
   addPositionToItems,
+  addBastionAuth,
+  addOnboardingNotyShown,
+  addDynamodbOptions,
+  addLicenseInvalidatedAt,
+  cleanupDuplicateLicenseKeys,
+  createTabulatorPersistence,
+  createQueryAudits,
+  clearLogFiles,
+  addSnowflakeOptions,
+  addWindowsAuthToConnections,
+  addSqlServerOptions,
+  fixQueryAuditAppendOnlyTrigger,
+  addScopeToPluginData,
+  splitThemeDarkFlag,
+  addGithubPluginSetting,
+  addConfirmWindowCloseSetting,
+  addPluginEntryCache,
+  addThemeEntryCache
 ]
 
 // fixtures require the models
@@ -137,7 +176,7 @@ const fixtures = [
 
 const devMigrations = [
   dev1, dev2, dev3, dev4, dev5, dev6, dev7, dev8, dev9,
-  dev10
+  dev10, dev11Greengage, dev12, dev13
 ]
 
 const migrations = [...realMigrations, ...fixtures, ...devMigrations]

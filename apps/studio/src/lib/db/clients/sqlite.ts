@@ -11,6 +11,7 @@ import { BasicDatabaseClient, ExecutionContext, QueryLogOptions } from "./BasicD
 import { identify } from "sql-query-identifier";
 import { IdentifyResult, Statement } from "sql-query-identifier/lib/defines";
 import * as path from 'path';
+import * as fs from 'fs';
 import _ from 'lodash';
 import { SqliteCursor } from "./sqlite/SqliteCursor";
 import { createSQLiteKnex } from "./sqlite/utils";
@@ -18,6 +19,7 @@ import { IDbConnectionServer } from "../backendTypes";
 import { GenericBinaryTranscoder } from "../serialization/transcoders";
 
 import rawLog from '@bksLogger'
+import bksConfig from '@/common/bksConfig';
 const log = rawLog.scope('sqlite');
 
 const knex = createSQLiteKnex();
@@ -87,6 +89,15 @@ export class SqliteClient extends BasicDatabaseClient<SqliteResult> {
 
   async connect(): Promise<void> {
     await super.connect();
+
+    // better-sqlite3 silently creates missing files, which turns a typo'd or
+    // deleted path into a "successful" connection to an empty database.
+    // Creating new databases is handled explicitly via createDatabase, or by
+    // the connection form's Create button, which sets createDatabaseFile.
+    const createFile = !!this.server?.config?.options?.createDatabaseFile;
+    if (!this.isTempDB && !createFile && !fs.existsSync(this.databasePath)) {
+      throw new Error(`Database file not found: ${this.databasePath}`);
+    }
 
     // verify that the connection is valid
     await this.driverExecuteSingle('PRAGMA schema_version', { overrideReadonly: true });
@@ -222,64 +233,46 @@ export class SqliteClient extends BasicDatabaseClient<SqliteResult> {
     return Promise.resolve([]); // TODO: not implemented yet
   }
 
+  // pragma_foreign_key_list has no constraint names: `id` numbers each foreign
+  // key of a table and `seq` orders the columns within it.
   async getOutgoingKeys(table: string, _schema?: string): Promise<TableKey[]> {
+    // Foreign keys defined on this table (referencing other tables)
     const sql = `
       SELECT
         '${SD.escapeString(table)}' AS from_table,
+        p.id AS constraint_name,
+        p.seq AS ordinal_position,
         p."from" AS from_column,
         p."table" AS to_table,
         p."to" AS to_column,
-        p.on_update as on_update,
-        p.on_delete as on_delete,
-        p.id as id
+        p.on_update AS on_update,
+        p.on_delete AS on_delete
       FROM pragma_foreign_key_list('${SD.escapeString(table)}') p
-      ORDER BY id;
+      ORDER BY p.id, p.seq
     `
     const { rows } = await this.driverExecuteSingle(sql, { overrideReadonly: true });
-    return rows.map(row => ({
-      constraintName: row.id,
-      constraintType: 'FOREIGN',
-      toTable: row.to_table,
-      toSchema: '',
-      fromSchema: '',
-      fromTable: row.from_table,
-      fromColumn: row.from_column,
-      toColumn: row.to_column,
-      onUpdate: row.on_update,
-      onDelete: row.on_delete,
-      isComposite: false,
-    }))
+    return this.parseForeignKeys(rows);
   }
 
   async getIncomingKeys(table: string, _schema?: string): Promise<TableKey[]> {
+    // Foreign keys on other tables that reference this table
     const sql = `
       SELECT
         m.name AS from_table,
+        p.id AS constraint_name,
+        p.seq AS ordinal_position,
         p."from" AS from_column,
         p."table" AS to_table,
         p."to" AS to_column,
-        p.on_update as on_update,
-        p.on_delete as on_delete,
-        p.id as id
-      FROM sqlite_master AS m
-      JOIN pragma_foreign_key_list(m.name) AS p
-      WHERE p."table" = '${SD.escapeString(table)}'
-      ORDER BY id, from_table;
+        p.on_update AS on_update,
+        p.on_delete AS on_delete
+      FROM sqlite_master m
+      JOIN pragma_foreign_key_list(m.name) p
+      WHERE m.type = 'table' AND p."table" = '${SD.escapeString(table)}'
+      ORDER BY m.name, p.id, p.seq
     `
     const { rows } = await this.driverExecuteSingle(sql, { overrideReadonly: true });
-    return rows.map(row => ({
-      constraintName: row.id,
-      constraintType: 'FOREIGN',
-      toTable: row.to_table,
-      toSchema: '',
-      fromSchema: '',
-      fromTable: row.from_table,
-      fromColumn: row.from_column,
-      toColumn: row.to_column,
-      onUpdate: row.on_update,
-      onDelete: row.on_delete,
-      isComposite: false,
-    }))
+    return this.parseForeignKeys(rows);
   }
 
   async query(queryText: string): Promise<CancelableQuery> {
@@ -320,9 +313,11 @@ export class SqliteClient extends BasicDatabaseClient<SqliteResult> {
   async executeQuery(queryText: string, options: any = {}): Promise<NgQueryResult[]> {
     const arrayMode: boolean = options.arrayMode;
     const result = await this.driverExecuteMultiple(queryText, options);
+    const commands = this.identifyCommands(queryText)
 
-    return (result || []).map(({ rows: data, columns, statement, changes }) => {
+    return (result || []).map(({ rows: data, columns, statement, changes }, i) => {
       // Fallback in case the identifier could not reconize the command
+      const text = commands[i]?.text;
       const isSelect = Array.isArray(data);
       let rows: any[];
       let fields: any[];
@@ -349,6 +344,7 @@ export class SqliteClient extends BasicDatabaseClient<SqliteResult> {
         fields,
         rowCount: data && data.length,
         affectedRows: changes || 0,
+        text
       };
     });
   }
@@ -512,11 +508,7 @@ export class SqliteClient extends BasicDatabaseClient<SqliteResult> {
   }
 
   async queryStream(query: string, chunkSize: number): Promise<StreamResults> {
-    const { columns, totalRows } = await this.getColumnsAndTotalRows(query)
-
     return {
-      totalRows,
-      columns,
       cursor: this.createCursor(this.isTempDB ? this.acquireConnection() : this.databasePath, query, [], chunkSize)
     };
   }
@@ -623,14 +615,25 @@ export class SqliteClient extends BasicDatabaseClient<SqliteResult> {
     // (Part 2 of 2 is in apps/studio/src/common/initializers/big_int_initializer.ts)
     connection.defaultSafeIntegers(true);
 
-    console.log("Extensions: ", this.server.config.runtimeExtensions)
+    log.info("Extensions: ", this.server.config.runtimeExtensions)
     if (this.server.config.runtimeExtensions && this.server.config.runtimeExtensions.length > 0) {
-      for (const extension of this.server.config.runtimeExtensions) {
-        try {
-          connection.loadExtension(extension)
-        } catch (err) {
-          log.error(`Unable to load extension file ${extension}`)
-          throw err
+      // Loading SQLite runtime extensions executes arbitrary native code from
+      // the extension path via dlopen()/LoadLibrary. Require the user to
+      // explicitly opt in through bksConfig.security.allowRuntimeExtensions
+      // before honouring any extension paths from the connection config.
+      if (!bksConfig.security.allowRuntimeExtensions) {
+        log.warn(
+          "Refusing to load SQLite runtime extensions: " +
+            "set [security] allowRuntimeExtensions = true in user.config.ini to opt in."
+        );
+      } else {
+        for (const extension of this.server.config.runtimeExtensions) {
+          try {
+            connection.loadExtension(extension)
+          } catch (err) {
+            log.error(`Unable to load extension file ${extension}`)
+            throw err
+          }
         }
       }
     }
@@ -722,14 +725,6 @@ export class SqliteClient extends BasicDatabaseClient<SqliteResult> {
         bksField: this.parseTableColumn(row),
       }
     })
-  }
-
-  private identifyCommands(queryText: string) {
-    try {
-      return identify(queryText, { strict: false, dialect: 'sqlite' });
-    } catch (err) {
-      return [];
-    }
   }
 
   private async insertRows(cli: any, inserts: TableInsert[]) {

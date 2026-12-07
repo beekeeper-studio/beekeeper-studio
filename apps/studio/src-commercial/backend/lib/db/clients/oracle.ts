@@ -2,6 +2,7 @@ import { OracleData as D } from '@shared/lib/dialects/oracle';
 import knexLib from 'knex';
 import oracle, { Metadata } from 'oracledb'
 import _ from 'lodash'
+import { ForeignKeyRow } from '@shared/lib/dialects/models';
 import { IDbConnectionDatabase, DatabaseElement } from "@/lib/db/types";
 import { BasicDatabaseClient, NoOpContextProvider } from "@/lib/db/clients/BasicDatabaseClient";
 import BksConfig from '@/common/bksConfig';
@@ -40,17 +41,19 @@ import {
   errorMessages,
 } from '@/lib/db/clients/utils';
 import rawLog from '@bksLogger'
-import { createCancelablePromise, joinFilters } from '@/common/utils';
+import { createCancelablePromise, isListFilter, joinFilters } from '@/common/utils';
 import { errors } from '@/lib/errors';
-import { identify as rawIdentify } from 'sql-query-identifier'
 import { IdentifyResult } from 'sql-query-identifier/lib/defines';
 import platformInfo from '@/common/platform_info';
 import { OracleCursor } from './oracle/OracleCursor';
+import { foreignKeyColumnsSql } from './oracle/scripts';
 import { OracleChangeBuilder } from '@shared/lib/sql/change_builder/OracleChangeBuilder';
 import { ChangeBuilderBase } from '@shared/lib/sql/change_builder/ChangeBuilderBase';
 import { IDbConnectionServer } from '@/lib/db/backendTypes';
 import { GenericBinaryTranscoder } from '@/lib/db/serialization/transcoders';
 import Client_Oracledb from '@shared/lib/knex-oracledb';
+import fs from 'fs';
+import { splitOracleConnectionString } from '@shared/lib/oracleConnectionString';
 
 const log = rawLog.scope('oracle')
 
@@ -59,24 +62,52 @@ oracle.fetchAsString = [oracle.CLOB]
 oracle.fetchAsBuffer = [oracle.BLOB]
 
 let oracleInitialized = false
+let oracleInitConfigDir: string | null = null
+
+export function _resetOracleStateForTesting() {
+  oracleInitialized = false
+  oracleInitConfigDir = null
+}
+
+const privileges = {
+  SYSDBA: oracle.SYSDBA,
+  SYSOPER: oracle.SYSOPER,
+}
 
 export class OracleClient extends BasicDatabaseClient<DriverResult, oracle.Connection> {
-  pool: oracle.Pool;
+  pool?: oracle.Pool;
+  // Set when connecting with SYSDBA in thick mode. Thick mode only applies
+  // a privilege on a heterogeneous pool, where the credentials go to each
+  // pool.getConnection() call instead of to createPool().
+  // @types/oracledb is missing privilege on pooled connection options.
+  connectionAttributes?: oracle.GetPooledConnectionOptions & { privilege: number };
+  // Set instead of a pool for SYSOPER in thick mode, because OCI session pools
+  // only support SYSDBA. Each connection is a standalone connection.
+  standaloneAttributes?: oracle.ConnectionAttributes;
   server: IDbConnectionServer
   database: IDbConnectionDatabase
   defaultSchema: () => Promise<string>
   instantClientLocation: string
+  // The user read out of the connection string, when the User field was left blank.
+  connectedUser?: string
   version: string
   readOnlyMode: boolean
   transcoders = [GenericBinaryTranscoder];
 
   constructor(server: IDbConnectionServer, database: IDbConnectionDatabase) {
     super(knexLib({ client: Client_Oracledb }), NoOpContextProvider, server, database);
-    this.defaultSchema = async (): Promise<string> => server.config.user.toUpperCase()
+    this.defaultSchema = async (): Promise<string> => {
+      const user = this.connectedUser || server.config.user
+      if (user) return user.toUpperCase()
+      // No user was entered (external authentication), so ask the session.
+      const rows = await this.driverExecuteSimple("SELECT SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA') AS CURRENT_SCHEMA FROM DUAL")
+      return rows[0]?.CURRENT_SCHEMA
+    }
     this.instantClientLocation = server.config.instantClientLocation
     this.readOnlyMode = server?.config?.readOnlyMode || false
     // Typescript wasn't having it that createUpsertFunc could be either a function or null, so this ended up working
     this.createUpsertFunc = this.createUpsertSQL
+    this.dialect = 'oracle';
   }
 
   getBuilder(table: string, schema?: string): ChangeBuilderBase {
@@ -227,7 +258,7 @@ export class OracleClient extends BasicDatabaseClient<DriverResult, oracle.Conne
     return this.version
   }
 
-  async executeApplyChanges(changes: TableChanges): Promise<any[]> {
+  async executeApplyChanges(changes: TableChanges, tabId?: number): Promise<any[]> {
     const insertQueries = buildInsertQueries(this.knex, changes.inserts)
     const updateQueries = buildUpdateQueries(this.knex, changes.updates)
     const deleteQueries = buildDeleteQueries(this.knex, changes.deletes)
@@ -238,7 +269,7 @@ export class OracleClient extends BasicDatabaseClient<DriverResult, oracle.Conne
       const selectQueries = buildSelectQueriesFromUpdates(this.knex, changes.updates)
       queries.push(...selectQueries)
     }
-    const results = await this.driverExecuteMultiple(queries.join(";"))
+    const results = await this.driverExecuteMultiple(queries.join(";"), { tabId })
     const selectResults = changes.updates ? results.slice(results.length - changes.updates?.length, -1) : []
     return selectResults
   }
@@ -295,9 +326,9 @@ export class OracleClient extends BasicDatabaseClient<DriverResult, oracle.Conne
     let filterString = ""
     if (filters && filters.length > 0) {
       const allFilters = filters.map((item) => {
-        if (item.type === 'in') {
+        if (isListFilter(item.type)) {
           const valuesIn = item.value.map(v => D.escapeString(v, true))
-          return `${D.wrapIdentifier(item.field)} IN (${valuesIn.join(',')})`
+          return `${D.wrapIdentifier(item.field)} ${item.type.toUpperCase()} (${valuesIn.join(',')})`
         } else if (item.type.includes('is')) {
           return `${D.wrapIdentifier(item.field)} ${item.type.toUpperCase()} NULL`
         }
@@ -361,7 +392,7 @@ export class OracleClient extends BasicDatabaseClient<DriverResult, oracle.Conne
     return {
       columns: columns,
       totalRows: rowCount,
-      cursor: new OracleCursor(this.pool, q, [], chunkSize)
+      cursor: new OracleCursor(() => this.getPoolConnection(), q, [], chunkSize)
     }
   }
 
@@ -533,163 +564,32 @@ export class OracleClient extends BasicDatabaseClient<DriverResult, oracle.Conne
     }))
   }
   async getOutgoingKeys(table: string, schema?: string) {
-    // Query for foreign keys FROM this table (outgoing - referencing other tables)
-    // https://stackoverflow.com/questions/1729996/list-of-foreign-keys-and-the-tables-they-reference-in-oracle-db
+    // Foreign keys defined on this table (referencing other tables)
     const sql = `
-    SELECT
-      a.table_name,
-      a.column_name,
-      a.constraint_name,
-      a.position,
-      c.owner,
-      c.delete_rule,
-       -- referenced
-      c.r_owner,
-      c_pk.table_name as R_TABLE_NAME,
-      c_pk.constraint_name as R_PK,
-      c_pk.owner as R_OWNER,
-      r_a.COLUMN_NAME as R_COLUMN,
-      r_a.position as R_POSITION
-  -- constraint columns
-  FROM all_cons_columns a
-  -- constraint info for those columns
-  JOIN all_constraints c ON a.owner = c.owner
-                        AND a.constraint_name = c.constraint_name
-
-  -- information on the columns we're referencing
-  JOIN all_constraints c_pk ON c.r_owner = c_pk.owner
-                           AND c.r_constraint_name = c_pk.constraint_name
-
-    JOIN all_cons_columns r_a on c_pk.owner = r_a.owner and c_pk.CONSTRAINT_NAME = r_a.CONSTRAINT_NAME
- WHERE c.constraint_type = 'R'
-  AND c_pk.constraint_type = 'P'
-   AND a.table_name = ${D.escapeString(table.toUpperCase(), true)}
-   ${schema ? `AND a.owner = ${D.escapeString(schema.toUpperCase(), true)}` : ''}
-  ORDER BY
-    a.constraint_name,
-    a.position
-    `
-    const response = await this.driverExecuteSimple(sql);
-
-    // Group by constraint name to identify composite keys
-    const groupedKeys = _.groupBy(response, 'CONSTRAINT_NAME');
-
-    return Object.keys(groupedKeys).map(constraintName => {
-      const keyParts = groupedKeys[constraintName];
-
-      // Sort key parts by position to ensure correct column order
-      const sortedKeyParts = _.sortBy(keyParts, 'POSITION');
-
-      // If there's only one part, return a simple key (backward compatibility)
-      if (sortedKeyParts.length === 1) {
-        const row = sortedKeyParts[0];
-        return {
-          constraintName: row.CONSTRAINT_NAME,
-          toTable: row.R_TABLE_NAME,
-          toSchema: row.R_OWNER,
-          toColumn: row.R_COLUMN,
-          fromTable: row.TABLE_NAME,
-          fromSchema: row.OWNER,
-          fromColumn: row.COLUMN_NAME,
-          onDelete: row.DELETE_RULE,
-          isComposite: false
-        };
-      }
-
-      // If there are multiple parts, it's a composite key
-      const firstPart = sortedKeyParts[0];
-      return {
-        constraintName: firstPart.CONSTRAINT_NAME,
-        toTable: firstPart.R_TABLE_NAME,
-        toSchema: firstPart.R_OWNER,
-        toColumn: _.uniq(sortedKeyParts.map(p => p.R_COLUMN)),
-        fromTable: firstPart.TABLE_NAME,
-        fromSchema: firstPart.OWNER,
-        fromColumn: _.uniq(sortedKeyParts.map(p => p.COLUMN_NAME)),
-        onDelete: firstPart.DELETE_RULE,
-        isComposite: true
-      };
-    })
+      ${foreignKeyColumnsSql}
+      AND a.table_name = ${D.escapeString(table.toUpperCase(), true)}
+      ${schema ? `AND a.owner = ${D.escapeString(schema.toUpperCase(), true)}` : ''}
+      ORDER BY a.constraint_name, a.position
+    `;
+    const rows = await this.driverExecuteSimple(sql);
+    return this.parseForeignKeys(rows);
   }
 
   async getIncomingKeys(table: string, schema?: string) {
-    // Query for foreign keys TO this table (incoming - other tables referencing this table)
-    const incomingSQL = `
-    SELECT
-      a.table_name,
-      a.column_name,
-      a.constraint_name,
-      a.position,
-      c.owner,
-      c.delete_rule,
-       -- referenced
-      c.r_owner,
-      c_pk.table_name as R_TABLE_NAME,
-      c_pk.constraint_name as R_PK,
-      c_pk.owner as R_OWNER,
-      r_a.COLUMN_NAME as R_COLUMN,
-      r_a.position as R_POSITION
-  -- constraint columns
-  FROM all_cons_columns a
-  -- constraint info for those columns
-  JOIN all_constraints c ON a.owner = c.owner
-                        AND a.constraint_name = c.constraint_name
-
-  -- information on the columns we're referencing
-  JOIN all_constraints c_pk ON c.r_owner = c_pk.owner
-                           AND c.r_constraint_name = c_pk.constraint_name
-
-    JOIN all_cons_columns r_a on c_pk.owner = r_a.owner and c_pk.CONSTRAINT_NAME = r_a.CONSTRAINT_NAME
- WHERE c.constraint_type = 'R'
-  AND c_pk.constraint_type = 'P'
-   AND c_pk.table_name = ${D.escapeString(table.toUpperCase(), true)}
-   ${schema ? `AND c_pk.owner = ${D.escapeString(schema.toUpperCase(), true)}` : ''}
-  ORDER BY
-    a.constraint_name,
-    a.position
+    // Foreign keys on other tables that reference this table
+    const sql = `
+      ${foreignKeyColumnsSql}
+      AND c_pk.table_name = ${D.escapeString(table.toUpperCase(), true)}
+      ${schema ? `AND c_pk.owner = ${D.escapeString(schema.toUpperCase(), true)}` : ''}
+      ORDER BY a.owner, a.table_name, a.constraint_name, a.position
     `;
+    const rows = await this.driverExecuteSimple(sql);
+    return this.parseForeignKeys(rows);
+  }
 
-    const incoming = await this.driverExecuteSimple(incomingSQL);
-
-    // Group by constraint name to identify composite keys
-    const groupedKeys = _.groupBy(incoming, 'CONSTRAINT_NAME');
-
-    return Object.keys(groupedKeys).map(constraintName => {
-      const keyParts = groupedKeys[constraintName];
-
-      // Sort key parts by position to ensure correct column order
-      const sortedKeyParts = _.sortBy(keyParts, 'POSITION');
-
-      // If there's only one part, return a simple key (backward compatibility)
-      if (sortedKeyParts.length === 1) {
-        const row = sortedKeyParts[0];
-        return {
-          constraintName: row.CONSTRAINT_NAME,
-          toTable: row.R_TABLE_NAME,
-          toSchema: row.R_OWNER,
-          toColumn: row.R_COLUMN,
-          fromTable: row.TABLE_NAME,
-          fromSchema: row.OWNER,
-          fromColumn: row.COLUMN_NAME,
-          onDelete: row.DELETE_RULE,
-          isComposite: false,
-        };
-      }
-
-      // If there are multiple parts, it's a composite key
-      const firstPart = sortedKeyParts[0];
-      return {
-        constraintName: firstPart.CONSTRAINT_NAME,
-        toTable: firstPart.R_TABLE_NAME,
-        toSchema: firstPart.R_OWNER,
-        toColumn: _.uniq(sortedKeyParts.map(p => p.R_COLUMN)),
-        fromTable: firstPart.TABLE_NAME,
-        fromSchema: firstPart.OWNER,
-        fromColumn: _.uniq(sortedKeyParts.map(p => p.COLUMN_NAME)),
-        onDelete: firstPart.DELETE_RULE,
-        isComposite: true,
-      };
-    })
+  // Column names come back in upper case.
+  protected parseForeignKeyRow(row: any): ForeignKeyRow {
+    return super.parseForeignKeyRow(_.mapKeys(row, (_value, key) => key.toLowerCase()));
   }
 
 
@@ -773,22 +673,54 @@ export class OracleClient extends BasicDatabaseClient<DriverResult, oracle.Conne
   async connect() {
     await super.connect();
 
-    const cliLocation = this.platformPath(this.server.config.instantClientLocation)
+    // A location saved by an x64 install still points at an x64 Instant Client,
+    // which an ARM64 process can't load. Ignore it and connect in thin mode.
+    if (this.server.config.instantClientLocation && !platformInfo.oracleInstantClientSupported) {
+      log.warn("Oracle Instant Client is not supported on this platform, ignoring the configured location and connecting in thin mode")
+    }
+    const cliLocation = platformInfo.oracleInstantClientSupported
+      ? this.platformPath(this.server.config.instantClientLocation)
+      : null
     // https://oracle.github.io/node-oracledb/doc/api.html#-152-optional-oracle-net-configuration
     const configLocation = this.platformPath(this.server.config.oracleConfigLocation)
 
     if (cliLocation && !oracleInitialized) {
-      const payload = {}
-      payload['libDir'] = cliLocation
+      // Validate paths before calling initOracleClient — once it's called
+      // (even if it fails) it can never be called again in this process.
+      if (!fs.existsSync(cliLocation)) {
+        throw new Error(`Oracle Instant Client directory does not exist: ${cliLocation}`)
+      }
+      if (configLocation && !fs.existsSync(configLocation)) {
+        throw new Error(`Oracle configuration directory does not exist: ${configLocation}`)
+      }
+
+      const payload: Record<string, string> = { libDir: cliLocation }
       if (configLocation) {
-        payload['configDir'] = configLocation
+        payload.configDir = configLocation
       }
       log.debug("initializing oracle client with", payload)
-      oracle.initOracleClient(payload)
+      try {
+        oracle.initOracleClient(payload)
+      } catch (err) {
+        // initOracleClient can only be called once per process — even if it
+        // fails, a second call will crash the native addon (DPI-1050).
+        // Mark it as initialized so we never call it again.
+        oracleInitialized = true
+        oracleInitConfigDir = configLocation || null
+        throw new Error(`Failed to initialize Oracle client: ${err.message}`)
+      }
       oracleInitialized = true
+      oracleInitConfigDir = configLocation || null
     } else {
       if (!cliLocation) {
         log.warn("Oracle is connecting using THIN mode -- some functionality might not be supported. Provide a path to the Oracle Instant client for full functionality")
+      }
+      if (cliLocation && oracleInitialized && configLocation && configLocation !== oracleInitConfigDir) {
+        throw new Error(
+          `Oracle configuration directory cannot be changed after the client has been initialized. ` +
+          `Current: "${oracleInitConfigDir || '(none)'}",  requested: "${configLocation}". ` +
+          `Please restart Beekeeper Studio to use a different configuration directory.`
+        )
       }
     }
 
@@ -800,18 +732,42 @@ export class OracleClient extends BasicDatabaseClient<DriverResult, oracle.Conne
       poolMax: BksConfig.db.oracle.maxConnections,
     }
 
+    this.connectedUser = undefined
     if (connectionMethod === 'connectionString') {
+      const parsed = splitOracleConnectionString(this.server.config.options.connectionString)
       poolConfig = {
         ...poolConfig,
-        connectString: this.server.config.options.connectionString,
+        connectString: parsed.connectString,
       }
-      const { user, password } = this.server.config
+      // One source for the pair: the form's fields when either is filled in, otherwise the
+      // credentials in the string. Mixing them would log one user in with another's password.
+      const fromFields = !!(this.server.config.user || this.server.config.password)
+      const user = fromFields ? this.server.config.user : parsed.user
+      const password = fromFields ? this.server.config.password : parsed.password
       if (user) poolConfig['user'] = user
       if (password) poolConfig['password'] = password
+      if (!fromFields) this.connectedUser = parsed.user
+
+      if (!user && !password) {
+        // Both fields blank means external authentication (wallet or OS), which only the
+        // Instant Client supports. Without the flag the driver fails with NJS-101.
+        if (oracle.thin) {
+          throw new Error(
+            'User and Password are required in thin mode. Connecting without them uses external ' +
+            'authentication (wallet or OS), which requires the Oracle Instant Client.'
+          )
+        }
+        poolConfig['externalAuth'] = true
+      }
     } else {
-      const { host, port, serviceName, ssl } = this.server.config
+      const { ssl } = this.server.config
+      const serviceName = (this.server.config.serviceName || '').trim()
+      const host = this.server.sshTunnel ? this.server.config.localHost : this.server.config.host
+      const port = this.server.sshTunnel ? this.server.config.localPort : this.server.config.port
       const scheme = ssl ? 'tcps://' : ''
-      const str = `${scheme}${host}:${port}/${serviceName}`
+      // A blank Service Name is left off so the listener's default service answers, instead
+      // of asking for a service literally called "null".
+      const str = `${scheme}${host}:${port}${serviceName ? `/${serviceName}` : ''}`
       poolConfig = {
         ...poolConfig,
         user: this.server.config.user,
@@ -819,12 +775,38 @@ export class OracleClient extends BasicDatabaseClient<DriverResult, oracle.Conne
         connectString: str,
       }
     }
-    // we only do this in thin mode
+    // In thin mode (no instant client), also pass configDir directly to the pool
     if (configLocation && !cliLocation) {
       poolConfig['configDir'] = configLocation
     }
-    log.debug("Pool Config: ", poolConfig)
-    this.pool = await oracle.createPool(poolConfig)
+
+    const privilegeName = this.server.config.options?.privilege
+    const privilege = privilegeName ? privileges[privilegeName] : undefined
+    if (privilegeName && privilege === undefined) {
+      throw new Error(`Unknown Oracle role: ${privilegeName}`)
+    }
+    this.connectionAttributes = undefined
+    this.standaloneAttributes = undefined
+    if (privilege !== undefined) {
+      if (oracle.thin) {
+        poolConfig['privilege'] = privilege
+      } else if (privilege === oracle.SYSDBA) {
+        const { user, password, ...rest } = poolConfig
+        // poolMin is 0 because a heterogeneous pool has no credentials to open
+        // sessions with until getConnection() supplies them.
+        poolConfig = { ...rest, homogeneous: false, poolMin: 0 }
+        this.connectionAttributes = { user, password, privilege }
+      } else {
+        this.standaloneAttributes = {
+          ..._.omit(poolConfig, ['poolIncrement', 'poolMin', 'poolMax']),
+          privilege,
+        }
+      }
+    }
+    if (!this.standaloneAttributes) {
+      log.debug("Pool Config: ", poolConfig)
+      this.pool = await oracle.createPool(poolConfig)
+    }
     const vSQL = `
       SELECT BANNER as BANNER FROM v$version
       WHERE BANNER LIKE 'Oracle%';
@@ -834,6 +816,15 @@ export class OracleClient extends BasicDatabaseClient<DriverResult, oracle.Conne
   }
   async checkConnection() {
     // empty on purpose
+  }
+
+  getPoolConnection(): Promise<oracle.Connection> {
+    if (this.standaloneAttributes) {
+      return oracle.getConnection(this.standaloneAttributes)
+    }
+    return this.connectionAttributes
+      ? this.pool.getConnection(this.connectionAttributes)
+      : this.pool.getConnection()
   }
 
   async disconnect() {
@@ -960,14 +951,14 @@ export class OracleClient extends BasicDatabaseClient<DriverResult, oracle.Conne
     const hasReserved = this.reservedConnections.has(tabId);
     return {
       execute: (async () => {
-        connection = hasReserved ? this.peekConnection(tabId) : await this.pool.getConnection()
+        connection = hasReserved ? this.peekConnection(tabId) : await this.getPoolConnection()
         try {
           const data = await Promise.race([
             cancelable.wait(),
-            await this.driverExecuteMultiple(text, { connection, tabId })
+            await this.executeQuery(text, { connection, tabId })
           ])
           if (!data) return []
-          return this.parseResults(data)
+          return data;
         } catch (err) {
           if (canceling) {
             console.warn('user cancelled query execution')
@@ -1002,16 +993,13 @@ export class OracleClient extends BasicDatabaseClient<DriverResult, oracle.Conne
   }
 
   async queryStream(query: string, chunkSize: number): Promise<StreamResults> {
-    const { columns, totalRows } = await this.getColumnsAndTotalRows(query)
     return {
-      totalRows,
-      columns,
-      cursor: new OracleCursor(this.pool, query, [], chunkSize)
+      cursor: new OracleCursor(() => this.getPoolConnection(), query, [], chunkSize)
     }
   }
 
-  async executeQuery(query: string): Promise<NgQueryResult[]> {
-    const results = await this.driverExecuteMultiple(query)
+  async executeQuery(query: string, options?: any): Promise<NgQueryResult[]> {
+    const results = await this.driverExecuteMultiple(query, options)
     return this.parseResults(results)
   }
 
@@ -1027,7 +1015,8 @@ export class OracleClient extends BasicDatabaseClient<DriverResult, oracle.Conne
     const fields = this.metaToFields(result.result.metaData)
     const fieldIds = fields?.map((f) => f.id) || []
     return {
-      command: result.info.text,
+      command: result.info.type,
+      text: result.info.text,
       rowCount: result.result.rows?.length || 0,
       affectedRows: result.result.rowsAffected || 0,
       rows: result.result.rows?.map((r: any) => _.zipObject(fieldIds, r)) || [],
@@ -1070,7 +1059,7 @@ export class OracleClient extends BasicDatabaseClient<DriverResult, oracle.Conne
 
   protected async rawExecuteQuery(query: string, options: any): Promise<DriverResult | DriverResult[]> {
       const realQueries: string[] = _.isArray(query) ? query : [query]
-      const infos = _.flatMap(realQueries.map((q) => this.identify(q)))
+      const infos = _.flatMap(realQueries.map((q) => this.identifyCommands(q)))
       // TODO - use `executeMany` if no SELECT queries are present
       // const hasListing = !!infos.find((i) => ['LISTING', 'UNKNOWN'].includes(i.executionType))
       const hasReserved = this.reservedConnections.has(options?.tabId);
@@ -1095,7 +1084,7 @@ export class OracleClient extends BasicDatabaseClient<DriverResult, oracle.Conne
         const c = this.peekConnection(options?.tabId);
         return await runQuery(c);
       } else {
-        const c = options.connection ?? await this.pool.getConnection();
+        const c = options.connection ?? await this.getPoolConnection();
         return await withClosable(c, runQuery);
       }
   }
@@ -1107,7 +1096,7 @@ export class OracleClient extends BasicDatabaseClient<DriverResult, oracle.Conne
       throw new Error(errorMessages.maxReservedConnections)
     }
 
-    const conn = await this.pool.getConnection();
+    const conn = await this.getPoolConnection();
     this.pushConnection(tabId, conn);
   }
 
@@ -1130,10 +1119,6 @@ export class OracleClient extends BasicDatabaseClient<DriverResult, oracle.Conne
   async rollbackTransaction(tabId: number): Promise<void> {
     const conn = this.peekConnection(tabId);
     await conn.rollback();
-  }
-
-  private identify(query: string): IdentifyResult[] {
-    return rawIdentify(query, {strict: false, dialect: 'oracle'})
   }
 
   parseQueryResultColumns(qr: DriverResult): BksField[] {

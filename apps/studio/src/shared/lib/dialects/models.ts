@@ -3,8 +3,8 @@ import CodeMirror from 'codemirror'
 import { Version } from '@/common/version'
 import { ExtendedTableColumn } from '@/lib/db/models'
 
-const communityDialects = ['postgresql', 'sqlite', 'sqlserver', 'mysql', 'redshift', 'bigquery', 'redis'] as const
-const ultimateDialects = ['oracle', 'cassandra', 'firebird', 'clickhouse', 'mongodb', 'duckdb', 'sqlanywhere', 'surrealdb', 'trino'] as const
+const communityDialects = ['postgresql', 'greengage', 'sqlite', 'sqlserver', 'mysql', 'starrocks', 'redshift', 'bigquery', 'bedrock', 'redis'] as const
+const ultimateDialects = ['oracle', 'cassandra', 'firebird', 'clickhouse', 'mongodb', 'duckdb', 'sqlanywhere', 'surrealdb', 'trino', 'dynamodb', 'snowflake'] as const
 
 export const Dialects = [...communityDialects, ...ultimateDialects] as const
 
@@ -28,13 +28,21 @@ export function dialectFor(s: string): Dialect | null {
   switch (s) {
     case 'cockroachdb':
       return 'postgresql'
+    case 'greengage':
+      return 'greengage'
     case 'mariadb':
     case 'tidb':
       return 'mysql'
+    case 'starrocks':
+      return 'starrocks';
     case 'libsql':
       return 'sqlite'
     case 'mssql':
       return 'sqlserver'
+    case 'scylladb':
+      return 'cassandra'
+    case 'bedrock':
+      return 'sqlite'
     default:
       return Dialects.find((d) => d === s) || null
   }
@@ -43,7 +51,9 @@ export function dialectFor(s: string): Dialect | null {
 
 export const DialectTitles: {[K in Dialect]: string} = {
   postgresql: "Postgres",
+  greengage: "GreengageDB",
   mysql: "MySQL",
+  starrocks: "StarRocks",
   sqlserver: "SQL Server",
   redshift: "Amazon Redshift",
   sqlite: "SQLite",
@@ -57,7 +67,10 @@ export const DialectTitles: {[K in Dialect]: string} = {
   sqlanywhere: 'SqlAnywhere',
   trino: 'Trino',
   surrealdb: 'SurrealDB',
-  redis: 'Redis'
+  bedrock: 'Bedrock',
+  redis: 'Redis',
+  dynamodb: 'Amazon DynamoDB',
+  snowflake: 'Snowflake'
 }
 
 export const KnexDialects = ['postgres', 'sqlite3', 'mssql', 'redshift', 'mysql', 'oracledb', 'firebird', 'cassandra-knex']
@@ -69,22 +82,44 @@ export function KnexDialect(d: Dialect): KnexDialect {
   if (d === 'sqlite') return 'sqlite3'
   if (d === 'oracle') return 'oracledb'
   if (d === 'cassandra') return 'cassandra-knex'
+  if (d === 'greengage') return 'postgres'
   return d as KnexDialect
 }
 // REF: https://github.com/sql-formatter-org/sql-formatter/blob/master/docs/language.md#options
-export type FormatterDialect = 'postgresql' | 'mysql' | 'mariadb' | 'sql' | 'tsql' | 'redshift' | 'plsql' | 'db2' | 'sqlite' | 'trino'
+export type FormatterDialect = 'postgresql' | 'mysql' | 'mariadb' | 'sql' | 'tsql' | 'redshift' | 'plsql' | 'db2' | 'sqlite' | 'trino' | 'snowflake' | 'clickhouse'
 export function FormatterDialect(d: Dialect): FormatterDialect {
   if (!d) return 'mysql'
   if (d === 'sqlserver') return 'tsql'
   if (d === 'sqlite') return 'sqlite'
   if (d === 'oracle') return 'plsql'
   if (d === 'postgresql') return 'postgresql'
+  if (d === 'greengage') return 'postgresql'
   if (d === 'redshift') return 'redshift'
   if (d === 'cassandra') return 'sql'
   if (d === 'duckdb') return 'sql'
   if (d === 'trino') return 'trino'
   if (d === 'surrealdb') return 'sql'
+  if (d === 'snowflake') return 'snowflake'
+  if (d === 'clickhouse') return 'clickhouse'
   return 'mysql' // we want this as the default
+}
+
+// formatOptionsFor — returns sql-formatter config. For dialects sql-formatter
+// knows, returns `{ language }`; for custom dialects (PartiQL) returns
+// `{ dialect: <DialectOptions> }`. Consume via `safeSqlFormat`, which dispatches
+// to either `format` or `formatDialect`.
+import type { DialectOptions } from 'sql-formatter'
+import { partiqlDialect } from './partiqlFormatter'
+
+export type FormatterOptions =
+  | { language: FormatterDialect }
+  | { dialect: DialectOptions }
+
+export function formatOptionsFor(d: Dialect): FormatterOptions {
+  if (d === 'dynamodb') {
+    return { dialect: partiqlDialect }
+  }
+  return { language: FormatterDialect(d) }
 }
 
 
@@ -126,6 +161,7 @@ export interface DialectData {
   sqlLabel: "SQL" | "code";
   disabledFeatures?: {
     manualCommit?: boolean
+    resultEditing?: boolean
     rawFilters?: boolean
     builderFilters?: boolean
     shell?: boolean
@@ -140,6 +176,7 @@ export interface DialectData {
       dropColumn?: boolean
       renameColumn?: boolean
       alterColumn?: boolean
+      alterDefault?: boolean
       multiStatement?: boolean
       addConstraint?: boolean
       dropConstraint?: boolean
@@ -183,6 +220,7 @@ export interface DialectData {
     }
     schema?: boolean
     multipleDatabases?: boolean
+    addDatabase?: boolean
     generatedColumns?: boolean
     transactions?: boolean
     chunkSizeStream?: boolean
@@ -199,6 +237,7 @@ export interface DialectData {
     infoIndexes?: string
     infoRelations?: string
     infoTriggers?: string
+    infoCreateTable?: string
     tableTable?: string
     query?: string
   },
@@ -343,17 +382,39 @@ export type DialectConfig = {
 }
 
 
-export interface TableKey {
-  isComposite: boolean;
-  toTable: string;
-  toSchema: string;
-  toColumn: string | string[];
-  fromTable: string;
-  fromSchema: string;
-  fromColumn: string | string[];
+/**
+ * One column of a foreign key as read from a database catalog. Drivers map
+ * their catalog rows to this shape (see `BasicDatabaseClient.parseForeignKeyRow`)
+ * and `groupForeignKeyRows` assembles the rows into `TableKey`s, so every
+ * driver handles composite keys, column order and naming collisions the same way.
+ */
+export interface ForeignKeyRow {
+  /** Engines without named constraints (SQLite) report a per-table id instead. */
   constraintName?: string;
+  fromSchema: string;
+  fromTable: string;
+  fromColumn: string;
+  toSchema: string;
+  toTable: string;
+  toColumn: string;
+  /**
+   * Position of the column within its constraint; only the relative order
+   * matters. When every row of a constraint carries one the columns are
+   * ordered by it, otherwise the input order is kept.
+   */
+  ordinalPosition?: number;
   onUpdate?: string;
   onDelete?: string;
+}
+
+/**
+ * A foreign key. Single-column keys expose `fromColumn` / `toColumn` as
+ * strings; composite keys expose them as arrays paired by index.
+ */
+export interface TableKey extends Omit<ForeignKeyRow, 'fromColumn' | 'toColumn' | 'ordinalPosition'> {
+  isComposite: boolean;
+  fromColumn: string | string[];
+  toColumn: string | string[];
 }
 
 export interface RelationAlterations {

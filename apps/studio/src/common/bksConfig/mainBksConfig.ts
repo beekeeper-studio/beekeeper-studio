@@ -2,7 +2,7 @@ import rawLog from "@bksLogger";
 import platformInfo from "@/common/platform_info";
 import * as path from "path";
 import _ from "lodash";
-import { existsSync, readFileSync, copyFileSync, accessSync, constants } from "fs";
+import { existsSync, readFileSync, copyFileSync, accessSync, constants, mkdirSync, writeFileSync } from "fs";
 import { parseIni, processRawConfig } from "@/config/helpers";
 import {
   BksConfigProvider,
@@ -15,7 +15,8 @@ type ConfigFileName =
   | "default.config.ini"
   | "system.config.ini"
   | "user.config.ini"
-  | "local.config.ini";
+  | "local.config.ini"
+  | "deprecated.config.ini";
 
 const log = rawLog.scope("BksConfig");
 
@@ -26,6 +27,7 @@ const log = rawLog.scope("BksConfig");
 export function checkUnrecognized(
   defaultConfig: IBksConfig,
   newConfig: Partial<IBksConfig>,
+  deprecated: Partial<IBksConfig>,
   sourceName: "system" | "user"
 ): ConfigEntryDetailWarning[] {
   const results: ConfigEntryDetailWarning[] = [];
@@ -39,7 +41,14 @@ export function checkUnrecognized(
         continue;
       }
 
-      const unrecognized = !_.has(defaultConfig, path);
+      let unrecognized = !_.has(defaultConfig, path) && !_.has(deprecated, path);
+
+      // Force recognized for custom registries (under the section `[pluginSystem.registries.customRegistryName]`)
+      // But only for the keys we want (`pluginSystem.registries.custom.hello` will throw a warning)
+      if (/^pluginSystem\.registries\.[^.]+(?:\.(?:owner|repo|file))?$/.test(path)) {
+        unrecognized = false;
+      }
+
       const value = obj[key];
 
       if (unrecognized) {
@@ -50,7 +59,7 @@ export function checkUnrecognized(
           section,
           path,
         });
-      } else if (typeof value === "object") {
+      } else if (typeof value === "object" && !Array.isArray(value)) {
         traverse(value, path);
       }
     }
@@ -73,7 +82,7 @@ export function checkConflicts(
     for (const key of Object.keys(obj)) {
       const path = parentPath ? `${parentPath}.${key}` : key;
       const value = obj[key];
-      if (typeof value === "object") {
+      if (typeof value === "object" && !Array.isArray(value)) {
         traverse(value, path);
       } else if (_.has(target, path)) {
         results.push({
@@ -91,6 +100,36 @@ export function checkConflicts(
   return results;
 }
 
+export function checkDeprecations(
+  config: Partial<IBksConfig>,
+  deprecations: Partial<IBksConfig>,
+  sourceName: "system" | "user"
+): ConfigEntryDetailWarning[] {
+  const results: ConfigEntryDetailWarning[] = [];
+
+  function traverse(obj: Record<string, any>, parentPath = "") {
+    for (const key of Object.keys(obj)) {
+      const path = parentPath ? `${parentPath}.${key}` : key;
+      const value = obj[key];
+      if (typeof value === "object" && !Array.isArray(value)) {
+        traverse(value, path);
+      } else if (_.has(config, path)) {
+        results.push({
+          type: "deprecated-key",
+          sourceName,
+          section: parentPath,
+          path,
+          value
+        });
+      }
+    }
+  }
+
+  traverse(deprecations);
+
+  return results;
+}
+
 const bundledConfigPath = path.join(process.resourcesPath);
 
 function copyBundledConfig(file: ConfigFileName, dest: string) {
@@ -102,16 +141,16 @@ function copyBundledConfig(file: ConfigFileName, dest: string) {
     );
   }
   try {
-    accessSync(dest, constants.W_OK);
+    accessSync(path.dirname(dest), constants.W_OK);
     copyFileSync(src, dest);
   } catch (err) {
     log.warn(`Skipping copy of ${file}. Permission denied or dest not writable:`, err.message);
   }
 }
 
-function readConfig(filePath: string) {
+function readConfig(filePath: string, preserveComments: boolean = false) {
   try {
-    const config = parseIni(readFileSync(filePath, "utf-8"));
+    const config = parseIni(readFileSync(filePath, "utf-8"), preserveComments);
     log.debug(`Successfully read config ${filePath}.`);
     return processRawConfig(config);
   } catch (error) {
@@ -120,9 +159,9 @@ function readConfig(filePath: string) {
   }
 }
 
-export function loadConfig(file: "default.config.ini"): IBksConfig;
-export function loadConfig(file: Omit<ConfigFileName, "default.config.ini">): Partial<IBksConfig>;
-export function loadConfig(file: ConfigFileName): IBksConfig | Partial<IBksConfig> {
+export function loadConfig(file: "default.config.ini", preserveComments?: boolean): IBksConfig;
+export function loadConfig(file: Omit<ConfigFileName, "default.config.ini">, preserveComments?: boolean): Partial<IBksConfig>;
+export function loadConfig(file: ConfigFileName, preserveComments: boolean = false): IBksConfig | Partial<IBksConfig> {
   log.debug(`Loading config ${file}.`);
 
   const isDev = platformInfo.isDevelopment || platformInfo.testMode;
@@ -137,10 +176,11 @@ export function loadConfig(file: ConfigFileName): IBksConfig | Partial<IBksConfi
       case "linux":
         systemConfigPath = "/etc/beekeeper-studio";
       break;
-      case "windows":
+      case "windows": {
         const programData = process.env.ProgramData || "C:\\ProgramData";
         systemConfigPath = path.join(programData, "beekeeper-studio");
-      break;
+        break;
+      }
     }
     if (!systemConfigPath) {
       log.warn(`Failed loading system config. Unable to determine system config path. platform: ${platformInfo.platform}`);
@@ -151,7 +191,7 @@ export function loadConfig(file: ConfigFileName): IBksConfig | Partial<IBksConfi
       log.warn(`Failed loading system config. System config path not found: ${systemConfigFilePath}`);
       return {};
     }
-    return readConfig(systemConfigFilePath);
+    return readConfig(systemConfigFilePath, preserveComments);
   }
 
   if (!isDev && file === "default.config.ini") {
@@ -159,7 +199,11 @@ export function loadConfig(file: ConfigFileName): IBksConfig | Partial<IBksConfi
     // system.config.ini so it's not possible for users to modify it. However,
     // we want to make sure they can read them for reference.
     copyBundledConfig(file, filePath);
-    return readConfig(path.join(bundledConfigPath, file));
+    return readConfig(path.join(bundledConfigPath, file), preserveComments);
+  }
+
+  if (!isDev && file === "deprecated.config.ini") {
+    return readConfig(path.join(bundledConfigPath, file), preserveComments);
   }
 
   if (!existsSync(filePath)) {
@@ -169,14 +213,14 @@ export function loadConfig(file: ConfigFileName): IBksConfig | Partial<IBksConfi
     copyBundledConfig(file, filePath);
   }
 
-  return readConfig(filePath);
+  return readConfig(filePath, preserveComments);
 }
 
-function resolveConfigDir() {
+export function resolveConfigDir() {
   const dirpath = path.resolve(__dirname);
 
   if (platformInfo.testMode) {
-    return path.resolve(dirpath, "../../..");
+    return path.dirname(require.resolve('beekeeper-studio/package.json'));
   }
 
   if (!platformInfo.isDevelopment) {
@@ -194,39 +238,81 @@ function resolveConfigDir() {
   return path.resolve(__dirname, "..");
 }
 
+/** The user config file: `local.config.ini` in development, `user.config.ini` otherwise. */
+function userConfigFileName(): "local.config.ini" | "user.config.ini" {
+  return platformInfo.isDevelopment ? "local.config.ini" : "user.config.ini";
+}
+
+/** Full path of the user config file that `loadBksConfigSource` reads. */
+export function userConfigPath(): string {
+  return path.join(resolveConfigDir(), userConfigFileName());
+}
+
+export const USER_CONFIG_TEMPLATE = `; Beekeeper Studio user configuration
+; Settings here override the defaults. Restart Beekeeper Studio after saving.
+; Reference: https://docs.beekeeperstudio.io/user_guide/configuration/
+`;
+
+/**
+ * Creates the config file at `filePath` from `USER_CONFIG_TEMPLATE` if it
+ * doesn't exist yet. An existing file is never touched.
+ *
+ * @returns true if the file was created
+ */
+export function ensureConfigFile(filePath: string): boolean {
+  if (existsSync(filePath)) return false;
+  mkdirSync(path.dirname(filePath), { recursive: true });
+  try {
+    // `wx` fails instead of overwriting if the file appeared in the meantime
+    writeFileSync(filePath, USER_CONFIG_TEMPLATE, { flag: "wx" });
+  } catch (e) {
+    if (e?.code === "EEXIST") return false;
+    throw e;
+  }
+  log.info(`Created user config at ${filePath}`);
+  return true;
+}
+
 function collectConfigWarnings(
   defaultConfig: IBksConfig,
   systemConfig: Partial<IBksConfig>,
-  userConfig: Partial<IBksConfig>
+  userConfig: Partial<IBksConfig>,
+  deprecatedConfig: Partial<IBksConfig>
 ) {
   const systemConfigWarnings = checkUnrecognized(
     defaultConfig,
     systemConfig,
+    deprecatedConfig,
     "system"
   );
   const userConfigWarnings = checkUnrecognized(
     defaultConfig,
     userConfig,
+    deprecatedConfig,
     "user"
   );
   const systemUserConflicts = checkConflicts(userConfig, systemConfig, "user");
+  const userDeprecations = checkDeprecations(userConfig, deprecatedConfig, "user");
+  const systemDeprecations = checkDeprecations(systemConfig, deprecatedConfig, "system");
+
   const warnings = systemConfigWarnings.concat(
     userConfigWarnings,
-    systemUserConflicts
+    systemUserConflicts,
+    userDeprecations,
+    systemDeprecations
   );
   return warnings;
 }
 
-export function mainBksConfig(): BksConfig {
+export function loadBksConfigSource(): BksConfigSource {
   log.info(`Loading configs.`);
 
   const defaultConfig: IBksConfig = loadConfig("default.config.ini");
   const systemConfig: Partial<IBksConfig> = loadConfig("system.config.ini");
+  const deprecatedConfig: Partial<IBksConfig> = loadConfig("deprecated.config.ini");
   let userConfig: Partial<IBksConfig> = {};
   try {
-    userConfig = loadConfig(
-      platformInfo.isDevelopment ? "local.config.ini" : "user.config.ini"
-    );
+    userConfig = loadConfig(userConfigFileName());
   } catch (e) {
     log.warn(`Failed loading user config. Ignoring.`, e);
   }
@@ -234,7 +320,8 @@ export function mainBksConfig(): BksConfig {
   const warnings = collectConfigWarnings(
     defaultConfig,
     systemConfig,
-    userConfig
+    userConfig,
+    deprecatedConfig
   );
   const source: BksConfigSource = {
     defaultConfig,
@@ -251,5 +338,9 @@ export function mainBksConfig(): BksConfig {
   log.info(`System config: ${JSON.stringify(systemConfig, null, 2)}`);
   log.info(`User config: ${JSON.stringify(userConfig, null, 2)}`);
 
-  return BksConfigProvider.create(source, platformInfo);
+  return source;
+}
+
+export function mainBksConfig(): BksConfig {
+  return BksConfigProvider.create(loadBksConfigSource(), platformInfo);
 }

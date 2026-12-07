@@ -11,48 +11,95 @@ on:
     branches:
       - main
       - master
-    paths-ignore:
-      - apps/sqltools/**
   pull_request:
-    paths-ignore:
-      - apps/sqltools/**
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  setup:
+  prep:
     runs-on: ubuntu-24.04
     outputs:
-      test-chunks: ${{ steps['set-test-chunks'].outputs['test-chunks'] }}
+      test-chunks: ${{ steps.set-test-chunks.outputs.test-chunks }}
     steps:
-      - name: 'Setup jq'
-        uses: dcarbone/install-jq-action@v2
-        with:
-          version: "1.7"
-          force: true
+      - uses: actions/checkout@v5
 
-      - uses: actions/checkout@v2
+      - name: Install Node.js, NPM, PNPM, and jq
+        uses: jdx/mise-action@v5
+
       - id: set-test-chunks
         name: Set Chunks
-        run: echo "::set-output name=test-chunks::$(./bin/get-db-files-as-json.sh)"
+        run: echo "test-chunks=$(./bin/get-db-files-as-json.sh)" >> $GITHUB_OUTPUT
+
+
+      # ImageOS identifies the runner image (e.g. ubuntu22, ubuntu24), so caches
+      # never cross runner image versions: node_modules holds native modules
+      # compiled for one exact image.
+      - name: Compute runner image cache id
+        shell: bash
+        run: echo "RUNNER_IMAGE_ID=${ImageOS:-unknown}" >> "$GITHUB_ENV"
+
+      - name: Cache node_modules
+        id: cache-nm
+        uses: actions/cache@v5
+        with:
+          path: |
+            node_modules
+            apps/studio/node_modules
+            apps/ui-kit/node_modules
+          key: node-modules-${{ env.RUNNER_IMAGE_ID }}-${{ runner.arch }}-${{ hashFiles('mise.toml') }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      - name: Install dependencies
+        if: steps.cache-nm.outputs.cache-hit != 'true'
+        uses: nick-fields/retry@v4
+        with:
+          timeout_minutes: 20
+          max_attempts: 3
+          command: pnpm install --frozen-lockfile --fetch-timeout 100000
+        env:
+          HUSKY: "0"
+
   unit:
     name: Unit tests
     runs-on: ubuntu-24.04
+    needs: [prep]
     steps:
       - name: Check out Git repository
-        uses: actions/checkout@v2
+        uses: actions/checkout@v5
 
-      - name: Install Node.js, NPM and Yarn
-        uses: actions/setup-node@v3
+      - name: Install Node.js, NPM, and PNPM
+        uses: jdx/mise-action@v5
+
+      - name: Compute runner image cache id
+        shell: bash
+        run: echo "RUNNER_IMAGE_ID=${ImageOS:-unknown}" >> "$GITHUB_ENV"
+
+      - name: Restore node_modules cache
+        id: cache-nm
+        uses: actions/cache/restore@v5
         with:
-          node-version-file: '.nvmrc'
-          cache: yarn
+          path: |
+            node_modules
+            apps/studio/node_modules
+            apps/ui-kit/node_modules
+          key: node-modules-${{ env.RUNNER_IMAGE_ID }}-${{ runner.arch }}-${{ hashFiles('mise.toml') }}-${{ hashFiles('pnpm-lock.yaml') }}
 
-      - name: Install dependencies
-        run: yarn install --frozen-lockfile
+      # prep normally saves this cache, but other workflows share the key: when
+      # one of them is saving it at the same moment, prep's save is skipped and
+      # the cache may not exist yet when this job starts.
+      - name: Install dependencies (cache miss)
+        if: steps.cache-nm.outputs.cache-hit != 'true'
+        uses: nick-fields/retry@v4
+        with:
+          timeout_minutes: 20
+          max_attempts: 3
+          command: pnpm install --frozen-lockfile --fetch-timeout 100000
         env:
-          npm_config_node_gyp: ${{ github.workspace }}${{ runner.os == 'Windows' && '\node_modules\node-gyp\bin\node-gyp.js' || '/node_modules/node-gyp/bin/node-gyp.js' }}
+          HUSKY: "0"
 
       - name: Lint
-        run: yarn workspace beekeeper-studio run lint
+        run: pnpm -F beekeeper-studio run lint
 
       - name: Check for bad files
         run: bin/check-for-only-tests.sh
@@ -63,60 +110,100 @@ jobs:
       - name: Check for bad log imports
         run: bin/check-for-electron-log-imports.sh
 
+      - name: Check for direct console.log calls
+        run: bin/check-for-console-logs.sh
+
       - name: Check for missing lodash imports
         run: bin/check-lodash.sh
 
+      - name: Check shell scripts (shellcheck)
+        run: bin/check-shell-scripts.sh
+
+      - name: Build UI Kit
+        run: pnpm lib:build
+
       - name: Unit Tests
-        run: yarn workspace beekeeper-studio run test:unit --ci --silent
+        run: pnpm -F beekeeper-studio run test:unit --silent
 
       - name: Non-DB Integration Tests
-        run: yarn workspace beekeeper-studio run test:ci --ci --silent
+        run: pnpm -F beekeeper-studio run vitest:ci --silent
 
       - name: Unit Tests (UI Kit)
-        run: yarn workspace @beekeeperstudio/ui-kit run test --silent
+        run: pnpm -F @beekeeperstudio/ui-kit run test --silent
 
 
   integration:
-    name: 🥞 ${{ matrix.chunk[0] }}
+    name: ${{ matrix.chunk[0] }}
     runs-on: ubuntu-24.04
     needs:
-      - setup
+      - prep
     strategy:
       fail-fast: false
       matrix:
-        chunk: ${{ fromJson(needs.setup.outputs['test-chunks']) }}
+        chunk: ${{ fromJson(needs.prep.outputs['test-chunks']) }}
     steps:
       - name: Check out Git repository
-        uses: actions/checkout@v2
+        uses: actions/checkout@v5
 
-      - name: Install Node.js, NPM and Yarn
-        uses: actions/setup-node@v3
+      - name: Install Node.js, NPM, and PNPM
+        uses: jdx/mise-action@v5
+
+      - name: Compute runner image cache id
+        shell: bash
+        run: echo "RUNNER_IMAGE_ID=${ImageOS:-unknown}" >> "$GITHUB_ENV"
+
+      - name: Restore node_modules cache
+        id: cache-nm
+        uses: actions/cache/restore@v5
         with:
-          node-version-file: '.nvmrc'
-          cache: yarn
+          path: |
+            node_modules
+            apps/studio/node_modules
+            apps/ui-kit/node_modules
+          key: node-modules-${{ env.RUNNER_IMAGE_ID }}-${{ runner.arch }}-${{ hashFiles('mise.toml') }}-${{ hashFiles('pnpm-lock.yaml') }}
 
-      - name: Install libaio (for oracle)
-        run: sudo apt install libaio-dev
-
-      - name: Symlink libaio v1 (for oracle)
-        run: sudo ln -s /usr/lib/x86_64-linux-gnu/libaio.so.1t64 /usr/lib/x86_64-linux-gnu/libaio.so.1
-
-      - name: yarn install (with retry)
-        uses: nick-fields/retry@v2
+      # prep normally saves this cache, but other workflows share the key: when
+      # one of them is saving it at the same moment, prep's save is skipped and
+      # the cache may not exist yet when this job starts.
+      - name: Install dependencies (cache miss)
+        if: steps.cache-nm.outputs.cache-hit != 'true'
+        uses: nick-fields/retry@v4
         with:
           timeout_minutes: 20
           max_attempts: 3
-          command: "yarn install --frozen-lockfile --network-timeout 100000"
+          command: pnpm install --frozen-lockfile --fetch-timeout 100000
         env:
-          npm_config_node_gyp: ${{ github.workspace }}${{ runner.os == 'Windows' && '\node_modules\node-gyp\bin\node-gyp.js' || '/node_modules/node-gyp/bin/node-gyp.js' }}
+          HUSKY: "0"
+
+      # The Instant Client loads libaio.so.1; Ubuntu 24.04 ships it as
+      # libaio.so.1t64. The runner image already has the library, so only
+      # install it if that ever changes (apt adds ~25s to the job).
+      - name: Symlink libaio v1 (for oracle)
+        if: startsWith(matrix.chunk[0], 'oracle')
+        run: |
+          LIBDIR=/usr/lib/x86_64-linux-gnu
+          [ -e "$LIBDIR/libaio.so.1t64" ] || sudo apt-get install -y libaio1t64
+          sudo ln -sf "$LIBDIR/libaio.so.1t64" "$LIBDIR/libaio.so.1"
+
+      - name: Download Oracle instant client (for oracle)
+        if: startsWith(matrix.chunk[0], 'oracle')
+        uses: nick-fields/retry@v4
+        with:
+          timeout_minutes: 5
+          max_attempts: 3
+          command: pnpm -F beekeeper-studio run test:integration:setup
+
+      - name: Install PostgreSQL 15 (for postgres-backup)
+        if: matrix.chunk[0] == 'postgres-backup.spec.ts'
+        run: sudo bash bin/get-postgres-15.sh
 
       - name: Test
-        uses: nick-fields/retry@v2
+        uses: nick-fields/retry@v4
         with:
           timeout_minutes: 20
           max_attempts: 2
           on_retry_command: "docker ps -aq | xargs docker stop | xargs docker rm"
-          command: yarn workspace beekeeper-studio run test:integration --runInBand --ci ${{ matrix.chunk[1] }}
+          command: pnpm -F beekeeper-studio run test:integration ${{ matrix.chunk[1] }}
         env:
           TESTCONTAINERS_RYUK_DISABLED: true
 
@@ -128,66 +215,17 @@ jobs:
   #     uses: actions/checkout@v2
 
   #   - name: Install Node.js, NPM and Yarn
-  #     uses: actions/setup-node@v3
+  #     uses: actions/setup-node@v6
   #     with:
   #       node-version-file: '.nvmrc'
   #       cache: yarn
 
   #   - name: Install dependencies
   #     run: yarn install --frozen-lockfile
-  #     env:
-  #       npm_config_node_gyp: ${{ github.workspace }}${{ runner.os == 'Windows' && '\node_modules\node-gyp\bin\node-gyp.js' || '/node_modules/node-gyp/bin/node-gyp.js' }}
   #   - name: Test
-  #     uses: nick-fields/retry@v2
+  #     uses: nick-fields/retry@v4
   #     with:
   #       timeout_minutes: 20
   #       max_attempts: 2
   #       on_retry_command: "docker ps -aq | xargs docker stop | xargs docker rm"
-  #       command: yarn workspace beekeeper-studio run test:codemirror --runInBand --ci
-
-  e2e:
-    name: E2E tests
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out Git repository
-        uses: actions/checkout@v2
-
-      - name: Install Node.js, NPM and Yarn
-        uses: actions/setup-node@v3
-        with:
-          node-version-file: '.nvmrc'
-          cache: yarn
-
-      - name: Install dependencies
-        run: yarn install --frozen-lockfile
-        env:
-          npm_config_node_gyp: ${{ github.workspace }}${{ runner.os == 'Windows' && '\node_modules\node-gyp\bin\node-gyp.js' || '/node_modules/node-gyp/bin/node-gyp.js' }}
-
-      - name: Start postgres container
-        run: docker compose up psql15 -d
-
-      - name: Serve + Run Tests
-        run: |
-          xvfb-run --auto-servernum --server-args="-screen 0 1024x768x24" bash -c '
-          yarn run electron:serve > server.log 2>&1 &
-            sleep 15
-            cat server.log  # (Optional: see if it launched correctly)
-            yarn workspace beekeeper-studio test:e2e:ci
-          '
-        env:
-          ELECTRON_ENABLE_LOGGING: 1
-          ELECTRON_DISABLE_SANDBOX: 1
-          ELECTRON_EXTRA_LAUNCH_ARGS: "--disable-gpu"
-
-
-      # - name: Run E2E Tests
-      #   run: yarn test:e2e:ci
-      #   continue-on-error: true
-
-      - name: Upload test results
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-results
-          path: apps/studio/test-results
-          retention-days: 30
+  #       command: yarn workspace beekeeper-studio run test:codemirror

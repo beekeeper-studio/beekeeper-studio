@@ -10,7 +10,7 @@
     >
       <span
         @contextmenu.prevent.stop=""
-        class="btn-fab open-close"
+        class="btn-icon open-close"
         @mousedown.prevent="toggleColumns"
       >
         <i class="dropdown-icon material-icons">keyboard_arrow_right</i>
@@ -46,13 +46,13 @@
         <span
           v-if="!pinned"
           @mousedown.prevent.stop="pin"
-          class="btn-fab pin"
+          class="btn-icon pin"
           :title="'Pin'"
         ><i class="bk-pin" /></span>
         <span
           v-if="pinned"
           @mousedown.prevent.stop="unpin"
-          class="btn-fab unpin"
+          class="btn-icon unpin"
           :title="'Unpin'"
         ><i
           class="material-icons"
@@ -60,7 +60,7 @@
         <span
           v-if="pinned"
           @mousedown.prevent.stop="unpin"
-          class="btn-fab pinned"
+          class="btn-icon pinned"
         >
           <i
             class="bk-pin"
@@ -85,6 +85,7 @@
           :key="c.columnName"
           v-for="(c, i) in table.columns"
           class="sub-item"
+          @contextmenu.prevent.stop="openColumnMenu(c, $event)"
         >
           <span
             class="title truncate"
@@ -139,6 +140,7 @@ import _ from 'lodash'
 import { AppEvent } from '../../../../common/AppEvent'
 import { uuidv4 } from '../../../../lib/uuid'
 import TableIcon from '@/components/common/TableIcon.vue'
+import { isTableActiveInTab } from '@/common/utils'
 export default {
   props: ["table", "noSelect", "forceExpand", "forceCollapse", "container", "pinned", "draggable"],
   components: { TableIcon },
@@ -200,11 +202,7 @@ export default {
       return this.selectedSidebarItem === this.id
     },
     active() {
-      const tableSelected = this.activeTab && this.activeTab.table &&
-        this.activeTab.table.name === this.table.name &&
-        this.activeTab.table.schema === this.table.schema
-
-      return tableSelected
+      return isTableActiveInTab(this.table, this.activeTab)
     },
     ...mapGetters(['selectedSidebarItem']),
     ...mapState(['activeTab', 'database', 'config', 'columnsLoading'])
@@ -256,6 +254,21 @@ export default {
     },
     unpin() {
       this.trigger(AppEvent.togglePinTableList, this.table, false);
+    },
+    openColumnMenu(column, event) {
+      this.$bks.openMenu({
+        event,
+        item: column,
+        options: [
+          {
+            name: "Copy Name",
+            slug: 'copy-name',
+            handler: ({ item }) => {
+              this.$copyText(item.columnName)
+            }
+          },
+        ]
+      })
     }
   }
 }

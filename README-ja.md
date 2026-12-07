@@ -1,5 +1,6 @@
-<!-- Target languages: ["en", "pt-BR", "es", "de", "fr", "el", "ja", "it", "ko", "id"] -->
-🌐 [EN](README.md) | [ES](README-es.md) | [PT-BR](README.pt-br.md) | [DE](README-de.md) | [FR](README-fr.md) | [EL](README-el.md) | [IT](README-it.md) | [KO](README-ko.md) | [ID](README-id.md)
+<!-- Target languages: ["en", "pt-BR", "es", "de","sw", "fr", "el", "ja", "it", "ko", "id"] -->
+🌐 [EN](README.md) | [PT-BR](README.pt-br.md) | [ES](README-es.md) | [DE](README-de.md) | [FR](README-fr.md) | [EL](README-el.md) | [JA](README-ja.md) | [IT](README-it.md) | [KO](README-ko.md) | [ID](README-id.md) | [SW](README-sw.md)
+
 
 # Beekeeper Studio
 
@@ -25,29 +26,33 @@ Beekeeper Studioは無料でダウンロードでき、サインアップ、登�
 <!-- Don't edit this, it gets built automatically from docs/includes/supported_databases.md -->
 <!-- SUPPORT_BEGIN -->
 
-| データベース                                              | サポート                     | Community | 有料版 |                             Beekeeperリンク |
+| Database                                                 | Support                      | Community | Paid Editions |                             Beekeeper Links |
 | :------------------------------------------------------- | :--------------------------- | :-------: | :------: | -----------------------------------------: |
-| [PostgreSQL](https://postgresql.org)                     | ⭐ フルサポート              |    ✅     |    ✅    |  [機能](https://beekeeperstudio.io/db/postgres-client) |
-| [MySQL](https://www.mysql.com/)                          | ⭐ フルサポート              |    ✅     |    ✅    |  [機能](https://beekeeperstudio.io/db/mysql-client)|
-| [SQLite](https://sqlite.org)                             | ⭐ フルサポート              |    ✅     |    ✅    |   [機能](https://beekeeperstudio.io/db/sqlite-client), [Docs](https://docs.beekeeperstudio.io/user_guide/connecting/sqlite) |
-| [SQL Server](https://www.microsoft.com/en-us/sql-server) | ⭐ フルサポート              |    ✅     |    ✅    |   [機能](https://beekeeperstudio.io/db/sql-server-client)  |
-| [Amazon Redshift](https://aws.amazon.com/redshift/)      | ⭐ フルサポート              |    ✅     |    ✅    |    [機能](https://beekeeperstudio.io/db/redshift-client) |
-| [CockroachDB](https://www.cockroachlabs.com/)            | ⭐ フルサポート              |    ✅     |    ✅    | [機能](https://beekeeperstudio.io/db/cockroachdb-client)|
-| [MariaDB](https://mariadb.org/)                          | ⭐ フルサポート              |    ✅     |    ✅    |     [機能](https://beekeeperstudio.io/db/mariadb-client) |
-| [TiDB](https://pingcap.com/products/tidb/)               | ⭐ フルサポート              |    ✅     |    ✅    |        [機能](https://beekeeperstudio.io/db/tidb-client) |
-| [Google BigQuery](https://cloud.google.com/bigquery)     | ⭐ フルサポート              |    ✅      |    ✅    |    [機能](https://beekeeperstudio.io/db/google-big-query-client), [Docs](https://docs.beekeeperstudio.io/user_guide/connecting/bigquery) |
-| [Redis](https://redis.io/)                               | ⭐ フルサポート              |    ✅    |    ✅    |       [機能](https://www.beekeeperstudio.io/db/redis-client/) |
-| [Oracle Database](https://www.oracle.com/database/)      | ⭐ フルサポート              |           |    ✅    |      [機能](https://beekeeperstudio.io/db/oracle-client), [Docs](https://docs.beekeeperstudio.io/user_guide/connecting/oracle) |
-| [Cassandra](http://cassandra.apache.org/)                | ⭐ フルサポート              |           |    ✅    |   [機能](https://beekeeperstudio.io/db/cassandra-client) |
-| [Firebird](https://firebirdsql.org/)                     | ⭐ フルサポート              |           |    ✅    |    [機能](https://beekeeperstudio.io/db/firebird-client), [Docs](https://docs.beekeeperstudio.io/user_guide/connecting/firebird) |
-| [LibSQL](https://libsql.org/)                            | ⭐ フルサポート              |          |    ✅    |      [機能](https://beekeeperstudio.io/db/libsql-client) |
-| [ClickHouse](https://clickhouse.tech/)                   | ⭐ フルサポート              |         |    ✅    |  [機能](https://www.beekeeperstudio.io/db/clickhouse-client/), [Docs](https://docs.beekeeperstudio.io/user_guide/connecting/clickhouse) |
-| [DuckDB](https://duckdb.org/)                            | ⭐ フルサポート              |         |    ✅    |      [機能](https://www.beekeeperstudio.io/db/duckdb-client/), [Docs](https://docs.beekeeperstudio.io/user_guide/connecting/duckdb) |
-| [SQL Anywhere](https://www.sap.com/products/technology-platform/sql-anywhere.html)  | ⭐ フルサポート    |           |    ✅    |      [機能](https://www.beekeeperstudio.io/db/sql-anywhere-client/) |
-| [MongoDB](https://www.mongodb.com/)                      | ⭐ フルサポート              |          |    ✅    |     [機能](https://www.beekeeperstudio.io/db/mongodb-client/), [Docs](https://docs.beekeeperstudio.io/user_guide/connecting/mongodb) |
-| [Trino](https://trino.io/) / [Presto](https://prestodb.io/) | ⭐ フルサポート           |           |    ✅    |    [機能](https://www.beekeeperstudio.io/db/trino-client/), [Docs](https://docs.beekeeperstudio.io/user_guide/connecting/trino/) |
-| [Snowflake](https://www.snowflake.com/)                  | ⏳ 近日公開                  |           |    ✅    |   -- |
-| [DynamoDB](https://aws.amazon.com/dynamodb/)             | 🗓️ 計画中                   |           |    ✅    |       -- |
+| [PostgreSQL](https://postgresql.org)                     | ⭐ Full Support              |    ✅     |    ✅    |  [Features](https://beekeeperstudio.io/db/postgres-client) |
+| [MySQL](https://www.mysql.com/)                          | ⭐ Full Support              |    ✅     |    ✅    |  [Features](https://beekeeperstudio.io/db/mysql-client)|
+| [SQLite](https://sqlite.org)                             | ⭐ Full Support              |    ✅     |    ✅    |   [Features](https://beekeeperstudio.io/db/sqlite-client), [Docs](https://docs.beekeeperstudio.io/user_guide/connecting/sqlite/) |
+| [SQL Server](https://www.microsoft.com/en-us/sql-server) | ⭐ Full Support              |    ✅     |    ✅    |   [Features](https://beekeeperstudio.io/db/sql-server-client)  |
+| [Amazon Redshift](https://aws.amazon.com/redshift/)      | ⭐ Full Support              |    ✅     |    ✅    |    [Features](https://beekeeperstudio.io/db/redshift-client) |
+| [CockroachDB](https://www.cockroachlabs.com/)            | ⭐ Full Support              |    ✅     |    ✅    | [Features](https://beekeeperstudio.io/db/cockroachdb-client), [Docs](https://docs.beekeeperstudio.io/user_guide/connecting/cockroachdb/) |
+| [MariaDB](https://mariadb.org/)                          | ⭐ Full Support              |    ✅     |    ✅    |     [Features](https://beekeeperstudio.io/db/mariadb-client) |
+| [TiDB](https://pingcap.com/products/tidb/)               | ⭐ Full Support              |    ✅     |    ✅    |        [Features](https://beekeeperstudio.io/db/tidb-client) |
+| [Google BigQuery](https://cloud.google.com/bigquery)     | ⭐ Full Support             |    ✅      |    ✅    |    [Features](https://beekeeperstudio.io/db/google-big-query-client), [Docs](https://docs.beekeeperstudio.io/user_guide/connecting/google-bigquery/) |
+| [Redis](https://redis.io/)                               | ⭐ Full Support               |    ✅    |    ✅    |       [Features](https://www.beekeeperstudio.io/db/redis-client/), [Docs](https://docs.beekeeperstudio.io/user_guide/connecting/redis/) |
+| [GreengageDB](https://greengagedb.org/)                  | ⭐ Full Support              |    ✅     |    ✅    |   [Docs](https://docs.beekeeperstudio.io/user_guide/connecting/greengage/) |
+| [Oracle Database](https://www.oracle.com/database/)      | ⭐ Full Support              |           |    ✅    |      [Features](https://beekeeperstudio.io/db/oracle-client), [Docs](https://docs.beekeeperstudio.io/user_guide/connecting/oracle-database/) |
+| [Cassandra](http://cassandra.apache.org/)                | ⭐ Full Support              |           |    ✅    |   [Features](https://beekeeperstudio.io/db/cassandra-client) |
+| [ScyllaDB](https://www.scylladb.com/)                    | ⭐ Full Support (via Cassandra driver) |           |    ✅    |   Drop-in compatible with Cassandra |
+| [Firebird](https://firebirdsql.org/)                     | ⭐ Full Support              |           |    ✅    |    [Features](https://beekeeperstudio.io/db/firebird-client), [Docs](https://docs.beekeeperstudio.io/user_guide/connecting/firebird/) |
+| [LibSQL](https://libsql.org/)                            | ⭐ Full Support               |          |    ✅    |      [Features](https://beekeeperstudio.io/db/libsql-client) |
+| [ClickHouse](https://clickhouse.tech/)                   | ⭐ Full Support                |         |    ✅    |  [Features](https://www.beekeeperstudio.io/db/clickhouse-client/), [Docs](https://docs.beekeeperstudio.io/user_guide/connecting/clickhouse/) |
+| [DuckDB](https://duckdb.org/)                            | ⭐ Full Support                |         |    ✅    |      [Features](https://www.beekeeperstudio.io/db/duckdb-client/), [Docs](https://docs.beekeeperstudio.io/user_guide/connecting/duckdb/) |
+| [SQL Anywhere](https://www.sap.com/products/technology-platform/sql-anywhere.html)  | ⭐ Full Support    |           |    ✅    |      [Features](https://www.beekeeperstudio.io/db/sql-anywhere-client/) |
+| [MongoDB](https://www.mongodb.com/)                      | ⭐ Full Support               |          |    ✅    |     [Features](https://www.beekeeperstudio.io/db/mongodb-client/), [Docs](https://docs.beekeeperstudio.io/user_guide/connecting/mongodb/) |
+| [Trino](https://trino.io/) / [Presto](https://prestodb.io/) | ⭐ Full Support                |           |    ✅    |    [Features](https://www.beekeeperstudio.io/db/trino-client/), [Docs](https://docs.beekeeperstudio.io/user_guide/connecting/trino/) |
+| [SurrealDB](https://surrealdb.com/)                      | ⭐ Full Support               |           |    ✅    |      [Docs](https://docs.beekeeperstudio.io/user_guide/connecting/surrealdb/) |
+| [DynamoDB](https://aws.amazon.com/dynamodb/)             | 🧪 Beta Support               |           |    ✅    |      [Features](https://www.beekeeperstudio.io/db/dynamodb-client/), [Docs](https://docs.beekeeperstudio.io/user_guide/connecting/dynamodb/) |
+| [Snowflake](https://www.snowflake.com/)                 | ⭐ Full Support               |           |    ✅    |   [Docs](https://docs.beekeeperstudio.io/user_guide/connecting/snowflake/) |
+| [SAP HANA](https://www.sap.com/products/technology-platform/hana.html) | ⏳ Coming Soon  |           |    ✅    |   -- |
 
 
 
@@ -138,19 +143,23 @@ Beekeeper Studioアプリを使用するだけで、Beekeeper Studioのコード
 
 コードを書いてBeekeeper Studioを改善したいですか？Mac、Linux、Windowsでセットアップは簡単です。
 
-```bash
-# まず：NodeJS 20、NPM、Yarnをインストール
-# ...
+ツールのバージョン管理には[mise](https://mise.jdx.dev/)を使用しています。
 
+```bash
 # 1. Beekeeper Studioリポジトリをフォーク（画面右上のforkボタンをクリック）
 # 2. フォークをチェックアウト：
 git clone git@github.com:<あなたのユーザー名>/beekeeper-studio.git beekeeper-studio
 cd beekeeper-studio/
-yarn install # 依存関係をインストール
+
+# miseでツールチェーンをインストール
+mise install # node 24とpnpm 12をインストール
+
+pnpm install # 依存関係をインストール
+
 
 
 # これでアプリを起動できます：
-yarn run electron:serve ## アプリが起動します
+pnpm run bks:dev ## アプリが起動します
 ```
 
 **`error:03000086:digital envelope routines::initialization error`が出た場合は、opensslを更新する必要があります。**

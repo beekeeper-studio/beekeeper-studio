@@ -28,7 +28,7 @@
           :hide-toggle="true"
           :expanded="!isAutodetect"
         >
-          <template v-slot:header>
+          <template #header>
             <x-switch
               @click.prevent="isAutodetect = !isAutodetect"
               :toggled="isAutodetect"
@@ -171,7 +171,7 @@
             Preview File With Selection
           </button>
           <button
-            class="btn btn-primary btn-icon"
+            class="btn btn-primary"
             type="button"
             :disabled="!this.fileName"
             @click.prevent="$emit('finish')"

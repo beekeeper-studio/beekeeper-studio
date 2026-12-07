@@ -1,8 +1,9 @@
 // Copyright (c) 2015 The SQLECTRON Team
 import _ from 'lodash'
 import logRaw from '@bksLogger'
-import { TableChanges, TableDelete, TableFilter, TableInsert, TableUpdate, BuildInsertOptions } from '../models'
-import { joinFilters } from '@/common/utils'
+import { TableChanges, TableDelete, TableFilter, TableInsert, TableUpdate, BuildInsertOptions, OrderBy } from '../models'
+import { ForeignKeyRow, TableKey } from '@shared/lib/dialects/models'
+import { isListFilter, joinFilters } from '@/common/utils'
 import { IdentifyResult } from 'sql-query-identifier/lib/defines'
 import { fromIni } from "@aws-sdk/credential-providers";
 import { Signer } from "@aws-sdk/rds-signer";
@@ -12,7 +13,7 @@ import {
 import { IamAuthOptions, IamAuthType, IDbConnectionServerConfig } from "@/lib/db/types";
 import { AuthOptions } from "@/lib/db/authentication/azure";
 import { spawn } from "child_process";
-import { loadSharedConfigFiles } from "@aws-sdk/shared-ini-file-loader";
+import { loadSharedConfigFiles } from "@smithy/shared-ini-file-loader";
 import { AwsCredentialIdentity, RuntimeConfigAwsCredentialIdentityProvider } from '@aws-sdk/types'
 import platformInfo from '@/common/platform_info'
 
@@ -43,51 +44,66 @@ export function joinQueries(queries) {
   return results.join("")
 }
 
-export function buildSchemaFilter(filter, schemaField = 'schema_name') {
+export function buildSchemaFilter(filter, schemaField, wrapIdentifier: (s: string) => string = ansiWrapIdentifier) {
   if (!filter) return null
   const { schema, only, ignore } = filter
+  const field = wrapIdentifierPath(schemaField, wrapIdentifier);
 
   if (schema) {
-    return `${schemaField} = '${schema}'`;
+    return `${field} = '${escapeString(schema)}'`;
   }
 
   const where = [];
 
   if (only && only.length) {
-    where.push(`${schemaField} IN (${only.map((name) => `'${name}'`).join(',')})`);
+    where.push(`${field} IN (${only.map((name) => `'${escapeString(name)}'`).join(',')})`);
   }
 
   if (ignore && ignore.length) {
-    where.push(`${schemaField} NOT IN (${ignore.map((name) => `'${name}'`).join(',')})`);
+    where.push(`${field} NOT IN (${ignore.map((name) => `'${escapeString(name)}'`).join(',')})`);
   }
 
   return where.join(' AND ');
 }
 
-export function buildDatabaseFilter(filter, databaseField) {
+export function buildDatabaseFilter(filter, databaseField, wrapIdentifier: (s: string) => string = ansiWrapIdentifier) {
   if (!filter) {
     return null
   }
   const { only, ignore, database } = filter
+  const field = wrapIdentifierPath(databaseField, wrapIdentifier);
 
   if (database) {
-    return `${databaseField} = '${database}'`;
+    return `${field} = '${escapeString(database)}'`;
   }
 
   const where = [];
 
   if (only && only.length) {
-    where.push(`${databaseField} IN (${only.map((name) => `'${name}'`).join(',')})`);
+    where.push(`${field} IN (${only.map((name) => `'${escapeString(name)}'`).join(',')})`);
   }
 
   if (ignore && ignore.length) {
-    where.push(`${databaseField} NOT IN (${ignore.map((name) => `'${name}'`).join(',')})`);
+    where.push(`${field} NOT IN (${ignore.map((name) => `'${escapeString(name)}'`).join(',')})`);
   }
 
   return where.join(' AND ');
 }
 
-function wrapIdentifier(value) {
+// Wraps a dotted identifier path (e.g. "r.routine_schema") by applying
+// `wrap` to each segment. Single-segment paths pass through one wrap call.
+function wrapIdentifierPath(path: string, wrap: (s: string) => string): string {
+  return path.split('.').map(wrap).join('.');
+}
+
+// ANSI SQL identifier quoting. Safe default: every dialect that currently
+// calls the filter helpers (PG, SQL Server, Trino, DuckDB, SQL Anywhere)
+// accepts double-quoted identifiers.
+function ansiWrapIdentifier(value: string): string {
+  return `"${value.replace(/"/g, '""')}"`;
+}
+
+function defaultWrapIdentifier(value) {
   return (value !== '*' ? `\`${value.replace(/`/g, '``')}\`` : '*');
 }
 
@@ -104,7 +120,7 @@ export function getEntraOptions(server, extra): AuthOptions {
   };
 }
 
-export function buildFilterString(filters: TableFilter[], columns = []) {
+export function buildFilterString(filters: TableFilter[], columns = [], wrapIdentifier: (s: string) => string) {
   let filterString = ""
   let filterParams = []
   if (filters && _.isArray(filters) && filters.length > 0) {
@@ -114,7 +130,7 @@ export function buildFilterString(filters: TableFilter[], columns = []) {
         `HEX(${wrapIdentifier(item.field)})` :
         wrapIdentifier(item.field);
 
-      if (item.type === 'in') {
+      if (isListFilter(item.type)) {
         const questionMarks = _.isArray(item.value) ?
           item.value.map(() => '?').join(',')
           : '?'
@@ -149,16 +165,27 @@ export function applyChangesSql(changes: TableChanges, knex: any): string {
     return queries.endsWith(';') ? queries : `${queries};`
 }
 
-export function buildSelectTopQuery(table, offset, limit, orderBy, filters, countTitle = 'total', columns = [], selects = ['*']) {
+export function buildSelectTopQuery(
+  table: string,
+  offset: number,
+  limit: number,
+  orderBy: OrderBy[],
+  filters: string | TableFilter[],
+  countTitle = 'total',
+  columns = [],
+  selects = ['*'],
+  schema?: string,
+  wrapIdentifier: (s: string) => string = defaultWrapIdentifier
+) {
   log.debug('building selectTop for', table, offset, limit, orderBy, selects)
   let orderByString = ""
 
   if (orderBy && orderBy.length > 0) {
     orderByString = "ORDER BY " + (orderBy.map((item: any) => {
       if (_.isObject(item)) {
-        return `\`${item['field']}\` ${item['dir'].toUpperCase()}`
+        return `${wrapIdentifier(item['field'])} ${item['dir'].toUpperCase()}`
       } else {
-        return `\`${item}\``
+        return wrapIdentifier(item)
       }
     })).join(",")
   }
@@ -167,14 +194,14 @@ export function buildSelectTopQuery(table, offset, limit, orderBy, filters, coun
   if (_.isString(filters)) {
     filterString = `WHERE ${filters}`
   } else {
-    const filterBlob = buildFilterString(filters, columns)
+    const filterBlob = buildFilterString(filters, columns, wrapIdentifier)
     filterString = filterBlob.filterString
     filterParams = filterBlob.filterParams
   }
 
   const selectSQL = `SELECT ${selects.map((s) => wrapIdentifier(s)).join(", ")}`
   const baseSQL = `
-    FROM \`${table}\`
+    FROM ${schema ? `${wrapIdentifier(schema)}.` : ''}${wrapIdentifier(table)}
     ${filterString}
   `
   const countSQL = `
@@ -461,7 +488,7 @@ export async function getAWSCLIToken(server: IDbConnectionServerConfig, options:
   }
 
   return new Promise<string>((resolve, reject) => {
-    const proc = spawn(sanitizeCommandPath(options.cliPath), [
+    const proc = spawn(options.cliPath, [
       'rds',
       'generate-db-auth-token',
       '--hostname',
@@ -473,7 +500,7 @@ export async function getAWSCLIToken(server: IDbConnectionServerConfig, options:
       '--username',
       server.user,
       ...extraArgs
-    ], { shell: true });
+    ], { shell: false });
 
     let stdout = '';
     let stderr = '';
@@ -504,3 +531,60 @@ export async function getAWSCLIToken(server: IDbConnectionServerConfig, options:
   });
 }
 
+/**
+ * Rows belonging to the same constraint are identified by the constraint
+ * name *and* both tables. Constraint names alone are not unique across a
+ * schema in PostgreSQL (they are per-table) or SQLite (pragma ids restart at
+ * 0 for every table), so incoming keys from several tables that happen to
+ * share a name must not be merged into one bogus composite key.
+ */
+function foreignKeyGroupId(row: ForeignKeyRow): string {
+  return [row.fromSchema, row.fromTable, row.constraintName ?? '', row.toSchema, row.toTable].join('\u0000')
+}
+
+function hasOrdinalPosition(row: ForeignKeyRow): boolean {
+  return typeof row.ordinalPosition === 'number' && Number.isFinite(row.ordinalPosition)
+}
+
+/**
+ * Group per-column foreign key rows into `TableKey`s.
+ *
+ * - One `TableKey` per constraint, in order of first appearance.
+ * - Single-column keys expose `fromColumn` / `toColumn` as strings; composite
+ *   keys expose them as arrays, paired by index, and set `isComposite`.
+ * - Column order follows `ordinalPosition` when every row has one, else input order.
+ */
+export function groupForeignKeyRows(rows: ForeignKeyRow[]): TableKey[] {
+  const groups = new Map<string, ForeignKeyRow[]>()
+
+  for (const row of rows) {
+    const id = foreignKeyGroupId(row)
+    const group = groups.get(id)
+    if (group) {
+      group.push(row)
+    } else {
+      groups.set(id, [row])
+    }
+  }
+
+  return Array.from(groups.values()).map((parts) => {
+    const ordered = parts.every(hasOrdinalPosition)
+      ? _.sortBy(parts, (p) => p.ordinalPosition)
+      : parts
+    const first = ordered[0]
+    const isComposite = ordered.length > 1
+
+    return {
+      constraintName: first.constraintName,
+      fromSchema: first.fromSchema,
+      fromTable: first.fromTable,
+      fromColumn: isComposite ? ordered.map((p) => p.fromColumn) : first.fromColumn,
+      toSchema: first.toSchema,
+      toTable: first.toTable,
+      toColumn: isComposite ? ordered.map((p) => p.toColumn) : first.toColumn,
+      onUpdate: first.onUpdate,
+      onDelete: first.onDelete,
+      isComposite,
+    }
+  })
+}

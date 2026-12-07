@@ -20,7 +20,7 @@
         <button
           type="button"
           @click.prevent="addPreset"
-          class="menu-btn btn btn-fab"
+          class="menu-btn btn btn-icon"
         >
           <i class="material-icons">add_circle</i>
         </button>
@@ -155,7 +155,7 @@
       <pre><code
         ref="superFormatterCodeBlock"
         class="language-sql"
-        v-html="formattedCode"
+        v-text="formattedCode"
       /></pre>
     </div>
     <div class="formatter-buttons">
@@ -206,7 +206,7 @@ import hljs from 'highlight.js/lib/core'
 import sql from 'highlight.js/lib/languages/sql'
 import isEqual from 'lodash/isEqual'
 import props from './props'
-import { format } from 'sql-formatter'
+import { format, formatDialect } from 'sql-formatter'
 
 // Register SQL language with highlight.js
 hljs.registerLanguage('sql', sql)
@@ -267,7 +267,7 @@ export default Vue.extend({
     shouldBeSaved() {
       if (this.addNewPreset) {
         return (this.addNewPresetName != null && this.addNewPresetName !== '')
-      } 
+      }
 
       return !isEqual(this.unsavedPreset, this.selectedPreset)
     },
@@ -306,14 +306,27 @@ export default Vue.extend({
     applyFormat() {
       this.$emit('bks-apply-preset', { ...this.unsavedPreset, id: this.selectedPresetId })
     },
-    copyToClipboard() {
-      this.clipboard.writeText(this.formattedCode)
+    async copyToClipboard() {
+      await this.clipboard.writeText(this.formattedCode)
     },
     updatePreview() {
-      this.formattedCode = format(this.value, {
-        language: this.formatterDialect,
-        ...this.unsavedPreset
-      })
+      try {
+        if (this.formatterDialectOptions) {
+          this.formattedCode = formatDialect(this.value, {
+            dialect: this.formatterDialectOptions,
+            ...this.unsavedPreset
+          })
+        } else {
+          this.formattedCode = format(this.value, {
+            language: this.formatterDialect,
+            ...this.unsavedPreset
+          })
+        }
+      } catch (_e) {
+        // Fall back to the raw input if the formatter can't parse — matches the
+        // behavior of the studio's safeSqlFormat wrapper.
+        this.formattedCode = this.value
+      }
     },
     handlePresetChange() {
       const presetValues = this.presets.find(p => p.id === this.selectedPresetId)
@@ -374,18 +387,18 @@ export default Vue.extend({
     margin: 0;
     overflow-x: scroll;
     overflow-y: auto;
-    background-color: var(--query-editor-bg);
+    background: var(--editor-bg);
     border-radius: 8px;
     user-select: text;
     cursor: text;
 
     ::selection {
-      background: var(--bks-text-editor-selected-bg-color);
+      background: var(--editor-selected-bg);
     }
   }
 
   .BksSuperFormatter {
-    --background-color: hsl(from var(--theme-bg) h s calc(l + 1));
+    --background-color: var(--bg-subtle);
     flex: 1;
     min-height: 0;
     display: grid;
@@ -440,9 +453,7 @@ export default Vue.extend({
     }
 
     &:hover {
-      background-color: color-mix(in srgb,
-        var(--theme-base) 3.5%,
-        var(--theme-bg));
+      background-color: var(--gray-a2);
     }
 
     select {
@@ -466,9 +477,7 @@ export default Vue.extend({
     background-color: var(--background-color);
 
     &:hover {
-      background-color: color-mix(in srgb,
-        var(--theme-base) 3.5%,
-        var(--theme-bg));
+      background-color: var(--gray-a2);
     }
 
     label {
@@ -486,7 +495,7 @@ export default Vue.extend({
     .menu-btn {
       i.material-icons {
         transition: all 0.2s ease-in-out;
-        color: var(--text-lighter);
+        color: var(--text-muted);
       }
 
       &:hover,
@@ -494,7 +503,7 @@ export default Vue.extend({
         background: none;
 
         i {
-          color: var(--bks-link-color);
+          color: var(--link-fg);
         }
       }
     }

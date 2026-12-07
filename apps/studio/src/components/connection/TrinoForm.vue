@@ -1,15 +1,7 @@
 <template>
   <div class="trino-form">
-    <div class="alert alert-warning">
-      <i class="material-icons">warning</i>
-      <span>
-        Trino support is in alpha.
-        <a href="https://docs.beekeeperstudio.io/user_guide/connecting/trino">Supported features</a>,
-        <a href="https://github.com/beekeeper-studio/beekeeper-studio/issues/new/choose">report an issue</a>.
-      </span>
-    </div>
     <div class="with-connection-type">
-      <common-server-inputs :config="config" />
+      <common-server-inputs :config="config" :disabled="disabled" />
     </div>
   </div>
 </template>
@@ -20,7 +12,13 @@
 
   export default {
     components: { CommonServerInputs },
-    props: ['config']
+    props: {
+      config: Object,
+      disabled: {
+        type: Boolean,
+        default: false
+      }
+    }
 
   }
 </script>

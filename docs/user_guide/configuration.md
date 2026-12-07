@@ -10,7 +10,7 @@ icon: material/cog
 Beekeeper Studio uses an `ini` configuration system that lets you customize the app to match your workflow and preferences. Using simple INI configuration files, you can adjust everything from keyboard shortcuts and database connection timeouts to security settings like PIN protection.
 
 !!! tip "Quick Start"
-    New to configuration? Jump to the [Getting Started section](#getting-started-with-configuration) for a simple walkthrough, or check out our [example configurations](#example-configurations) to see common customizations.
+    New to configuration? Jump to the [Getting Started section](#how-to-use-config-files) for a simple walkthrough, or check out our [example configurations](#step-1-create-your-configuration-file) to see common customizations.
 
 ## Configuration Files
 
@@ -32,6 +32,9 @@ That means: Admin settings override user settings, user settings override defaul
 ### Step 1: Create Your Configuration File
 
 Decide which file to change (user or administrator). If the file doesn't exist yet, create it using any text editor. Here's a simple starter configuration. I can put this in my **User configuration**:
+
+!!! tip "Find the user configuration from the app"
+    **Help → Show User Config in Filesystem** shows your user configuration file in your file manager. If the file doesn't exist yet, it's created first.
 
 ```ini
 ; My Beekeeper Studio Configuration
@@ -59,7 +62,7 @@ pageSize = 200                          ; Show more rows per page
     - **File permissions**: Ensure the configuration file is readable by Beekeeper Studio
     - **Check logs**: Enable debug logging to see configuration loading details
 
-## Configuration Reference
+## Configuration Reference { #config-ref }
 
 Below are the default configuration values for Beekeeper Studio, copy and modify as needed.
 {% ini-include %}

@@ -12,7 +12,7 @@
           <div class="dialog-c-title has-icon">
             <i class="material-icons">lock_open</i>
             Please input your PIN
-            <a class="close-btn btn btn-fab" href="#" @click.prevent="close">
+            <a class="close-btn btn btn-icon" href="#" @click.prevent="close">
               <i class="material-icons">clear</i>
             </a>
           </div>
@@ -31,7 +31,7 @@
               v-model="pin"
               ref="pinInput"
               placeholder="Enter your PIN"
-            />
+            >
             <i
               class="material-icons password-icon"
               @click="togglePinVisibility"

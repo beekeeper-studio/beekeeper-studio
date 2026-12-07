@@ -22,43 +22,63 @@ export function menuItems(actionHandler: IMenuActionHandler, settings: IGroupedU
     undo: {
       id: 'undo',
       label: "Undo",
+      // Displayed only — the focused editor (CodeMirror, text inputs)
+      // handles the shortcut itself. Registering it would fire an extra
+      // webContents.undo() per keypress, undoing 2-3 steps at once.
       accelerator: "CommandOrControl+Z",
-      click: actionHandler.undo
+      click: actionHandler.undo,
+      registerAccelerator: false,
+      role: 'undo',
     },
     redo: {
       id: "redo",
       label: "Redo",
       accelerator: platformInfo.isWindows ? 'Ctrl+Y' : 'Shift+CommandOrControl+Z',
-      click: actionHandler.redo
+      click: actionHandler.redo,
+      registerAccelerator: false,
+      role: 'redo',
     },
     cut: {
       id: 'cut',
       label: 'Cut',
       accelerator: 'CommandOrControl+X',
       click: actionHandler.cut,
-      registerAccelerator: false
-
+      registerAccelerator: false,
+      role: 'cut',
     },
     copy: {
       id: 'copy',
       label: 'Copy',
       accelerator: 'CommandOrControl+C',
       click: actionHandler.copy,
-      registerAccelerator: false
+      registerAccelerator: false,
+      role: 'copy',
     },
     paste: {
       id: 'paste',
       label: 'Paste',
       accelerator: 'CommandOrControl+V',
       click: actionHandler.paste,
-      registerAccelerator: false
+      registerAccelerator: false,
+      role: 'paste',
+    },
+    pasteAsNewRows: {
+      id: 'paste-as-new-rows',
+      label: 'Paste as new rows',
+      // Displayed only — the shortcut is handled by the table grid's own
+      // keymap so it stays scoped to the table and doesn't fire elsewhere
+      // (e.g. plain-text paste in the query editor).
+      accelerator: 'CommandOrControl+Shift+V',
+      registerAccelerator: false,
+      click: actionHandler.pasteAsNewRows,
     },
 
     selectAll: {
       id: 'select-all',
       label: 'Select All',
       accelerator: 'CommandOrControl+A',
-      click: actionHandler.selectAll
+      click: actionHandler.selectAll,
+      role: 'selectAll',
     },
     // view
     zoomreset: {
@@ -120,7 +140,8 @@ export function menuItems(actionHandler: IMenuActionHandler, settings: IGroupedU
     about: {
       id: 'about',
       label: 'About Beekeeper Studio',
-      click: actionHandler.about
+      click: actionHandler.about,
+      role: 'about',
     },
     devtools: {
       id: 'dev-tools',
@@ -147,6 +168,16 @@ export function menuItems(actionHandler: IMenuActionHandler, settings: IGroupedU
       id: 'contactSupport',
       label: 'Contact Support',
       click: actionHandler.contactSupport
+    },
+    gettingStartedGuide: {
+      id: 'gettingStartedGuide',
+      label: 'Getting Started Guide',
+      click: actionHandler.openGettingStarted
+    },
+    showUserConfig: {
+      id: 'showUserConfig',
+      label: 'Show User Config in Filesystem',
+      click: actionHandler.showUserConfig
     },
     reload: {
       id: 'reload-window',
@@ -188,12 +219,24 @@ export function menuItems(actionHandler: IMenuActionHandler, settings: IGroupedU
       showWhenConnected: true,
       enabled: false,
     },
+    importConnectionFiles: {
+      id: 'import-connection-files',
+      label: "Import Saved Connections",
+      click: actionHandler.importConnectionFiles,
+      enabled: true
+    },
     quickSearch: {
       id: 'go-to',
       label: "Quick Search",
       accelerator: "CommandOrControl+P",
       registerAccelerator: false,
       click: actionHandler.quickSearch,
+      enabled: false,
+    },
+    reconnect: {
+      id: 'reconnect',
+      label: "Reconnect",
+      click: actionHandler.reconnect,
       enabled: false,
     },
     disconnect: {
@@ -217,41 +260,23 @@ export function menuItems(actionHandler: IMenuActionHandler, settings: IGroupedU
       click: actionHandler.toggleSecondarySidebar,
       enabled: false,
     },
-    themeToggle: {
-      id: "theme-toggle-menu",
-      label: "Theme",
-      submenu: [
-        {
-          type: 'radio',
-          label: "System",
-          click: actionHandler.switchTheme,
-          checked: settings?.theme?.value === 'system'
-        },
-        {
-          type: "radio",
-          label: "Light",
-          click: actionHandler.switchTheme,
-          checked: settings?.theme?.value === 'light'
-        },
-        {
-          type: 'radio',
-          label: "Dark",
-          click: actionHandler.switchTheme,
-          checked: settings?.theme?.value === 'dark'
-        },
-        {
-          type: 'radio',
-          label: 'Solarized',
-          click: actionHandler.switchTheme,
-          checked: settings?.theme?.value === 'solarized'
-        },
-        {
-          type: 'radio',
-          label: 'Solarized Dark',
-          click: actionHandler.switchTheme,
-          checked: settings?.theme?.value === 'solarized-dark'
-        }
-      ]
+    privacyModeToggle: {
+      id: 'privacy-mode-toggle',
+      label: 'Toggle Privacy Mode',
+      click: actionHandler.togglePrivacyMode,
+      checked: settings?.privacyMode?.value
+    },
+    confirmWindowCloseToggle: {
+      id: 'confirm-window-close-toggle',
+      label: 'Confirm Before Closing Unsaved Tabs',
+      type: 'checkbox',
+      click: actionHandler.toggleConfirmWindowClose,
+      checked: !settings?.dontConfirmWindowClose?.value
+    },
+    appearance: {
+      id: "appearance-menu",
+      label: "Appearance",
+      click: actionHandler.openAppearanceModal,
     },
     enterLicense: {
       id: 'enter-license',
@@ -287,6 +312,28 @@ export function menuItems(actionHandler: IMenuActionHandler, settings: IGroupedU
       label: "Toggle Minimal Mode",
       click: actionHandler.toggleMinimalMode,
     },
+    simulatePlatform: {
+      id: "simulate-platform",
+      label: "DEV Simulate Platform",
+      submenu: [
+        {
+          type: 'radio',
+          label: "None (use real platform)",
+          checked: true,
+          click: (item, win) => actionHandler.simulatePlatform(item, win, 'none'),
+        },
+        {
+          type: 'radio',
+          label: "Snap",
+          click: (item, win) => actionHandler.simulatePlatform(item, win, 'snap'),
+        },
+        {
+          type: 'radio',
+          label: "Flatpak",
+          click: (item, win) => actionHandler.simulatePlatform(item, win, 'flatpak'),
+        },
+      ],
+    },
     licenseState: {
       id: "license-state",
       label: "DEV Switch License State",
@@ -301,7 +348,7 @@ export function menuItems(actionHandler: IMenuActionHandler, settings: IGroupedU
           click: (item, win) => actionHandler.switchLicenseState(item, win, DevLicenseState.onTrial),
         },
         {
-          label: "Trial expired",
+          label: "Trial expired (shows the trial-ended dialog)",
           click: (item, win) => actionHandler.switchLicenseState(item, win, DevLicenseState.trialExpired),
         },
         {
@@ -313,7 +360,7 @@ export function menuItems(actionHandler: IMenuActionHandler, settings: IGroupedU
           click: (item, win) => actionHandler.switchLicenseState(item, win, DevLicenseState.expiredLifetimeCoversThisVersion),
         },
         {
-          label: "On an expired, lifetime license, that covers an earlier version",
+          label: "On an expired, lifetime license, that covers an earlier version (shows the version dialog)",
           click: (item, win) => actionHandler.switchLicenseState(item, win, DevLicenseState.expiredLifetimeCoversEarlierVersion),
         },
       ],
@@ -335,6 +382,11 @@ export function menuItems(actionHandler: IMenuActionHandler, settings: IGroupedU
           checked: settings?.useBeta?.value == true
         }
       ]
+    },
+    themePlayground: {
+      id: 'theme-playground',
+      label: 'DEV Theme Playground',
+      click: actionHandler.themePlayground,
     },
     managePlugins: {
       id: 'manage-plugins',

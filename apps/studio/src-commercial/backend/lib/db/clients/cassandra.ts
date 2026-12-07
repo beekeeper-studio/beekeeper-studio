@@ -10,13 +10,15 @@ import * as cassandra from 'cassandra-driver';
 import { readFileSync } from "fs";
 import { CassandraChangeBuilder } from "@shared/lib/sql/change_builder/CassandraChangeBuilder";
 import rawLog from "@bksLogger";
-import { createCancelablePromise } from "@/common/utils";
+import { createCancelablePromise, isListFilter } from "@/common/utils";
 import { identify } from "sql-query-identifier";
 import { errors } from "@/lib/errors";
 import { dataTypesToMatchTypeCode, CassandraData as D } from "@shared/lib/dialects/cassandra";
 import { CassandraCursor } from "./cassandra/CassandraCursor";
+import { convertValueByType } from "./cassandra/valueConverter";
 import { IDbConnectionServer } from "@/lib/db/backendTypes";
 import _ from "lodash";
+import { IdentifyResult } from "sql-query-identifier/lib/defines";
 
 const log = rawLog.scope("cassandra");
 const logger = () => log;
@@ -67,7 +69,7 @@ export class CassandraClient extends BasicDatabaseClient<CassandraResult> {
   }
 
   async connect(): Promise<void> {
-    super.connect();
+    await super.connect();
 
     const dbConfig = this.configDatabase(this.server, this.database);
 
@@ -81,6 +83,16 @@ export class CassandraClient extends BasicDatabaseClient<CassandraResult> {
         localDataCenter: dbConfig.localDataCenter
       } as any
     });
+  }
+
+  async disconnect(): Promise<void> {
+    await super.disconnect();
+    // cassandra-driver keeps control connections and reconnect timers alive
+    // until shutdown() is called, which prevents Node from exiting.
+    if (this.client) {
+      await this.client.shutdown();
+      this.client = null;
+    }
   }
 
   getBuilder(table: string, _schema?: string): ChangeBuilderBase {
@@ -190,27 +202,13 @@ export class CassandraClient extends BasicDatabaseClient<CassandraResult> {
     return Promise.resolve([]) // TODO (@will): Make sure this isn't a thing since you shouldn't be doing joins anyway?
   }
 
-  async getOutgoingKeys(table: string, _schema?: string): Promise<TableKey[]> {
-    const sql = `
-      SELECT column_name
-      FROM system_schema.columns
-      WHERE table_name = ?
-        AND kind = 'partition_key'
-      ALLOW FILTERING
-    `;
-    const params = [
-      table,
-    ];
-    const data = await this.driverExecuteSingle(sql, { params });
-    return data.rows.map((row) => ({
-      constraintName: null,
-      columnName: row.column_name,
-      referencedTable: null,
-      keyType: 'PRIMARY KEY'
-    } as any));
+  async getOutgoingKeys(_table: string, _schema?: string): Promise<TableKey[]> {
+    // Cassandra has no foreign keys.
+    return [];
   }
 
   async getIncomingKeys(_table: string, _schema?: string): Promise<TableKey[]> {
+    // Cassandra has no foreign keys.
     return [];
   }
 
@@ -223,10 +221,16 @@ export class CassandraClient extends BasicDatabaseClient<CassandraResult> {
 
     return {
       execute: async () => {
-        const queries = this.identifyCommands(queryText).map((query: any) => this.executeQuery(query.text))
-        const retPromises = await Promise.all(queries)
+        const commands = this.identifyCommands(queryText);
 
-        return retPromises.map(rp => rp[0])
+        const results = [];
+        for (const cmd of commands) {
+          const ret  = await this.executeQuery(cmd.text);
+
+          results.push(ret[0]);
+        }
+
+        return results;
       },
 
       // idk if this works. Should probably try it one day...
@@ -242,7 +246,18 @@ export class CassandraClient extends BasicDatabaseClient<CassandraResult> {
   }
 
   async executeQuery(queryText: string, options?: any): Promise<NgQueryResult[]> {
-    const commands = this.identifyCommands(queryText).map((item) => item.type);
+    const commands = this.identifyCommands(queryText);
+
+    // The driver runs one CQL statement per call, so statements joined with
+    // `;` (e.g. several ALTER TABLE changes) must be sent one at a time.
+    if (commands.length > 1) {
+      const results: NgQueryResult[] = [];
+      for (const command of commands) {
+        const data = await this.driverExecuteSingle(command.text, options);
+        results.push(this.parseRowQueryResult(data, command));
+      }
+      return results;
+    }
 
     const data = await this.driverExecuteSingle(queryText, options);
     return [this.parseRowQueryResult(data, commands[0])];
@@ -581,14 +596,6 @@ export class CassandraClient extends BasicDatabaseClient<CassandraResult> {
     };
   }
 
-  private identifyCommands(queryText) {
-    try {
-      return identify(queryText);
-    } catch (err) {
-      return [];
-    }
-  }
-
   private parseFields(fields, _row) {
     return fields.map((field) => {
       field.dataType = dataTypesToMatchTypeCode[field?.type?.code] || 'user-defined'
@@ -598,20 +605,21 @@ export class CassandraClient extends BasicDatabaseClient<CassandraResult> {
   }
 
 
-  private parseRowQueryResult(data, command) {
+  private parseRowQueryResult(data: CassandraResult, command: IdentifyResult) {
     // Fallback in case the identifier could not recognize the command
-    const isSelect = command ? command === 'SELECT' : Array.isArray(data.rows);
-    const { columns, rows, rowLength } = data
+    const isSelect = command ? command?.type === 'SELECT' : Array.isArray(data.rows);
+    const { columns, rows, length } = data
     const fields = isSelect ? this.parseFields(columns, rows[0]) : []
 
     return {
-      command: command || (isSelect && 'SELECT'),
+      command: command?.type || (isSelect && 'SELECT'),
+      text: command?.text,
       rows: this.parseRows(rows, columns)  || [],
       fields: fields,
       // FIXME not sure what this is, this causes the query to fail. .isPaged() is not defined.
       // isPaged: data.isPaged(),
-      rowCount: isSelect ? (rowLength || 0) : undefined,
-      affectedRows: !isSelect && !isNaN(rowLength) ? rowLength : undefined,
+      rowCount: isSelect ? (length || 0) : undefined,
+      affectedRows: !isSelect && !isNaN(length) ? length : undefined,
     };
   }
 
@@ -697,7 +705,7 @@ export class CassandraClient extends BasicDatabaseClient<CassandraResult> {
 
     const { filterString, filterParams } = this.buildFilterString(filters, { inlineParams })
 
-    const selectSQL = `SELECT ${selects.join(', ')}`
+    const selectSQL = `SELECT ${selects.map((s) => this.wrapIdentifier(s)).join(', ')}`
     const baseSQL = `
       FROM ${this.fqTableName(options.table, options.schema)}
       ${filterString}
@@ -755,7 +763,7 @@ export class CassandraClient extends BasicDatabaseClient<CassandraResult> {
     if (filters && _.isArray(filters) && filters.length > 0) {
       filterString = "WHERE " + filters.map((item) => {
         const field = this.wrapIdentifier(item.field);
-        if (item.type === 'in') {
+        if (isListFilter(item.type)) {
           let values = ''
           if (_.isArray(item.value)) {
             values = item.value.map((v) => (inlineParams ? v : "?")).join(",")
@@ -804,42 +812,9 @@ export class CassandraClient extends BasicDatabaseClient<CassandraResult> {
 
     return rows?.map((row) => {
       Object.keys(row).forEach((key) => {
-        const value = row[key];
-        const typeCode = typeByColumn[key].code;
-
-        if (typeCode == cassandra.types.dataTypes.list) {
-          row[key] = value?.map((v) => this.convertValueByType(v, typeByColumn[key].info.code));
-          return;
-        }
-
-        row[key] = this.convertValueByType(value, typeCode);
+        row[key] = convertValueByType(row[key], typeByColumn[key]);
       });
       return row;
     });
-  }
-
-  private convertValueByType(value, type) {
-    if (value == null || value === undefined) {
-      return null;
-    }
-
-    switch (type) {
-      case cassandra.types.dataTypes.bigint:
-        return String(value);
-      case cassandra.types.dataTypes.timestamp:
-        return value ? value.toISOString() : null;
-      case cassandra.types.dataTypes.time:
-      case cassandra.types.dataTypes.date:
-        return value ? String(value) : null;
-      case cassandra.types.dataTypes.uuid:
-      case cassandra.types.dataTypes.timeuuid:
-        return value?.buffer
-          ? new cassandra.types.Uuid(Buffer.from(value.buffer)).toString()
-          : value;
-      case cassandra.types.dataTypes.inet:
-        return value ? value.toString() : null;
-      default:
-        return value;
-    }
   }
 }

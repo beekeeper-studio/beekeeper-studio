@@ -1,0 +1,17 @@
+version: '3'
+services:
+  greengage7:
+    image: greengagedb/ggdb7_ubuntu:7.4.1
+    platform: linux/amd64
+    sysctls:
+      kernel.sem: "500 1024000 200 4096"
+    ports:
+      - 7000
+    environment:
+      # Tests don't need segment mirrors or a standby coordinator; skipping
+      # them shortens cluster init.
+      WITH_MIRRORS: "false"
+    volumes:
+      - ../../../../dev/docker_greengage/init-and-run.sh:/init-and-run.sh:ro
+    command: ["bash", "/init-and-run.sh"]
+    container_name: test_greengage7

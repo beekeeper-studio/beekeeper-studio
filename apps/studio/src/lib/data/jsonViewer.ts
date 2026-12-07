@@ -28,7 +28,7 @@ export interface ExpandablePath {
  * We expect the string to be a result of `JSON.stringify(obj, null, 2)`
  **/
 export function findKeyPosition(jsonStr: string, path: (string | number)[]) {
-  let lines = jsonStr.split("\n");
+  const lines = jsonStr.split("\n");
   let lineSearchOffset = 0;
 
   for (let pathIdx = 0; pathIdx < path.length; pathIdx++) {
@@ -36,7 +36,11 @@ export function findKeyPosition(jsonStr: string, path: (string | number)[]) {
     let found = false;
 
     for (let i = lineSearchOffset; i < lines.length; i++) {
-      const keyMatch = new RegExp(`^\\s{${(pathIdx + 1) * 2}}"${targetKey}":`);
+      // Escape regex metacharacters in the key: JSON keys commonly
+      // contain '.', '+', '(' etc. (URLs, domains, dotted config
+      // names), and an unescaped key would match the wrong line or
+      // fail to match at all.
+      const keyMatch = new RegExp(`^\\s{${(pathIdx + 1) * 2}}"${_.escapeRegExp(targetKey)}":`);
 
       if (keyMatch.test(lines[i])) {
         lineSearchOffset = i + 1;
@@ -109,7 +113,7 @@ export function deepFilterObjectProps(
 
   if (!paths) paths = getPaths(obj);
   const filteredPaths = paths.filter((path) =>
-    regex ? regex.test(path) : path.toLowerCase().includes(filter)
+    regex ? regex.test(path) : path.toLowerCase().includes(filter.toLowerCase())
   );
   return _.pick(obj, filteredPaths);
 }
@@ -125,17 +129,36 @@ export function deepFilterObjectProps(
  **/
 export function getPaths(obj: Record<string, any>) {
   const keys = [];
-  eachPaths(obj, (path) => keys.push(path));
+  eachPath(obj, (path) => keys.push(path));
   return keys;
 }
 
 type Value = string | boolean | number | null;
 
 /**
+ * The buffer behind a binary value, or null if the value isn't binary.
+ * Handles the mongodb objectid shape, where the buffer is nested one level.
+ **/
+export function binaryBufferOf(value: unknown): ArrayBufferView | null {
+  if (_.isTypedArray(value)) {
+    return value as ArrayBufferView;
+  }
+  // HACK: this is the case in mongodb objectid
+  if (value && typeof value === "object" && _.isTypedArray((value as any).buffer)) {
+    return (value as any).buffer;
+  }
+  return null;
+}
+
+/**
  * Recursively iterate through the object paths that has primitive values or
  * array
+ *
+ * Binary values are leaves, not objects to descend into. A typed array is
+ * `isObject` and not `isArray`, so without this it would recurse once per byte
+ * -- a megabyte blob produced a million path strings.
  **/
-export function eachPaths(
+export function eachPath(
   obj: Record<string, any>,
   fn: (path: string, value: Value | Value[]) => void,
   currentPath = ''
@@ -145,9 +168,9 @@ export function eachPaths(
     const newPath = currentPath ? `${currentPath}.${key}` : key;
     const value = obj[key];
 
-    if (_.isObject(obj[key]) && !_.isArray(obj[key]) && value !== null) {
+    if (_.isObject(value) && !_.isArray(value) && !binaryBufferOf(value)) {
       // Recurse if the value is an object
-      eachPaths(value, fn, newPath);
+      eachPath(value, fn, newPath);
     } else {
       // Apply the callback function on the current path and value
       fn(newPath, value);
@@ -239,6 +262,44 @@ class ExpandableTextWidget extends WidgetType {
   toDOM(): HTMLElement {
     const element = createExpandableElement(this.text);
     element.addEventListener("click", this.onClick);
+    return element;
+  }
+
+  destroy(dom: HTMLElement) {
+    dom.removeEventListener('click', this.onClick);
+  }
+}
+
+export function createShowLessTextDecoration(
+  onClick: () => void
+): Decoration {
+  return Decoration.widget({
+    widget: new ShowLessWidget(onClick),
+    side: 1,
+  });
+}
+
+class ShowLessWidget extends WidgetType {
+  constructor(
+    private readonly onClick: () => void
+  ) {
+    super();
+  }
+
+  toDOM(): HTMLElement {
+    const element = document.createElement("a");
+    element.classList.add("truncatable-value", "bks-tooltip-wrapper", "show-less-wrapper");
+
+    const less = document.createElement("span");
+    less.classList.add("more", "show-less");
+    less.textContent = "Show less";
+
+    element.appendChild(less);
+    element.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.onClick();
+    });
     return element;
   }
 

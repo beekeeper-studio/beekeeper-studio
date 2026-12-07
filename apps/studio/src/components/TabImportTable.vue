@@ -11,9 +11,9 @@
   </div>
   <div
     v-else-if="isCommunity"
-    class="tab-upsell-wrapper"
+    class="upgrade-panel-tab-wrapper"
   >
-    <upsell-content />
+    <upgrade-panel feature-name="Import From File" standalone />
   </div>
   <div v-else class="tab-content">
     <div class="import-table-container">
@@ -64,7 +64,7 @@
             <span class="buttons">
               <a
                 @click.prevent="goBack"
-                class="btn btn-primary btn-icon"
+                class="btn btn-primary"
               >
                 <i class="material-icons">chevron_left</i>
                 <span>Try Again</span>
@@ -111,12 +111,13 @@
 <script>
   import { mapGetters, mapState, mapMutations } from 'vuex'
   import { AppEvent } from '@/common/AppEvent'
+  import { recordPaidFeatureUse } from '@/lib/paidFeatures'
   import Stepper from './stepper/Stepper.vue'
   import ImportFile from './importtable/ImportFile.vue'
   import ImportTable from './importtable/ImportTable.vue'
   import ImportMapper from './importtable/ImportMapper.vue'
   import ImportPreview from './importtable/ImportPreview.vue'
-  import UpsellContent from '@/components/upsell/UpsellContent.vue'
+  import UpgradePanel from '@/components/upsell/UpgradePanel.vue'
   import { DialectTitles } from '@shared/lib/dialects/models'
 
   import { ExportStatus } from '../lib/export/models'
@@ -126,7 +127,7 @@
     components: {
       Stepper,
       StatusBar,
-      UpsellContent
+      UpgradePanel
     },
     props: {
       schema: {
@@ -250,6 +251,11 @@
         return this.importError !== null ? 'error' : 'check_circle'
       },
     },
+    mounted() {
+      // The tab content is gated behind UpgradePanel, so opening it at all is
+      // use of the feature; running the import below counts again.
+      if (!this.isCommunity) recordPaidFeatureUse('import-from-file')
+    },
     methods: {
       onCopySuccess() {
         this.copyMessage = "Copied"
@@ -292,6 +298,7 @@
         return await this.$util.send('generator/build', { schema: newTableSchema });
       },
       async handleImport() {
+        recordPaidFeatureUse('import-from-file')
         const importOptions = await this.tablesToImport.get(this.importKey)
         const isNewTable = importOptions.createNewTable
         let importerClass

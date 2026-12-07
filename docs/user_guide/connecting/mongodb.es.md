@@ -1,15 +1,11 @@
 ---
 title: MongoDB
-summary: "El soporte de MongoDB esta actualmente en alpha temprano"
+summary: "Conectate a MongoDB con Beekeeper Studio"
 icon: simple/mongodb
 description: "Usa una shell de MongoDB o editor SQL para ejecutar consultas contra MongoDB usando Beekeeper Studio"
 ---
 
 # Soporte de MongoDB
-
-Vuelve frecuentemente ya que estamos haciendo actualizaciones continuas a nuestro soporte de MongoDB.
-
-Super emocionados de tener soporte de MongoDB aqui para todos ustedes. Por favor ten en cuenta que MongoDB solo esta en las etapas iniciales de implementacion, pero queriamos lanzarlo para que lo prueben.
 
 ## Funciones soportadas
 
@@ -29,3 +25,10 @@ Super emocionados de tener soporte de MongoDB aqui para todos ustedes. Por favor
 ## Todavia pendiente
 
 - Tuneles SSH
+
+## Windows on ARM { #windows-on-arm }
+
+!!! note "El cifrado del lado del cliente no esta disponible en Windows ARM64"
+    El cifrado de campos del lado del cliente (CSFLE) y Queryable Encryption de MongoDB necesitan la biblioteca `mongodb-client-encryption`, que MongoDB no publica para Windows ARM64. La version ARM64 de Beekeeper Studio no la incluye. Todo lo demas de esta pagina funciona igual que en x64.
+
+    Si dependes del cifrado del lado del cliente, usa la version x64 de Beekeeper Studio, que funciona en PCs con Windows on ARM mediante emulacion. Consulta [Windows on ARM](../../installation/windows.md#windows-on-arm).

@@ -8,7 +8,6 @@ import {
 import { ClickhouseKnexClient } from "@shared/lib/knex-clickhouse";
 import knexlib from "knex";
 import {
-  createClient,
   InsertParams,
   ResponseJSON,
   ClickHouseClient as NodeClickHouseClient,
@@ -39,9 +38,11 @@ import {
   TableUpdateResult,
 } from "@/lib/db/models";
 import { ClickHouseData } from "@shared/lib/dialects/clickhouse";
+import { parseClickHouseEnumValues } from "@/lib/db/clients/enumParsers";
 import _ from "lodash";
 import {
   createCancelablePromise,
+  isListFilter,
   joinFilters,
   streamToString,
 } from "@/common/utils";
@@ -50,7 +51,6 @@ import {
   IndexColumn,
   TableKey,
 } from "@shared/lib/dialects/models";
-import { Stream } from "stream";
 import { IdentifyResult } from "sql-query-identifier/lib/defines";
 import { ClickHouseChangeBuilder } from "@shared/lib/sql/change_builder/ClickHouseChangeBuilder";
 import {
@@ -63,6 +63,7 @@ import { errors } from "@/lib/errors";
 import { IDbConnectionServer } from "@/lib/db/backendTypes";
 import { ChangeBuilderBase } from "@shared/lib/sql/change_builder/ChangeBuilderBase";
 import { ClickHouseCursor } from "./clickhouse/ClickHouseCursor";
+import { ClickHouseConnector } from "./clickhouse/ClickHouseConnector";
 
 interface JSONResult {
   statement: IdentifyResult;
@@ -70,13 +71,14 @@ interface JSONResult {
   resultType: "json";
 }
 
-interface StreamResult {
+interface TextResult {
   statement: IdentifyResult;
-  data: Stream;
-  resultType: "stream";
+  /** Raw response body of an exec() call, already read in full */
+  data: string;
+  resultType: "text";
 }
 
-type JSONOrStreamResult = JSONResult | StreamResult;
+type JSONOrTextResult = JSONResult | TextResult;
 
 interface ResultColumn {
   name: string;
@@ -88,7 +90,7 @@ interface BaseResult {
   arrayMode: boolean;
 }
 
-type Result = BaseResult & JSONOrStreamResult;
+type Result = BaseResult & JSONOrTextResult;
 
 interface ExecuteQueryOptions {
   params?: Record<string, any>;
@@ -120,12 +122,12 @@ const clickhouseContext = {
 const knex = knexlib({ client: ClickhouseKnexClient });
 
 const RE_NULLABLE = /^Nullable\((.*)\)$/;
-const RE_SELECT_FORMAT = /^\s*SELECT.+FORMAT\s+(\w+)\s*;?$/i;
+const RE_SELECT_FORMAT = /^\s*SELECT.+FORMAT\s+(\w+)\s*;?$/is;
 
 export class ClickHouseClient extends BasicDatabaseClient<Result> {
   version: string;
-  client: NodeClickHouseClient;
   supportsTransaction: boolean;
+  connector = new ClickHouseConnector({ server: this.server, database: this.database });
 
   constructor(server: IDbConnectionServer, database: IDbConnectionDatabase) {
     super(knex, clickhouseContext, server, database);
@@ -135,30 +137,6 @@ export class ClickHouseClient extends BasicDatabaseClient<Result> {
 
   async connect(): Promise<void> {
     await super.connect();
-
-    let url: string;
-
-    if (this.server.config.url) {
-      url = this.server.config.url
-    } else {
-      const urlObj = new URL('http://example.com/');
-      urlObj.hostname = this.server.config.host;
-      urlObj.port = this.server.config.port.toString();
-      urlObj.protocol = this.server.config.ssl ? 'https:' : 'http:';
-      url = urlObj.toString();
-    }
-
-    this.client = createClient({
-      url,
-      username: this.server.config.user,
-      password: this.server.config.password,
-      database: this.database.database,
-      application: "Beekeeper Studio",
-      clickhouse_settings: {
-        default_format: "JSONCompact",
-      },
-      request_timeout: 120_000, // 2 minutes
-    });
     const result = await this.driverExecuteSingle(
       "SELECT version() AS version"
     );
@@ -166,11 +144,6 @@ export class ClickHouseClient extends BasicDatabaseClient<Result> {
     const str = json.data[0].version;
     this.version = str.trim();
     this.supportsTransaction = await this.checkTransactionSupport();
-  }
-
-  async disconnect(): Promise<void> {
-    await super.disconnect();
-    await this.client.close();
   }
 
   async versionString(): Promise<string> {
@@ -231,6 +204,7 @@ export class ClickHouseClient extends BasicDatabaseClient<Result> {
         comment: row.comment,
         primaryKey: row.is_in_primary_key === 1,
         nullable: RE_NULLABLE.test(row.type),
+        enumValues: parseClickHouseEnumValues(row.type),
         bksField: this.parseTableColumn(row),
       };
     });
@@ -502,7 +476,7 @@ export class ClickHouseClient extends BasicDatabaseClient<Result> {
 
   private async updateValues(updates: TableUpdate[]) {
     log.info("Applying updates", updates);
-    let results: TableUpdateResult[] = [];
+    const results: TableUpdateResult[] = [];
 
     const updateQueries = buildUpdateQueries(this.knex, updates);
     for (const query of updateQueries) {
@@ -687,7 +661,7 @@ export class ClickHouseClient extends BasicDatabaseClient<Result> {
   }
 
   async query(queryText: string): Promise<CancelableQuery> {
-    let queryId = uuidv4();
+    const queryId = uuidv4();
     const cancelable = createCancelablePromise(errors.CANCELED_BY_USER);
     return {
       execute: async (): Promise<NgQueryResult[]> => {
@@ -733,10 +707,7 @@ export class ClickHouseClient extends BasicDatabaseClient<Result> {
     });
     const ret = [];
     for (const result of results) {
-      const data =
-        result.resultType === "stream"
-          ? await streamToString(result.data)
-          : result.data;
+      const data = result.data;
 
       const isEmptyResult = !data;
 
@@ -745,6 +716,7 @@ export class ClickHouseClient extends BasicDatabaseClient<Result> {
           fields: [],
           affectedRows: 0, // TODO (azmi): implement affectedRows
           command: result.statement.type,
+          text: result.statement.text,
           rows: [],
           rowCount: 0,
         });
@@ -756,6 +728,7 @@ export class ClickHouseClient extends BasicDatabaseClient<Result> {
           fields: [{ id: "c0", name: "Result" }],
           affectedRows: 0, // TODO (azmi): implement affectedRows
           command: result.statement.type,
+          text: result.statement.text,
           rows: [{ c0: data }],
           rowCount: 1,
         });
@@ -776,6 +749,7 @@ export class ClickHouseClient extends BasicDatabaseClient<Result> {
         fields,
         affectedRows: 0, // TODO we can get this somewhere i feel like??
         command: result.statement.type,
+        text: result.statement.text,
         rows,
         rowCount: rows.length,
       });
@@ -790,7 +764,7 @@ export class ClickHouseClient extends BasicDatabaseClient<Result> {
     log.info(`Running Query`, query, options);
 
     if (options.insert) {
-      await this.client.insert(options.insert as any);
+      await this.connector.insert(options.insert as any);
       return [];
     }
 
@@ -805,7 +779,7 @@ export class ClickHouseClient extends BasicDatabaseClient<Result> {
       let rows: any[][] | Record<string, any>[] = [];
       let columns: ResultColumn[] = [];
       if (statement.executionType === "LISTING" && !format) {
-        const result = await this.client.query({
+        const result = await this.connector.query({
           query: statement.text,
           query_params: options.params,
           query_id: options.queryId,
@@ -816,8 +790,8 @@ export class ClickHouseClient extends BasicDatabaseClient<Result> {
         rows = data.data;
         columns = data.meta;
       } else {
-        const result = await this.client.exec({
-          query,
+        const result = await this.connector.exec({
+          query: statement.text,
           query_params: options.params,
           query_id: options.queryId,
 
@@ -832,8 +806,12 @@ export class ClickHouseClient extends BasicDatabaseClient<Result> {
             wait_end_of_query: 1,
           },
         });
-        data = result.stream;
-        resultType = "stream";
+        // Always read the response to the end, even when the caller ignores
+        // it. An unread response keeps its socket checked out of the driver's
+        // pool (10 sockets), and once the pool is empty every statement waits
+        // for the server to drop an idle socket (~10s).
+        data = await streamToString(result.stream);
+        resultType = "text";
       }
       results.push({ statement, data, resultType, rows, columns, arrayMode: options.arrayMode });
     }
@@ -1038,27 +1016,28 @@ export class ClickHouseClient extends BasicDatabaseClient<Result> {
     const cursor = new ClickHouseCursor({
       query: qs.query,
       params: qs.params,
-      client: this.client,
+      client: await this.connector.getRawConnection(),
       chunkSize,
     });
     return { totalRows, columns, cursor };
   }
 
-  async queryStream(query: string, chunkSize: number): Promise<StreamResults> {
-    const cursorOpts = {
-      query,
-      params: [],
-      client: this.client,
-      chunkSize
-    }
+  async queryStream(_query: string, _chunkSize: number): Promise<StreamResults> {
+    // const cursorOpts = {
+    //   query,
+    //   params: [],
+    //   client: this.connector.getRawConnection(),
+    //   chunkSize
+    // }
 
-    const { columns, totalRows } = await this.getColumnsAndTotalRows(query);
+    // const { columns, totalRows } = await this.getColumnsAndTotalRows(query);
 
-    return {
-      totalRows,
-      columns,
-      cursor: new ClickHouseCursor(cursorOpts)
-    }
+    // return {
+    //   totalRows,
+    //   columns,
+    //   cursor: new ClickHouseCursor(cursorOpts)
+    // }
+    throw new Error("Query Streaming is not currently supported for clickhouse")
   }
 
   wrapIdentifier(value: string): string {
@@ -1068,7 +1047,7 @@ export class ClickHouseClient extends BasicDatabaseClient<Result> {
   static buildFilterString(filters: TableFilter[], columns = []) {
     let fullFilterString = "";
     let filterString = "";
-    let filterParams = {};
+    const filterParams = {};
     let paramCounter = 0;
 
     if (filters && _.isArray(filters) && filters.length > 0) {
@@ -1080,7 +1059,7 @@ export class ClickHouseClient extends BasicDatabaseClient<Result> {
           ? `HEX(${ClickHouseData.wrapIdentifier(item.field)})`
           : ClickHouseData.wrapIdentifier(item.field);
 
-        if (item.type === "in") {
+        if (isListFilter(item.type)) {
           const params = _.isArray(item.value)
             ? item.value.map(() => `{p${paramCounter++}: Dynamic}`).join(",")
             : `{p${paramCounter++}: Dynamic}`;

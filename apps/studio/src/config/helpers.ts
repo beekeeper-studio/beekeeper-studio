@@ -2,6 +2,8 @@ import ini from "ini";
 import _ from "lodash";
 import { DatabaseTypes } from "../lib/db/types";
 
+const TableSections = ["tableTable", "resultTable"];
+
 // https://stackoverflow.com/a/175787/10012118
 function isNumeric(str: unknown): boolean {
   if (typeof str != "string") return false; // we only process strings!
@@ -11,8 +13,9 @@ function isNumeric(str: unknown): boolean {
   ); // ...and ensure strings of whitespace fail
 }
 
-function parseIni(text: string): Record<string, unknown> {
-  const obj = ini.parse(text);
+function parseIni(text: string, preserveComments: boolean = false): Record<string, unknown> {
+  // @ts-ignore
+  const obj = ini.parse(text, { preserveComments });
   return _.cloneDeepWith(obj, (value) => {
     if (isNumeric(value)) {
       return _.toNumber(value);
@@ -53,9 +56,18 @@ function processRawConfig(config: Record<string, unknown>): Record<string, unkno
     // this sanitizes the defaults before we set them for all other dbs (ie [ '' ] => [])
     populateDefaults(config, `db.default_parsed`, 'db.default')
     config.db = { ...dbObj, default: (config.db as Record<string, unknown>).default_parsed, default_parsed: undefined };
+    delete (config.db as any).default_parsed
     for (const d of DatabaseTypes) {
       const section = d === "postgresql" ? "postgres" : d;
       populateDefaults(config, `db.${section}`, "db.default")
+    }
+  }
+
+  const uiObj = config.ui as Record<string, unknown> | undefined;
+
+  if (uiObj && _.has(uiObj, "table.default")) {
+    for (const section of TableSections) {
+      populateDefaults(config, `ui.${section}`, "ui.table.default")
     }
   }
 

@@ -1,22 +1,23 @@
-import { SupportedFeatures, FilterOptions, TableOrView, Routine, TableColumn, SchemaFilterOptions, DatabaseFilterOptions, TableChanges, OrderBy, TableFilter, TableResult, StreamResults, CancelableQuery, ExtendedTableColumn, PrimaryKeyColumn, TableProperties, TableIndex, TableTrigger, TableInsert, NgQueryResult, TablePartition, TableUpdateResult, ImportFuncOptions, DatabaseEntity, BksField, ServerStatistics } from '../models';
-import { AlterPartitionsSpec, AlterTableSpec, CreateTableSpec, IndexAlterations, RelationAlterations, TableKey } from '@shared/lib/dialects/models';
-import { buildInsertQueries, buildInsertQuery, errorMessages, isAllowedReadOnlyQuery, joinQueries, applyChangesSql } from './utils';
+import { SupportedFeatures, FilterOptions, TableOrView, Routine, TableColumn, SchemaFilterOptions, DatabaseFilterOptions, TableChanges, OrderBy, TableFilter, TableResult, StreamResults, CancelableQuery, ExtendedTableColumn, PrimaryKeyColumn, TableProperties, TableIndex, TableTrigger, TableInsert, NgQueryResult, TablePartition, TableUpdateResult, ImportFuncOptions, DatabaseEntity, BksField, FieldDescriptor, FieldReadOnlyReason, ServerStatistics, FieldEditData, PluginExecuteOptions } from '../models';
+import { AlterPartitionsSpec, AlterTableSpec, CreateTableSpec, ForeignKeyRow, IndexAlterations, RelationAlterations, TableKey } from '@shared/lib/dialects/models';
+import { buildInsertQueries, buildInsertQuery, errorMessages, groupForeignKeyRows, isAllowedReadOnlyQuery, joinQueries, applyChangesSql } from './utils';
 import { Knex } from 'knex';
 import _ from 'lodash'
 import { ChangeBuilderBase } from '@shared/lib/sql/change_builder/ChangeBuilderBase';
-import { identify } from 'sql-query-identifier';
 import { ConnectionType, DatabaseElement, IBasicDatabaseClient, IDbConnectionDatabase } from '../types';
 import rawLog from "@bksLogger";
-import connectTunnel from '../tunnel';
 import { IDbConnectionServer } from '../backendTypes';
-import platformInfo from '@/common/platform_info';
-import { LicenseKey } from '@/common/appdb/models/LicenseKey';
-import { IdentifyResult } from 'sql-query-identifier/lib/defines';
+import { Dialect as IdentifierDialect, IdentifyResult } from 'sql-query-identifier/lib/defines';
+import { Options } from 'sql-query-identifier';
 import { Transcoder } from '../serialization/transcoders';
+import { DatabaseConnector, NoopConnector } from './DatabaseConnector';
+import { ColumnReference, TableReference } from 'sql-query-identifier/lib/defines';
+import { safelyIdentify } from '../sql_tools';
 
 const log = rawLog.scope('BasicDatabaseClient');
 const logger = () => log;
 
+export type TableColumnMap = Record<string, Record<string, ExtendedTableColumn>>;
 
 export interface ExecutionContext {
     executedBy: 'user' | 'app'
@@ -32,9 +33,14 @@ export interface QueryLogOptions {
     error?: string
 }
 
-interface ColumnsAndTotalRows {
-  columns: TableColumn[]
-  totalRows: number
+interface TableMetadata {
+  name: string,
+  alias?: string,
+  schema?: string,
+  database?: string,
+  isEditable?: boolean,
+  columns: ExtendedTableColumn[],
+  pks: PrimaryKeyColumn[]
 }
 
 // this provides the ability to get the current tab information, plus provides
@@ -65,7 +71,7 @@ export interface BaseQueryResult {
 export abstract class BasicDatabaseClient<RawResultType extends BaseQueryResult, Conn = null> implements IBasicDatabaseClient {
   knex: Knex | null;
   contextProvider: AppContextProvider;
-  dialect: "mssql" | "sqlite" | "mysql" | "oracle" | "psql" | "bigquery" | "generic";
+  dialect: IdentifierDialect;
   // TODO (@day): this can be cleaned up when we fix configuration
   readOnlyMode = false;
   server: IDbConnectionServer;
@@ -75,6 +81,7 @@ export abstract class BasicDatabaseClient<RawResultType extends BaseQueryResult,
   connErrHandler: (msg: string) => void = null;
   reservedConnections: Map<number, Conn> = new Map<number, Conn>();
   transcoders: Transcoder<any, any>[] = [];
+  connector: DatabaseConnector | NoopConnector;
 
   constructor(knex: Knex | null, contextProvider: AppContextProvider, server: IDbConnectionServer, database: IDbConnectionDatabase) {
     this.knex = knex;
@@ -83,12 +90,7 @@ export abstract class BasicDatabaseClient<RawResultType extends BaseQueryResult,
     this.database = database;
     this.db = database?.database
     this.connectionType = this.server?.config.client;
-  }
-
-  async checkAllowReadOnly() {
-    if (platformInfo.testMode) return true;
-    const status = await LicenseKey.getLicenseStatus()
-    return status.isUltimate;
+    this.connector = new NoopConnector({ server, database });
   }
 
   set connectionHandler(fn: (msg: string) => void) {
@@ -115,7 +117,7 @@ export abstract class BasicDatabaseClient<RawResultType extends BaseQueryResult,
   // ****************************************************************************
 
   // Connection *****************************************************************
-  async connect(_signal?: AbortSignal): Promise<void> {
+  async connect(signal?: AbortSignal): Promise<void> {
     /* eslint no-param-reassign: 0 */
     if (this.database.connecting) {
       throw new Error('There is already a connection in progress for this database. Aborting this new request.');
@@ -127,36 +129,29 @@ export abstract class BasicDatabaseClient<RawResultType extends BaseQueryResult,
       // terminate any previous lost connection for this DB
       if (this.database.connected) {
         await this.disconnect();
+      } else if (this.connector.isConnected && !(this.connector instanceof NoopConnector)) {
+        // Not every client sets database.connected. Without this a reconnect returns early
+        // from connector.connect() and keeps the old pool and its credentials, so it should
+        // build them again the way a fresh connect does (#5128).
+        await this.connector.disconnect();
       }
 
-      // reuse existing tunnel
-      if (this.server.config.ssh && !this.server.sshTunnel) {
-        logger().debug('creating ssh tunnel');
-        this.server.sshTunnel = await connectTunnel(this.server.config);
-
-        this.server.config.localHost = this.server.sshTunnel.localHost
-        this.server.config.localPort = this.server.sshTunnel.localPort
-      }
-
+      await this.connector.connect({ signal });
     } catch (err) {
       logger().error('Connection error %j', err);
       // this.disconnect(this.server, this.database);
-      throw new Error('Database Connection Error: ' + err.message);
+      throw new Error('Database Connection Error: ' + err.message || String(err));
     } finally {
       this.database.connecting = false;
     }
   }
   async disconnect(): Promise<void> {
     this.database.connecting = false;
-
-    if (this.server.sshTunnel) {
-      await this.server.sshTunnel.connection.shutdown();
-    }
-
     if (this.server.db[this.database.database]) {
       // delete this.server.db[this.database.database]
     }
     await this.knex?.destroy();
+    await this.connector.disconnect();
   }
   // ****************************************************************************
 
@@ -185,6 +180,33 @@ export abstract class BasicDatabaseClient<RawResultType extends BaseQueryResult,
    */
   abstract getIncomingKeys(_table: string, _schema?: string): Promise<TableKey[]>;
 
+  /**
+   * Map one row of a driver's foreign key query to a `ForeignKeyRow`. The
+   * default reads the column names shared by the queries in each driver's
+   * `scripts.ts`: constraint_name, from_schema, from_table, from_column,
+   * to_schema, to_table, to_column, ordinal_position, on_update, on_delete.
+   * Drivers whose catalog cannot be shaped that way override it.
+   */
+  protected parseForeignKeyRow(row: any): ForeignKeyRow {
+    return {
+      constraintName: row.constraint_name == null ? undefined : String(row.constraint_name),
+      fromSchema: row.from_schema ?? '',
+      fromTable: row.from_table,
+      fromColumn: row.from_column,
+      toSchema: row.to_schema ?? '',
+      toTable: row.to_table,
+      toColumn: row.to_column,
+      ordinalPosition: row.ordinal_position == null ? undefined : Number(row.ordinal_position),
+      onUpdate: row.on_update ?? undefined,
+      onDelete: row.on_delete ?? undefined,
+    };
+  }
+
+  /** Map the rows of a foreign key query and group them into `TableKey`s. */
+  protected parseForeignKeys(rows: any[]): TableKey[] {
+    return groupForeignKeyRows(rows.map((row) => this.parseForeignKeyRow(row)));
+  }
+
   listTablePartitions(_table: string, _schema?: string): Promise<TablePartition[]> {
     return Promise.resolve([])
   }
@@ -193,8 +215,110 @@ export abstract class BasicDatabaseClient<RawResultType extends BaseQueryResult,
     return Promise.resolve([]);
   }
 
-  abstract query(queryText: string, tabId: number, options?: any): Promise<CancelableQuery>;
-  abstract executeQuery(queryText: string, options?: any): Promise<NgQueryResult[]>;
+  async getResultEditData(queryText: string, fields: FieldDescriptor[]): Promise<FieldEditData[]> {
+    if (!queryText) throw new Error('No query text to identify for this result')
+
+    const { queries: commands, error } = safelyIdentify(queryText, { identifyTables: true, identifyColumns: true, dialect: this.dialect });
+
+    if (error) {
+      // We can't do anything with the fallback identify result, so we panic
+      log.error(error.message);
+      throw new Error('Error identifying query, please file an issue');
+    }
+
+    if (commands.length !== 1) return [];
+
+    const command = commands[0];
+    if (command?.executionType !== 'LISTING') return [];
+
+    // Actually query the database for table information (pks, columns)
+    const tableData = await this.fetchTableMetadata(command);
+
+    const instanceCounter = new Map<string, number>(fields.map((f) => [f.name, 0]));
+
+    const columns: ColumnReference[] = this.expandWildcards(command.columns, tableData);
+
+    return fields.map((field) => {
+      const maybeColumns = columns.filter((c) =>
+        (!c.alias && c.name === field.name) ||
+        (!!c.alias && c.alias === field.name)
+      );
+      let fieldColumn: ColumnReference = null;
+      let editData: FieldEditData = {
+        id: field.id,
+        editable: false
+      };
+
+      // I know this looks annoying, but this handles duplication in the result set
+      // For instance if someone joins two tables and both have a last_updated column that
+      // ends up in the data, we will go off of position in the query (ie first grab the
+      // first instance of last_updated, then grab the second, etc)
+      if (maybeColumns && maybeColumns.length > 0) {
+        try {
+          fieldColumn = maybeColumns[instanceCounter.get(field.name)];
+          instanceCounter.set(field.name, instanceCounter.get(field.name) + 1);
+        } catch {
+          log.warn('Something has gone wrong with the weird instance counting logic');
+        }
+      }
+
+      // Couldn't match output field to column referenced in the query
+      if (!fieldColumn) {
+        editData.readOnlyReason = FieldReadOnlyReason.ImproperMapping;
+        return editData;
+      }
+
+      let table: TableMetadata;
+
+      if (fieldColumn.table) {
+        table = tableData.find((t) => this.matchesTable(fieldColumn, t))
+      } else {
+        table = tableData.find((t) => t.columns.some((c) => c.columnName === fieldColumn.name ))
+      }
+
+      if (!table) {
+        editData.readOnlyReason = FieldReadOnlyReason.NoLinkedTable;
+        return editData;
+      }
+
+      const tableColumn = table.columns.find((c) => c.columnName === fieldColumn.name);
+
+      if (!tableColumn) {
+        editData.readOnlyReason = FieldReadOnlyReason.ImproperMapping;
+        return editData;
+      }
+
+      editData = {
+        id: field.id,
+        editable: false,
+        columnName: fieldColumn.name,
+        linkedTable: table.name,
+        linkedSchema: table.schema,
+        isPK: false,
+        generated: tableColumn.generated,
+        nullable: tableColumn.nullable,
+        array: tableColumn.array,
+        dataType: tableColumn.dataType,
+        enumValues: tableColumn.enumValues,
+        bksField: tableColumn.bksField,
+      };
+
+      editData.isPK = table.pks.some((pk) => pk.columnName === fieldColumn.name);
+
+      if (!table.isEditable) {
+        // In the future we could actually say what PK we are missing?
+        editData.readOnlyReason = FieldReadOnlyReason.MissingPK;
+        return editData;
+      }
+
+      editData.editable = !editData.isPK && !tableColumn.generated;
+
+      return editData;
+    })
+  }
+
+  abstract query(queryText: string, tabId?: number, options?: any): Promise<CancelableQuery>;
+  abstract executeQuery(queryText: string, options?: PluginExecuteOptions & Record<string, any>): Promise<NgQueryResult[]>;
   abstract listDatabases(filter?: DatabaseFilterOptions): Promise<string[]>;
   abstract getTableProperties(table: string, schema?: string): Promise<TableProperties | null>;
   abstract getQuerySelectTop(table: string, limit: number, schema?: string): Promise<string>;
@@ -214,7 +338,7 @@ export abstract class BasicDatabaseClient<RawResultType extends BaseQueryResult,
   async getMaterializedViewCreateScript(_view: string, _schema?: string): Promise<string[]> {
     return [];
   }
-  abstract getRoutineCreateScript(routine: string, type: string, schema?: string): Promise<string[]>;
+  abstract getRoutineCreateScript(routine: string, type: string, schema?: string, id?: string): Promise<string[]>;
 
   // This is just for Mongo, calling it createTable in case we want to use it for other dbs in the future
   async createTable(_table: CreateTableSpec): Promise<void> {
@@ -247,6 +371,10 @@ export abstract class BasicDatabaseClient<RawResultType extends BaseQueryResult,
 
   async alterTable(change: AlterTableSpec): Promise<void> {
     const sql = await this.alterTableSql(change)
+    if (!sql) {
+      // No SQL generated (e.g., no changes or schemaless database)
+      return
+    }
     await this.executeQuery(sql)
   }
 
@@ -289,12 +417,12 @@ export abstract class BasicDatabaseClient<RawResultType extends BaseQueryResult,
     return applyChangesSql(changes, this.knex);
   }
 
-  async applyChanges(changes: TableChanges): Promise<TableUpdateResult[]> {
+  async applyChanges(changes: TableChanges, tabId?: number): Promise<TableUpdateResult[]> {
     await this.deserializeTableChanges(changes);
-    return await this.executeApplyChanges(changes);
+    return await this.executeApplyChanges(changes, tabId);
   }
 
-  abstract executeApplyChanges(changes: TableChanges): Promise<TableUpdateResult[]>;
+  abstract executeApplyChanges(changes: TableChanges, tabId?: number): Promise<TableUpdateResult[]>;
 
   abstract setTableDescription(table: string, description: string, schema?: string): Promise<string>;
 
@@ -460,20 +588,6 @@ export abstract class BasicDatabaseClient<RawResultType extends BaseQueryResult,
     }
   }
 
-  async getColumnsAndTotalRows(query: string): Promise<ColumnsAndTotalRows> {
-    const [result] = await this.executeQuery(query)
-    const {fields, rowCount: totalRows} = result
-    const columns = fields.map(f => ({
-      columnName: f.name,
-      dataType: f.dataType
-    }))
-
-    return {
-      columns,
-      totalRows
-    }
-  }
-
   protected abstract parseTableColumn(column: any): BksField
 
   protected parseQueryResultColumns(qr: RawResultType): BksField[] {
@@ -511,49 +625,81 @@ export abstract class BasicDatabaseClient<RawResultType extends BaseQueryResult,
     return qr.rows;
   }
 
-  protected async deserializeTableChanges(changes: TableChanges) {
+  protected getTableMapKey(table: string, schema?: string) {
+    return `${schema ?? ''}.${table}`
+  }
+
+  protected async deserializeTableChanges(changes: TableChanges, columns?: TableColumnMap) {
     // No transcoders, just return the raw result
     if (this.transcoders.length === 0) {
       return changes
     }
 
     changes.inserts?.forEach((ins) => {
+      const table = columns ? columns[this.getTableMapKey(ins.table, ins.schema)] : null;
       ins.data.forEach((row) => {
         Object.keys(row).forEach((key) => {
-          row[key] = this.deserializeValue(row[key])
+          row[key] = this.deserializeValue(row[key], table ? table[key] : null)
         })
       })
     })
 
     changes.updates?.forEach((upd) => {
+      const table = columns ? columns[this.getTableMapKey(upd.table, upd.schema)] : null;
       upd.primaryKeys.forEach((pk) => {
-        pk.value = this.deserializeValue(pk.value)
+        pk.value = this.deserializeValue(pk.value, table ? table[pk.column] : null);
       })
-      upd.value = this.deserializeValue(upd.value)
+      upd.value = this.deserializeValue(upd.value, table ? table[upd.column] : null);
     })
 
     changes.deletes?.forEach((del) => {
+      const table = columns ? columns[this.getTableMapKey(del.table, del.schema)] : null;
       del.primaryKeys.forEach((pk) => {
-        pk.value = this.deserializeValue(pk.value)
+        pk.value = this.deserializeValue(pk.value, table ? table[pk.column] : null);
       })
     })
   }
 
-  private deserializeValue(value: any) {
-    const transcoder = this.transcoders.find((t) => t.deserializeCheckByValue(value))
-    return transcoder?.deserialize(value) || value
+  private deserializeValue(value: any, col?: ExtendedTableColumn) {
+    const transcoder = this.transcoders.find((t) => {
+      if (t.deserializeCheckByField && col && col.bksField?.bksType !== 'UNKNOWN') {
+        return t.deserializeCheckByField(col.bksField, value);
+      }
+
+      return t.deserializeCheckByValue(value)
+    })
+    return transcoder ? transcoder.deserialize(value, col?.bksField) : value
   }
 
-  protected violatesReadOnly(statements: IdentifyResult[], options: any = {}) {
-    return !isAllowedReadOnlyQuery(statements, this.readOnlyMode) && !options.overrideReadonly
+  protected violatesReadOnly(statements: IdentifyResult[], options: PluginExecuteOptions & any = {}) {
+    return !isAllowedReadOnlyQuery(statements, this.readOnlyMode || options.forceReadOnly) && !options.overrideReadonly
   }
 
-  async driverExecuteSingle(q: string, options: any = {}): Promise<RawResultType> {
-    const statements = identify(q, { strict: false, dialect: this.dialect });
-    if (await this.checkAllowReadOnly() && this.violatesReadOnly(statements, options)) {
-      throw new Error(errorMessages.readOnly);
+  protected identifyCommands(queryText: string, identifyOptions: Partial<Options> = {}): IdentifyResult[] {
+    const { queries: commands, error } = safelyIdentify(queryText, { dialect: this.dialect, ...identifyOptions });
+
+    if (error) {
+      log.error('Was not able to properly identify query: ', error.message);
     }
 
+    return commands;
+  }
+
+  protected readOnlyCheck(q: string, options: any): IdentifyResult[] {
+    const { queries: statements, error } = safelyIdentify(q, { dialect: this.dialect });
+
+    if (error) {
+      log.warn('Was not able to correctly identify query: ', error.message);
+    }
+
+    if (this.violatesReadOnly(statements, options)) {
+      throw new Error(errorMessages.readOnly);
+    }
+    return statements
+  }
+
+  async driverExecuteSingle(q: string, options: PluginExecuteOptions & Record<string, any> = {}): Promise<RawResultType> {
+    const statements = this.readOnlyCheck(q, options);
     const logOptions: QueryLogOptions = { options, status: 'completed'}
     // force rawExecuteQuery to return a single result
     options['multiple'] = false
@@ -583,11 +729,7 @@ export abstract class BasicDatabaseClient<RawResultType extends BaseQueryResult,
   }
 
   async driverExecuteMultiple(q: string, options: any = {}): Promise<RawResultType[]> {
-    const statements = identify(q, { strict: false, dialect: this.dialect });
-    if (await this.checkAllowReadOnly() && this.violatesReadOnly(statements, options)) {
-      throw new Error(errorMessages.readOnly);
-    }
-
+    const statements = this.readOnlyCheck(q, options)
     const logOptions: QueryLogOptions = { options, status: 'completed' }
     // force rawExecuteQuery to return an array
     options['multiple'] = true;
@@ -687,9 +829,91 @@ export abstract class BasicDatabaseClient<RawResultType extends BaseQueryResult,
   }
 
   protected peekConnection(tabId: number): Conn {
-    if (!this.reservedConnections.get(tabId)) {
+    if (!this.reservedConnections.has(tabId)) {
       throw new Error("Could not retrieve reserved connection, please report this issue on our GitHub.");
     }
     return this.reservedConnections.get(tabId);
+  }
+
+  private async fetchTableMetadata(command: IdentifyResult): Promise<TableMetadata[]> {
+    const hasTopLevelWildcard = command.columns.some((c) => c.isWildcard && !c.table && !c.schema);
+    const wildcards = command.columns.filter((c) => c.isWildcard && !!c.table);
+    return await Promise.all(command.tables.map(async (table) => {
+      const pks = await this.getPrimaryKeys(table.name, table.schema);
+      const columns = await this.listTableColumns(table.name, table.schema);
+      let isEditable = false;
+      if (pks?.length) {
+        const hasTableWildcard = wildcards.some((w) => this.matchesTable(w, table));
+        if (hasTopLevelWildcard || hasTableWildcard) {
+          isEditable = true;
+        } else {
+          const allPks = pks.every((pk) => {
+            return command.columns.some((col) => {
+              return col.name === pk.columnName &&
+                ((command.tables.length === 1 && !col.table) ||
+                  this.matchesTable(col, table))
+            })
+          });
+          isEditable = allPks;
+        }
+      }
+
+      return {
+        ...table,
+        pks,
+        columns,
+        isEditable
+      }
+    }))
+  }
+
+  private matchesTable(column: ColumnReference, table: TableReference) {
+    if ((!!table.alias && table.alias === column.table) ||
+        (!table.alias && table.name === column.table)) {
+      if (column.schema === table.schema || !column.schema || !table.schema) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  private expandWildcards(commandColumns: ColumnReference[], tableData: TableMetadata[]): ColumnReference[] {
+    const columns: ColumnReference[] = [];
+
+    commandColumns.forEach((c) => {
+      // handle wildcard
+      if (c.isWildcard) {
+        // top level wildcard (SELECT * FROM table)
+        if (!c.table && !c.schema) {
+          tableData.forEach((t) => {
+            t.columns.forEach((col) => {
+              columns.push({
+                name: col.columnName,
+                table: col.tableName,
+                schema: col.schemaName,
+                isWildcard: false
+              });
+            });
+          });
+        } else {
+          const table = tableData.find((t) => this.matchesTable(c, t));
+          if (table && table.columns) {
+            table.columns.forEach((col) => {
+              columns.push({
+                name: col.columnName,
+                table: c.table,
+                schema: c.schema,
+                isWildcard: false
+              });
+            });
+          }
+        }
+      } else {
+        columns.push(c);
+      }
+    });
+
+    return columns;
   }
 }

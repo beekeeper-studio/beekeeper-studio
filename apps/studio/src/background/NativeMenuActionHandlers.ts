@@ -1,7 +1,8 @@
 import _ from 'lodash'
 import {AppEvent} from '../common/AppEvent'
-import { buildWindow, getActiveWindows, OpenOptions } from './WindowBuilder'
-import { app , shell } from 'electron'
+import { buildWindow, getActiveWindows, OpenOptions, setConfirmWindowClose } from './WindowBuilder'
+import { app, dialog, shell } from 'electron'
+import { safeOpenExternal } from './lib/electron/safeOpenExternal'
 import platformInfo from '../common/platform_info'
 import path from 'path'
 import { IGroupedUserSettings } from '../common/appdb/models/user_setting'
@@ -10,6 +11,10 @@ import { autoUpdater } from "electron-updater"
 import { DevLicenseState } from '@/lib/license';
 import { setAllowBeta } from './update_manager'
 import { CustomMenuAction } from '@/types'
+import { ensureConfigFile, userConfigPath } from '@/common/bksConfig/mainBksConfig'
+import rawLog from '@bksLogger'
+
+const log = rawLog.scope('NativeMenuActionHandlers')
 
 type ElectronWindow = Electron.BrowserWindow | undefined
 
@@ -41,6 +46,9 @@ export default class NativeMenuActionHandlers implements IMenuActionHandler {
   }
   paste(_1: Electron.MenuItem, win: ElectronWindow): void {
     if (win) win.webContents.paste()
+  }
+  pasteAsNewRows(_1: Electron.MenuItem, win: ElectronWindow): void {
+    if (win) win.webContents.send(AppEvent.pasteAsNewRows)
   }
   selectAll(_1: Electron.MenuItem, win: ElectronWindow): void {
     if (win) win.webContents.selectAll()
@@ -112,11 +120,30 @@ export default class NativeMenuActionHandlers implements IMenuActionHandler {
   }
 
   opendocs(): void {
-    shell.openExternal("https://docs.beekeeperstudio.io/")
+    safeOpenExternal("https://docs.beekeeperstudio.io/")
   }
 
   contactSupport(): void {
-    shell.openExternal("https://docs.beekeeperstudio.io/support/contact-support/")
+    safeOpenExternal("https://docs.beekeeperstudio.io/support/contact-support/")
+  }
+
+  openGettingStarted(): void {
+    safeOpenExternal("https://docs.beekeeperstudio.io/getting-started-guide/")
+  }
+
+  showUserConfig(): void {
+    const filePath = userConfigPath()
+    try {
+      ensureConfigFile(filePath)
+    } catch (e) {
+      log.error(`Failed to create user config at ${filePath}`, e)
+      dialog.showErrorBox("Unable to create the config file", `${filePath}\n\n${e.message}`)
+      return
+    }
+    // Shown in its folder rather than opened: the default app for .ini
+    // varies too much between systems (e.g. terminal editors on Linux), so
+    // the user opens it with their own editor.
+    shell.showItemInFolder(filePath)
   }
 
   checkForUpdates(_menuItem: Electron.MenuItem, _win: Electron.BrowserWindow): void {
@@ -160,13 +187,8 @@ export default class NativeMenuActionHandlers implements IMenuActionHandler {
     if (win) win.webContents.send(AppEvent.quickSearch)
   }
 
-  switchTheme = async (menuItem: Electron.MenuItem): Promise<void> => {
-    const label = _.isString(menuItem) ? menuItem : menuItem.label
-    this.settings.theme.userValue = label.toLowerCase().replaceAll(" ", "-")
-    await this.settings.theme.save()
-    getActiveWindows().forEach( window => {
-      window.send(AppEvent.settingsChanged, 'theme')
-    })
+  openAppearanceModal = (_menuItem: Electron.MenuItem, win: ElectronWindow): void => {
+    if (win) win.webContents.send(AppEvent.openAppearanceModal);
   }
 
   addBeekeeper = async (_1: Electron.MenuItem, win: ElectronWindow): Promise<void> => {
@@ -179,6 +201,10 @@ export default class NativeMenuActionHandlers implements IMenuActionHandler {
 
   toggleSecondarySidebar = async(_menuItem: Electron.MenuItem, win: ElectronWindow): Promise<void> => {
     if (win) win.webContents.send(AppEvent.toggleSecondarySidebar)
+  }
+
+  reconnect = (_1: Electron.MenuItem, win: ElectronWindow): void => {
+    if (win) win.webContents.send(AppEvent.reconnect)
   }
 
   disconnect = (_1: Electron.MenuItem, win: ElectronWindow): void => {
@@ -205,6 +231,10 @@ export default class NativeMenuActionHandlers implements IMenuActionHandler {
     if (win) win.webContents.send(AppEvent.promptSqlFilesImport);
   }
 
+  importConnectionFiles = (_menuItem: Electron.MenuItem, win: ElectronWindow) => {
+    if (win) win.webContents.send(AppEvent.promptConnectionFilesImport);
+  }
+
   toggleMinimalMode = async (): Promise<void> => {
     this.settings.minimalMode.value = !this.settings.minimalMode.value
     await this.settings.minimalMode.save()
@@ -213,8 +243,24 @@ export default class NativeMenuActionHandlers implements IMenuActionHandler {
     })
   }
 
+  togglePrivacyMode = async (): Promise<void> => {
+    this.settings.privacyMode.value = !this.settings.privacyMode.value
+    await this.settings.privacyMode.save()
+    getActiveWindows().forEach(window => {
+      window.send(AppEvent.settingsChanged)
+    })
+  }
+
+  toggleConfirmWindowClose = async (): Promise<void> => {
+    await setConfirmWindowClose(this.settings, !!this.settings.dontConfirmWindowClose?.value)
+  }
+
   switchLicenseState = async (state: Electron.MenuItem | DevLicenseState, win: ElectronWindow) => {
     if (win) win.webContents.send(AppEvent.switchLicenseState, state)
+  }
+
+  simulatePlatform = async (platform: Electron.MenuItem | string, win: ElectronWindow) => {
+    if (win) win.webContents.send(AppEvent.simulatePlatform, platform)
   }
 
   toggleBeta = async (menuItem: Electron.MenuItem): Promise<void> => {
@@ -231,6 +277,10 @@ export default class NativeMenuActionHandlers implements IMenuActionHandler {
 
   managePlugins = (_menuItem: Electron.MenuItem, win: ElectronWindow): void => {
     if (win) win.webContents.send(AppEvent.openPluginManager);
+  }
+
+  themePlayground = (_menuItem: Electron.MenuItem, win: ElectronWindow): void => {
+    if (win) win.webContents.send(AppEvent.openThemePlayground);
   }
 
   keyboardShortcuts = (_menuItem: Electron.MenuItem, win: ElectronWindow): void => {

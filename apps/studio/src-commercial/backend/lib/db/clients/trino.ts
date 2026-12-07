@@ -1,11 +1,13 @@
 import rawLog from "@bksLogger"
+import { readFileSync } from "fs"
 import { IDbConnectionDatabase } from "@/lib/db/types"
 import {
   Trino as TrinoNodeClient,
   BasicAuth,
   QueryResult,
-  ConnectionOptions as TrinoConnectionOptions
-} from 'trino-client'
+  ConnectionOptions as TrinoConnectionOptions,
+  SecureContextOptions
+} from '@trinodb/trino-js-client'
 import {
   BaseQueryResult,
   BasicDatabaseClient,
@@ -41,11 +43,11 @@ import {
   createCancelablePromise,
   joinFilters
 } from "@/common/utils"
+import { buildSchemaFilter, escapeString } from "@/lib/db/clients/utils"
 import {
   AlterTableSpec,
   TableKey
 } from "@shared/lib/dialects/models"
-import { IdentifyResult } from "sql-query-identifier/lib/defines"
 import { errors } from "@/lib/errors"
 import { IDbConnectionServer } from "@/lib/db/backendTypes"
 import { ChangeBuilderBase } from "@shared/lib/sql/change_builder/ChangeBuilderBase"
@@ -108,9 +110,31 @@ export class TrinoClient extends BasicDatabaseClient<TrinoResult> {
       server: url,
       catalog: this.database.database
     }
-    
-    // TODO: Add ssl using SecureContextOptions (https://trinodb.github.io/trino-js-client/types/ConnectionOptions.html)
-    
+
+    if (this.server.config.ssl) {
+      const sslOptions: SecureContextOptions = {}
+
+      if (this.server.config.sslCaFile) {
+        sslOptions.ca = readFileSync(this.server.config.sslCaFile)
+      }
+
+      if (this.server.config.sslCertFile) {
+        sslOptions.cert = readFileSync(this.server.config.sslCertFile)
+      }
+
+      if (this.server.config.sslKeyFile) {
+        sslOptions.key = readFileSync(this.server.config.sslKeyFile)
+      }
+
+      if (!sslOptions.key && !sslOptions.ca && !sslOptions.cert) {
+        sslOptions.rejectUnauthorized = false
+      } else {
+        sslOptions.rejectUnauthorized = this.server.config.sslRejectUnauthorized
+      }
+
+      connectionObj.ssl = sslOptions
+    }
+
     if ((this.server.config.user != null && this.server.config.user !== '') || (this.server.config.password != null && this.server.config.password !== '')) {
       connectionObj.auth = new BasicAuth(this.server.config.user, this.server.config.password)
     }
@@ -271,7 +295,7 @@ export class TrinoClient extends BasicDatabaseClient<TrinoResult> {
 
   async listSchemas(filter: SchemaFilterOptions): Promise<string[]> {
     log.info('filters in listSchemas', filter)
-    const sql = `show schemas from ${this.db}`
+    const sql = `show schemas from ${this.wrapIdentifier(this.db)}`
     const result = await this.driverExecuteSingle(sql)
 
     return result?.rows ? result.rows.map((row) => row.Schema) : []
@@ -279,8 +303,9 @@ export class TrinoClient extends BasicDatabaseClient<TrinoResult> {
 
    async listTables(filter?: FilterOptions): Promise<TableOrView[]> {
     log.info('filters in listTables', filter)
-    if (!filter) return []
-    const sql = `select * from ${this.db}.information_schema.tables`
+    const schemaFilter = buildSchemaFilter(filter, 'table_schema', (s) => this.wrapIdentifier(s))
+    const whereClause = schemaFilter ? `WHERE ${schemaFilter}` : ''
+    const sql = `select * from ${this.wrapIdentifier(this.db)}.information_schema.tables ${whereClause}`
     const result = await this.driverExecuteSingle(sql)
 
     return result.rows.map((row) => ({
@@ -294,9 +319,9 @@ export class TrinoClient extends BasicDatabaseClient<TrinoResult> {
     const sql = `
       SELECT
         *
-      FROM ${this.db}.information_schema.columns
-      WHERE table_schema = '${schema}'
-        AND table_name = '${table}'
+      FROM ${this.wrapIdentifier(this.db)}.information_schema.columns
+      WHERE table_schema = '${escapeString(schema)}'
+        AND table_name = '${escapeString(table)}'
       ORDER BY ordinal_position
     `
     const result = await this.driverExecuteSingle(sql)
@@ -385,14 +410,15 @@ export class TrinoClient extends BasicDatabaseClient<TrinoResult> {
   }
 
   async executeQuery(
-    queryText: string
+    queryText: string,
+    options?: any
   ): Promise<NgQueryResult[]> {
     const queries = queryText.trim().split(';')
     const results: NgQueryResult[] = await Promise.all(
       queries
         .filter(q => q.trim() !== '')
         .map(async q => {
-          const {rows, columns} = await this.driverExecuteSingle(q)
+          const {rows, columns} = await this.driverExecuteSingle(q, options)
           const fields = rows.length === 0 ? [] : columns.map(c => ({ ...c, id: c.name }))
           return {
             fields,
@@ -410,14 +436,22 @@ export class TrinoClient extends BasicDatabaseClient<TrinoResult> {
     try {
       // The trino query parser doesn't particularly like semicolons. Who can blame it?
       const result: AsyncIterableIterator<QueryResult> = await this.client.query(sql.trim().replace(/;$/, ''))
-      
+
       let columns: ResultColumn[] = []
       const rows: any[] = []
-      
+
       for await (const r of result) {
+        // The trino-client iterator doesn't throw on query failure - it
+        // yields the error response as a normal value, so without this
+        // check a failed query looks like a successful 0-row result.
+        if (r.error) {
+          const { errorName, message } = r.error
+          throw new Error(errorName ? `${errorName}: ${message}` : message)
+        }
+
         const { data: resultData, columns: resultColumns } = r
         columns = resultColumns
-  
+
         if (resultData) rows.push(...resultData)
       }
 
@@ -429,7 +463,7 @@ export class TrinoClient extends BasicDatabaseClient<TrinoResult> {
           queryId: ''
         }
       }
-  
+
       return {
         columns,
         rows: this.rowsToObject(columns, rows),
@@ -588,12 +622,12 @@ export class TrinoClient extends BasicDatabaseClient<TrinoResult> {
           return
         }
 
-        // Handle IN
-        if (op === "IN" && Array.isArray(val)) {
+        // Handle IN / NOT IN
+        if ((op === "IN" || op === "NOT IN") && Array.isArray(val)) {
           const values = val
             .map((v) => this.wrapDynamicLiteral(v))
             .join(", ")
-          filtersWithoutParams.push(`${field} IN (${values})`)
+          filtersWithoutParams.push(`${field} ${op} (${values})`)
           return
         }
 
@@ -673,7 +707,7 @@ export class TrinoClient extends BasicDatabaseClient<TrinoResult> {
 
     const paginatedSQL = this.buildPaginatedQuery(wrappedTable, filterString, wrappedSelects, rowNumberOrderClause, usePagination, safeOffset, safeLimit)
     const fullSql = this.buildPaginatedQuery(TrinoData.wrapIdentifier(table), fullFilterString, wrappedSelects, rowNumberOrderClause, usePagination, safeOffset, safeLimit)
-    
+
     return {
       query: paginatedSQL,
       fullQuery: fullSql,
@@ -685,23 +719,16 @@ export class TrinoClient extends BasicDatabaseClient<TrinoResult> {
   buildPaginatedQuery(tableRef: string, filter: string, wrappedSelects: string, rowNumberOrderClause: string, usePagination: boolean, safeOffset: number, safeLimit: number): string {
     return `
       WITH ranked AS (
-        SELECT 
+        SELECT
           ${wrappedSelects},
           ROW_NUMBER() OVER (${rowNumberOrderClause}) AS rownum
-        FROM ${this.db}.${tableRef}
+        FROM ${this.wrapIdentifier(this.db)}.${tableRef}
         ${filter}
       )
       SELECT *
       FROM ranked
       ${usePagination ? `WHERE rownum > ${safeOffset} AND rownum <= ${safeOffset + safeLimit}` : ""}
     `
-  } 
-
-  protected violatesReadOnly(statements: IdentifyResult[], options: any = {}) {
-    return (
-      super.violatesReadOnly(statements, options) ||
-      (this.readOnlyMode && options.insert)
-    )
   }
 
   parseTableColumn(column: TableColumn): BksField {

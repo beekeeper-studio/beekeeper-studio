@@ -10,12 +10,13 @@ import {
   buildDeleteQueries,
   buildSchemaFilter,
 } from "@/lib/db/clients/utils";
+import { parseQuotedEnumValues } from "@/lib/db/clients/enumParsers";
 import knexlib, { Knex } from "knex";
 import _ from "lodash";
 import rawLog from "@bksLogger";
 import { Client_DuckDB as DuckDBKnexClient } from "@shared/lib/knex-duckdb";
-import { DuckDBInstance as Database, DuckDBConnection as Connection, DuckDBMaterializedResult, DuckDBType, DuckDBValue, DuckDBListValue, DuckDBTypeId, DuckDBBlobValue, DuckDBBlobType } from "@duckdb/node-api";
-import { identify } from "sql-query-identifier";
+import { loadDuckDB } from "@shared/lib/knex-duckdb/loadDuckDB";
+import type { DuckDBInstance as Database, DuckDBConnection as Connection, DuckDBMaterializedResult, DuckDBType, DuckDBValue, DuckDBListValue } from "@duckdb/node-api";
 import {
   CancelableQuery,
   DatabaseFilterOptions,
@@ -42,8 +43,9 @@ import {
   BksFieldType,
   DatabaseEntity,
 } from "@/lib/db/models";
-import { joinFilters } from "@/common/utils";
+import { isListFilter, joinFilters } from "@/common/utils";
 import { DuckDBCursor } from "./duckdb/DuckDBCursor";
+import { foreignKeyColumnsSql } from "./duckdb/scripts";
 import { IdentifyResult } from "sql-query-identifier/lib/defines";
 import { DuckDBChangeBuilder } from "@shared/lib/sql/change_builder/DuckDBChangeBuilder";
 import { DuckDBData } from "@shared/lib/dialects/duckdb";
@@ -107,7 +109,7 @@ function buildFilterString(
         ? `HEX(${DuckDBData.wrapIdentifier(item.field)})`
         : DuckDBData.wrapIdentifier(item.field);
 
-      if (item.type === "in") {
+      if (isListFilter(item.type)) {
         const questionMarks = _.isArray(item.value)
           ? item.value.map(() => "?").join(",")
           : "?";
@@ -135,7 +137,7 @@ function buildFilterString(
   };
 }
 
-function buildSelectTopQuery(
+export function buildSelectTopQuery(
   table: string,
   offset?: number,
   limit?: number,
@@ -182,7 +184,9 @@ function buildSelectTopQuery(
     filterParams = filterBlob.filterParams;
   }
 
-  const selectSQL = `SELECT ${selects.join(", ")}`;
+  const selectSQL = `SELECT ${selects
+    .map((s) => (s === "*" ? s : DuckDBData.wrapIdentifier(s)))
+    .join(", ")}`;
   const baseSQL = `FROM ${DuckDBData.wrapIdentifier(
     schema
   )}.${DuckDBData.wrapIdentifier(table)} ${filterString}`;
@@ -203,6 +207,10 @@ export class DuckDBClient extends BasicDatabaseClient<DuckDBResult> {
   // We only use one connection to be able to read and write at the same time
   // https://duckdb.org/docs/connect/concurrency#handling-concurrency
   connectionInstance: Connection;
+  // A DuckDB connection runs one statement at a time. Statements that overlap
+  // on it fail with "Failed to execute prepared statement", so they are queued.
+  private queryQueue: Promise<unknown> = Promise.resolve();
+  _defaultSchema: string = "main";
   transcoders = [DuckDBBinaryTranscoder];
 
   constructor(server: IDbConnectionServer, database: IDbConnectionDatabase) {
@@ -241,7 +249,7 @@ export class DuckDBClient extends BasicDatabaseClient<DuckDBResult> {
   async connect(): Promise<void> {
     await super.connect();
 
-    this.databaseInstance = await Database.create(
+    this.databaseInstance = await loadDuckDB().DuckDBInstance.create(
       this.databasePath || ":memory:",
       {
         access_mode: this.readOnlyMode ? "READ_ONLY" : "READ_WRITE",
@@ -288,8 +296,8 @@ export class DuckDBClient extends BasicDatabaseClient<DuckDBResult> {
     return results.map((result) => {
       const fields = result.columns.map((column, idx) => ({
         id: `c${idx}`,
-        name: column.type.alias || column.name,
-        type: column.type.toString(),
+        name: column.name,
+        type: column.type.alias || column.type.toString(),
       }));
 
       const rows = result.rows.map((row: typeof result.rows[number]) => {
@@ -300,7 +308,13 @@ export class DuckDBClient extends BasicDatabaseClient<DuckDBResult> {
         return obj;
       });
 
-      return { fields, rows, rowCount: result.rowCount };
+      return {
+        fields,
+        rows,
+        rowCount: result.rowCount,
+        text: result.statement.text,
+        command: result.statement.type
+      };
     });
   }
 
@@ -442,6 +456,7 @@ export class DuckDBClient extends BasicDatabaseClient<DuckDBResult> {
         defaultValue: row.column_default as string,
         hasDefault: !_.isNil(row.column_default),
         comment: row.comment as string,
+        enumValues: parseQuotedEnumValues(row.data_type as string),
         bksField: this.parseTableColumn({
           name: row.column_name as string,
           type: row.data_type as string,
@@ -461,7 +476,7 @@ export class DuckDBClient extends BasicDatabaseClient<DuckDBResult> {
 
   async listTableIndexes(
     table: string,
-    schema?: string
+    schema: string = this._defaultSchema
   ): Promise<TableIndex[]> {
     const { rows } = await this.driverExecuteSingle(
       `
@@ -478,7 +493,7 @@ export class DuckDBClient extends BasicDatabaseClient<DuckDBResult> {
         WHERE table_name = ?
           AND schema_name = ?
       `,
-      { params: [table, schema || await this.defaultSchema()] }
+      { params: [table, schema] }
     );
 
     return rows.map((row) => ({
@@ -520,7 +535,7 @@ export class DuckDBClient extends BasicDatabaseClient<DuckDBResult> {
   }
 
   async listSchemas(filter?: SchemaFilterOptions): Promise<string[]> {
-    const filterQuery = buildSchemaFilter(filter);
+    const filterQuery = buildSchemaFilter(filter, 'schema_name', (s) => this.wrapIdentifier(s));
     const { rows } = await this.driverExecuteSingle(`
       SELECT DISTINCT schema_name
       FROM information_schema.schemata
@@ -529,7 +544,7 @@ export class DuckDBClient extends BasicDatabaseClient<DuckDBResult> {
     return rows.map((row) => row.schema_name as string);
   }
 
-  async getTableReferences(table: string, schema: string): Promise<string[]> {
+  async getTableReferences(table: string, schema: string = this._defaultSchema): Promise<string[]> {
     const { rows } = await this.driverExecuteSingle(`
       WITH cte AS (
         SELECT rc.unique_constraint_name AS unique_constraint_name
@@ -546,140 +561,55 @@ export class DuckDBClient extends BasicDatabaseClient<DuckDBResult> {
       FROM cte
       JOIN information_schema.key_column_usage kc
         ON cte.unique_constraint_name = kc.constraint_name
-    `, { params: [schema || await this.defaultSchema(), table] });
+    `, { params: [schema, table] });
     return rows.map((row) => row.table_name as string);
   }
 
-  async getOutgoingKeys(table: string, schema?: string): Promise<TableKey[]> {
-    const defaultSchema = schema || await this.defaultSchema();
-
-    // Query to get outgoing foreign keys (from this table to other tables)
+  async getOutgoingKeys(table: string, schema: string = this._defaultSchema): Promise<TableKey[]> {
+    // Foreign keys defined on this table (referencing other tables)
     const { rows } = await this.driverExecuteSingle(
       `
-      SELECT
-        kcu1.constraint_schema AS from_schema,
-        kcu1.table_name AS from_table,
-        kcu1.column_name AS from_column,
-        kcu1.constraint_name,
-        rc.update_rule,
-        rc.delete_rule,
-        kcu2.constraint_schema AS to_schema,
-        kcu2.table_name AS to_table,
-        kcu2.column_name AS to_column
-      FROM
-        information_schema.key_column_usage AS kcu1
-      JOIN
-        information_schema.referential_constraints AS rc
-      ON
-        kcu1.constraint_name = rc.constraint_name
-        AND kcu1.constraint_schema = rc.constraint_schema
-      JOIN
-        information_schema.key_column_usage AS kcu2
-      ON
-        kcu2.constraint_name = rc.unique_constraint_name
-        AND kcu2.constraint_schema = rc.unique_constraint_schema
-        AND kcu2.ordinal_position = kcu1.ordinal_position
-      WHERE
-        kcu1.table_schema = ?
-        AND kcu1.table_name = ?
-        AND rc.constraint_name = kcu1.constraint_name
-      ORDER BY from_schema, from_table, kcu1.constraint_name, from_column
-    `,
-      { params: [defaultSchema, table] }
+      ${foreignKeyColumnsSql}
+      WHERE kcu1.table_schema = ? AND kcu1.table_name = ?
+      ORDER BY kcu1.constraint_name, kcu1.ordinal_position
+      `,
+      { params: [schema, table] }
     );
-
-    return this.groupTableKeys(rows);
+    return this.parseForeignKeys(rows);
   }
 
-  async getIncomingKeys(table: string, schema?: string): Promise<TableKey[]> {
-    const defaultSchema = schema || await this.defaultSchema();
-
-    // Query to get incoming foreign keys (from other tables to this table)
+  async getIncomingKeys(table: string, schema: string = this._defaultSchema): Promise<TableKey[]> {
+    // Foreign keys on other tables that reference this table
     const { rows } = await this.driverExecuteSingle(
       `
-      SELECT
-        kcu1.constraint_schema AS from_schema,
-        kcu1.table_name AS from_table,
-        kcu1.column_name AS from_column,
-        kcu1.constraint_name,
-        rc.update_rule,
-        rc.delete_rule,
-        kcu2.constraint_schema AS to_schema,
-        kcu2.table_name AS to_table,
-        kcu2.column_name AS to_column
-      FROM
-        information_schema.key_column_usage AS kcu1
-      JOIN
-        information_schema.referential_constraints AS rc
-      ON
-        kcu1.constraint_name = rc.constraint_name
-        AND kcu1.constraint_schema = rc.constraint_schema
-      JOIN
-        information_schema.key_column_usage AS kcu2
-      ON
-        kcu2.constraint_name = rc.unique_constraint_name
-        AND kcu2.constraint_schema = rc.unique_constraint_schema
-        AND kcu2.ordinal_position = kcu1.ordinal_position
-      WHERE
-        kcu2.table_schema = ?
-        AND kcu2.table_name = ?
-        AND rc.constraint_name = kcu1.constraint_name
-      ORDER BY from_schema, from_table, kcu1.constraint_name, from_column
-    `,
-      { params: [defaultSchema, table] }
+      ${foreignKeyColumnsSql}
+      WHERE kcu2.table_schema = ? AND kcu2.table_name = ?
+      ORDER BY kcu1.constraint_schema, kcu1.table_name, kcu1.constraint_name, kcu1.ordinal_position
+      `,
+      { params: [schema, table] }
     );
-
-    return this.groupTableKeys(rows);
-  }
-
-  private groupTableKeys(rows: any[]): TableKey[] {
-    // Group by constraint_name to handle composite keys
-    const groupedKeys = new Map<string, TableKey>();
-
-    for (const row of rows) {
-      const key = row.constraint_name as string;
-
-      if (!groupedKeys.has(key)) {
-        groupedKeys.set(key, {
-          toTable: row.to_table as string,
-          toSchema: row.to_schema as string,
-          toColumn: row.to_column as string,
-          fromTable: row.from_table as string,
-          fromSchema: row.from_schema as string,
-          fromColumn: row.from_column as string,
-          constraintName: row.constraint_name as string,
-          onUpdate: row.update_rule as string,
-          onDelete: row.delete_rule as string,
-          isComposite: false,
-        });
-      } else {
-        // This is a composite key
-        const existing = groupedKeys.get(key);
-        existing.isComposite = true;
-
-        // Convert to arrays if not already
-        if (!Array.isArray(existing.fromColumn)) {
-          existing.fromColumn = [existing.fromColumn];
-          existing.toColumn = [existing.toColumn];
-        }
-
-        (existing.fromColumn as string[]).push(row.from_column as string);
-        (existing.toColumn as string[]).push(row.to_column as string);
-      }
-    }
-
-    return Array.from(groupedKeys.values());
+    return this.parseForeignKeys(rows);
   }
 
   async defaultSchema(): Promise<string> {
-    return "main";
+    return this._defaultSchema;
   }
 
-  protected async rawExecuteQuery(
+  protected rawExecuteQuery(
     q: string,
     options: any
   ): Promise<DuckDBResult | DuckDBResult[]> {
-    const queries = identify(q, { strict: false });
+    const run = () => this.runQueries(q, options);
+    const result = this.queryQueue.then(run, run);
+    this.queryQueue = result.catch(() => undefined);
+    return result;
+  }
+
+  private async runQueries(
+    q: string,
+    options: any
+  ): Promise<DuckDBResult | DuckDBResult[]> {
+    const queries = this.identifyCommands(q);
     const params = options.params;
     const results: DuckDBResult[] = [];
     const conn: Connection = options.connection || this.connectionInstance;
@@ -691,13 +621,11 @@ export class DuckDBClient extends BasicDatabaseClient<DuckDBResult> {
 
       try {
         const statement = await conn.prepare(query.text);
-        let result: DuckDBMaterializedResult;
-
         if (params) {
           const { values, types } = this.buildStatementBindArgs(params)
           statement.bind(values, types);
         }
-        result = await statement.run();
+        const result: DuckDBMaterializedResult = await statement.run();
 
         const columnNames = result.columnNames();
         const columnTypes = result.columnTypes();
@@ -725,6 +653,7 @@ export class DuckDBClient extends BasicDatabaseClient<DuckDBResult> {
   }
 
   private buildStatementBindArgs(params) {
+    const { DuckDBBlobValue, DuckDBBlobType } = loadDuckDB();
     const values = [];
     const types = {};
     params.forEach((param, idx) => {
@@ -738,14 +667,14 @@ export class DuckDBClient extends BasicDatabaseClient<DuckDBResult> {
     return { values, types }
   }
 
-  async getPrimaryKey(table: string, schema: string): Promise<string> {
+  async getPrimaryKey(table: string, schema: string = this._defaultSchema): Promise<string> {
     const keys = await this.getPrimaryKeys(table, schema);
     return keys.length === 1 ? keys[0].columnName : null;
   }
 
   async getPrimaryKeys(
     table: string,
-    schema: string
+    schema: string = this._defaultSchema
   ): Promise<PrimaryKeyColumn[]> {
     const keys: PrimaryKeyColumn[] = [];
 
@@ -804,7 +733,7 @@ export class DuckDBClient extends BasicDatabaseClient<DuckDBResult> {
     if (!databaseName.endsWith(".duckdb")) {
       databaseName += ".duckdb";
     }
-    await Database.create(databaseName);
+    await loadDuckDB().DuckDBInstance.create(databaseName);
     return databaseName;
   }
 
@@ -812,7 +741,7 @@ export class DuckDBClient extends BasicDatabaseClient<DuckDBResult> {
     throw new Error("Method not implemented.");
   }
 
-  async getTableCreateScript(table: string, schema: string): Promise<string> {
+  async getTableCreateScript(table: string, schema: string = this._defaultSchema): Promise<string> {
     const { rows } = await this.driverExecuteSingle(
       `
         SELECT sql
@@ -825,7 +754,7 @@ export class DuckDBClient extends BasicDatabaseClient<DuckDBResult> {
     return rows[0].sql as string;
   }
 
-  async getViewCreateScript(view: string, schema: string): Promise<string[]> {
+  async getViewCreateScript(view: string, schema: string = this._defaultSchema): Promise<string[]> {
     const { rows } = await this.driverExecuteSingle(
       `
         SELECT sql
@@ -881,7 +810,7 @@ export class DuckDBClient extends BasicDatabaseClient<DuckDBResult> {
   async setTableDescription(
     table: string,
     description: string,
-    schema: string
+    schema: string = this._defaultSchema
   ): Promise<string> {
     await this.driverExecuteSingle(
       `COMMENT ON TABLE ${this.wrapIdentifier(schema)}.${this.wrapIdentifier(
@@ -993,7 +922,7 @@ export class DuckDBClient extends BasicDatabaseClient<DuckDBResult> {
   async dropElement(
     elementName: string,
     typeOfElement: DatabaseElement,
-    schema: string
+    schema: string = this._defaultSchema
   ): Promise<void> {
     let query: string;
 
@@ -1014,7 +943,7 @@ export class DuckDBClient extends BasicDatabaseClient<DuckDBResult> {
     await this.driverExecuteSingle(`${query} ${schema}.${elementName}`);
   }
 
-  async truncateAllTables(schema: string): Promise<void> {
+  async truncateAllTables(schema: string = this._defaultSchema): Promise<void> {
     const tables = await this.listTables({ schema });
     for (const table of tables) {
       await this.truncateElement(table.name, DatabaseElement.TABLE, schema);
@@ -1027,7 +956,7 @@ export class DuckDBClient extends BasicDatabaseClient<DuckDBResult> {
     limit: number,
     orderBy: OrderBy[],
     filters: string | TableFilter[],
-    schema: string,
+    schema: string = this._defaultSchema,
     selects?: string[]
   ): Promise<TableResult> {
     const query = await this.selectTopSql(
@@ -1048,7 +977,7 @@ export class DuckDBClient extends BasicDatabaseClient<DuckDBResult> {
   protected parseQueryResultColumns(qr: DuckDBResult): BksField[] {
     return qr.columns.map((c) => ({
       name: c.name,
-      bksType: c.type.typeId === DuckDBTypeId.BLOB ? "BINARY" : "UNKNOWN",
+      bksType: c.type.typeId === loadDuckDB().DuckDBTypeId.BLOB ? "BINARY" : "UNKNOWN",
     }));
   }
 
@@ -1058,7 +987,7 @@ export class DuckDBClient extends BasicDatabaseClient<DuckDBResult> {
     limit: number,
     orderBy: OrderBy[],
     filters: string | TableFilter[],
-    schema: string,
+    schema: string = this._defaultSchema,
     selects?: string[]
   ): Promise<string> {
     const columns = await this.listTableColumns(table);
@@ -1081,7 +1010,7 @@ export class DuckDBClient extends BasicDatabaseClient<DuckDBResult> {
     orderBy: OrderBy[],
     filters: string | TableFilter[],
     chunkSize: number,
-    schema: string
+    schema: string = this._defaultSchema
   ): Promise<StreamResults> {
     const query = await this.selectTopSql(table, null, null, orderBy, filters, schema);
     const columns = await this.listTableColumns(table, schema);
@@ -1096,30 +1025,12 @@ export class DuckDBClient extends BasicDatabaseClient<DuckDBResult> {
   ): Promise<StreamResults> {
     const cursor = new DuckDBCursor(this.connectionInstance, query, chunkSize);
 
-    const { columns, totalRows } = await this.getColumnsAndTotalRows(query);
-
     return {
-      totalRows,
-      columns,
       cursor
     }
   }
 
-  async getColumnsAndTotalRows(query: string): Promise<ColumnsAndTotalRows> {
-    const [result] = await this.executeQuery(query)
-    const {fields, rowCount: totalRows} = result
-    const columns = fields.map(f => ({
-      columnName: f.name,
-      dataType: f.dataType
-    }))
-
-    return {
-      columns,
-      totalRows
-    }
-  }
-
-  async getTableLength(table: string, schema: string): Promise<number> {
+  async getTableLength(table: string, schema: string = this._defaultSchema): Promise<number> {
     const { countQuery, params } = buildSelectTopQuery(
       table,
       undefined,
@@ -1139,7 +1050,7 @@ export class DuckDBClient extends BasicDatabaseClient<DuckDBResult> {
   async duplicateTable(
     tableName: string,
     duplicateTableName: string,
-    schema: string
+    schema: string = this._defaultSchema
   ): Promise<void> {
     const query = await this.duplicateTableSql(tableName, duplicateTableName, schema);
     await this.driverExecuteSingle(query);

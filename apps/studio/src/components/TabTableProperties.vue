@@ -24,6 +24,14 @@
           >
             {{ pill.name }} {{ pill.dirty ? '*' : '' }}
           </a>
+          <a
+            v-if="erDiagramAvailable"
+            class="nav-pill er-diagram-pill"
+            title="Open ER Diagram in a new tab"
+            @click.prevent="openErDiagram"
+          >
+            ER Diagram <i class="material-icons">open_in_new</i>
+          </a>
         </div>
       </div>
       <div
@@ -50,11 +58,11 @@
           @actionCompleted="refresh"
           @refresh="refresh"
         >
-          <template v-slot:footer>
+          <template #footer>
             <div class="statusbar-info col flex expand">
               <x-button
                 @click.prevent="openData"
-                class="btn btn-flat btn-icon end"
+                class="btn btn-flat end"
                 title="View Data"
               >
                 Data <i class="material-icons">north_east</i>
@@ -98,7 +106,7 @@
             </div>
           </template>
 
-          <template v-slot:actions>
+          <template #actions>
             <x-button
               class="actions-btn btn btn-flat"
               title="Actions"
@@ -112,13 +120,26 @@
                 <x-menuitem @click.prevent="openTable">
                   <x-label>View Data</x-label>
                 </x-menuitem>
-                <template v-for="item in extraPopupMenu">
-                  <hr v-if="item.type === 'divider'" :key="item.slug">
+                <template v-for="(item, index) in extraPopupMenu">
+                  <hr v-if="item.type === 'divider'" :key="`divider-${index}`">
+                  <div
+                    v-else-if="item.type === 'label'"
+                    class="BksContextMenu-section-label"
+                    :key="item.id"
+                  >
+                    {{ item.label }}
+                  </div>
                   <x-menuitem
                     v-else
                     :key="item.slug"
+                    :disabled="item.disabled"
+                    :title="item.title"
                     @click.prevent="handleExtraStatusbarMenuClick($event, item)"
                   >
+                    <i
+                      v-if="item.leadingIcon"
+                      class="material-icons leading-icon"
+                    >{{ item.leadingIcon }}</i>
                     <x-label>{{ item.name }}</x-label>
                   </x-menuitem>
                 </template>
@@ -156,7 +177,7 @@ import TableSchemaValidationVue from './tableinfo/TableSchemaValidation.vue'
 import TableLength from '@/components/common/TableLength.vue'
 import { format as humanBytes } from 'bytes'
 import { AppEvent } from '@/common/AppEvent'
-import { mapState, mapGetters } from 'vuex'
+import { mapActions, mapState, mapGetters } from 'vuex'
 import rawLog from '@bksLogger'
 
 const log = rawLog.scope('TabTableProperties')
@@ -185,6 +206,7 @@ export default {
           id: 'indexes',
           name: "Indexes",
           tableOnly: true,
+          needsIndexes: true,
           needsProperties: true,
           needsPartitions: false,
           component: TableIndexesVue,
@@ -247,7 +269,7 @@ export default {
   },
   computed: {
     ...mapState(['tables', 'tablesInitialLoaded', 'supportedFeatures', 'connection']),
-    ...mapGetters(['dialectData', 'dialect']),
+    ...mapGetters(['dialectData', 'dialect', 'erDiagramAvailable']),
     ...mapGetters('popupMenu', ['getExtraPopupMenu']),
     shouldInitialize() {
       // TODO (matthew): Move this to the wrapper TabWithTable
@@ -282,6 +304,10 @@ export default {
           return false
         }
 
+        if (p.needsIndexes && this.dialectData?.disabledFeatures?.indexes) {
+          return false
+        }
+
         if (p.needsTriggers && this.dialectData?.disabledFeatures?.triggers) {
           return false
         }
@@ -294,7 +320,7 @@ export default {
         if (p.mongoOnly && this.dialect !== 'mongodb') {
           return false
         }
-        
+
         if (p.tableOnly) {
           return isTable
         }
@@ -316,6 +342,7 @@ export default {
     },
   },
   methods: {
+    ...mapActions('tableLengths', { invalidateTableLength: 'invalidate' }),
     close() {
       this.$root.$emit(AppEvent.closeTab)
     },
@@ -340,9 +367,12 @@ export default {
     async initialize() {
       log.info("initializing")
       this.initialized = true
-      await this.refresh()
+      await this.loadProperties(false)
     },
     async refresh() {
+      await this.loadProperties(true)
+    },
+    async loadProperties(invalidateLength = true) {
       if (!this.table) return;
       log.info("refresh")
       this.loading = true
@@ -350,6 +380,9 @@ export default {
       // this.properties = null
       try {
         await this.$store.dispatch('updateTableColumns', this.table)
+        if (invalidateLength) {
+          await this.invalidateTableLength(this.table)
+        }
         console.log("getting primary keys")
         this.primaryKeys = await this.connection.getPrimaryKeys(this.table.name, this.table.schema);
         if (this.table.entityType === 'table') {
@@ -366,11 +399,11 @@ export default {
     },
     showPermissionWarnings() {
       if (!this.properties?.permissionWarnings?.length) return
-      
+
       const warnings = this.properties.permissionWarnings
       const message = `Some table information couldn't be displayed due to insufficient permissions:\n\n• ${warnings.join('\n• ')}`
-      
-      this.$noty.warning(message, { 
+
+      this.$noty.warning(message, {
         timeout: 8000,
         modal: false,
         layout: 'center',
@@ -384,6 +417,15 @@ export default {
     handleExtraStatusbarMenuClick(event, item) {
       item.handler({ event, item: this.table });
     },
+    openErDiagram() {
+      this.$bksPlugin.execute("bks-er-diagram", "showOneTable", {
+        entity: {
+          type: this.table.entityType,
+          name: this.table.name,
+          schema: this.table.schema,
+        },
+      });
+    },
   },
   async mounted() {
     if (this.shouldInitialize) this.initialize()
@@ -392,13 +434,23 @@ export default {
 </script>
 
 <style scoped>
+.er-diagram-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.er-diagram-pill .material-icons {
+  font-size: 14px;
+}
+
 .permission-warning {
   cursor: pointer;
-  color: #f39c12;
+  color: var(--warning-text);
 }
 
 .permission-warning:hover {
-  color: #e67e22;
+  color: var(--warning-text-contrast);
 }
 
 .permission-warning i {

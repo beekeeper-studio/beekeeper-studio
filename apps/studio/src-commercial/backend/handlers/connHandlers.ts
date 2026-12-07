@@ -1,6 +1,6 @@
 import { UserSetting } from "@/common/appdb/models/user_setting";
 import { IConnection } from "@/common/interfaces/IConnection";
-import { DatabaseFilterOptions, ExtendedTableColumn, FilterOptions, NgQueryResult, OrderBy, PrimaryKeyColumn, Routine, SchemaFilterOptions, StreamResults, SupportedFeatures, TableChanges, TableColumn, TableFilter, TableIndex, TableInsert, TableOrView, TablePartition, TableProperties, TableResult, TableTrigger, TableUpdateResult } from "@/lib/db/models";
+import { DatabaseFilterOptions, ExtendedTableColumn, FieldDescriptor, FieldEditData, FilterOptions, NgQueryResult, OrderBy, PrimaryKeyColumn, Routine, SchemaFilterOptions, StreamResults, SupportedFeatures, TableChanges, TableColumn, TableFilter, TableIndex, TableInsert, TableOrView, TablePartition, TableProperties, TableResult, TableTrigger, TableUpdateResult } from "@/lib/db/models";
 import { DatabaseElement, IDbConnectionServerConfig } from "@/lib/db/types";
 import { AlterPartitionsSpec, AlterTableSpec, CreateTableSpec, dialectFor, IndexAlterations, RelationAlterations, TableKey } from "@shared/lib/dialects/models";
 import { checkConnection, errorMessages, getDriverHandler, state } from "@/handlers/handlerState";
@@ -8,16 +8,59 @@ import ConnectionProvider from '../lib/connection-provider';
 import { uuidv4 } from "@/lib/uuid";
 import { SqlGenerator } from "@shared/lib/sql/SqlGenerator";
 import { TokenCache } from "@/common/appdb/models/token_cache";
-import { SavedConnection } from "@/common/appdb/models/saved_connection";
+import { DbConnectionBase, SavedConnection } from "@/common/appdb/models/saved_connection";
+import { UsedConnection } from "@/common/appdb/models/used_connection";
+import { LocalWorkspace } from "@/common/interfaces/IWorkspace";
 import { AzureAuthService } from "@/lib/db/authentication/azure";
 import bksConfig from "@/common/bksConfig";
 import { UserPin } from "@/common/appdb/models/UserPin";
 import { waitPromise } from "@/common/utils";
+import rawLog from "@bksLogger";
+import _ from "lodash";
+
+const log = rawLog.scope('ConnHandlers');
+
+function isWorkspaceConnection(config: IConnection): boolean {
+  return !_.isNil(config.workspaceId) && config.workspaceId !== LocalWorkspace.id;
+}
+
+async function ensureAzureTokenCache(config: IConnection): Promise<void> {
+  if (!config.azureAuthOptions?.azureAuthEnabled) return;
+
+  if (isWorkspaceConnection(config)) {
+    // Ignore any authId on the cloud copy, it came from someone's app db
+    config.authId = null;
+    if (!_.isNil(config.id)) {
+      const used = await UsedConnection.findOneBy({ connectionId: config.id, workspaceId: config.workspaceId });
+      if (!_.isNil(used?.authId) && await TokenCache.findOneBy({ id: used.authId })) {
+        config.authId = used.authId;
+        return;
+      }
+    }
+    const cache = await new TokenCache().save();
+    config.authId = cache.id;
+    return;
+  }
+
+  if (config.authId) return;
+
+  const cache = await new TokenCache().save();
+  config.authId = cache.id;
+  // need to single out saved connections here (this may change when used connections are fixed)
+  if (!_.isNil(config.id)) {
+    // we do this so any temp configs that the user did aren't saved, just the id
+    const conn = await SavedConnection.findOneBy({ id: config.id });
+    if (conn) {
+      conn.authId = cache.id;
+      await conn.save();
+    }
+  }
+}
 
 export interface IConnectionHandlers {
   // Connection management from the store **************************************
   'conn/create': ({ config, auth, osUser, sId }: {config: IConnection, auth?: { input: string; mode: "pin" }, osUser: string, sId: string }) => Promise<void>,
-  'conn/test': ({ config, osUser, sId }: { config: IConnection, osUser: string, sId: string }) => Promise<void>,
+  'conn/test': ({ config, osUser, sId }: { config: IConnection, osUser: string, sId: string }) => Promise<string[]>,
   'conn/changeDatabase': ({ newDatabase, sId }: { newDatabase: string, sId: string }) => Promise<void>,
   'conn/clearConnection': ({ sId }: { sId: string}) => Promise<void>,
   'conn/getServerConfig': ({ sId }: { sId: string }) => Promise<IDbConnectionServerConfig>,
@@ -52,6 +95,7 @@ export interface IConnectionHandlers {
   'conn/listTablePartitions': ({ table, schema, sId }: { table: string, schema?: string, sId: string }) => Promise<TablePartition[]>,
   'conn/executeCommand': ({ commandText, sId }: { commandText: string, sId: string }) => Promise<NgQueryResult[]>,
   'conn/query': ({ queryText, options, tabId, hasActiveTransaction, sId }: { queryText: string, options?: any, tabId: number, hasActiveTransaction: boolean, sId: string }) => Promise<string>,
+  'conn/getResultEditData': ({ queryText, fields, sId }: { queryText: string, fields: FieldDescriptor[], sId: string }) => Promise<FieldEditData[]>,
   'conn/getCompletions': ({ cmd, sId }: { cmd: string, sId: string }) => Promise<string[]>,
   'conn/getShellPrompt': ({ sId }: { sId: string }) => Promise<string>,
   'conn/executeQuery': ({ queryText, options, sId }: { queryText: string, options: any, sId: string }) => Promise<NgQueryResult[]>,
@@ -69,7 +113,7 @@ export interface IConnectionHandlers {
   'conn/getTableCreateScript': ({ table, schema, sId }: { table: string, schema?: string, sId: string }) => Promise<string>,
   'conn/getViewCreateScript': ({ view, schema, sId }: { view: string, schema?: string, sId: string }) => Promise<string[]>,
   'conn/getMaterializedViewCreateScript': ({ view, schema, sId }: { view: string, schema?: string, sId: string }) => Promise<string[]>,
-  'conn/getRoutineCreateScript': ({ routine, type, schema, sId }: { routine: string, type: string, schema?: string, sId: string }) => Promise<string[]>,
+  'conn/getRoutineCreateScript': ({ routine, type, schema, id, sId }: { routine: string, type: string, schema?: string, id?: string, sId: string }) => Promise<string[]>,
   'conn/createTable': ({ table }: { table: CreateTableSpec }) => Promise<void>,
   'conn/getCollectionValidation': ({ collection, sId }: { collection: string, sId: string }) => Promise<any>,
   'conn/setCollectionValidation': ({ params, sId }: { params: any, sId: string }) => Promise<void>,
@@ -85,7 +129,7 @@ export interface IConnectionHandlers {
   'conn/alterPartitionSql': ({ changes, sId }: { changes: AlterPartitionsSpec, sId: string }) => Promise<string | null>,
   'conn/alterPartition': ({ changes, sId }: { changes: AlterPartitionsSpec, sId: string }) => Promise<void>,
   'conn/applyChangesSql': ({ changes, sId }: { changes: TableChanges, sId: string }) => Promise<string>,
-  'conn/applyChanges': ({ changes, sId }: { changes: TableChanges, sId: string }) => Promise<TableUpdateResult[]>,
+  'conn/applyChanges': ({ changes, tabId, sId }: { changes: TableChanges, tabId?: number, sId: string }) => Promise<TableUpdateResult[]>,
   'conn/setTableDescription': ({ table, description, schema, sId }: { table: string, description: string, schema?: string, sId: string }) => Promise<string>,
   'conn/setElementName': ({ elementName, newElementName, typeOfElement, schema, sId }: { elementName: string, newElementName: string, typeOfElement: DatabaseElement, schema?: string, sId: string }) => Promise<void>,
   'conn/dropElement': ({ elementName, typeOfElement, schema, sId }: { elementName: string, typeOfElement: DatabaseElement, schema?: string, sId: string }) => Promise<void>,
@@ -150,18 +194,7 @@ export const ConnHandlers: IConnectionHandlers = {
       }
     }
 
-    if (config.azureAuthOptions?.azureAuthEnabled && !config.authId) {
-      let cache = new TokenCache();
-      cache = await cache.save();
-      config.authId = cache.id;
-      // need to single out saved connections here (this may change when used connections are fixed)
-      if (config.id) {
-        // we do this so any temp configs that the user did aren't saved, just the id
-        const conn = await SavedConnection.findOneBy({ id: config.id });
-        conn.authId = cache.id;
-        conn.save();
-      }
-    }
+    await ensureAzureTokenCache(config);
 
     const abortController = new AbortController();
     state(sId).connectionAbortController = abortController;
@@ -175,9 +208,29 @@ export const ConnHandlers: IConnectionHandlers = {
     const settings = await UserSetting.all();
     const server = ConnectionProvider.for(config, osUser, settings);
     const connection = server.createConnection(database);
-    await connection.connect(abortController.signal);
+    try {
+      await connection.connect(abortController.signal);
+    } catch (e) {
+      // A failed connect can still have opened sockets, pools or an ssh tunnel.
+      // Nothing else holds a reference to `server` yet, so tear it down here or
+      // it leaks for every failed attempt.
+      try {
+        server.disconnect();
+      } catch (disconnectError) {
+        log.error('Error cleaning up after a failed connection', disconnectError);
+      }
+      state(sId).connectionAbortController = null;
+      throw e;
+    }
     // HACK (@day): this is because of type fuckery, need to actually just recreate the object but I'm lazy rn and it's late
     connection.connectionType = config.connectionType ?? (config as any)._connectionType;
+    // The file exists now. Clear the flag (shared with server.config) before it
+    // is copied into recent connections, so a later connect refuses the path
+    // again if the file goes missing.
+    if (config.options?.createDatabaseFile) {
+      config.options.createDatabaseFile = false;
+    }
+    await UsedConnection.recordUse(config);
 
     state(sId).server = server;
     state(sId).usedConfig = config;
@@ -187,7 +240,11 @@ export const ConnHandlers: IConnectionHandlers = {
       dbConfig: connection.server.config,
       dbName: connection.database.database
     });
-    state(sId).connectionAbortController = null
+    state(sId).connectionAbortController = null;
+
+    connection.connector.on('connection-lost', () => {
+      state(sId).port.postMessage({ type: 'conn/connection-lost' });
+    });
   },
 
   'conn/test': async function({ config, osUser, sId }: { config: IConnection, osUser: string, sId: string }) {
@@ -196,18 +253,7 @@ export const ConnHandlers: IConnectionHandlers = {
       throw new Error(errorMessages.noUsername);
     }
 
-    if (config.azureAuthOptions?.azureAuthEnabled && !config.authId) {
-      let cache = new TokenCache();
-      cache = await cache.save();
-      config.authId = cache.id;
-      // need to single out saved connections here (this may change when used connections are fixed)
-      if (config.id) {
-        // we do this so any temp configs that the user did aren't saved, just the id
-        const conn = await SavedConnection.findOneBy({ id: config.id });
-        conn.authId = cache.id;
-        conn.save();
-      }
-    }
+    await ensureAzureTokenCache(config);
 
     let database = config.defaultDatabase || undefined;
 
@@ -221,8 +267,10 @@ export const ConnHandlers: IConnectionHandlers = {
     state(sId).connectionAbortController = abortController;
     await server?.createConnection(config.defaultDatabase || undefined).connect(abortController.signal);
     abortController.abort();
+    const sshConfigWarnings = server.getServerConfig()?.sshConfigWarnings || [];
     server.disconnect();
     state(sId).connectionAbortController = null;
+    return sshConfigWarnings;
   },
 
   'conn/changeDatabase': async function({ newDatabase, sId }: { newDatabase: string, sId: string }) {
@@ -235,6 +283,9 @@ export const ConnHandlers: IConnectionHandlers = {
       connection = state(sId).server.createConnection(newDatabase);
       try {
         await connection.connect();
+        connection.connector.on("connection-lost", () => {
+          state(sId).port.postMessage({ type: 'conn/connection-lost' });
+        })
       } catch (e) {
         state(sId).server.destroyConnection(newDatabase);
         throw new Error(`Could not connect to database: ${e.message}`);
@@ -246,11 +297,14 @@ export const ConnHandlers: IConnectionHandlers = {
   },
 
   'conn/clearConnection': async function({ sId }: { sId: string}) {
-    state(sId).connection = null;
-    state(sId).server = null;
-    state(sId).usedConfig = null;
-    state(sId).database = null;
-    state(sId).generator = null;
+    const s = state(sId);
+    if (!s) return;
+    s.connection?.connector.removeAllListeners();
+    s.connection = null;
+    s.server = null;
+    s.usedConfig = null;
+    s.database = null;
+    s.generator = null;
   },
   'conn/getServerConfig': async function({ sId }: { sId: string }) {
     return state(sId).server.getServerConfig();
@@ -269,7 +323,10 @@ export const ConnHandlers: IConnectionHandlers = {
   },
 
   'conn/connect': getDriverHandler('connect'),
-  'conn/disconnect': getDriverHandler('disconnect'),
+  'conn/disconnect': async function({ sId }: { sId: string }) {
+    if (!state(sId)?.connection) return;
+    await state(sId).connection.disconnect();
+  },
 
   'conn/listTables': async function({ filter, sId }: { filter?: FilterOptions, sId: string }) {
     checkConnection(sId);
@@ -350,6 +407,11 @@ export const ConnHandlers: IConnectionHandlers = {
     return id;
   },
 
+  'conn/getResultEditData': async function({ queryText, fields, sId }: { queryText: string, fields: FieldDescriptor[], sId: string }) {
+    checkConnection(sId);
+    return await state(sId).connection.getResultEditData(queryText, fields);
+  },
+
   'conn/getCompletions': async function({ cmd, sId }: { cmd: string, sId: string }) {
     checkConnection(sId);
     return await state(sId).connection.getCompletions(cmd);
@@ -420,9 +482,9 @@ export const ConnHandlers: IConnectionHandlers = {
     return await state(sId).connection.getMaterializedViewCreateScript(view, schema);
   },
 
-  'conn/getRoutineCreateScript': async function({ routine, type, schema, sId }: { routine: string, type: string, schema?: string, sId: string }) {
+  'conn/getRoutineCreateScript': async function({ routine, type, schema, id, sId }: { routine: string, type: string, schema?: string, id?: string, sId: string }) {
     checkConnection(sId);
-    return await state(sId).connection.getRoutineCreateScript(routine, type, schema);
+    return await state(sId).connection.getRoutineCreateScript(routine, type, schema, id);
   },
 
   'conn/createTable': async function({ table, sId }: { table: CreateTableSpec, sId: string }) {
@@ -485,9 +547,9 @@ export const ConnHandlers: IConnectionHandlers = {
     return state(sId).connection.applyChangesSql(changes);
   },
 
-  'conn/applyChanges': async function({ changes, sId }: { changes: TableChanges, sId: string }) {
+  'conn/applyChanges': async function({ changes, tabId, sId }: { changes: TableChanges, tabId?: number, sId: string }) {
     checkConnection(sId);
-    return await state(sId).connection.applyChanges(changes);
+    return await state(sId).connection.applyChanges(changes, tabId);
   },
 
   'conn/setTableDescription': async function({ table, description, schema, sId }: { table: string, description: string, schema?: string, sId: string }) {
@@ -563,19 +625,36 @@ export const ConnHandlers: IConnectionHandlers = {
   'conn/azureGetAccountName': async function({ authId }: { authId: number }) {
     if (!authId) {
       throw new Error("authId is required");
-    };
+    }
     const cache = await TokenCache.findOneBy({id: authId})
     if (!cache) return null
     return cache.name
   },
 
   'conn/azureSignOut': async function({ config, sId }: { config: IConnection, sId: string }) {
-    await AzureAuthService.ssoSignOut(config.authId)
+    let conn: DbConnectionBase = null;
+    let authId: number = null;
 
     // Clean up authId cause it's invalid after signing out
-    const savedConnection = await SavedConnection.findOneBy({id: config.id})
-    savedConnection.authId = null
-    await savedConnection.save()
+    if (isWorkspaceConnection(config)) {
+      conn = _.isNil(config.id)
+        ? null
+        : await UsedConnection.findOneBy({ connectionId: config.id, workspaceId: config.workspaceId })
+      authId = conn?.authId;
+    } else {
+      conn = _.isNil(config.id) ? null : await SavedConnection.findOneBy({id: config.id})
+      authId = config.authId;
+    }
+
+    if (authId) {
+      await AzureAuthService.ssoSignOut(authId);
+    }
+
+    if (conn) {
+      conn.authId = null
+      await conn.save()
+    }
+
     if (state(sId).usedConfig) {
       state(sId).usedConfig.authId = null
     }
@@ -598,6 +677,7 @@ export const ConnHandlers: IConnectionHandlers = {
   'conn/releaseConnection': async function({ tabId, sId }: { tabId: number, sId: string }) {
     checkConnection(sId);
     await state(sId).connection.releaseConnection(tabId);
+    clearTransactionTimeout(sId, tabId);
   },
 
   'conn/startTransaction': async function({ tabId, sId }: { tabId: number, sId: string }) {

@@ -3,9 +3,10 @@
     :active="active"
     :class="{ 'empty': !results || results.length === 0, 'query-meta': true }"
   >
-    <slot name="left-actions"></slot>
+    <slot name="left-actions" />
     <template v-if="results?.length > 0">
       <div
+        id="query-editor-statusbar"
         class="truncate statusbar-info"
         v-hotkey="keymap"
       >
@@ -21,8 +22,12 @@
             <select
               name="resultSelector"
               id="resultSelector"
-              @change="selectedResult = parseInt($event.target.value);"
+              @change="selectedResult = parseInt($event.target.value)"
               class="form-control"
+              @mouseover="showSwitch = editing && changesCount > 0"
+              @mouseleave="showSwitch = false"
+              :disabled="editing && changesCount > 0"
+              v-tooltip="{ content: 'Discard or apply your changes to switch result sets', trigger: 'manual', show: showSwitch }"
             >
               <option
                 v-for="(resultOption, index) in results"
@@ -30,7 +35,7 @@
                 :key="index"
                 :value="index"
               >
-                Result {{ index + 1 }}: {{ shortNum(resultOption.rows.length, 0) }} {{ pluralize('row', resultOption.rows.length, false) }}
+                Result {{ index + 1 }}: {{ shortNum(resultOption.rows.length, 0) }} {{ $pluralize('row', resultOption.rows.length, false) }}
               </option>
             </select>
           </div>
@@ -77,7 +82,72 @@
     </template>
     <span class="expand" />
     <x-button
-      class="btn btn-flat btn-icon end"
+      v-if="canEdit && editing && changesCount > 0"
+      class="btn btn-flat"
+      @click.prevent="discardChanges"
+    >
+      Reset
+    </x-button>
+    <x-buttons v-if="canEdit && editing && changesCount > 0" class="pending-changes">
+      <x-button
+        class="btn btn-primary btn-badge"
+        @click.prevent="saveChanges"
+        v-tooltip="`Apply ${changesString}`"
+      >
+        <span
+          class="badge"
+        >
+          <small>{{ changesCount }}</small>
+        </span>
+        <span>Apply</span>
+      </x-button>
+      <x-button
+        class="btn btn-primary"
+        menu
+      >
+        <i class="material-icons">arrow_drop_down</i>
+        <x-menu>
+          <x-menuitem @click.prevent="saveChanges">
+            <x-label>Apply</x-label>
+            <!-- TODO (@day): Keyboard shortcut?? -->
+          </x-menuitem>
+          <x-menuitem @click.prevent="copyToSql">
+            <x-label>Copy to SQL</x-label>
+          </x-menuitem>
+        </x-menu>
+      </x-button>
+    </x-buttons>
+    <visualize-button
+      menu-id="results.statusbar"
+      :header="visualizeHeader"
+      :disabled="rowCount === 0"
+      :conditions="{ explainResult }"
+      @select="(item, event) => $emit('visualize', item, event)"
+    />
+    <span
+      v-tooltip="editButtonTooltip"
+      class="inline-flex"
+    >
+      <x-button
+        v-if="canEdit && !editing"
+        :disabled="results?.length === 0 || !resultEditable || usedConfig.readOnlyMode"
+        class="btn btn-flat"
+        id="edit-data-btn"
+        @click.prevent="editResults"
+      >
+        <i class="material-icons">edit</i>
+        Edit Data
+      </x-button>
+    </span>
+    <x-button
+      v-if="canEdit && editing && changesCount <= 0"
+      class="btn btn-flat"
+      @click.prevent="stopEditing"
+    >
+      Stop Editing
+    </x-button>
+    <x-button
+      class="btn btn-flat end"
       :disabled="results?.length === 0"
       menu
     >
@@ -168,6 +238,7 @@
 <script>
 import humanizeDuration from 'humanize-duration';
 import Statusbar from '../common/StatusBar.vue';
+import VisualizeButton from '../plugins/VisualizeButton.vue';
 import { mapState, mapGetters } from 'vuex';
 import { AppEvent } from '@/common/AppEvent';
 import formatSeconds from "@/lib/time/formatSeconds";
@@ -189,11 +260,12 @@ const shortEnglishHumanizer = humanizeDuration.humanizer({
 });
 
 export default {
-  props: ['results', 'running', 'value', 'executeTime', 'wrapText', 'active', 'elapsedTime'],
-  components: { Statusbar },
+  props: ['results', 'running', 'value', 'executeTime', 'wrapText', 'active', 'elapsedTime', 'editing', 'changesCount', 'changesString', 'resultEditable', 'selectedCells', 'explainResult'],
+  components: { Statusbar, VisualizeButton },
   data() {
     return {
       showHint: false,
+      showSwitch: false,
       selectedResult: 0
     }
   },
@@ -213,15 +285,16 @@ export default {
       }
     },
     selectedResult(newValue, oldValue) {
-        this.$emit('input', this.selectedResult);
-        if (this.hasUsedDropdown === false) {
-          this.hasUsedDropdown = true
-        }
+      this.$emit('input', this.selectedResult);
+      if (this.hasUsedDropdown === false) {
+        this.hasUsedDropdown = true
+      }
     }
   },
   computed: {
-    ...mapGetters(['dialect']),
+    ...mapGetters(['dialect', 'dialectData']),
     ...mapState('settings', ['settings']),
+    ...mapState(['usedConfig']),
     userKeymap: {
       get() {
         const value = this.settings?.keymap.value;
@@ -245,6 +318,12 @@ export default {
     },
     rowCount() {
       return this.result && this.result.rows ? this.result.rows.length : 0
+    },
+    visualizeHeader() {
+      if (this.selectedCells > 0) {
+        return `Open ${this.$pluralize('cell', this.selectedCells, true)} in`
+      }
+      return `Open ${this.rowCount} ${this.$pluralize('row', this.rowCount, false)} in`
     },
     result() {
       return this.results[this.value]
@@ -284,6 +363,18 @@ export default {
         'queryEditor.selectNextResult': this.changeSelectedResult.bind(this, 1),
         'queryEditor.selectPreviousResult': this.changeSelectedResult.bind(this, -1),
       })
+    },
+    canEdit() {
+      return !this.dialectData?.disabledFeatures?.resultEditing;
+    },
+    editButtonTooltip() {
+      if (this.usedConfig?.readOnlyMode) {
+        return "Read Only Mode is enabled for this connection. Editing is disabled.";
+      } else if (this.resultEditable) {
+        return "Edit table data directly from query results";
+      } else {
+        return "There is not enough information in the result set to generate an update query.";
+      }
     }
   },
   methods: {
@@ -292,9 +383,6 @@ export default {
       if (newIndex >= 0 && newIndex < this.results?.length) {
         this.selectedResult = newIndex;
       }
-    },
-    pluralize(word, amount, flag) {
-      return window.main.pluralize(word, amount, flag)
     },
     // Attribution: https://stackoverflow.com/questions/10599933/convert-long-number-into-abbreviated-string-in-javascript-with-a-special-shortn/10601315
     shortNum(num, fixed) {
@@ -309,6 +397,21 @@ export default {
         d = c < 0 ? c : Math.abs(c), // enforce -0 is 0
         e = d + ['', 'K', 'M', 'B', 'T'][k]; // append power
       return e;
+    },
+    stopEditing() {
+      this.$emit('stopEditing');
+    },
+    editResults() {
+      this.$emit('editResults');
+    },
+    saveChanges() {
+      this.$emit('saveChanges');
+    },
+    copyToSql() {
+      this.$emit('copyToSql');
+    },
+    discardChanges() {
+      this.$emit('discardChanges');
     },
     download(format) {
       this.$emit('download', format)
