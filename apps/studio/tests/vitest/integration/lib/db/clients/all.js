@@ -2103,7 +2103,13 @@ export const itShouldAllowEditingVarcharPrimaryKey = async function(util) {
     column: 'user_id',
     value: 'user002'
   }]
-  await util.connection.applyChanges({ updates })
+  const result = await util.connection.applyChanges({ updates })
+
+  // The table view maps over the rows returned: a row changed key can't be
+  // selected by its old one, so it must be left out, never returned as null
+  if (Array.isArray(result)) {
+    expect(result.filter((row) => row == null)).toEqual([])
+  }
 
   // Verify the primary key was updated
   const results = await util.knex.select().table('test_pk_editing')

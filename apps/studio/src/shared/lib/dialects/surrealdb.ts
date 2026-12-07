@@ -106,6 +106,7 @@ export const SurrealDBData: DialectData = {
   textEditorMode: "text/x-sql", // look into how we do this with the cm6 plugin
   defaultColumnType: 'any',
   disabledFeatures: {
+    primaryKeyEditing: true, // a SurrealDB record id can't be changed
     manualCommit: true,
     resultEditing: true,
     shell: true,
