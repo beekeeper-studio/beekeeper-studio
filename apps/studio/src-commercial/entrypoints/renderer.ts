@@ -230,7 +230,9 @@ import ClipboardRangeModule from '@/plugins/ClipboardRangeModule'
         const server = new RpcServer<RendererMethods>(port);
         server.initialize();
         // A closing window must not leave a bks command waiting forever
-        window.addEventListener("beforeunload", server.cancelAll.bind(server));
+        window.addEventListener("beforeunload", () => {
+          server.cancelAll("The Beekeeper Studio window was closed or reloaded before the request was answered.");
+        });
         Vue.prototype.$server = server;
         app.$store.dispatch('settings/initializeSettings');
       }

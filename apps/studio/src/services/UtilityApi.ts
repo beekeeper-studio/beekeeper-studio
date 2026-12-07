@@ -1047,6 +1047,12 @@ export class UtilityApi {
           },
         );
       }
+      // The window cancels what it was asked when it closes, which is not the client giving up.
+      if (error.name === "CancelError" && !signal?.aborted) {
+        throw new CliError("APP_CLOSED", error.message, {
+          hint: "Run the command again once Beekeeper Studio is open and connected.",
+        });
+      }
       const code = error.code ?? "INTERNAL";
       throw new CliError(code, error.message);
     }
