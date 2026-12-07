@@ -80,7 +80,6 @@ export default defineConfig({
         "@surrealdb/codemirror",
         "@codemirror/autocomplete",
         "@codemirror/merge",
-        "@replit/codemirror-emacs",
         "@replit/codemirror-vim",
         "@marimo-team/codemirror-languageserver",
       ],

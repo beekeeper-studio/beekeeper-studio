@@ -263,3 +263,46 @@ nnoremap y "*y
 
 Written as `nmap y "*y` the `y` on the right expands back into the mapping
 itself, without end. That case is reported as an error instead of applied.
+
+## Emacs Mode
+
+Emacs mode adds a small set of emacs keybindings to the query editor. Pick
+**Emacs** from the same cog menu as vim mode.
+
+Only the keys below change. Everything else keeps its usual behaviour, so
+copy, paste, undo and Beekeeper's own shortcuts still work.
+
+| Key | Effect |
+| --- | --- |
+| `Ctrl+F` / `Ctrl+B` | Forward / back one character |
+| `Alt+F` / `Alt+B`, `Alt+Right` / `Alt+Left` | Forward / back one word |
+| `Ctrl+N` / `Ctrl+P` | Next / previous line, or the next / previous autocomplete suggestion |
+| `Ctrl+A` / `Ctrl+E` | Start / end of the line |
+| `Ctrl+D`, `Delete` | Delete the next character |
+| `Ctrl+K` | Kill to the end of the line, or the line break if only whitespace is left |
+| `Alt+D` | Kill the next word |
+| `Ctrl+Y` | Yank (paste) the last kill |
+| `Alt+Y` | Straight after a yank, swap it for the kill before it |
+| `Ctrl+S` / `Ctrl+R` | Find the next / previous match, opening the search bar if needed |
+| `Alt+G G` | Go to a line |
+
+Holding `Shift` with a movement key extends the selection.
+
+Killed text goes to a kill ring shared by every editor, not the system
+clipboard. Repeated kills without moving the cursor join into one entry, so
+pressing `Ctrl+K` a few times and then `Ctrl+Y` brings the lines back together.
+
+### Numeric prefix
+
+`Ctrl` with a digit, or `Ctrl+-` for a negative count, repeats the next command.
+`Ctrl+3 Ctrl+F` moves three characters, `Ctrl+3 x` types `xxx`, and
+`Ctrl+1 Ctrl+2 Alt+G G` jumps straight to line 12.
+
+!!! note "Windows and Linux"
+    Inside the editor these keys take priority over Beekeeper shortcuts that
+    use the same keys. For example `Ctrl+S` searches instead of saving, and
+    `Ctrl+P` moves up a line instead of opening quick search. On macOS those
+    shortcuts use `Cmd`, so nothing overlaps.
+
+    `Ctrl+0` and `Ctrl+-` stay on reset zoom and zoom out, so negative counts
+    and counts containing a 0 are only available on macOS.
