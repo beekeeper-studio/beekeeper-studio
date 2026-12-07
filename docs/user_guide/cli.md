@@ -4,100 +4,11 @@ summary: "Inspect the database that is open in Beekeeper Studio from a terminal,
 icon: material/console
 ---
 
-`bks` is a command line tool that ships with Beekeeper Studio. It runs commands against a connection that is **already open in the app**, and prints JSON by default. Each client that uses it, such as an AI coding agent or a terminal, is approved separately, with granular access control over what it may read and run.
+`bks` is a command line tool that ships with Beekeeper Studio. It runs commands against a connection that is **already open in the app**. Each client that uses it is approved separately, with granular access control over what it may read and run.
 
 It's a good fit for scripts and AI coding agents: they can inspect a schema or check some data without being given database credentials.
 
-```bash
-bks tables --schema public
-bks structure public.users
-bks create-tab query "select id, email from users order by id limit 5"
-```
-
 !!! note "`bks` doesn't connect to databases or start the app. It doesn't work when the app is closed or disconnected."
-
-## Approving clients
-
-A client has to be approved before it can use a connection. Until then every command fails with `NOT_APPROVED` and prints the command that asks for approval:
-
-```bash
-bks request-approval --connection "Local Postgres"
-```
-
-`request-approval` shows a notification in the window that holds the connection and waits for your answer. **Review** opens the request under **Settings > CLI**. If `bks` is stopped while it waits, the request closes and nothing is approved. If the client is already approved it returns right away with the current access.
-
-The request shows the client's name and a preset to start from:
-
-- **Read only** (the default): read entities, columns and relations, and run listing and information queries.
-- **Full access**: every option below.
-- **Custom**: pick each option yourself. The options are saved when you click **Link** and filled in the next time you pick **Custom**.
-
-The last preset you linked with is selected for the next request. **Custom** unlocks granular access control:
-
-- **Read entities**: names of schemas, tables, views and routines. No row data.
-- **Read table columns**: column names and types. No row data.
-- **Read table relations**: foreign keys between tables.
-- **Run queries**: the only way to read or change data in tables. One checkbox per statement type:
-    - **Listing**: `SELECT`, `SHOW`
-    - **Information**: `EXPLAIN`, `DESCRIBE`
-    - **Modification**: `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `DROP`
-    - **Anonymous blocks**
-    - **Unrecognized statements**
-
-    Transaction control (`BEGIN`, `COMMIT`, `ROLLBACK`) is always allowed. `EXPLAIN ANALYZE` runs the statement it explains, so that statement's type has to be allowed too.
-- **Read saved queries** and **Create and edit saved queries**.
-- **Open and switch tabs** in the app.
-
-On a connection in read only mode, write statement types can't be granted, whatever the preset.
-
-**Deny** fails `request-approval` with `APPROVAL_DENIED`; run it again to ask again. **Link** keeps the choice for that client on that connection while the connection stays open. Disconnecting or closing the app revokes every approval, so the client has to ask again next time. **Revoke** next to a client under **Settings > CLI** removes its approvals on every connection. To change what a client may do, reconnect and run `request-approval` again.
-
-A command the client isn't allowed to run fails with `NOT_PERMITTED`.
-
-### Client names
-
-`bks` names the client after the program that ran it, found by walking up its parent processes past shells: `Claude Code`, `Cursor`, `VS Code`, or the terminal app (`iTerm2`, `Windows Terminal`, ...) when you run it yourself. Approvals belong to that program's process id, so every command it runs shares them, and two programs with the same name are approved separately. A restarted program is a new client.
-
-!!! warning "The process id and name are what `bks` reports, not something the app can check. Any program running as your user account can use the socket and claim an approved client's id, so approve only what the connection can safely allow."
-
-## Get Started
-
-`bks` is installed with the app in `resources/bin`. No separate Node.js install is needed.
-
-=== "Linux"
-    The deb and rpm packages install it as `/usr/bin/bks`:
-
-    ```bash
-    bks connections
-    ```
-
-    With an AppImage, pass `cli` to the AppImage instead:
-
-    ```bash
-    ./Beekeeper-Studio-*.AppImage cli connections
-    ```
-
-=== "macOS"
-    Choose **Help > Install 'bks' Command in PATH** once. It asks for administrator privileges, then links `bks` into `/usr/local/bin`:
-
-    ```bash
-    bks connections
-    ```
-
-    **Help > Uninstall 'bks' Command from PATH** removes the link.
-
-=== "Windows"
-    The installer adds the `resources\bin` folder to your `PATH`. Open a new terminal after installing:
-
-    ```powershell
-    bks connections
-    ```
-
-    The portable build doesn't change `PATH`. Run `bks.cmd` from its `resources\bin` folder instead.
-
-!!! tip "Run `beekeeper-studio cli` to print where `bks` is installed and the socket the app listens on."
-
-Run `bks help` for the full help.
 
 ```text
 $ bks help
@@ -105,83 +16,137 @@ Usage: bks [options] [command]
 
 Runs commands against a database connection that is already open in the
 Beekeeper Studio desktop app. A client has to be approved first: run
-request-approval.
+request-access.
 
 Options:
-  -v, --version                 Output the version number
-  --socket <path>               Socket the app listens on. Defaults to the app's
-                                socket. (env: BKS_CLI_SOCKET)
-  -i, --client-id <id>          Client id the app approves. Defaults to the
-                                calling program's process id.
-  -n, --client-name <name>      Name shown in the approval request. Defaults to
-                                the calling program's name.
-  -h, --help                    display help for command
+  -v, --version               Output the version number
+  -S, --socket <path>         Socket the app listens on. Defaults to the app's
+                              socket. (env: BKS_CLI_SOCKET)
+  -i, --client-id <id>        Client id the app approves. Defaults to the
+                              calling program's process id.
+  -n, --client-name <name>    Name shown in the approval request. Defaults to
+                              the calling program's name.
+  -h, --help                  display help for command
 
 Commands:
-  connections [options]         List the connections currently open in the app
-  schemas [options]             List the schemas in the connected database
-  tables [options]              List tables (same as entities --type table)
-  entities [options]            List tables, views, materialized views and
-                                routines
-  structure [options] <name>    Columns, keys, indexes, relations, triggers and
-                                DDL of a table or view
-  query [options] [sql...]      Run SQL and print the results (at most 20,000
-                                rows per result). Only the statement types the
-                                client was approved for run
-  create-tab                    Open a new tab and switch to that tab
-  switch-tab [options] <id>     Switch to an open tab
-  request-approval|r [options]  Ask for access to a connection. Opens a dialog
-                                in the app and waits until it is answered
-  saved-queries                 Read and write the queries saved in the app
-  help [command]                display help for command
-
-Examples:
-  bks connections
-  bks tables --schema public
-  bks structure users --schema public
-  bks query "select id, email from users limit 10"
-  bks create-tab query "select id, email from users limit 10"
-  bks request-approval
-  bks saved-queries list
-
-The client is the program that runs bks, such as a coding agent, found from
-the parent processes. Approvals are kept per client process.
+  connections [options]       List the connections currently open in the app
+  schemas [options]           List the schemas in the connected database
+  tables [options]            List tables (same as entities --type table)
+  entities [options]          List tables, views, materialized views and
+                              routines
+  structure [options] <name>  Columns, keys, indexes, relations, triggers and
+                              DDL of a table or view
+  query [options] [sql...]    Run SQL and print the results (at most 20,000 rows
+                              per result). Only the statement types the client
+                              was approved for run
+  create-tab                  Open a new tab and switch to that tab
+  switch-tab [options] <id>   Switch to an open tab
+  request-access|r [options]  Ask for access to a connection. Opens a dialog in
+                              the app and waits until it is answered
+  saved-queries               Read and write the queries saved in the app
+  help [command]              display help for command
 ```
 
-## Examples
+## Get Started
+
+### Install
+
+`bks` is installed with the app. Find how you installed it below:
+
+#### Linux (deb, rpm) and Windows
+
+Nothing to set up. Open a new terminal and run this to check that it works:
 
 ```bash
-# List open connections
-bks connections
-
-# List tables in the public schema
-bks tables --schema public
-
-# Describe a table
-bks structure public.users
-
-# Run a query
-bks query "select id, email from users limit 10"
-
-# Run SQL from a file and print it as markdown
-bks query --file ./report.sql --format md
-
-# Read SQL from stdin
-echo "select count(*) from orders" | bks query -
-
-# Open a query tab in the app with this SQL
-bks create-tab query "select * from orders"
-
-# Save a query, then change its SQL
-bks saved-queries create "Big orders" "select * from orders where total > 1000"
-bks saved-queries update 12 "select * from orders where total > 5000"
+bks -v
 ```
+
+#### Linux AppImage
+
+The AppImage doesn't put `bks` on your `PATH`. Pass `bks` to the AppImage instead, followed by the command:
+
+```bash
+./Beekeeper-Studio-*.AppImage bks -v
+```
+
+#### macOS
+
+Choose **Help > Install 'bks' Command in PATH** to install `bks`, then open a new terminal and run this to check that it works:
+
+```bash
+bks -v
+```
+
+Choose **Help > Uninstall 'bks' Command from PATH** to uninstall it.
+
+#### Windows portable
+
+Run `bks.cmd` from the folder that contains the portable `.exe`:
+
+=== "cmd"
+    ```bat
+    beekeeper_studio_data\bin\bks.cmd -v
+    ```
+
+=== "PowerShell"
+    ```powershell
+    .\beekeeper_studio_data\bin\bks.cmd -v
+    ```
+
+### Approving clients
+
+A client has to be approved before it can use a connection.
+
+```bash
+bks request-access
+# or specify the connection if your app is connected to multiple connections
+bks request-access --connection "Local Postgres"
+```
+
+![The Review Request page in the CLI config, with the Custom preset expanded](../assets/images/cli-review-request.png)
+
+The request shows the client's name and a preset to start from:
+
+- **Read only**: reads the metadata and row data.
+- **Full access**: reads, writes and runs any statement.
+- **Custom**: granular access control over each option.
+
+In **Custom**, each option can be **Allow**, **Always ask** or **Deny**:
+
+| Option | Covers |
+|---|---|
+| Read entity names | Names of schemas, tables, views and routines |
+| Read columns | Column names and types |
+| Read table relations | Foreign keys between tables |
+| Queries: Listing | `SELECT`, `SHOW` |
+| Queries: Information | `EXPLAIN` (not `EXPLAIN ANALYZE`), `DESCRIBE` |
+| Queries: Modification | `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `DROP` |
+| Queries: Anonymous blocks | Procedural code, e.g. `DO` or `BEGIN ... END` |
+| Queries: Unknown | Statements not covered above |
+| Read saved queries | |
+| Create and edit saved queries | |
+| Open and switch tabs | |
+
+!!! tip "Always ask"
+    With **Always ask**, the app prompts you for each command that uses the option.
+
+    ![The Review request prompt for a query, showing the formatted SQL with Deny, Edit query and Allow](../assets/images/cli-always-ask.png)
+
+Disconnecting or closing the app revokes the client's access, so the client has to ask again next time.
+
+You can **revoke** a client manually in the CLI config UI.
+
+![The CLI icon at the bottom of the left sidebar, which opens the CLI config](../assets/images/cli-sidebar-icon.png)
+
+![CLI with a linked client and its Revoke button](../assets/images/cli-clients-revoke.png)
+
+To change the permission, revoke the client and run `request-access` again.
 
 ## Global Options
 
 | Option | Description |
 | ------ | ------- |
-| `--socket <path>` | Socket the app listens on. Defaults to `BKS_CLI_SOCKET` or the app's socket |
+| `-S, --socket <path>` | Socket the app listens on. Defaults to `BKS_CLI_SOCKET` or the app's socket |
 | `-i, --client-id <id>` | Client id the app approves. Defaults to the calling program's process id |
 | `-n, --client-name <name>` | Name shown in the approval request. Defaults to the calling program's name |
 | `-h, --help` | Prints usage |
@@ -297,12 +262,12 @@ bks switch-tab <id> [options]
 | ------ | ----------- |
 | `-c, --connection <name>` | Connection name or id |
 
-### `request-approval`
+### `request-access`
 
 Also available as `bks r`. Asks for access to a connection: shows the request in the app and waits for the answer. Prints the access that was granted. See [Approving clients](#approving-clients).
 
 ```bash
-bks request-approval [options]
+bks request-access [options]
 ```
 
 | Option | Description |
@@ -367,21 +332,17 @@ Every CLI call is logged as one line of JSON in `cli.log`, next to the app's oth
 Each line records the request and a summary of the result, never the data:
 
 ```json
-{"time":"2026-10-30T13:12:40.512Z","method":"structure","clientId":"17366","params":{"name":"users","schema":"public"},"ok":true,"durationMs":14,"responseBytes":412,"result":{"schema":"public","name":"users","entityType":"table","columns":4,"warnings":0}}
+{"time":"2026-10-30T13:12:40.512Z","method":"structure","clientId":"17366","clientName":"claude","params":{"name":"users","schema":"public"},"ok":true,"durationMs":14,"responseBytes":412,"result":{"schema":"public","name":"users","entityType":"table","columns":4,"warnings":0}}
 ```
 
 !!! note "SQL longer than 10,000 characters is cut in the log."
 
 ## Using it with an AI coding agent
 
-Give your agent the CLI instead of a connection string. Add a note to the project's agent instructions:
+Give your agent the CLI instead of a connection string. In the CLI config, click **Set up…** next to **Link an AI agent**, then copy the prompt and paste it into your agent:
 
 ```text
-The database for this project is open in Beekeeper Studio. Inspect it with
-`bks tables`, `bks structure <table>` and `bks query "<sql>"`. If a command
-fails with NOT_APPROVED, run the request-approval command it prints and
-wait for me to approve it. If it fails with NOT_PERMITTED, tell me what it needs
-so I can reconnect and approve it again with that access.
+Use the `bks` command to work with my database through Beekeeper Studio. Run `bks --help` to see the commands, then run `bks r` and wait for me to approve it.
 ```
 
 ## How it works
@@ -392,43 +353,30 @@ so I can reconnect and approve it again with that access.
 
 ### Finding the client
 
-Each time it runs, `bks` walks up its parent processes to find the program that started it. It skips shells and launchers such as `env`, `npx` or `pnpm`, and stops at the first program it recognizes: a coding agent, an editor or a terminal app. If it finds none, the nearest shell is the client. If there's no shell either, or the parent processes can't be read, its own parent process is the client, named `Unknown client`.
-
-That program's process id is the client id. `bks` sends it with every request. The client's name is only sent with `request-approval`, to show in the request.
-
-`--client-id` and `--client-name` replace the id and name found this way. Pass the same `--client-id` to every command, so a program whose commands don't share a parent process is still approved once:
+The client reports its own id and name to Beekeeper Studio. Pass them with `--client-id` and `--client-name`:
 
 ```bash
-bks -i my-agent -n "My Agent" request-approval
+bks -i my-agent -n "My Agent" request-access
 bks -i my-agent tables
 ```
 
-Every command a program runs comes from the same process, so they share one client id. An agent that runs `bks` a hundred times is approved once.
+If you don't pass them, `bks` finds the program that ran it, such as your AI agent or terminal, and uses its process id and name.
 
-### Asking for approval
+!!! warning "The process id and name are what `bks` reports, not something the app can check. Any program running as your user account can use the socket and claim an approved client's id, so approve only what the connection can safely allow."
 
-`request-approval` returns right away if the client id is already approved for the connection. Otherwise the app shows the request in the window that holds the connection. If the same client asks again while the request is open, both wait for the same answer.
+### Access per connection
 
-**Link** stores the access you chose under the client id, for that connection only. The same client has to be approved again for each other connection.
+Each connection is approved separately, until it's closed or the client is revoked. To use another connection, run `bks request-access --connection <name>` and approve it there.
 
-### Checking each command
-
-Every other command is checked in two steps:
-
-1. The client id has to be approved for the connection. Otherwise the command fails with `NOT_APPROVED`.
-2. The approved access has to include what the command does, such as the statement types of a query. Otherwise it fails with `NOT_PERMITTED` and nothing runs.
-
-`connections` skips both steps. It only reports whether the client is approved for each connection.
+Approval is tied to the client id, which by default is the program running `bks`. If your agent starts sub-agents, they share its approval. If you start another agent or open a new terminal, it's a new client and needs its own approval, unless you pass the same `--client-id`.
 
 ### When approval ends
 
 An approval lasts until one of these happens:
 
-- the connection is closed or reconnected,
-- you click **Revoke** next to the client under **Settings > CLI**, which ends its approvals on every connection,
-- or the app quits.
-
-Approvals are kept in memory only. Nothing about a client is saved to disk.
+- The connection is closed or reconnected.
+- You click **Revoke** next to the client in the CLI config, which ends its approvals on every connection.
+- The app quits.
 
 ### What the client id doesn't prove
 
@@ -437,3 +385,32 @@ The app has no way to check the client id or name that `bks` sends. Any program 
 A process id can also be reused. If an approved program exits while its connection stays open, a later program that gets the same id is treated as the same client. Close the connection, or revoke the client, once you're done with it.
 
 !!! warning "Approve only the access that is safe for any program on your account to have, for as long as the connection is open."
+
+## Examples
+
+```bash
+# List open connections
+bks connections
+
+# List tables in the public schema
+bks tables --schema public
+
+# Describe a table
+bks structure public.users
+
+# Run a query
+bks query "select id, email from users limit 10"
+
+# Run SQL from a file and print it as markdown
+bks query --file ./report.sql --format md
+
+# Read SQL from stdin
+echo "select count(*) from orders" | bks query -
+
+# Open a query tab in the app with this SQL
+bks create-tab query "select * from orders"
+
+# Save a query, then change its SQL
+bks saved-queries create "Big orders" "select * from orders where total > 1000"
+bks saved-queries update 12 "select * from orders where total > 5000"
+```

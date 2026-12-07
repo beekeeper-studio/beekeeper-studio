@@ -28,35 +28,42 @@ import * as sms from 'source-map-support'
 import { initializeSecurity } from '@/backend/lib/security'
 import { initializeFileHelpers } from '@/backend/lib/FileHelpers'
 import { safeOpenExternal } from '@/background/lib/electron/safeOpenExternal'
-import { isCliLaunch } from '@/services/cliServer/args'
-import { Command } from '@commander-js/extra-typings'
+import { cliLaunchArgs } from '@/services/cliServer/args'
+import { spawn } from 'child_process'
 
 if (platformInfo.env.development || platformInfo.env.test) {
   sms.install()
 }
 
+// Lets tools drive the dev app over the Chrome DevTools Protocol, e.g. to take screenshots.
+if (platformInfo.env.development && process.env.BKS_DEBUG_PORT) {
+  app.commandLine.appendSwitch('remote-debugging-port', process.env.BKS_DEBUG_PORT)
+}
+
 log.transports.console.level = platformInfo.logLevel;
 log.transports.file.level = platformInfo.logLevel;
 
-// Prints the bks help and exits before any window opens.
-const cliMode = isCliLaunch()
+// `beekeeper-studio bks ...` runs the bundled bks command, then exits before any window opens.
+const cliArgs = cliLaunchArgs()
+const cliMode = cliArgs !== null
 if (cliMode) {
-  // Only the help text belongs on the terminal (the main logger already
+  // Only bks's own output belongs on the terminal (the main logger already
   // silenced the console transport while the modules loaded).
   log.transports.console.level = false
   app.dock?.hide()
-  new Command('beekeeper-studio cli')
-    .configureHelp({
-      formatHelp: (cmd, helper) =>
-        `${helper.boxWrap(cmd.description(), helper.helpWidth ?? 80)}\n`,
-    })
-    .description(
-      'The Beekeeper Studio command line interface is the separate `bks` ' +
-        `command that ships with the app, located at ${platformInfo.bksPath}. ` +
-        'It talks to the running app over a local socket.'
-    )
-    .helpOption(false)
-    .help()
+  const cliJs = platformInfo.isDevelopment
+    ? path.resolve('dist/cli.js')
+    : path.join(platformInfo.resourcesPath, 'bin', 'cli.js')
+  const child = spawn(process.execPath, [cliJs, ...cliArgs], {
+    stdio: 'inherit',
+    env: {
+      ...process.env,
+      ELECTRON_RUN_AS_NODE: '1',
+      ...(platformInfo.isDevelopment ? { BKS_CLI_DEV: '1' } : {}),
+    },
+  })
+  child.on('exit', (code, signal) => app.exit(code ?? (signal ? 1 : 0)))
+  child.on('error', () => app.exit(1))
 }
 
 electron.nativeTheme.on('updated', () => {

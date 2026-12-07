@@ -37,7 +37,10 @@ const restartElectron = _.debounce(() => {
     process.kill(electron.pid, 'SIGINT')
   }
   // start electron again
-  electron = spawn(electronBin, ['.'], { stdio: 'inherit' })
+  electron = spawn(electronBin, ['.'], {
+    stdio: 'inherit',
+    env: { BKS_DEBUG_PORT: '9222', ...process.env },
+  })
   electron.on('exit', (code, signal) => {
     console.log('electron exited', code, signal)
     if (!signal) process.exit()

@@ -4,7 +4,7 @@ import { redactMessage } from './redact';
 import { isCliLaunch } from '@/services/cliServer/args';
 
 // we set these in main.ts later, becuase we don't have access to platformInfo here.
-// `beekeeper-studio cli ...` prints its result on stdout, so in that mode the
+// `beekeeper-studio bks ...` prints its result on stdout, so in that mode the
 // console transport is off from the first line: modules log while they load,
 // long before main.ts gets a chance to quiet them.
 log.transports.console.level = isCliLaunch() ? false : 'silly';

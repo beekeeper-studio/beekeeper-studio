@@ -3,7 +3,7 @@ import type {
   ConnectionsResult,
   EntitiesResult,
   QueryResult,
-  RequestApprovalResult,
+  RequestAccessResult,
   SavedQueriesResult,
   SchemasResult,
   StructureResult,
@@ -43,7 +43,7 @@ function warningsBlock(warnings?: string[]): string[] {
 }
 
 const markdownFormatters = {
-  approval(result: RequestApprovalResult): string {
+  access(result: RequestAccessResult): string {
     const access = result.access;
     const lines = [
       "Approved.",

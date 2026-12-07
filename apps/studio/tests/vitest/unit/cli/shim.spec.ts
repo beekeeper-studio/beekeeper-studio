@@ -61,7 +61,7 @@ unixOnly('bks shim', () => {
 
   it('is reached from the launcher script via the cli argument', () => {
     const app = linuxLayout('linux-launcher')
-    const out = execFileSync(path.join(app, 'beekeeper-studio'), ['cli', 'query', 'select 1'], { encoding: 'utf8', env: { ...process.env, XDG_CONFIG_HOME: root } })
+    const out = execFileSync(path.join(app, 'beekeeper-studio'), ['bks', 'query', 'select 1'], { encoding: 'utf8', env: { ...process.env, XDG_CONFIG_HOME: root } })
     expect(JSON.parse(out).args).toEqual(['query', 'select 1'])
   })
 

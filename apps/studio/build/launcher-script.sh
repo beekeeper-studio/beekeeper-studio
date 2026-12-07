@@ -21,10 +21,10 @@ if [[ -f $XDG_CONFIG_HOME/bks-flags.conf ]]; then
   USER_FLAGS="$(cat $XDG_CONFIG_HOME/bks-flags.conf)"
 fi
 
-# `beekeeper-studio cli ...` is the bundled bks command. It runs under node and
+# `beekeeper-studio bks ...` is the bundled bks command. It runs under node and
 # must not go through electron (which would add --no-sandbox and boot Chromium),
 # so hand it over here. This is what makes the CLI reachable from an AppImage.
-if [[ "${1:-}" == "cli" ]]; then
+if [[ "${1:-}" == "bks" ]]; then
   shift
   exec "$SCRIPT_DIR/resources/bin/bks" "$@"
 fi

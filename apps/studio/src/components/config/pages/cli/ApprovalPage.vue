@@ -44,7 +44,7 @@
         </expandable-control-row>
 
         <expandable-control-row
-          description="Reads, writes and runs any statement"
+          description="Reads, writes and runs any statement."
         >
           <template #title>
             Full access
@@ -69,7 +69,7 @@
         </expandable-control-row>
 
         <expandable-control-row
-          description="Granular access control over each option"
+          description="Granular access control over each option."
         >
           <template #title>
             Custom

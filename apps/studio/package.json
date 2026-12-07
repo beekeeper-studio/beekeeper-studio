@@ -31,8 +31,7 @@
     "test:integration": "../../bin/integration-tests.sh",
     "test:integration:setup": "../../bin/get-instant-client.sh .instant",
     "dev:esbuild": "node ./esbuild.mjs watch",
-    "dev:vite": "vite dev",
-    "bks": "cross-env ELECTRON_RUN_AS_NODE=1 BKS_CLI_DEV=1 electron ./dist/cli.js"
+    "dev:vite": "vite dev"
   },
   "main": "dist/main.js",
   "dependencies": {

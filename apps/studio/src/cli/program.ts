@@ -19,6 +19,7 @@ import {
   savedQueryId,
   singleValue,
   formatErrorPayload,
+  failRuntime,
   notRunningMessage,
 } from "./helpers";
 import { Client, isCliError, isConnectError } from "@beekeeperstudio/rpc";
@@ -40,13 +41,13 @@ export function createProgram(options: {
   const program = new Command("bks")
     .version(options.version, "-v, --version", "Output the version number")
     .description(
-      "Runs commands against a database connection that is already open in the Beekeeper Studio desktop app. A client has to be approved first: run request-approval.",
+      "Runs commands against a database connection that is already open in the Beekeeper Studio desktop app. A client has to be approved first: run request-access.",
     )
     .configureHelp({ showGlobalOptions: true })
     .showHelpAfterError("(add --help for usage)")
     .addOption(
       new Option(
-        "--socket <path>",
+        "-S, --socket <path>",
         "Socket the app listens on. Defaults to the app's socket.",
       ).env("BKS_CLI_SOCKET"),
     )
@@ -61,7 +62,9 @@ export function createProgram(options: {
         "-n, --client-name <name>",
         "Name shown in the approval request. Defaults to the calling program's name.",
       ),
-    );
+    )
+    // Read by the bks wrapper script, which picks the dev build; nothing to do here.
+    .addOption(new Option("--dev").hideHelp());
 
   let client: Client;
   const requestOptions = { signal: options.signal };
@@ -75,10 +78,10 @@ export function createProgram(options: {
     });
     client.on("error", (error) => {
       if (isConnectError(error)) {
-        program.error(notRunningMessage(client.socketPath));
+        failRuntime(program, notRunningMessage(client.socketPath));
       }
       if (isCliError(error)) {
-        program.error(formatErrorPayload(error.toPayload()));
+        failRuntime(program, formatErrorPayload(error.toPayload()));
       }
     });
   });
@@ -261,7 +264,7 @@ export function createProgram(options: {
     });
 
   program
-    .command("request-approval")
+    .command("request-access")
     .alias("r")
     .description(
       "Ask for access to a connection. Opens a dialog in the app and waits until it is answered",
@@ -270,11 +273,11 @@ export function createProgram(options: {
     .addOption(formatOption)
     .action(async (opts, command) => {
       await send(command, async () => {
-        const result = await client.requestApproval({
+        const result = await client.requestAccess({
           connection: opts.connection,
         }, requestOptions);
         if (opts.format === "md") {
-          return toMarkdown("approval", result);
+          return toMarkdown("access", result);
         }
         return result;
       });

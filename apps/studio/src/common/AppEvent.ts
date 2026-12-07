@@ -72,6 +72,7 @@ export enum AppEvent {
   openKeyboardShortcuts = 'openKeyboardShortcuts',
   openThemePlayground = 'openThemePlayground',
   openAppearanceModal = 'openAppearanceModal',
+  openConfig = 'openConfig',
   openCliConfig = 'openCliConfig',
   openCliApproval = 'openCliApproval',
   openCliAgentSetup = 'openCliAgentSetup',

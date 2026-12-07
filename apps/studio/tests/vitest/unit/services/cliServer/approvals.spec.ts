@@ -78,15 +78,15 @@ afterEach(() => {
   prod.connection = null;
 });
 
-describe("requestApproval", () => {
+describe("requestAccess", () => {
   it("asks once per client id and connection", async () => {
-    const first = await api.requestApproval(
+    const first = await api.requestAccess(
       { connection: "Dev" },
       contextFor("100"),
     );
     expect(first).toEqual({ access: APPROVED });
 
-    const again = await api.requestApproval(
+    const again = await api.requestAccess(
       { connection: "Dev" },
       contextFor("100"),
     );
@@ -95,7 +95,7 @@ describe("requestApproval", () => {
   });
 
   it("lets the id reach data commands on the approved connection only", async () => {
-    await api.requestApproval({ connection: "Dev" }, contextFor("100"));
+    await api.requestAccess({ connection: "Dev" }, contextFor("100"));
 
     await expect(
       api.getSchemas({ connection: "Dev" }, contextFor("100")),
@@ -107,35 +107,46 @@ describe("requestApproval", () => {
   });
 
   it("keeps two clients with the same name apart by id", async () => {
-    await api.requestApproval({ connection: "Dev" }, contextFor("100"));
+    await api.requestAccess({ connection: "Dev" }, contextFor("100"));
 
     const error = await errorOf(
       api.getSchemas({ connection: "Dev" }, contextFor("200")),
     );
     expect(error.code).toBe("NOT_APPROVED");
-    await api.requestApproval({ connection: "Dev" }, contextFor("200"));
+    await api.requestAccess({ connection: "Dev" }, contextFor("200"));
     expect(dev.cliClients.size).toBe(2);
   });
 
-  it("turns away other requests while a dialog is open", async () => {
+  it("turns away other clients while a dialog is open", async () => {
     const released = Promise.withResolvers<void>();
     hold = released.promise;
 
-    const first = api.requestApproval({ connection: "Dev" }, contextFor("100"));
+    const first = api.requestAccess({ connection: "Dev" }, contextFor("100"));
     await vi.waitFor(() => expect(asked).toHaveLength(1));
-    for (const id of ["100", "200"]) {
-      await expect(
-        api.requestApproval({ connection: "Dev" }, contextFor(id)),
-      ).rejects.toMatchObject({ code: "APPROVAL_PENDING" });
-    }
+    await expect(
+      api.requestAccess({ connection: "Dev" }, contextFor("200")),
+    ).rejects.toMatchObject({ code: "APPROVAL_PENDING" });
     released.resolve();
     await first;
 
     expect(asked).toHaveLength(1);
   });
 
-  it("keeps the name sent with request-approval", async () => {
-    await api.requestApproval(
+  it("lets the same client wait for the open dialog's answer", async () => {
+    const released = Promise.withResolvers<void>();
+    hold = released.promise;
+
+    const first = api.requestAccess({ connection: "Dev" }, contextFor("100"));
+    await vi.waitFor(() => expect(asked).toHaveLength(1));
+    const second = api.requestAccess({ connection: "Dev" }, contextFor("100"));
+    released.resolve();
+
+    expect(await second).toEqual(await first);
+    expect(asked).toHaveLength(1);
+  });
+
+  it("keeps the name sent with request-access", async () => {
+    await api.requestAccess(
       { connection: "Dev", clientName: "Nightly report" },
       contextFor("100"),
     );
@@ -148,8 +159,8 @@ describe("requestApproval", () => {
 
 describe("revokeClient", () => {
   it("removes its approvals on every connection", async () => {
-    await api.requestApproval({ connection: "Dev" }, contextFor("100"));
-    await api.requestApproval({ connection: "Prod" }, contextFor("100"));
+    await api.requestAccess({ connection: "Dev" }, contextFor("100"));
+    await api.requestAccess({ connection: "Prod" }, contextFor("100"));
 
     api.revokeClient("100");
 
@@ -159,5 +170,15 @@ describe("revokeClient", () => {
       type: "cli/grantsChanged",
       input: {},
     });
+  });
+
+  it("makes the next request-access ask again", async () => {
+    await api.requestAccess({ connection: "Dev" }, contextFor("100"));
+    api.revokeClient("100");
+
+    await api.requestAccess({ connection: "Dev" }, contextFor("100"));
+
+    expect(asked).toHaveLength(2);
+    expect(dev.cliClients.has("100")).toBe(true);
   });
 });

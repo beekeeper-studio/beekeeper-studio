@@ -62,6 +62,7 @@ export default Vue.extend({
       return [
         { event: AppEvent.openAppearanceModal, handler: this.openAppearance },
         { event: AppEvent.openPluginManager, handler: this.openPlugins },
+        { event: AppEvent.openConfig, handler: this.openConfig },
         { event: AppEvent.openCliConfig, handler: this.openCli },
         { event: AppEvent.openCliApproval, handler: this.openCliApproval },
         { event: AppEvent.openCliAgentSetup, handler: this.openCliAgentSetup },
@@ -84,6 +85,9 @@ export default Vue.extend({
     },
     openPlugins() {
       this.activeId = "plugins";
+      this.$modal.show(this.modalName);
+    },
+    openConfig() {
       this.$modal.show(this.modalName);
     },
     openCli() {

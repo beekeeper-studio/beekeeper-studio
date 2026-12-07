@@ -1,6 +1,9 @@
 import { describe, it, expect, vi } from 'vitest'
 import { CLI_AUDIT_SQL_MAX_CHARS, CliAuditLog, buildAuditEntry, createElectronLogSink, summarizeResult } from '@/services/cliServer/auditLog'
 import { Request, Reply } from '@beekeeperstudio/rpc'
+import { getConnectedStates } from '@/handlers/handlerState'
+
+vi.mock('@/handlers/handlerState', () => ({ getConnectedStates: vi.fn(() => []) }))
 
 function request(name: Request['name'], args: Request['args'] = {}): Request {
   return { name, args }
@@ -28,6 +31,7 @@ describe('buildAuditEntry', () => {
       time: '2026-10-30T12:00:00.000Z',
       method: 'runQuery',
       clientId: '17366',
+      clientName: null,
       params: { sql: 'select id from users; select 1 as n', connection: 'Local Dev' },
       ok: true,
       durationMs: 13,
@@ -137,6 +141,19 @@ describe('CliAuditLog', () => {
     expect(parsed.params.sql).toBe('select 1')
     expect(parsed.params.password).toBe('[REDACTED]')
     expect(lines[0]).not.toContain('\n')
+  })
+
+  it('names the client from request-access, which sends the name itself', () => {
+    const log = new CliAuditLog({ write: () => undefined })
+    const entry = log.record({ request: request('requestAccess', { clientName: 'claude' }), clientId: '17366', response: { id: null, type: 'reply', data: { access: {} } }, durationMs: 1, responseBytes: 10 })
+    expect(entry.clientName).toBe('claude')
+  })
+
+  it('names later calls by looking up the approved client', () => {
+    vi.mocked(getConnectedStates).mockReturnValue([{ cliClients: new Map([['17366', { name: 'claude' }]]) }] as any)
+    const log = new CliAuditLog({ write: () => undefined })
+    const entry = log.record({ request: request('getSchemas'), clientId: '17366', response: { id: null, type: 'reply', data: { schemas: [] } }, durationMs: 1, responseBytes: 10 })
+    expect(entry.clientName).toBe('claude')
   })
 
   it('reports sink failures without throwing', () => {

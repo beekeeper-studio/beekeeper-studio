@@ -51,7 +51,7 @@
     <control-row
       v-if="!hideOptions.includes('queriesRun.information')"
       title="Queries: Information"
-      description="Custom queries that describe tables or plans, e.g. EXPLAIN"
+      description="Custom queries that describe tables or plans, e.g. EXPLAIN (not EXPLAIN ANALYZE)"
     >
       <permission-select
         :value="value.queriesRun.information"

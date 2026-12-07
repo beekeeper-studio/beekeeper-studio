@@ -23,6 +23,18 @@ CANDIDATES=(
   "$APP_DIR/MacOS/Beekeeper Studio"
   "$APP_DIR/beekeeper-studio"
 )
+
+# --dev talks to the app started with `pnpm bks:dev`, using this checkout's build.
+if [[ "${1:-}" == "--dev" ]]; then
+  shift
+  export BKS_CLI_DEV=1
+  CLI_JS="$RESOURCES_DIR/dist/cli.js"
+  CANDIDATES=(
+    "$RESOURCES_DIR/node_modules/electron/dist/electron"
+    "$RESOURCES_DIR/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron"
+  )
+fi
+
 if [[ -n "${BKS_ELECTRON_BINARY:-}" ]]; then
   CANDIDATES=("$BKS_ELECTRON_BINARY" "${CANDIDATES[@]}")
 fi

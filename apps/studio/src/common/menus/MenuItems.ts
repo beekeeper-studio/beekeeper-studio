@@ -398,6 +398,12 @@ export function menuItems(actionHandler: IMenuActionHandler, settings: IGroupedU
       label: 'DEV Theme Playground',
       click: actionHandler.themePlayground,
     },
+    config: {
+      id: 'config',
+      label: 'Config',
+      accelerator: 'CommandOrControl+,',
+      click: actionHandler.openConfig,
+    },
     managePlugins: {
       id: 'manage-plugins',
       label: 'Manage Plugins',

@@ -144,7 +144,7 @@
       },
       rpcMethods() {
         return [
-          { "cli/requestApproval": this.requestCliApproval },
+          { "cli/requestAccess": this.requestCliAccess },
           { "cli/confirmAction": this.confirmCliAction },
         ];
       },
@@ -389,7 +389,7 @@
       getSplitContainerWidth() {
         return this.$refs.splitContainer.offsetWidth
       },
-      requestCliApproval(
+      requestCliAccess(
         params: ApprovalRequester,
         context: CallContext,
       ): Promise<Access> {

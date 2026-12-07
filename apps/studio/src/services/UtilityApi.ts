@@ -31,8 +31,8 @@ import {
   SavedQuery,
   SavedQuerySummary,
   CreateSavedQueryParams,
-  RequestApprovalParams,
-  RequestApprovalResult,
+  RequestAccessParams,
+  RequestAccessResult,
   SavedQueriesParams,
   SavedQueriesResult,
   SavedQueryParams,
@@ -142,7 +142,7 @@ export class UtilityApi {
     this.getSavedQuery = this.getSavedQuery.bind(this);
     this.createSavedQuery = this.createSavedQuery.bind(this);
     this.updateSavedQuery = this.updateSavedQuery.bind(this);
-    this.requestApproval = this.requestApproval.bind(this);
+    this.requestAccess = this.requestAccess.bind(this);
   }
 
   getCliApis() {
@@ -158,7 +158,7 @@ export class UtilityApi {
       { name: "getSavedQuery", func: this.getSavedQuery },
       { name: "createSavedQuery", func: this.createSavedQuery },
       { name: "updateSavedQuery", func: this.updateSavedQuery },
-      { name: "requestApproval", func: this.requestApproval },
+      { name: "requestAccess", func: this.requestAccess },
     ];
   }
 
@@ -548,10 +548,10 @@ export class UtilityApi {
   }
 
   /** Shows the approval dialog, unless the client is already approved for the connection. */
-  async requestApproval(
-    params: RequestApprovalParams,
+  async requestAccess(
+    params: RequestAccessParams,
     context: CallContext = NO_CONTEXT,
-  ): Promise<RequestApprovalResult> {
+  ): Promise<RequestAccessResult> {
     const selected = await this.selectConnection(context, params.connection);
     const connectionState = state(selected.id);
 
@@ -561,49 +561,64 @@ export class UtilityApi {
     }
 
     const pending = connectionState.pendingCliClient;
-    if (pending) {
+    if (pending && pending.id !== context.clientId) {
       throw new CliError(
         "APPROVAL_PENDING",
         `${pending.name} is already waiting for approval on "${selected.name}".`,
         {
-          hint: "Run `bks request-approval` again once that request is answered.",
+          hint: "Run `bks request-access` again once that request is answered.",
         },
       );
     }
 
-    const clientName = normalizeClientName(params.clientName);
-    const requester: ApprovalRequester = {
-      clientId: context.clientId,
-      clientName,
-      connectionName: selected.name,
-      readOnlyMode: selected.readOnlyMode,
-    };
-    connectionState.pendingCliClient = { id: requester.clientId, name: clientName };
-    let access: Access | null = null;
-    try {
-      const reply = await this.askRendererForAccess(
-        connectionState,
-        requester,
-        context.signal,
-      );
-      if (reply) {
-        access = this.grantApproval(selected, requester, reply);
-      }
-    } finally {
-      connectionState.pendingCliClient = null;
-    }
+    const clientName = pending?.name ?? normalizeClientName(params.clientName);
+    // Asking again while the dialog is open waits for the same answer instead of opening another.
+    const access = await (pending?.answer ??
+      this.askForAccess(connectionState, selected, {
+        clientId: context.clientId,
+        clientName,
+        connectionName: selected.name,
+        readOnlyMode: selected.readOnlyMode,
+      }, context.signal));
 
     if (!access) {
       throw new CliError(
         "APPROVAL_DENIED",
         `Approval for "${selected.name}" was denied for ${clientName}.`,
         {
-          hint: "Run `bks request-approval` again to ask again.",
+          hint: "Run `bks request-access` again to ask again.",
         },
       );
     }
 
     return { access };
+  }
+
+  /** Shows the approval dialog and grants what the user picks. Null when denied. */
+  private askForAccess(
+    connectionState: State,
+    selected: OpenConnection,
+    requester: ApprovalRequester,
+    signal: AbortSignal,
+  ): Promise<Access | null> {
+    const answer = (async () => {
+      try {
+        const reply = await this.askRendererForAccess(
+          connectionState,
+          requester,
+          signal,
+        );
+        return reply ? this.grantApproval(selected, requester, reply) : null;
+      } finally {
+        connectionState.pendingCliClient = null;
+      }
+    })();
+    connectionState.pendingCliClient = {
+      id: requester.clientId,
+      name: requester.clientName,
+      answer,
+    };
+    return answer;
   }
 
   /** Removes the client's approval on every connection. */
@@ -800,7 +815,7 @@ export class UtilityApi {
     try {
       return await this.askRenderer(
         connectionState,
-        "cli/requestApproval",
+        "cli/requestAccess",
         { ...request },
         signal,
       );
@@ -840,7 +855,7 @@ export class UtilityApi {
         "NOT_APPROVED",
         "This client is not approved to use this connection.",
         {
-          hint: `Run \`bks request-approval --connection "${selected.name}"\`, then approve it in Beekeeper Studio.`,
+          hint: `Run \`bks request-access --connection "${selected.name}"\`, then approve it in Beekeeper Studio.`,
         },
       );
     }

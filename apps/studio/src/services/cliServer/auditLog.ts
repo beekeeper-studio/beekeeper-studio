@@ -1,13 +1,15 @@
 import { redactMessage } from '@/lib/log/redact'
 import { Request } from '@beekeeperstudio/rpc'
 import { RequestHandledEvent } from '@beekeeperstudio/rpc/internal'
+import { getConnectedStates } from '@/handlers/handlerState'
 
 export interface CliAuditEntry {
   time: string
   method: string | null
-  /** Who made the call, as the bks command detected it. */
   /** Who made the call, as the client claims. */
   clientId: string | null
+  /** The client's name, as the bks command detected it. Null when it isn't known yet. */
+  clientName: string | null
   /** The params as received, SQL included (cut at CLI_AUDIT_SQL_MAX_CHARS). */
   params: Record<string, unknown> | null
   ok: boolean
@@ -76,12 +78,17 @@ function auditParams(request: Request | null): Record<string, unknown> | null {
   return params
 }
 
-export function buildAuditEntry(event: RequestHandledEvent, now: Date = new Date()): CliAuditEntry {
+export function buildAuditEntry(
+  event: RequestHandledEvent,
+  now: Date = new Date(),
+  clientName: string | null = null
+): CliAuditEntry {
   const method = typeof event.request?.name === 'string' ? event.request.name : null
   const entry: CliAuditEntry = {
     time: now.toISOString(),
     method,
     clientId: event.clientId,
+    clientName,
     params: auditParams(event.request),
     ok: event.response?.type === 'reply',
     durationMs: Math.max(0, Math.round(event.durationMs)),
@@ -109,7 +116,7 @@ export class CliAuditLog {
 
   record(event: RequestHandledEvent): CliAuditEntry | null {
     try {
-      const entry = buildAuditEntry(event)
+      const entry = buildAuditEntry(event, new Date(), this.clientNameOf(event))
       // Same redaction as the other log files, in case a value with a
       // sensitive looking key ever ends up in the arguments.
       const [redacted] = redactMessage({ data: [entry] } as any).data
@@ -119,6 +126,24 @@ export class CliAuditLog {
       this.onError(error)
       return null
     }
+  }
+
+  /** request-access sends the name itself; later calls only carry the id. */
+  private clientNameOf(event: RequestHandledEvent): string | null {
+    const sent = (event.request?.args as { clientName?: unknown } | null | undefined)?.clientName
+    if (typeof sent === 'string' && sent) {
+      return sent
+    }
+    if (!event.clientId) {
+      return null
+    }
+    for (const connectionState of getConnectedStates()) {
+      const client = connectionState.cliClients.get(event.clientId)
+      if (client) {
+        return client.name
+      }
+    }
+    return null
   }
 }
 

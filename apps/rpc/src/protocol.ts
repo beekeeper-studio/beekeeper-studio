@@ -15,7 +15,7 @@ export const METHODS = [
   "getSavedQuery",
   "createSavedQuery",
   "updateSavedQuery",
-  "requestApproval",
+  "requestAccess",
 ] as const;
 
 export type MethodName = (typeof METHODS)[number];
@@ -191,12 +191,12 @@ export interface SwitchTabParams {
   tabId: number;
 }
 
-export interface RequestApprovalParams {
+export interface RequestAccessParams {
   clientName?: string;
   connection?: string;
 }
 
-export interface RequestApprovalResult {
+export interface RequestAccessResult {
   access: Access;
 }
 
@@ -255,7 +255,7 @@ export interface Methods {
   getSavedQuery: (params: SavedQueryParams) => SavedQueryResult;
   createSavedQuery: (params: CreateSavedQueryParams) => SavedQueryResult;
   updateSavedQuery: (params: UpdateSavedQueryParams) => void;
-  requestApproval: (params: RequestApprovalParams) => RequestApprovalResult;
+  requestAccess: (params: RequestAccessParams) => RequestAccessResult;
 }
 
 export interface Request {

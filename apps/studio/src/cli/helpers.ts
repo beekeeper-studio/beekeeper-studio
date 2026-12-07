@@ -155,8 +155,7 @@ export function notRunningMessage(socketPath: string): string {
     "Beekeeper Studio is not running (or is still starting up).",
     `The CLI talks to the running desktop app through ${socketPath}, and nothing is listening there.`,
     "Start Beekeeper Studio, connect to a database, then run the command again.",
-    "If the app is running, it may use another data directory: run `beekeeper-studio cli` to see",
-    "the socket it listens on and pass it with --socket or the BKS_CLI_SOCKET environment variable.",
+    "If the app is running, it may use another data directory: pass its socket with --socket or the BKS_CLI_SOCKET environment variable.",
   ].join("\n");
 }
 
@@ -182,6 +181,16 @@ export function formatErrorPayload(error: ErrorPayload): string {
 }
 
 /** Runs `request` and prints the text it returns, or the error it failed with. */
+/** Fails without the usage hint, for errors that aren't about how the command was typed. */
+export function failRuntime(
+  command: CommandUnknownOpts,
+  message: string,
+  options?: { exitCode?: number },
+): never {
+  command.showHelpAfterError(false);
+  return command.error(message, options);
+}
+
 export async function send(
   command: CommandUnknownOpts,
   request: () => Promise<unknown>,
@@ -191,11 +200,15 @@ export async function send(
     output = await request();
   } catch (error) {
     if (isCliError(error)) {
-      command.error(formatErrorPayload(error.toPayload()));
+      const payload = error.toPayload();
+      if (payload.code === "USAGE") {
+        command.error(formatErrorPayload(payload));
+      }
+      failRuntime(command, formatErrorPayload(payload));
     }
     if (error instanceof CancelError) {
       // 130 is what shells report for a command stopped with Ctrl+C
-      command.error(`error: ${error.message}`, { exitCode: 130 });
+      failRuntime(command, `error: ${error.message}`, { exitCode: 130 });
     }
     throw error;
   }

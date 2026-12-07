@@ -11,7 +11,7 @@ interface ProcessInfo {
   args: string;
 }
 
-const MAX_DEPTH = 12;
+const MAX_DEPTH = 2;
 
 const SHELLS = new Set([
   "sh",
@@ -66,48 +66,11 @@ const ROOTS = new Set([
   "sshd",
 ]);
 
-const KNOWN: Record<string, string> = {
-  claude: "Claude Code",
-  codex: "Codex",
-  gemini: "Gemini CLI",
-  cursor: "Cursor",
-  "cursor-agent": "Cursor",
-  code: "VS Code",
-  "code - insiders": "VS Code Insiders",
-  windsurf: "Windsurf",
-  zed: "Zed",
-  "zed-editor": "Zed",
-  aider: "Aider",
-  goose: "Goose",
-  opencode: "opencode",
-  "gnome-terminal-server": "GNOME Terminal",
-  kgx: "GNOME Console",
-  konsole: "Konsole",
-  kitty: "kitty",
-  alacritty: "Alacritty",
-  "wezterm-gui": "WezTerm",
-  ghostty: "Ghostty",
-  iterm2: "iTerm2",
-  terminal: "Terminal",
-  windowsterminal: "Windows Terminal",
-  openconsole: "Windows Terminal",
-  conhost: "Windows Console",
-  xterm: "xterm",
-  tilix: "Tilix",
-  terminator: "Terminator",
-  foot: "foot",
-  hyper: "Hyper",
-  warp: "Warp",
-  stable: "Warp",
-  tmux: "tmux",
-  screen: "screen",
-};
-
 // Node based tools show up as `node`; their script path gives them away.
 const NODE_SCRIPTS: [RegExp, string][] = [
-  [/@anthropic-ai[\\/]claude-code|[\\/]claude(\.js)?(\s|$)/i, "Claude Code"],
-  [/@openai[\\/]codex|[\\/]codex(\.js)?(\s|$)/i, "Codex"],
-  [/@google[\\/]gemini-cli|[\\/]gemini(\.js)?(\s|$)/i, "Gemini CLI"],
+  [/@anthropic-ai[\\/]claude-code|[\\/]claude(\.js)?(\s|$)/i, "claude"],
+  [/@openai[\\/]codex|[\\/]codex(\.js)?(\s|$)/i, "codex"],
+  [/@google[\\/]gemini-cli|[\\/]gemini(\.js)?(\s|$)/i, "gemini"],
 ];
 
 const NODE_NAMES = new Set(["node", "nodejs", "mainthread"]);
@@ -197,13 +160,7 @@ export class CallerLookup {
       if (LAUNCHERS.has(name)) {
         continue;
       }
-      const displayName =
-        KNOWN[name] ??
-        path
-          .basename(process.name.trim())
-          .replace(/\.exe$/i, "")
-          .replace(/:.*$/, "");
-      return { ...process, name: displayName };
+      return { ...process, name: path.basename(process.name.trim()) };
     }
     return shell;
   }

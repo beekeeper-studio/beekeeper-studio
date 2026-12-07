@@ -9,8 +9,8 @@ import {
   OpenTabResult,
   QueryParams,
   QueryResult,
-  RequestApprovalParams,
-  RequestApprovalResult,
+  RequestAccessParams,
+  RequestAccessResult,
   RequestOptions,
   SavedQueriesParams,
   SavedQueriesResult,
@@ -64,7 +64,11 @@ export class Client extends EventEmitter<{ error: (error: unknown) => void }> {
   constructor(public readonly options: ClientOptions = {}) {
     super();
 
-    const caller = new CallerLookup(process.ppid).lookup();
+    // Reading the process tree is slow on Windows, so skip it when nothing is left to find.
+    const caller =
+      options.id && options.name
+        ? null
+        : new CallerLookup(process.ppid).lookup();
     this.socketPath = options.socketPath ?? defaultCliSocketPath();
     const port = new SocketClientPort(this.socketPath);
 
@@ -118,12 +122,12 @@ export class Client extends EventEmitter<{ error: (error: unknown) => void }> {
     return this.request("switchTab", params, options);
   }
 
-  requestApproval(
-    params: RequestApprovalParams = {},
+  requestAccess(
+    params: RequestAccessParams = {},
     options: RequestOptions = {},
-  ): Promise<RequestApprovalResult> {
+  ): Promise<RequestAccessResult> {
     return this.request(
-      "requestApproval",
+      "requestAccess",
       {
         ...params,
         clientName: params.clientName ?? this.clientName,

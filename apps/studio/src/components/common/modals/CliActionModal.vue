@@ -15,7 +15,7 @@
         v-if="reviewingAction.request.sql"
         :is="editorComponent"
         class="sql"
-        :value="editing ? editedSql : reviewingAction.request.sql"
+        :value="editing ? editedSql : formattedSql"
         :read-only="!editing"
         :language-id="languageId"
         @bks-value-change="editedSql = $event.value"
@@ -29,7 +29,7 @@
         <button
           type="button"
           class="btn btn-primary"
-          :disabled="editedSql === reviewingAction.request.sql"
+          :disabled="editedSql === formattedSql"
           @click.prevent="runEdited(close)"
         >
           Edit query and run
@@ -69,6 +69,8 @@ import { mapActions, mapGetters, mapMutations, mapState } from "vuex";
 import SqlTextEditor from "@beekeeperstudio/ui-kit/vue/sql-text-editor";
 import SurrealTextEditor from "@beekeeperstudio/ui-kit/vue/surreal-text-editor";
 import BaseModal from "@/components/common/modals/BaseModal.vue";
+import { safeSqlFormat } from "@/common/utils";
+import { dialectFor, formatOptionsFor } from "@shared/lib/dialects/models";
 
 export default Vue.extend({
   components: { BaseModal },
@@ -87,6 +89,17 @@ export default Vue.extend({
         return SurrealTextEditor;
       }
       return SqlTextEditor;
+    },
+    // Only for reading: Allow still runs the client's text exactly as sent.
+    formattedSql(): string {
+      const sql = this.reviewingAction?.request.sql ?? "";
+      const dialect = dialectFor(
+        this.dialectData.queryDialectOverride ?? this.connectionType,
+      );
+      if (!dialect) {
+        return sql;
+      }
+      return safeSqlFormat(sql, formatOptionsFor(dialect));
     },
     languageId() {
       if (this.dialectData.textEditorMode === "text/x-redis") {
@@ -111,7 +124,7 @@ export default Vue.extend({
       close();
     },
     edit() {
-      this.editedSql = this.reviewingAction.request.sql;
+      this.editedSql = this.formattedSql;
       this.editing = true;
     },
     cancelEdit() {

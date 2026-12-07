@@ -25,7 +25,7 @@ export interface RendererMethods {
     params: SwitchTabParams,
     context: CallContext,
   ) => Promise<void>;
-  "cli/requestApproval": (
+  "cli/requestAccess": (
     params: ApprovalRequester,
     context: CallContext,
   ) => Promise<Access>;

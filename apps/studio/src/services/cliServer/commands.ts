@@ -24,7 +24,7 @@ export function normalizeClientName(raw: unknown): string {
 }
 
 export const CHANGE_ACCESS_HINT =
-  "Access is chosen when the client is approved. Reconnect in Beekeeper Studio, then run `bks request-approval` to choose again.";
+  "Access is chosen when the client is approved. Ask the user to revoke this client from the CLI icon at the bottom left of Beekeeper Studio, then run `bks request-access` to choose again.";
 
 const FILE_BASED_TYPES = ["sqlite", "duckdb", "libsql"];
 

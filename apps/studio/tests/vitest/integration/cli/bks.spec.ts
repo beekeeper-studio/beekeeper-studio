@@ -148,7 +148,7 @@ describe("bks", () => {
 
   describe("approval", () => {
     it("works with approval", async () => {
-      rendererServer.register("cli/requestApproval", async () => ({
+      rendererServer.register("cli/requestAccess", async () => ({
         entitiesRead: "allow",
         columnsRead: "allow",
         relationsRead: "allow",
@@ -178,11 +178,17 @@ describe("bks", () => {
     });
 
     it("fails when the user denies", async () => {
-      rendererServer.register("cli/requestApproval", async () => {
+      rendererServer.register("cli/requestAccess", async () => {
         throw new CliError("APPROVAL_DENIED", "Denied.");
       });
-      const result = await exec("bks request-approval");
+      const result = await exec("bks request-access");
       expect(result.err).toContain("APPROVAL_DENIED");
+      expect(result.err).not.toContain("--help");
+    });
+
+    it("points to --help only when the command was typed wrong", async () => {
+      const result = await exec("bks request-access --bogus");
+      expect(result.err).toContain("--help");
     });
   });
 
@@ -234,7 +240,7 @@ describe("bks", () => {
     const created: RendererOpenTabParams[] = [];
 
     beforeEach(async () => {
-      rendererServer.register("cli/requestApproval", async () => ({
+      rendererServer.register("cli/requestAccess", async () => ({
         entitiesRead: "allow",
         columnsRead: "allow",
         relationsRead: "allow",
@@ -267,7 +273,7 @@ describe("bks", () => {
       expect(before.json().connections).toEqual([
         expect.objectContaining({ name: "Local Dev", approved: false }),
       ]);
-      await exec("bks request-approval");
+      await exec("bks request-access");
       const after = await exec("bks connections");
       expect(after.json().connections).toEqual([
         expect.objectContaining({ name: "Local Dev", approved: true }),

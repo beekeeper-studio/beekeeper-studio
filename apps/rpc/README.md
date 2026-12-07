@@ -21,7 +21,7 @@
 import { Client } from "@beekeeperstudio/rpc";
 
 const client = new Client({ clientName: "My Script" });
-await client.requestApproval();
+await client.requestAccess();
 
 const connectionsResult = await client.getConnections();
 console.log(connectionsResult.connections);
