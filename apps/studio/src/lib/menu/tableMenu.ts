@@ -11,6 +11,7 @@ import Papa from "papaparse";
 import { stringifyRangeData, rowHeaderField, isNumericDataType } from "@/common/utils";
 import { defaultEscapeString } from "@shared/lib/dialects/models";
 import { escapeHtml } from "@shared/lib/tabulator";
+import { uniqueColumnNames } from "@shared/lib/uniqueColumnNames";
 import _ from "lodash";
 // ?? not sure about this but :shrug:
 import Vue from "vue";
@@ -375,17 +376,20 @@ export async function pasteRange(range: RangeComponent) {
   }
 }
 
-// Helper function to map column IDs to column titles
+// Key each row by its columns' titles instead of their ids. Titles are made
+// unique (num, num_2, ...) so columns that share one are all kept.
 function mapColumnIdsToTitles(data: RangeData, columns: ColumnComponent[]): RangeData {
   if (!data || !data.length || !columns || !columns.length) return data;
 
-  const colIdToTitleMap = new Map();
-  columns.forEach(col => {
-    const field = col.getField();
-    if (field === rowHeaderField) return; // Skip row header
-    const title = col.getDefinition().title;
-    if (title) colIdToTitleMap.set(field, title);
-  });
+  const fields = columns
+    .map((col) => col.getField())
+    .filter((field) => field !== rowHeaderField); // Skip row header
+  const titles = uniqueColumnNames(
+    columns
+      .filter((col) => col.getField() !== rowHeaderField)
+      .map((col) => col.getDefinition().title || col.getField())
+  );
+  const colIdToTitleMap = new Map(fields.map((field, i) => [field, titles[i]]));
 
   return data.map(row => {
     const newRow = {};

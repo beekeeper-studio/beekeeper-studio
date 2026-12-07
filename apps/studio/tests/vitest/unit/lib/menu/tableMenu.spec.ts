@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Mock } from "vitest";
-import { buildCopyText, buildTiledPasteData } from "@/lib/menu/tableMenu";
+import { buildCopyText, buildTiledPasteData, extractRanges } from "@/lib/menu/tableMenu";
 import { PostgresData } from "@/shared/lib/dialects/postgresql";
 import { MysqlData } from "@/shared/lib/dialects/mysql";
 import { SqlServerData } from "@/shared/lib/dialects/sqlserver";
@@ -246,5 +246,34 @@ describe("buildTiledPasteData", () => {
       ["a", "b", "a", "b"],
       ["c", undefined, "c", undefined],
     ]);
+  });
+});
+
+describe("copying a selection with duplicate column titles", () => {
+  // SELECT 1 num, 2 num, 3 num: three columns, one title
+  const column = (field: string, title: string) => ({
+    getField: () => field,
+    getDefinition: () => ({ title }),
+  });
+  const range = {
+    getData: () => [{ c0: 1, c1: 2, c2: 3 }],
+    getColumns: () => [column("c0", "num"), column("c1", "num"), column("c2", "num")],
+  };
+
+  it("keeps every column", () => {
+    const { data } = extractRanges([range as any]);
+    expect(data).toEqual([{ num: 1, num_2: 2, num_3: 3 }]);
+  });
+
+  it("copies every column as TSV, JSON and Markdown", async () => {
+    const { data } = extractRanges([range as any]);
+    expect(await buildCopyText(data, { type: "plain" })).toBe("1\t2\t3");
+    expect(await buildCopyText(data, { type: "tsv" })).toBe('"1"\t"2"\t"3"');
+    expect(JSON.parse(await buildCopyText(data, { type: "json" }))).toEqual([
+      { num: 1, num_2: 2, num_3: 3 },
+    ]);
+    const markdown = (await buildCopyText(data, { type: "markdown" })).split("\n");
+    expect(markdown[0]).toMatch(/num .*num_2 .*num_3/);
+    expect(markdown[2]).toMatch(/1 .*2 .*3/);
   });
 });
