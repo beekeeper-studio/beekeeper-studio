@@ -19,6 +19,7 @@ import { ExportHandlers } from '@commercial/backend/handlers/exportHandlers';
 import { BackupHandlers } from '@commercial/backend/handlers/backupHandlers';
 import { CliHandlers } from '@commercial/backend/handlers/cliHandlers';
 import { CliServerHandlers } from '@/handlers/cliServerHandlers';
+import { CliServer } from '@/services/cliServer/CliServer';
 import { AwsHandlers } from '@commercial/backend/handlers/awsHandlers';
 import { ImportHandlers } from '@commercial/backend/handlers/importHandlers';
 import { EnumHandlers } from '@commercial/backend/handlers/enumHandlers';
@@ -46,7 +47,6 @@ import { ExtensionRegistryErrorCode, ExtensionRepositoryErrorCode, PluginErrorCo
 import { type Request, Reply as RpcReply } from '@beekeeperstudio/rpc';
 import {
   RpcClient,
-  RpcServer,
   SocketServerPort,
   SocketServerPortError,
 } from '@beekeeperstudio/rpc/internal';
@@ -256,7 +256,7 @@ async function init() {
     socketPath: platformInfo.cliSocketPath,
     logger: rawLog.scope("SocketServerPort"),
   });
-  const cliServer = new RpcServer(cliSocket);
+  const cliServer = new CliServer({ bksConfig: BksConfig, port: cliSocket });
   cliServer.initialize();
   const utilityApi = new UtilityApi();
   for (const command of utilityApi.getCliApis()) {
@@ -281,22 +281,20 @@ async function init() {
     log.error("Error initializing driver dep manager", e);
   });
 
-  if (!BksConfig.cliSystem.disabled) {
-    cliSocket
-      .start()
-      .then(() => {
-        log.info(`CLI calls are recorded in ${auditSink.filePath() ?? 'cli.log'}`);
-      })
-      .catch((e) => {
-        if (e instanceof SocketServerPortError) {
-          if (e.code === SocketServerPortError.SocketPathNotProvided) {
-            // we can ignore this error
-            return;
-          }
+  cliSocket
+    .start()
+    .then(() => {
+      log.info(`CLI calls are recorded in ${auditSink.filePath() ?? 'cli.log'}`);
+    })
+    .catch((e) => {
+      if (e instanceof SocketServerPortError) {
+        if (e.code === SocketServerPortError.SocketPathNotProvided) {
+          // we can ignore this error
+          return;
         }
-        log.error('Failed to start the CLI socket server', e);
-      });
-  }
+      }
+      log.error('Failed to start the CLI socket server', e);
+    });
 
   process.parentPort.postMessage({ type: 'ready' });
 }

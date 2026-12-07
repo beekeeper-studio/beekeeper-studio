@@ -87,7 +87,6 @@ export default Vue.extend({
           path: "cliSystem.disabled",
           value: !value,
         });
-        await this.$util.send("cliServer/applyConfig");
       },
     },
   },

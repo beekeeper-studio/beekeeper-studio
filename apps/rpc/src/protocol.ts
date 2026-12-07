@@ -306,6 +306,7 @@ export type Message =
 export type ErrorCode =
   | "USAGE"
   | "NOT_RUNNING"
+  | "CLI_DISABLED"
   | "NO_OPEN_CONNECTIONS"
   | "NOT_APPROVED"
   | "APPROVAL_DENIED"
