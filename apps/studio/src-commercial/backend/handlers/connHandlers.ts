@@ -3,6 +3,7 @@ import { IConnection } from "@/common/interfaces/IConnection";
 import { DatabaseFilterOptions, ExtendedTableColumn, FieldDescriptor, FieldEditData, FilterOptions, NgQueryResult, OrderBy, PrimaryKeyColumn, Routine, SchemaFilterOptions, StreamResults, SupportedFeatures, TableChanges, TableColumn, TableFilter, TableIndex, TableInsert, TableOrView, TablePartition, TableProperties, TableResult, TableTrigger, TableUpdateResult } from "@/lib/db/models";
 import { DatabaseElement, IDbConnectionServerConfig } from "@/lib/db/types";
 import { AlterPartitionsSpec, AlterTableSpec, CreateTableSpec, dialectFor, IndexAlterations, RelationAlterations, TableKey } from "@shared/lib/dialects/models";
+import { getDialectData } from "@shared/lib/dialects";
 import { checkConnection, errorMessages, getDriverHandler, state } from "@/handlers/handlerState";
 import ConnectionProvider from '../lib/connection-provider';
 import { uuidv4 } from "@/lib/uuid";
@@ -233,8 +234,11 @@ export const ConnHandlers: IConnectionHandlers = {
     await UsedConnection.recordUse(config);
 
     state(sId).server = server;
+    state(sId).cliClients.clear();
+    state(sId).port.postMessage({ type: "cli/grantsChanged", input: {} });
     state(sId).usedConfig = config;
     state(sId).connection = connection;
+    state(sId).dialectData = getDialectData(dialectFor(config.connectionType));
     state(sId).database = config.defaultDatabase;
     state(sId).generator = new SqlGenerator(dialectFor(config.connectionType), {
       dbConfig: connection.server.config,
@@ -305,6 +309,11 @@ export const ConnHandlers: IConnectionHandlers = {
     s.usedConfig = null;
     s.database = null;
     s.generator = null;
+    s.dialectData = null;
+    s.cliClients.clear();
+    s.cliRequestsAbort.abort();
+    s.cliRequestsAbort = new AbortController();
+    s.port?.postMessage({ type: "cli/grantsChanged", input: {} });
   },
   'conn/getServerConfig': async function({ sId }: { sId: string }) {
     return state(sId).server.getServerConfig();

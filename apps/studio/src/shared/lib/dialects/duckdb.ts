@@ -23,6 +23,7 @@ const UNWRAPPER = /^(?:`(.*)`|'(.*)'|"(.*)")$/
 
 export const DuckDBData: DialectData = {
   sqlLabel: "SQL",
+  localFile: true,
   columnTypes: types.map((t) => new ColumnType(t, supportsLength.includes(t), defaultLength(t))),
   constraintActions: [...defaultConstraintActions, 'RESTRICT'],
   escapeString: defaultEscapeString,

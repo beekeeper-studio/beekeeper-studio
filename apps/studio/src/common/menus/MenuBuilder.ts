@@ -65,6 +65,10 @@ export default class extends DefaultMenu {
         { type: 'separator' },
         this.menuItems.addBeekeeper,
         this.menuItems.showUserConfig,
+        ...(this.platformInfo.isMac ? [
+          this.menuItems.installMacBksCommand,
+          this.menuItems.uninstallMacBksCommand,
+        ] : []),
         this.menuItems.devtools,
         // Moved to Beekeeper Studio menu for mac
         ...(!this.platformInfo.isMac ? [this.menuItems.checkForUpdate] : []),
@@ -94,6 +98,8 @@ export default class extends DefaultMenu {
           this.menuItems.about,
           this.menuItems.checkForUpdate,
           { type: 'separator' },
+          this.menuItems.config,
+          { type: 'separator' },
           { role: 'services' },
           { type: 'separator' },
           { role: 'hide' },
@@ -120,7 +126,11 @@ export default class extends DefaultMenu {
         this.menuItems.reconnect,
         this.menuItems.disconnect,
         // Moved to Beekeeper Studio menu for mac
-        ...(!this.platformInfo.isMac ? [this.menuItems.quit] : []),
+        ...(!this.platformInfo.isMac ? [
+          { type: 'separator' } as const,
+          this.menuItems.config,
+          this.menuItems.quit,
+        ] : []),
       ]
     }
 

@@ -28,13 +28,43 @@ import * as sms from 'source-map-support'
 import { initializeSecurity } from '@/backend/lib/security'
 import { initializeFileHelpers } from '@/backend/lib/FileHelpers'
 import { safeOpenExternal } from '@/background/lib/electron/safeOpenExternal'
+import { cliLaunchArgs } from '@/services/cliServer/args'
+import { spawn } from 'child_process'
 
 if (platformInfo.env.development || platformInfo.env.test) {
   sms.install()
 }
 
+// Lets tools drive the dev app over the Chrome DevTools Protocol, e.g. to take screenshots.
+if (platformInfo.env.development && process.env.BKS_DEBUG_PORT) {
+  app.commandLine.appendSwitch('remote-debugging-port', process.env.BKS_DEBUG_PORT)
+}
+
 log.transports.console.level = platformInfo.logLevel;
 log.transports.file.level = platformInfo.logLevel;
+
+// `beekeeper-studio bks ...` runs the bundled bks command, then exits before any window opens.
+const cliArgs = cliLaunchArgs()
+const cliMode = cliArgs !== null
+if (cliMode) {
+  // Only bks's own output belongs on the terminal (the main logger already
+  // silenced the console transport while the modules loaded).
+  log.transports.console.level = false
+  app.dock?.hide()
+  const cliJs = platformInfo.isDevelopment
+    ? path.resolve('dist/cli.js')
+    : path.join(platformInfo.resourcesPath, 'bin', 'cli.js')
+  const child = spawn(process.execPath, [cliJs, ...cliArgs], {
+    stdio: 'inherit',
+    env: {
+      ...process.env,
+      ELECTRON_RUN_AS_NODE: '1',
+      ...(platformInfo.isDevelopment ? { BKS_CLI_DEV: '1' } : {}),
+    },
+  })
+  child.on('exit', (code, signal) => app.exit(code ?? (signal ? 1 : 0)))
+  child.on('error', () => app.exit(1))
+}
 
 electron.nativeTheme.on('updated', () => {
   const dark = electron.nativeTheme.shouldUseDarkColors
@@ -230,6 +260,10 @@ app.on('browser-window-created', (_event: electron.Event, window: electron.Brows
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
 app.on('ready', async () => {
+  // CLI mode exits on its own once the reply is printed. Opening a window here
+  // would start a second copy of the app.
+  if (cliMode) return
+
   if (isDevelopment && !process.env.IS_TEST) {
 
     // Per: www.npmjs.com/package/electron-devtools-installer?activeTab=readme#what-extensions-can-i-use

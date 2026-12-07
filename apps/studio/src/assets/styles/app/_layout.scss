@@ -418,6 +418,17 @@ input[type="checkbox"] {
     width: 100%;
     color: var(--checkbox-checked-fg);
   }
+  &:disabled {
+    background: var(--checkbox-disabled-bg);
+    outline-color: var(--checkbox-disabled-border);
+  }
+  &:disabled:checked {
+    background: var(--checkbox-disabled-checked-bg);
+    outline: none;
+  }
+  &:disabled:checked:after {
+    color: var(--checkbox-disabled-checked-fg);
+  }
 }
 
 // Radio

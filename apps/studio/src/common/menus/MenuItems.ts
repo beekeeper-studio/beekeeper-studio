@@ -179,6 +179,16 @@ export function menuItems(actionHandler: IMenuActionHandler, settings: IGroupedU
       label: 'Show User Config in Filesystem',
       click: actionHandler.showUserConfig
     },
+    installMacBksCommand: {
+      id: 'installMacBksCommand',
+      label: "Install 'bks' Command in PATH",
+      click: actionHandler.installMacBksCommand
+    },
+    uninstallMacBksCommand: {
+      id: 'uninstallMacBksCommand',
+      label: "Uninstall 'bks' Command from PATH",
+      click: actionHandler.uninstallMacBksCommand
+    },
     reload: {
       id: 'reload-window',
       label: "Reload Window",
@@ -387,6 +397,12 @@ export function menuItems(actionHandler: IMenuActionHandler, settings: IGroupedU
       id: 'theme-playground',
       label: 'DEV Theme Playground',
       click: actionHandler.themePlayground,
+    },
+    config: {
+      id: 'config',
+      label: 'Config',
+      accelerator: 'CommandOrControl+,',
+      click: actionHandler.openConfig,
     },
     managePlugins: {
       id: 'manage-plugins',

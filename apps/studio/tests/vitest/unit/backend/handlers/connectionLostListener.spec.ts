@@ -64,7 +64,7 @@ describe('connection-lost listener', () => {
 
       expect(connection.connector.listenerCount('connection-lost')).toBe(0)
       connection.connector.emit('connection-lost')
-      expect(postMessage).not.toHaveBeenCalled()
+      expect(postMessage).not.toHaveBeenCalledWith({ type: 'conn/connection-lost' })
       expect(state(SID).connection).toBeNull()
     })
   })

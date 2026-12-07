@@ -14,6 +14,17 @@
       <config-page id="plugins" title="Plugins" icon="extension" fill-height>
         <plugins-config @loading="loadingPlugins = $event" />
       </config-page>
+      <template #tab-icon-cli>
+        <span class="cli-tab-icon">
+          <span
+            class="cli-raw-icon"
+            v-html="terminalIcon"
+          />
+        </span>
+      </template>
+      <config-page id="cli" title="CLI" icon="settings_remote">
+        <cli-config />
+      </config-page>
     </config>
   </base-modal>
 </template>
@@ -22,10 +33,12 @@
 import Vue from "vue";
 import { AppEvent } from "@/common/AppEvent";
 import BaseModal from "@/components/common/modals/BaseModal.vue";
-import Config from "@/components/common/config/Config.vue";
-import ConfigPage from "@/components/common/config/ConfigPage.vue";
-import ThemesConfig from "./ThemesConfig.vue";
-import PluginsConfig from "./PluginsConfig.vue";
+import Config from "@/components/config/Config.vue";
+import ConfigPage from "@/components/config/ConfigPage.vue";
+import ThemesConfig from "@/components/config/pages/ThemesConfig.vue";
+import PluginsConfig from "@/components/config/pages/PluginsConfig.vue";
+import CliConfig from "@/components/config/pages/CliConfig.vue";
+import terminalIcon from "@coolicons/svg/fill/regular/terminal.svg?raw";
 
 export default Vue.extend({
   components: {
@@ -34,12 +47,14 @@ export default Vue.extend({
     ConfigPage,
     ThemesConfig,
     PluginsConfig,
+    CliConfig,
   },
   data() {
     return {
       modalName: "config-modal",
       activeId: "themes",
       loadingPlugins: false,
+      terminalIcon,
     };
   },
   computed: {
@@ -47,6 +62,10 @@ export default Vue.extend({
       return [
         { event: AppEvent.openAppearanceModal, handler: this.openAppearance },
         { event: AppEvent.openPluginManager, handler: this.openPlugins },
+        { event: AppEvent.openConfig, handler: this.openConfig },
+        { event: AppEvent.openCliConfig, handler: this.openCli },
+        { event: AppEvent.openCliApproval, handler: this.openCliApproval },
+        { event: AppEvent.openCliAgentSetup, handler: this.openCliAgentSetup },
       ];
     },
   },
@@ -68,21 +87,51 @@ export default Vue.extend({
       this.activeId = "plugins";
       this.$modal.show(this.modalName);
     },
+    openConfig() {
+      this.$modal.show(this.modalName);
+    },
+    openCli() {
+      this.activeId = "cli";
+      this.$modal.show(this.modalName);
+    },
+    openCliApproval() {
+      this.activeId = "cli-approval";
+      this.$modal.show(this.modalName);
+    },
+    openCliAgentSetup() {
+      this.activeId = "cli-agent-setup";
+      this.$modal.show(this.modalName);
+    },
   },
 });
 </script>
 
 <style lang="scss" scoped>
+// Same box as the other tab icons in Config.vue
+.cli-tab-icon {
+  display: inline-flex;
+  justify-content: center;
+  width: 1.25rem;
+  font-size: 1.1rem;
+
+  .cli-svg-icon {
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+
+  .cli-raw-icon {
+    display: flex;
+  }
+
+  .cli-raw-icon ::v-deep svg {
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+}
+
 .config ::v-deep {
   .config-content > :first-child {
     margin-top: 0;
-  }
-
-  h3 {
-    margin-top: 0;
-    margin-bottom: 0.75rem;
-    padding-inline: 0.5rem;
-    font-size: 1rem;
   }
 
   hr {

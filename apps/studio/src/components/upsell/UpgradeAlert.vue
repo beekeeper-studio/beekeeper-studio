@@ -13,7 +13,7 @@
       >
         Start free trial
       </button>
-      <a v-else :href="learnUrl">Learn more</a>
+      <a v-else :href="learnUrl" @click.prevent="learnMore">Learn more</a>
       <button
         class="btn btn-primary"
         type="button"

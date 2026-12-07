@@ -157,6 +157,8 @@ export interface DialectData {
   requireDataset?: boolean,
   disallowedSortColumns?: string[],
   rawFilterPlaceholder?: string,
+  /** The database is a file on this machine, so its path is private. */
+  localFile?: boolean,
   /** Is it called "sql" or "code" in this dialect? */
   sqlLabel: "SQL" | "code";
   disabledFeatures?: {
