@@ -44,7 +44,7 @@
       v-for="client in clients"
       :key="client.id"
       :title="client.name"
-      :description="`Linked ${$bks.timeAgo(client.approvedAt)}`"
+      :description="`Approved ${$bks.timeAgo(client.approvedAt)}`"
     >
       <button
         type="button"
@@ -55,7 +55,7 @@
       </button>
     </control-row>
     <p v-if="!clients.length && !pendingApproval" class="text-muted">
-      No linked clients.
+      No approved clients.
     </p>
     <agent-setup-page />
     <approval-page />

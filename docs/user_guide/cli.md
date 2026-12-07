@@ -71,6 +71,8 @@ The AppImage doesn't put `bks` on your `PATH`. Pass `bks` to the AppImage instea
 
 #### macOS
 
+![The Help menu with Install 'bks' Command in PATH](../assets/images/cli-install-bks-command.png)
+
 Choose **Help > Install 'bks' Command in PATH** to install `bks`, then open a new terminal and run this to check that it works:
 
 ```bash
@@ -138,7 +140,7 @@ You can **revoke** a client manually in the CLI config UI.
 
 ![The CLI icon at the bottom of the left sidebar, which opens the CLI config](../assets/images/cli-sidebar-icon.png)
 
-![CLI with a linked client and its Revoke button](../assets/images/cli-clients-revoke.png)
+![CLI with an approved client and its Revoke button](../assets/images/cli-clients-revoke.png)
 
 To change the permission, revoke the client and run `request-access` again.
 

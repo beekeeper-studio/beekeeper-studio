@@ -68,11 +68,11 @@
         const count = this.clients.length;
         let tooltip;
         if (count === 0) {
-          tooltip = "No linked clients";
+          tooltip = "No approved clients";
         } else if (count === 1) {
-          tooltip = "1 linked client";
+          tooltip = "1 approved client";
         } else {
-          tooltip = `${count} linked clients`;
+          tooltip = `${count} approved clients`;
         }
         return tooltip;
       },
