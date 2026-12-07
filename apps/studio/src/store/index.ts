@@ -526,18 +526,9 @@ const store = new Vuex.Store<State>({
 
     updateWindowTitle(context) {
       const config = context.state.usedConfig
-      let title = 'Beekeeper Studio'
-      if (config) {
-        let name = BeekeeperPlugin.buildConnectionName(config)
-        const database = context.state.database
-        if (database !== config.defaultDatabase) {
-          const switched = BeekeeperPlugin.buildConnectionName({ ...config, defaultDatabase: database })
-          // Custom names, URLs and socket paths don't include the database
-          if (switched !== name) name = switched
-          else if (database) name = `${name} (${database})`
-        }
-        title = `${name} - Beekeeper Studio`
-      }
+      let title = config
+        ? `${BeekeeperPlugin.buildConnectionName(config, context.state.database)} - Beekeeper Studio`
+        : 'Beekeeper Studio'
       if (context.getters.isTrial && context.getters.isUltimate) {
         const days = context.rootGetters['licenses/licenseDaysLeft']
         title += ` - Free Trial (${pluralize('day', days, true)} left)`
