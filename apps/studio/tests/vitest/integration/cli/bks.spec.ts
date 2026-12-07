@@ -349,6 +349,13 @@ describe("bks", () => {
       }
     });
 
+    it("says the --file can't be read instead of printing a stack trace", async () => {
+      const result = await exec("bks create-tab query --file /nonexistent/report.sql");
+      expect(result.err).toContain("error: cannot read /nonexistent/report.sql: no such file");
+      expect(result.err).not.toContain("at ");
+      expect(result.sent).toBe(false);
+    });
+
     it("reads sql from stdin", async () => {
       vi.spyOn(process, "stdin", "get").mockReturnValue(
         Readable.from(["select count(*) as n from users"]) as any,

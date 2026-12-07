@@ -1,3 +1,4 @@
+import os from "os";
 import fs from "fs";
 import path from "path";
 import { text } from "stream/consumers";
@@ -87,6 +88,29 @@ export const fileOption = new Option(
   "Read the SQL from a file",
 ).argParser(singleValue);
 
+type ErrnoCode = keyof typeof os.constants.errno;
+
+const READ_ERRORS: Partial<Record<ErrnoCode, string>> = {
+  ENOENT: "no such file",
+  EISDIR: "it is a directory",
+  EACCES: "permission denied",
+};
+
+async function readSqlFile(
+  command: CommandUnknownOpts,
+  file: string,
+): Promise<string> {
+  try {
+    return await fs.promises.readFile(path.resolve(file), "utf8");
+  } catch (error) {
+    const { code, message } = error as NodeJS.ErrnoException;
+    return failRuntime(
+      command,
+      `error: cannot read ${file}: ${READ_ERRORS[code as ErrnoCode] ?? message}`,
+    );
+  }
+}
+
 /**
  * The SQL from `[sql...]` words, `--file`, or stdin when the words are `-`.
  * Returns undefined when nothing was given and it is not required.
@@ -110,7 +134,7 @@ export async function readSql(
     );
   }
   if (file) {
-    sql = await fs.promises.readFile(path.resolve(file), "utf8");
+    sql = await readSqlFile(command, file);
   } else if (sql === "-") {
     sql = await text(process.stdin);
   }
@@ -219,4 +243,3 @@ export async function send(
     command.configureOutput().writeOut(json + "\n");
   }
 }
-
