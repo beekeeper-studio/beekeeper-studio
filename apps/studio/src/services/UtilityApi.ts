@@ -5,20 +5,14 @@ import { BasicDatabaseClient } from "@/lib/db/clients/BasicDatabaseClient";
 import { errorMessages as clientErrorMessages } from "@/lib/db/clients/utils";
 import {
   CancelableQuery,
+  DatabaseEntity,
+  ExtendedTableColumn,
   NgQueryResult,
+  TableColumn,
   TableProperties,
 } from "@/lib/db/models";
+import { uniqueColumnNames } from "@/common/utils";
 import rawLog from "@bksLogger";
-import {
-  READ_ONLY_HINT,
-  attempt,
-  formatQueryResult,
-  CHANGE_ACCESS_HINT,
-  normalizeClientName,
-  toEntity,
-  toColumn,
-  connectionDisplayName,
-} from "./cliServer/commands";
 import {
   QUERY_ACCESS_EXECUTION_TYPES,
   WRITE_EXECUTION_TYPES,
@@ -41,6 +35,11 @@ import {
   ENTITY_TYPES,
   TAB_TYPES,
   Entity,
+  EntityType,
+  Column,
+  BinaryValue,
+  StatementResult,
+  MAX_QUERY_ROWS,
   CliError,
   ConnectionsParams,
   ConnectionsResult,
@@ -69,6 +68,14 @@ import {
 } from "@/lib/db/sql_tools";
 
 const EXCERPT_LENGTH = 250;
+
+const READ_ONLY_HINT =
+  "The connection is in read only mode, so only statements that read data run. " +
+  "Turn read only mode off in the connection settings to allow writes.";
+
+const CHANGE_ACCESS_HINT =
+  "Access is chosen when the client is approved. To change it, revoke this client " +
+  "in Beekeeper Studio (CLI icon at the bottom left), then run `bks request-access` again.";
 
 const log = rawLog.scope("UtilityApi");
 
@@ -124,6 +131,126 @@ function toSavedQuerySummary(query: FavoriteQuery): SavedQuerySummary {
   };
 }
 
+const UNKNOWN_CLIENT_NAME = "Unknown client";
+
+function normalizeClientName(raw: unknown): string {
+  const name = typeof raw === "string" ? raw.trim().slice(0, 100) : "";
+  return name || UNKNOWN_CLIENT_NAME;
+}
+
+const FILE_BASED_TYPES = ["sqlite", "duckdb", "libsql"];
+
+function connectionDisplayName(state: State): string {
+  const config = state.usedConfig;
+  if (config?.name) {
+    return config.name;
+  }
+  const type =
+    config?.connectionType || state.connection?.connectionType || "database";
+  const database = state.database || config?.defaultDatabase;
+  // The host is a placeholder for file based databases; the path says it all.
+  const location = FILE_BASED_TYPES.includes(type)
+    ? database
+    : [config?.host, database].filter(Boolean).join("/");
+  return location ? `${type} ${location}` : `${type} ${state.id.slice(0, 8)}`;
+}
+
+/** Runs `fn`, turning a failure into a warning instead of failing the whole command. */
+async function attempt<T>(
+  label: string,
+  warnings: string[],
+  fn: () => Promise<T>,
+): Promise<T | null> {
+  try {
+    return await fn();
+  } catch (error) {
+    warnings.push(`${label}: ${error?.message ?? error}`);
+    return null;
+  }
+}
+
+function toEntity(entity: DatabaseEntity, entityType: EntityType): Entity {
+  return { schema: entity.schema || undefined, name: entity.name, entityType };
+}
+
+function toColumn(column: ExtendedTableColumn | TableColumn): Column {
+  const extended = column as Partial<ExtendedTableColumn>;
+  return _.omitBy(
+    {
+      name: column.columnName,
+      dataType: column.dataType,
+      nullable: extended.nullable,
+      defaultValue: extended.defaultValue,
+      primaryKey: extended.primaryKey,
+      comment: extended.comment,
+      ordinalPosition: extended.ordinalPosition,
+      generated: extended.generated,
+      array: extended.array,
+      enumValues: extended.enumValues,
+    },
+    _.isUndefined,
+  ) as Column;
+}
+
+/** Binary cells as hex; JSON would otherwise write a Buffer as an array of bytes. */
+function cellValue(value: unknown): unknown {
+  if (value instanceof ArrayBuffer) {
+    return {
+      type: "binary",
+      encoding: "hex",
+      data: Buffer.from(value).toString("hex"),
+    } satisfies BinaryValue;
+  }
+  if (ArrayBuffer.isView(value)) {
+    const buffer = Buffer.from(
+      value.buffer,
+      value.byteOffset,
+      value.byteLength,
+    );
+    return {
+      type: "binary",
+      encoding: "hex",
+      data: buffer.toString("hex"),
+    } satisfies BinaryValue;
+  }
+  return value;
+}
+
+function formatQueryResult(result: NgQueryResult): StatementResult {
+  const rows = result.rows || [];
+  let fields = result.fields || [];
+  if (fields.length === 0) {
+    fields = Object.keys(rows[0] || {}).map((name) => ({ id: name, name }));
+  }
+  const columns = uniqueColumnNames(
+    fields.map((field) => field.name ?? field.id),
+  );
+
+  const limited = rows.slice(0, MAX_QUERY_ROWS);
+  const mapped = limited.map((row) => {
+    const out: Record<string, unknown> = {};
+    fields.forEach((field, index) => {
+      out[columns[index]] = cellValue(
+        Array.isArray(row) ? row[index] : row[field.id],
+      );
+    });
+    return out;
+  });
+
+  const clientTruncated = !!result.truncated;
+  return {
+    command: result.command ?? null,
+    columns,
+    rows: mapped,
+    rowCount: mapped.length,
+    totalRowCount: clientTruncated
+      ? (result.totalRowCount ?? rows.length)
+      : rows.length,
+    truncated: clientTruncated || rows.length > MAX_QUERY_ROWS,
+    maxRows: MAX_QUERY_ROWS,
+    affectedRows: result.affectedRows ?? null,
+  };
+}
 export class UtilityApi {
   constructor() {
     this.getConnections = this.getConnections.bind(this);
@@ -269,11 +396,7 @@ export class UtilityApi {
     const target = entity.schema ?? undefined;
 
     const columnsRead = await this.isAllowed(state, context, "columnsRead");
-    const relationsRead = await this.isAllowed(
-      state,
-      context,
-      "relationsRead",
-    );
+    const relationsRead = await this.isAllowed(state, context, "relationsRead");
 
     let rawColumns = [];
     if (columnsRead) {
@@ -337,7 +460,7 @@ export class UtilityApi {
       columns,
       primaryKeys,
       indexes: properties?.indexes ?? [],
-      relations: relationsRead ? properties?.relations ?? [] : [],
+      relations: relationsRead ? (properties?.relations ?? []) : [],
       triggers: properties?.triggers ?? [],
       partitions: properties?.partitions ?? [],
       size: properties?.size ?? null,
@@ -370,8 +493,17 @@ export class UtilityApi {
       checker.assert(params.sql);
     } catch (error) {
       if (error instanceof QueryPermissionError) {
-        throw new CliError("NOT_PERMITTED", error.message, {
-          hint: CHANGE_ACCESS_HINT,
+        // A typo makes a statement unrecognisable, which reads like a permission problem otherwise.
+        const unrecognised =
+          error.needs.length === 1 && error.needs[0] === "UNKNOWN";
+        const message = unrecognised
+          ? "The SQL could not be recognised, and this client is not allowed to run unrecognised statements on this connection."
+          : error.message;
+        const hint = unrecognised
+          ? `Check the SQL for typos first. If it is correct, it needs the "Queries: Unknown" permission. ${CHANGE_ACCESS_HINT}`
+          : CHANGE_ACCESS_HINT;
+        throw new CliError("NOT_PERMITTED", message, {
+          hint,
           details: { statements: error.statements },
         });
       }
@@ -569,12 +701,17 @@ export class UtilityApi {
     const clientName = pending?.name ?? normalizeClientName(params.clientName);
     // Asking again while the dialog is open waits for the same answer instead of opening another.
     const access = await (pending?.answer ??
-      this.askForAccess(connectionState, selected, {
-        clientId: context.clientId,
-        clientName,
-        connectionName: selected.name,
-        readOnlyMode: selected.readOnlyMode,
-      }, context.signal));
+      this.askForAccess(
+        connectionState,
+        selected,
+        {
+          clientId: context.clientId,
+          clientName,
+          connectionName: selected.name,
+          readOnlyMode: selected.readOnlyMode,
+        },
+        context.signal,
+      ));
 
     if (!access) {
       throw new CliError(
@@ -712,8 +849,9 @@ export class UtilityApi {
     context: CallContext,
     key: AccessKey,
   ): Promise<void> {
-    const permission =
-      connectionState.cliClients.get(context.clientId).access[key];
+    const permission = connectionState.cliClients.get(context.clientId).access[
+      key
+    ];
     if (permission === "deny") {
       throw new CliError(
         "NOT_PERMITTED",
@@ -732,8 +870,9 @@ export class UtilityApi {
     context: CallContext,
     key: AccessKey,
   ): Promise<boolean> {
-    const permission =
-      connectionState.cliClients.get(context.clientId).access[key];
+    const permission = connectionState.cliClients.get(context.clientId).access[
+      key
+    ];
     if (permission === "allow") {
       return true;
     }
