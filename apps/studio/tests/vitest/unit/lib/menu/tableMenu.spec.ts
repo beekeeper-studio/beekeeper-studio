@@ -260,20 +260,25 @@ describe("copying a selection with duplicate column titles", () => {
     getColumns: () => [column("c0", "num"), column("c1", "num"), column("c2", "num")],
   };
 
-  it("keeps every column", () => {
-    const { data } = extractRanges([range as any]);
+  it("keeps every column, keyed by unique names", () => {
+    const { data, titles } = extractRanges([range as any]);
     expect(data).toEqual([{ num: 1, num_2: 2, num_3: 3 }]);
+    expect(titles).toEqual({ num: "num", num_2: "num", num_3: "num" });
   });
 
-  it("copies every column as TSV, JSON and Markdown", async () => {
-    const { data } = extractRanges([range as any]);
-    expect(await buildCopyText(data, { type: "plain" })).toBe("1\t2\t3");
-    expect(await buildCopyText(data, { type: "tsv" })).toBe('"1"\t"2"\t"3"');
-    expect(JSON.parse(await buildCopyText(data, { type: "json" }))).toEqual([
-      { num: 1, num_2: 2, num_3: 3 },
-    ]);
-    const markdown = (await buildCopyText(data, { type: "markdown" })).split("\n");
-    expect(markdown[0]).toMatch(/num .*num_2 .*num_3/);
+  it("copies every column, with the real titles in header rows", async () => {
+    const { data, titles } = extractRanges([range as any]);
+    const copy = (type: any) => buildCopyText(data, { type }, titles);
+
+    expect(await copy("plain")).toBe("1\t2\t3");
+    expect(await copy("tsv")).toBe('"1"\t"2"\t"3"');
+    // JSON needs distinct keys, like every other JSON copy and export
+    expect(JSON.parse(await copy("json"))).toEqual([{ num: 1, num_2: 2, num_3: 3 }]);
+    expect(await copy("columnName")).toBe("num num num");
+
+    const markdown = (await copy("markdown")).split("\n");
+    expect(markdown[0].match(/num/g)).toHaveLength(3);
+    expect(markdown[0]).not.toMatch(/num_/);
     expect(markdown[2]).toMatch(/1 .*2 .*3/);
   });
 });
