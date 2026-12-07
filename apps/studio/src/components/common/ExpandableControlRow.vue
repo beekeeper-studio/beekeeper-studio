@@ -1,31 +1,36 @@
 <template>
   <div class="expandable-control-row">
     <div class="expandable-control-row-header">
-      <label class="expandable-control-row-label">
-        <slot name="leading" />
-        <span class="expandable-control-row-info">
-          <span :id="titleId" class="expandable-control-row-title">
-            <slot name="title">{{ title }}</slot>
+      <div class="expandable-control-row-main">
+        <label class="expandable-control-row-label">
+          <slot name="leading" />
+          <span class="expandable-control-row-info">
+            <span :id="titleId" class="expandable-control-row-title">
+              <slot name="title">{{ title }}</slot>
+            </span>
+            <span v-if="description" class="expandable-control-row-description">
+              {{ description }}
+            </span>
           </span>
-          <span v-if="description" class="expandable-control-row-description">
-            {{ description }}
-          </span>
-        </span>
-      </label>
-      <div v-if="$slots.control" class="expandable-control-row-control">
-        <slot name="control" />
+        </label>
+        <div v-if="$slots.control" class="expandable-control-row-control">
+          <slot name="control" />
+        </div>
+        <button
+          type="button"
+          class="btn btn-icon expandable-control-row-toggle"
+          :class="{ expanded }"
+          :title="expanded ? 'Hide details' : 'Show details'"
+          :aria-expanded="expanded ? 'true' : 'false'"
+          :aria-controls="bodyId"
+          @click.prevent="expanded = !expanded"
+        >
+          <i class="material-icons">keyboard_arrow_down</i>
+        </button>
       </div>
-      <button
-        type="button"
-        class="btn btn-icon expandable-control-row-toggle"
-        :class="{ expanded }"
-        :title="expanded ? 'Hide details' : 'Show details'"
-        :aria-expanded="expanded ? 'true' : 'false'"
-        :aria-controls="bodyId"
-        @click.prevent="expanded = !expanded"
-      >
-        <i class="material-icons">keyboard_arrow_down</i>
-      </button>
+      <div v-if="$scopedSlots.append" class="expandable-control-row-append">
+        <slot name="append" />
+      </div>
     </div>
     <div
       v-if="expanded"
@@ -81,7 +86,7 @@ export default Vue.extend({
   padding-inline: 0.5rem;
 }
 
-.expandable-control-row-header {
+.expandable-control-row-main {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -108,6 +113,10 @@ export default Vue.extend({
 .expandable-control-row-info {
   display: flex;
   flex-direction: column;
+}
+
+.expandable-control-row-append {
+  padding-bottom: 0.5rem;
 }
 
 .expandable-control-row-title {

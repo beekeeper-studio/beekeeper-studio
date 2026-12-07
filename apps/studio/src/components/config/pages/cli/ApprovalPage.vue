@@ -50,6 +50,9 @@
             Full access
             <i v-if="isCommunity" class="material-icons">stars</i>
           </template>
+          <template #append v-if="isCommunity && preset === 'full'">
+            <upgrade-alert feature-name="Full access" />
+          </template>
           <template #leading>
             <input
               v-model="preset"
@@ -58,7 +61,6 @@
               value="full"
             />
           </template>
-          <upgrade-alert v-if="isCommunity" feature-name="Full access" />
           <access-form
             :value="fullAccess"
             disabled
@@ -73,6 +75,9 @@
             Custom
             <i v-if="isCommunity" class="material-icons">stars</i>
           </template>
+          <template #append v-if="isCommunity && preset === 'custom'">
+            <upgrade-alert feature-name="Granular access" />
+          </template>
           <template #leading>
             <input
               v-model="preset"
@@ -81,7 +86,6 @@
               value="custom"
             />
           </template>
-          <upgrade-alert v-if="isCommunity" feature-name="Granular access" />
           <access-form
             :value="savedCustomAccess"
             :disabled="isCommunity"
@@ -278,8 +282,14 @@ export default Vue.extend({
   margin: 0 0 0.75rem;
 }
 
-.expandable-control-row ::v-deep .control-row.form-group {
-  padding-right: 0;
+.expandable-control-row ::v-deep {
+  .control-row.form-group {
+    padding-right: 0;
+  }
+
+  .expandable-control-row-append .alert {
+    margin-left: 2.5rem;
+  }
 }
 
 .approval-actions {
