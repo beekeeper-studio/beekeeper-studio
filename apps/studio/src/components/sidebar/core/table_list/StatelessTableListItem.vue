@@ -11,7 +11,7 @@
     >
       <span
         @contextmenu.prevent.stop=""
-        class="btn-fab open-close"
+        class="btn-icon open-close"
         @click.prevent="$emit('expand', $event)"
       >
         <i class="dropdown-icon material-icons">keyboard_arrow_right</i>
@@ -47,7 +47,7 @@
         :class="{ pinned: pinned }"
       >
         <span
-          class="btn-fab pin"
+          class="btn-icon pin"
           :class="{ pinned: pinned }"
           :title="pinned ? 'Unpin' : 'Pin'"
           @mousedown.prevent.stop="$emit('pin', $event)"
@@ -127,6 +127,7 @@ import Vue from "vue";
 import { mapGetters, mapState } from "vuex";
 import _ from "lodash";
 import TableIcon from "@/components/common/TableIcon.vue";
+import { isTableActiveInTab } from "@/common/utils";
 
 export default Vue.extend({
   props: [
@@ -171,13 +172,7 @@ export default Vue.extend({
       return this.selectedSidebarItem === this.id;
     },
     active() {
-      const tableSelected =
-        this.activeTab &&
-        this.activeTab.table &&
-        this.activeTab.table.name === this.table.name &&
-        this.activeTab.table.schema === this.table.schema;
-
-      return tableSelected;
+      return isTableActiveInTab(this.table, this.activeTab);
     },
     ...mapGetters(["selectedSidebarItem"]),
     ...mapState(["activeTab"]),

@@ -5,7 +5,9 @@
     @submit="handleSubmit"
     @closed="handleClosed"
   >
-    <template #title>Select Connection Type</template>
+    <template #title>
+      Select Connection Type
+    </template>
 
     <template #default="{ submit }">
       <div class="toolbar">
@@ -15,7 +17,7 @@
             type="text"
             placeholder="Search connection types"
             v-model="filter"
-          />
+          >
           <x-buttons class="filter-actions">
             <x-button v-if="filter" @click="filter = ''">
               <i class="clear material-icons">cancel</i>
@@ -38,7 +40,7 @@
             name="connection-type"
             :value="type.value"
             v-model="value"
-          />
+          >
           <database-icon :type="type.value" />
           <span class="name">{{ type.name }}</span>
           <i v-if="type.lockedByLicense" class="material-icons ultimate-icon">
@@ -49,14 +51,17 @@
       <div class="empty-state" v-else>
         No connection types match "{{ filter }}"
       </div>
+      <slideover
+        ref="upgrade_slideover"
+      >
+        <upgrade-panel
+          :feature-name="selectedType?.name"
+        />
+      </slideover>
     </template>
 
     <template #footer="{ close }">
       <div class="footer-wrapper">
-        <upgrade-alert
-          v-if="selectedType?.lockedByLicense"
-          :feature-name="selectedType.name"
-        />
         <div class="actions">
           <button class="btn btn-flat" type="button" @click.prevent="close">
             Cancel
@@ -91,6 +96,8 @@
 import Vue from "vue";
 import BaseModal from "@/components/common/modals/BaseModal.vue";
 import DatabaseIcon from "@/components/common/DatabaseIcon.vue";
+import Slideover from "@/components/common/Slideover.vue";
+import UpgradePanel from "@/components/upsell/UpgradePanel.vue";
 import { AppEvent, RootBinding } from "@/common/AppEvent";
 import { ConnectionType, ConnectionTypes } from "@/lib/db/types";
 import { isUltimateType } from "@/common/interfaces/IConnection";
@@ -108,7 +115,7 @@ type OpenOptions = {
 };
 
 export default Vue.extend({
-  components: { BaseModal, DatabaseIcon, UpgradeAlert },
+  components: { BaseModal, DatabaseIcon, UpgradeAlert, Slideover, UpgradePanel },
   data() {
     return {
       modalName: "connection-type-picker-modal",
@@ -143,6 +150,13 @@ export default Vue.extend({
     selectedType(): Type | undefined {
       return this.types.find((option) => option.value === this.value);
     },
+  },
+  watch: {
+    value() {
+      if (this.selectedType.lockedByLicense) {
+        this.$refs.upgrade_slideover.show()
+      }
+    }
   },
   methods: {
     open(options: OpenOptions) {
@@ -183,7 +197,7 @@ export default Vue.extend({
   position: sticky;
   top: 0;
   z-index: 1;
-  background-color: hsl(from var(--theme-bg) h s calc(l + 1));
+  background: var(--panel-bg);
   margin-bottom: 0.75rem;
 }
 
@@ -215,7 +229,7 @@ export default Vue.extend({
 
     .material-icons {
       font-size: 1rem;
-      color: var(--text-light);
+      color: var(--text-muted);
     }
   }
 }
@@ -240,11 +254,11 @@ export default Vue.extend({
 
   &:hover,
   &:focus-within {
-    background: rgb(from var(--theme-base) r g b / 3.5%);
+    background: var(--bg-hover-a);
   }
 
   &.selected {
-    background: rgb(from var(--theme-base) r g b / 6%);
+    background: var(--bg-a);
   }
 
   ::v-deep .database-icon {

@@ -78,6 +78,7 @@
         :quote-character="autocompleteQuoteCharacter"
         :disable-keyword-completion="disableKeywordCompletion"
         :disable-schema-completion="disableSchemaCompletion"
+        :activate-on-typing="autocompleteActivateOnTyping"
         :clipboard="$native.clipboard"
         :replace-extensions="replaceExtensions"
         :context-menu-items="editorContextMenu"
@@ -97,7 +98,10 @@
         class="toolbar text-right"
         ref="toolbar"
       >
-        <div class="actions secondary-actions">
+        <div
+          class="actions secondary-actions inline-scrollable"
+          @wheel="scrollSecondaryActions"
+        >
           <div v-if="canManageTransactions">
             <transition name="fade-swap">
               <x-buttons
@@ -215,7 +219,7 @@
           <x-button
             v-if="queryId"
             @click.prevent="viewEditHistory"
-            class="btn btn-flat btn-small history-btn"
+            class="btn btn-icon history-btn"
             v-tooltip="updatedTooltip"
           >
             <i class="material-icons">history</i>
@@ -226,6 +230,15 @@
             class="btn btn-flat btn-small ask-ai"
           >
             <i class="material-icons">auto_awesome</i> Ask AI
+          </x-button>
+          <x-button
+            v-for="item in toolbarPluginItems"
+            :key="item.slug"
+            @click.prevent="item.handler(editorMenuPayload())"
+            class="btn btn-flat btn-small plugin-toolbar-btn"
+            :title="item.plugin?.name"
+          >
+            <i class="material-icons">{{ item.leadingIcon }}</i> {{ item.name }}
           </x-button>
 
           <x-button
@@ -330,6 +343,7 @@
         :tab="tab"
         :is-manual-commit="isManualCommit"
         :binary-encoding="$bksConfig.ui.general.binaryEncoding"
+        @selectionChange="resultSelectedCells = $event"
       />
       <div
         class="message"
@@ -372,6 +386,9 @@
         :changes-count="$refs.table?.pendingChangesCount"
         :changes-string="$refs.table?.pendingChangesString"
         :result-editable="resultEditable"
+        :selected-cells="resultSelectedCells"
+        :explain-result="resultIsExplain"
+        @visualize="openResultInPlugin"
         @editResults="editResults"
         @stopEditing="stopEditing"
         @saveChanges="saveChanges"
@@ -580,6 +597,7 @@
 
   import { canDeparameterize, convertParamsForReplacement, deparameterizeQuery, safelyIdentify } from '../lib/db/sql_tools'
   import { EditorMarker } from '@/lib/editor/utils'
+  import { recordPaidFeatureUse } from '@/lib/paidFeatures'
   import ProgressBar from './editor/ProgressBar.vue'
   import ResultTable from './editor/ResultTable.vue'
   import ShortcutHints from './editor/ShortcutHints.vue'
@@ -587,7 +605,7 @@
   import BksSuperFormatter from "@beekeeperstudio/ui-kit/vue/super-formatter"
   import SurrealTextEditor from "@beekeeperstudio/ui-kit/vue/surreal-text-editor"
   import InAppFolderPicker from "@/components/common/form/InAppFolderPicker.vue"
-  import { divider, type Entity } from "@beekeeperstudio/ui-kit";
+  import { divider, splitRedisCommands, type Entity } from "@beekeeperstudio/ui-kit";
 
   import QueryEditorStatusBar from './editor/QueryEditorStatusBar.vue'
   import QueryEditHistory from '@/components/editor/QueryEditHistory.vue'
@@ -606,6 +624,9 @@
   import { monokaiInit } from '@uiw/codemirror-theme-monokai';
   import { SmartLocalStorage } from '@/common/LocalStorage';
   import { IdentifyResult } from 'sql-query-identifier/lib/defines'
+  import { isExplainResult } from '@/common/explain'
+  import type { GridStatusbarPayload } from '@/services/plugin/web/MenuParams'
+  import { selectedCells, visibleCells } from '@/common/tabulator'
 import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
   import { wait } from '@/shared/lib/wait'
   import ISavedQuery from '@/common/interfaces/ISavedQuery'
@@ -626,6 +647,10 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
       return {
         latestAudit: null,
         results: [],
+        /** The statement that produced each result, for plugins */
+        resultStatements: [],
+        /** Cells selected in the result grid */
+        resultSelectedCells: 0,
         running: false,
         runningCount: 1,
         runningType: 'current',
@@ -698,6 +723,7 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
         resultsEditData: [],
         resultEditableMap: [],
         pollInterval: null,
+        editorClosed: false,
         queryDeleted: false
       }
     },
@@ -879,6 +905,13 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
       },
       result() {
         return this.results[this.selectedResult]
+      },
+      /** Buttons plugins add next to Run (`editor.query.toolbar`) */
+      toolbarPluginItems() {
+        return this.$store.getters['popupMenu/getPluginMenuItems']('editor.query.toolbar')
+      },
+      resultIsExplain() {
+        return isExplainResult(this.result, this.resultStatements[this.selectedResult])
       },
       rowCount() {
         return this.result && this.result.rows ? this.result.rows.length : 0
@@ -1065,6 +1098,9 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
       disableSchemaCompletion() {
         return this.$bksConfig.ui.queryEditor?.autocomplete?.disableSchemaCompletion;
       },
+      autocompleteActivateOnTyping() {
+        return this.$bksConfig.ui.queryEditor?.autocomplete?.activateOnTyping;
+      },
     },
     watch: {
       queryId: {
@@ -1075,6 +1111,7 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
       },
       selectedResult() {
         this.editingResult = false
+        this.resultSelectedCells = 0
       },
       error() {
         this.errorMarker = null
@@ -1148,6 +1185,14 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
       }
     },
     methods: {
+      scrollSecondaryActions(e: WheelEvent) {
+        const el = e.currentTarget as HTMLElement
+        if (!e.shiftKey || e.deltaX !== 0 || el.scrollWidth <= el.clientWidth) {
+          return
+        }
+        e.preventDefault()
+        el.scrollBy({ left: e.deltaY, behavior: "smooth" })
+      },
       ...mapActions({
         reloadQuery: "data/queries/reload",
         listQueryAudits: "data/queryAudits/list",
@@ -1421,6 +1466,7 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
           this.$root.$emit(AppEvent.upgradeModal, "Editable Query Results")
           return;
         }
+        recordPaidFeatureUse('editable-query-results')
         if (!this.resultsEditData[this.selectedResult]) {
           const resultEditData: FieldEditData[] = await this.connection.getResultEditData(this.result?.text, this.result.fields);
 
@@ -1611,6 +1657,7 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
           this.$root.$emit(AppEvent.upgradeModal, 'Query to File')
           return;
         }
+        recordPaidFeatureUse('query-to-file')
 
         // run the currently highlighted text (if any) to a file, else all sql
         const query_sql = this.hasSelectedText && this.primaryIsTab ? this.editor.selection : this.unsavedText;
@@ -1625,6 +1672,7 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
           this.$root.$emit(AppEvent.upgradeModal, 'Query to File')
           return;
         }
+        recordPaidFeatureUse('query-to-file')
         if (this.runButtonDisabled) return;
         // run the currently selected query or highlighted (if there are multiple) to a file, else all sql
         let query_sql = ''
@@ -1655,7 +1703,8 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
           return await this.submitQuery(this.currentlySelectedQuery.text)
         }
 
-        const { queries, error } = safelyIdentify(this.unsavedText, { dialect: this.identifierDialect, paramTypes: this.paramTypes })
+        // Like SQL, this falls back to the first query
+        const { queries, error } = this.splitQuery(this.unsavedText)
 
         // this should not theoretically be possible as there probably would have been a queryselection error,
         // but if we somehow manage to get here, we need to panic
@@ -1719,6 +1768,8 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
         this.error = null
         this.queryForExecution = rawQuery
         this.results = []
+        this.resultStatements = []
+        this.resultSelectedCells = 0
         this.resultsEditData = []
         this.resultEditableMap = []
         this.editingResult = false
@@ -1803,6 +1854,7 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
             }
           })
           this.results = Object.freeze(results);
+          this.resultStatements = results.map((_r, idx) => identification[idx]?.text ?? (results.length === 1 ? query : null))
           this.resultsEditData = this.results.map(() => null)
           this.resultEditableMap = this.results.map(() => true)
 
@@ -1848,11 +1900,18 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
           this.tab.isRunning = false
         }
       },
+      // Redis runs one command per line, so it is split by line instead of by statement
+      splitQuery(text: string) {
+        if (this.dialect === 'redis') {
+          return { queries: splitRedisCommands(text), error: null }
+        }
+        return safelyIdentify(text, { dialect: this.identifierDialect, paramTypes: this.paramTypes })
+      },
       initializeQueries() {
         const { originalText, editorText } = resolveEditorText(this.tab, this.query?.text)
         if (editorText) {
           // The run methods should catch any errors, so we don't need to do that here
-          const { queries } = safelyIdentify(editorText, { dialect: this.identifierDialect, paramTypes: this.paramTypes })
+          const { queries } = this.splitQuery(editorText)
           if (queries.length > 0) {
             this.individualQueries = queries
             this.currentlySelectedQuery = queries[0]
@@ -2030,7 +2089,7 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
         if (this.readOnly) {
           return [
             ...items,
-            ...this.getExtraPopupMenu("editor.query", { transform: "ui-kit" }),
+            ...this.getExtraPopupMenu("editor.query", { transform: "ui-kit", payload: this.editorMenuPayload() }),
           ]
         }
         return [
@@ -2069,8 +2128,28 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
                 },
               ]
             : []),
-          ...this.getExtraPopupMenu("editor.query", { transform: "ui-kit" }),
+          ...this.getExtraPopupMenu("editor.query", { transform: "ui-kit", payload: this.editorMenuPayload() }),
         ];
+      },
+      /** Visualize button: hand the selection, or the whole result, to a plugin */
+      openResultInPlugin(item, event) {
+        const tabulator = this.$refs.table?.tabulator
+        if (!tabulator) return
+        const payload: GridStatusbarPayload = {
+          selection: selectedCells(tabulator),
+          result: visibleCells(tabulator),
+          query: this.resultStatements[this.selectedResult] ?? '',
+          truncated: !!this.result?.truncated,
+        }
+        item.handler({ ...payload, event })
+      },
+      /** Editor text handed to plugin menu items (`editor.query.context`). */
+      editorMenuPayload() {
+        return {
+          text: this.unsavedText ?? "",
+          selectedText: this.hasSelectedText ? this.editor.selection : "",
+          selectedQuery: this.currentlySelectedQuery?.text ?? "",
+        };
       },
       viewEditHistory() {
         if (!this.query?.id) {
@@ -2140,6 +2219,7 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
         };
       },
       maybePollOriginalText() {
+        if (this.editorClosed) return
         if (this.active && this.tab.queryId && this.isCloud && _.isNil(this.pollInterval)) {
           this.pollInterval = setInterval(async () => {
             let query: ISavedQuery;
@@ -2213,6 +2293,7 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
         if (this.tab.queryId) {
           this.fullQuery = await this.$store.dispatch('data/queries/findOne', this.tab.queryId);
 
+          if (this.editorClosed) return
           this.maybePollOriginalText();
         } else if (this.tab.usedQueryId) {
           this.fullQuery = await this.$store.dispatch('data/usedQueries/findOne', this.tab.usedQueryId);
@@ -2248,6 +2329,7 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
       this.addTransactionTimeoutListener();
     },
     beforeDestroy() {
+      this.editorClosed = true
       this.unregisterHandlers(this.rootBindings)
       if(this.split) {
         this.split.destroy()
@@ -2255,15 +2337,16 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
       this.connection.releaseConnection(this.tab.id)
       this.containerResizeObserver.disconnect()
       this.removeTransactionTimeoutListener();
+      this.stopTimer();
       if (!_.isNil(this.pollInterval)) {
         clearInterval(this.pollInterval);
+        this.pollInterval = null;
       }
     },
   }
 </script>
 
 <style lang="scss" scoped>
-  @use "sass:color";
   @import '../assets/styles/app/_variables';
 
   .query-editor {
@@ -2281,30 +2364,13 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
     color: var(--text);
   }
 
-  #commit-mode {
-    --togglebutton-color: color-mix(
-      in srgb,
-      var(--theme-base) 60%,
-      var(--query-editor-bg)
-      );
-    --togglebutton-background: color-mix(
-      in srgb,
-      var(--theme-base) 6%,
-      var(--query-editor-bg));
-    --togglebutton-content-checked-color: var(--theme-base);
-    --togglebutton-content-checked-background: color-mix(
-      in srgb,
-      var(--theme-base) 15%,
-      var(--query-editor-bg));
-  }
-
   .manual-commit-notice {
     display: flex;
     gap: 0.5rem;
     padding-block: 0.5rem;
     padding-inline: 0.75rem;
     margin-bottom: -0.75rem;
-    color: $brand-danger;
+    color: var(--danger-text);
     font-size: 0.85rem;
 
     [class^="material-icons"] {
@@ -2333,29 +2399,27 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
     justify-content: center;
     align-items: center;
     gap: 0.25rem;
-    color: var(--brand-warning);
+    color: var(--warning-text);
     font-weight: bold;
-    background: color-mix(
-      in srgb,
-      var(--brand-warning) 4%,
-      var(--query-editor-bg));
+    background: var(--warning-bg-subtle);
     border-radius: 9999px;
     padding: 0.215rem 0.75rem;
-    box-shadow: 0 0 6px 0 rgb(from var(--brand-warning) r g b / 0.7);
+    box-shadow: 0 0 6px 0 var(--warning-a11);
     animation: glowAndDrop 0.9s cubic-bezier(0.33, 0, 0.2, 1) forwards;
+    white-space: nowrap;
   }
 
   @keyframes glowAndDrop {
     0% {
-      box-shadow: 0 0 0px 0 rgb(from var(--brand-warning) r g b / 0);
+      box-shadow: 0 0 0px 0 transparent;
     }
 
     60% {
-      box-shadow: 0 0 10px 0px rgb(from var(--brand-warning) r g b / 1);
+      box-shadow: 0 0 10px 0px var(--warning-solid-bg);
     }
 
     100% {
-      box-shadow: 0 0 3px 0 rgb(from var(--brand-warning) r g b / 1);
+      box-shadow: 0 0 3px 0 var(--warning-solid-bg);
     }
   }
 
@@ -2367,7 +2431,7 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
     position: absolute;
     inset: 0;
     z-index: 10;
-    background-color: rgba(from var(--theme-bg) r g b / 70%);
+    background-color: var(--overlay-bg);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -2391,7 +2455,7 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
     }
   }
 
-  .ask-ai .material-icons {
+  .ask-ai .material-icons, .plugin-toolbar-btn .material-icons {
     font-size: 1rem;
     margin-right: 0.25rem;
   }
@@ -2400,13 +2464,37 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
     white-space: nowrap;
   }
 
-  .query-editor .toolbar .actions.secondary-actions {
-    margin: 0;
+  .inline-scrollable {
+    --scrollbar-height: 1px;
+    --scrollbar-hover-height: 6px;
     overflow-x: auto;
+    overflow-y: hidden;
+    container-type: scroll-state;
+
+    @container scroll-state(scrollable: inline) {
+      > * {
+        // scrollbar sit in the bottom padding
+        margin-bottom: calc(var(--scrollbar-height) * -1);
+      }
+
+      &:hover > * {
+        margin-bottom: calc(var(--scrollbar-hover-height) * -1);
+      }
+    }
 
     &::-webkit-scrollbar {
-      height: 1px;
+      height: var(--scrollbar-height);
     }
+
+    &:hover {
+      &::-webkit-scrollbar {
+        height: var(--scrollbar-hover-height);
+      }
+    }
+  }
+
+  .query-editor .toolbar .actions.secondary-actions {
+    margin: 0;
 
     .btn-group {
       display: flex;
@@ -2424,10 +2512,11 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
   .btn.history-btn {
     background-color: transparent;
     box-shadow: none;
-    padding-inline: 0.15rem;
+  }
 
-    &:not(:hover) .material-icons {
-      color: var(--text-lighter);
+  .toolbar {
+    & > * {
+     padding: 0.4rem 0.8rem;
     }
   }
 </style>

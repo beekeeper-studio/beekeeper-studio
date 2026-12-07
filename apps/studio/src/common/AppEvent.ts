@@ -12,6 +12,7 @@ export enum AppEvent {
   newCustomTab = 'nct',
   closeTab = 'ct',
   closeAllTabs = 'close_all_tabs',
+  reconnect = 'rc',
   disconnect = 'dc',
   beekeeperAdded = 'bkadd',
   openExternally = 'oe',
@@ -69,6 +70,9 @@ export enum AppEvent {
   switchUserKeymap = 'switchUserKeymap',
   openPluginManager = 'openPluginManager',
   openKeyboardShortcuts = 'openKeyboardShortcuts',
+  openThemePlayground = 'openThemePlayground',
+  openAppearanceModal = 'openAppearanceModal',
+  themeFileChanged = 'themeFileChanged',
   updateJsonViewerSidebar = 'updateJsonViewerSidebar',
   jsonViewerSidebarExpandPath = 'jsonViewerSidebarExpandPath',
   jsonViewerSidebarValueChange = 'jsonViewerSidebarValueChange',
@@ -78,12 +82,20 @@ export enum AppEvent {
   switchedTab = 'switchedTab',
   /** A tab is about to be closed. First argument is the tab. */
   closingTab = 'closingTab',
+  /** Main asks the renderer's window close listeners. Answered with `windowCloseResponse`. */
+  windowClose = 'windowClose',
+  /** First argument is whether a listener prevented the close. */
+  windowCloseResponse = 'windowCloseResponse',
+  /** Arguments are the event type and how many listeners the renderer has for it. */
+  windowListenerCount = 'windowListenerCount',
   simulatePlatform = 'simulatePlatform',
   updatePin = 'updatePin',
   /** The theme has been changed. */
   changedTheme = 'changedTheme',
   /** A plugin menu item was clicked in the native/client menu under the tools. */
   pluginMenuClicked = 'pluginMenuClicked',
+  /** The database connection was lost unexpectedly. */
+  connectionLost = 'connectionLost',
   /** Open query edit history on a new / existing query tab.
    * @example
    * this.trigger(AppEvent.openQueryEditHistory, savedQueryId);

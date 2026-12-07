@@ -40,6 +40,7 @@
         <div
           ref="table"
           class="spreadsheet-table"
+          @keydown="onTableKeydown"
         />
       </div>
       <ColumnFilterModal
@@ -54,13 +55,14 @@
       <div class="truncate statusbar-info">
         <x-button
           @click.prevent="openProperties"
-          class="btn btn-flat btn-icon end"
+          class="btn btn-flat end"
           title="View Structure"
         >
           Structure <i class="material-icons">north_east</i>
         </x-button>
         <!-- Info -->
         <table-length
+          ref="tableLength"
           v-if="!minimalMode"
           :table="table"
           :filters="filters"
@@ -69,7 +71,7 @@
           @click="refreshTable"
           tabindex="0"
           role="button"
-          class="statusbar-item hoverable"
+          class="btn statusbar-item"
           v-if="lastUpdatedText && !error && !minimalMode"
           :title="'Updated' + ' ' + lastUpdatedText"
         >
@@ -145,7 +147,7 @@
           </x-button>
           <x-buttons class="pending-changes">
             <x-button
-              class="btn btn-primary btn-badge btn-icon"
+              class="btn btn-primary btn-badge"
               @click.prevent="saveChanges"
               :disabled="running"
               :title="saveButtonText"
@@ -182,7 +184,7 @@
         </template>
         <span
           v-else-if="hiddenColumnCount"
-          class="hidden-column-count statusbar-item hoverable"
+          class="btn hidden-column-count statusbar-item"
           v-tooltip="hiddenColumnMessage"
         >
           <a
@@ -204,6 +206,13 @@
         </template>
 
         <!-- Actions -->
+        <visualize-button
+          menu-id="tableTable.statusbar"
+          :header="visualizeHeader"
+          :disabled="isEmpty"
+          :conditions="{ explainResult: false }"
+          @select="openInPlugin"
+        />
         <x-button
           v-tooltip="`Refresh Table (${$bksConfigUI.getKeybindingLabel('general.refresh')})`"
           class="btn btn-flat"
@@ -296,7 +305,6 @@
         </div>
       </modal>
     </portal>
-    <!-- <add-field-modal @done="cellAddCol(undefined, $event)"/> -->
   </div>
 </template>
 
@@ -330,7 +338,7 @@ import {AppEvent} from '../../common/AppEvent';
 import { vueEditor } from '@shared/lib/tabulator/helpers';
 import NullableInputEditorVue from '@shared/components/tabulator/NullableInputEditor.vue'
 import TableLength from '@/components/common/TableLength.vue'
-import { mapGetters, mapState } from 'vuex';
+import { mapActions, mapGetters, mapState } from 'vuex';
 import { TableUpdate, TableUpdateResult, ExtendedTableColumn } from '@/lib/db/models';
 import { dialectFor, formatOptionsFor, TableKey } from '@shared/lib/dialects/models'
 import { normalizeFilters, safeSqlFormat, createTableFilter, isNumericDataType, isDateDataType, rowHeaderField, joinFilters } from '@/common/utils'
@@ -338,12 +346,15 @@ import { TableFilter } from '@/lib/db/models';
 import { LanguageData } from '../../lib/editor/languageData'
 import { escapeHtml, FormatterParams } from '@shared/lib/tabulator';
 import { pasteRange, readClipboardRows, copyActionsMenu, pasteActionsMenu, commonColumnMenu, createMenuItem, resizeAllColumnsToFixedWidth, resizeAllColumnsToFitContent, resizeAllColumnsToFitContentAction } from '@/lib/menu/tableMenu';
-import { tabulatorForTableData } from "@/common/tabulator";
+import { selectedCells, tabulatorForTableData } from "@/common/tabulator";
 import { TransportTabulatorPersistence } from "@/common/transport/TransportTabulatorPersistence";
 import { getFilters, setFilters } from "@/common/transport/TransportOpenTab"
 import { ExpandablePath, parseRowDataForJsonViewer } from '@/lib/data/jsonViewer'
 import { stringToTypedArray, removeUnsortableColumnsFromSortBy } from "@/common/utils";
 import { UpdateOptions } from "@/lib/data/jsonViewer";
+import VisualizeButton from "@/components/plugins/VisualizeButton.vue";
+import type { GridStatusbarPayload } from "@/services/plugin/web/MenuParams";
+import type { ContextItem } from "@/plugins/BeekeeperPlugin";
 
 const log = rawLog.scope('TableTable')
 
@@ -354,12 +365,13 @@ const nullComponent = {
 };
 
 export default Vue.extend({
-  components: { Statusbar, ColumnFilterModal, TableLength, RowFilterBuilder, EditorModal, LoadingSpinner },
+  components: { Statusbar, ColumnFilterModal, TableLength, RowFilterBuilder, EditorModal, LoadingSpinner, VisualizeButton },
   mixins: [data_converter, DataMutators, FkLinkMixin],
   props: ["active", 'tab', 'table'],
   data() {
     return {
       addedCol: false,
+      selectedCellCount: 0,
       filters: [],
       tableFilters: [createTableFilter(this.table.columns?.[0]?.columnName)],
       headerFilter: true,
@@ -425,6 +437,11 @@ export default Vue.extend({
     },
     isEmpty() {
       return _.isEmpty(this.data);
+    },
+    visualizeHeader() {
+      return this.selectedCellCount > 0
+        ? `Open ${this.$pluralize('cell', this.selectedCellCount, true)} in`
+        : `Open ${this.table.name} in`
     },
     isCassandra() {
       return ['cassandra', 'scylladb'].includes(this.connectionType)
@@ -727,7 +744,7 @@ export default Vue.extend({
       await this.$store.dispatch('tabs/save', this.tab)
     },
     pendingChangesCount() {
-      this.tab.unsavedChanges = this.pendingChangesCount > 0
+      this.$set(this.tab, 'unsavedChanges', this.pendingChangesCount > 0)
     },
     minimalMode() {
       // Auto resize the columns when the tab is active (not hidden in the DOM)
@@ -751,6 +768,7 @@ export default Vue.extend({
     this.unregisterHandlers(this.rootBindings)
   },
   async mounted() {
+    this.$set(this.tab, 'unsavedChanges', this.pendingChangesCount > 0)
     if (this.shouldInitialize) {
       await this.$nextTick()
       await this.initialize()
@@ -761,6 +779,10 @@ export default Vue.extend({
     this.registerHandlers(this.rootBindings)
   },
   methods: {
+    ...mapActions('tableLengths', {
+      invalidateTableLength: 'invalidate',
+      setCachedTableLength: 'setCount',
+    }),
     onTableWrapperContextMenu(e: MouseEvent) {
       const target = e.target as HTMLElement;
       // Do not show custom menu if click is on a row, header, row header, or corner.
@@ -864,6 +886,8 @@ export default Vue.extend({
           const ranges = cell.getTable().getRanges()
           const range = _.last(ranges)
           const menu = [
+            this.viewAsJsonMenuItem(ranges),
+            { separator: true },
             this.openEditorMenu(cell),
             this.setAsNullMenuItem(ranges),
             { separator: true },
@@ -981,7 +1005,9 @@ export default Vue.extend({
         cssClass += ' primary-key';
       } else if (hasKeyDatas) {
         cssClass += ' foreign-key';
-      } else if (isNumericDataType(column.dataType) || isDateDataType(column.dataType)) {
+      }
+
+      if (isNumericDataType(column.dataType) || isDateDataType(column.dataType)) {
         cssClass += ' text-right'
       }
 
@@ -999,6 +1025,7 @@ export default Vue.extend({
         fkOnClick: hasKeyDatas && ((_e, cell) => this.fkClick(keyDatas[0][1].find((k) => !k.isComposite) ?? keyDatas[0][1][0], cell)),
         isPK: isPK,
         binaryEncoding: this.$bksConfig.ui.general.binaryEncoding,
+        bksType: this.$bksConfig.ui.tableTable.dataTypeColors ? column.bksField?.bksType : undefined,
       }
 
       const result = {
@@ -1030,6 +1057,13 @@ export default Vue.extend({
         formatter: this.cellFormatter,
         formatterParams,
         editorParams: {
+          // textarea params
+          enterSubmit: true,
+          shiftEnterSubmit: true,
+          altEnterNewLine: true,
+          ctrlEnterNewLine: true,
+          metaEnterNewLine: true,
+
           verticalNavigation: useVerticalNavigation ? 'editor' : undefined,
           dataType: column.dataType,
           search: true,
@@ -1065,6 +1099,14 @@ export default Vue.extend({
       log.debug('tab pressed')
 
     },
+    onTableKeydown(e: KeyboardEvent) {
+      // Avoid conflicts with v-hotkey. For example, pressing shift+enter
+      // triggers cell editor submit and editor modal.
+      if (e.target instanceof HTMLInputElement
+        || e.target instanceof HTMLTextAreaElement) {
+        e.stopPropagation();
+      }
+    },
     isFocusingEditableElement() {
       const el = document.activeElement
       if (!el) return false
@@ -1092,6 +1134,7 @@ export default Vue.extend({
     async pasteSelection() {
       if (!this.focusingTable() || !this.editable) return
       await pasteRange(_.last(this.tabulator.getRanges()))
+      this.tabulator.modules.selectRange.restoreFocus()
     },
     async pasteAsNewRowsShortcut() {
       // Keyboard path is scoped to the focused grid, so it never reaches the
@@ -1116,7 +1159,7 @@ export default Vue.extend({
       return `
         <span class="title">
           ${escapeHtml(columnName)}
-          <span class="badge column-data-type">${escapeHtml(dataType)}</span>
+          <span class="column-data-type">${escapeHtml(dataType)}</span>
         </span>`
     },
     maybeScrollAndSetWidths() {
@@ -1171,6 +1214,8 @@ export default Vue.extend({
           contextMenu: (_e, cell: CellComponent) => {
             const ranges = cell.getTable().getRanges();
             return [
+              this.viewAsJsonMenuItem(ranges),
+              { separator: true },
               this.setAsNullMenuItem(ranges),
               { separator: true },
               ...copyActionsMenu({
@@ -1225,10 +1270,12 @@ export default Vue.extend({
           scrollPageDown: false
         },
         onRangeChange: this.handleRangeChange,
+        onSelectedCellsChange: (cells) => { this.selectedCellCount = cells },
       });
       this.tabulator.on('cellEdited', this.cellEdited)
       this.tabulator.on("rangeEdited", (range) => {
         range.getModifiedCells().forEach((cell) => this.cellEdited(cell));
+        this.tabulator.modules.selectRange.restoreFocus()
       });
       this.tabulator.on('dataProcessed', this.maybeScrollAndSetWidths)
       this.tabulator.on('tableBuilt', () => {
@@ -1255,6 +1302,21 @@ export default Vue.extend({
 
       this.tableFilters = getFilters(this.tab) || [createTableFilter(this.table.columns?.[0]?.columnName)]
       this.filters = normalizeFilters(this.tableFilters || [])
+    },
+    /** Opens the JSON sidebar on the selected row. Leads the cell and row menus. */
+    viewAsJsonMenuItem(ranges: RangeComponent[]) {
+      return {
+        label: createMenuItem(
+          'View as JSON',
+          this.$bksConfig.getKeybindings('context-menu', 'general.jsonViewerSidebar'),
+          { icon: 'data_object' }
+        ),
+        action: () => {
+          this.trigger(AppEvent.selectSecondarySidebarTab, 'json-viewer')
+          this.trigger(AppEvent.toggleSecondarySidebar, true)
+          this.updateJsonViewer({ range: _.last(ranges) })
+        },
+      }
     },
     rowActionsMenu(ranges: RangeComponent[]) {
       const selectedRowsCount = this.getSelectedRows().length
@@ -1293,21 +1355,6 @@ export default Vue.extend({
           },
           disabled: !this.editable,
         },
-        { separator: true },
-        {
-          label: createMenuItem(
-            'See details',
-            this.$bksConfig.getKeybindings(
-              'context-menu',
-              'general.jsonViewerSidebar'
-            )
-          ),
-          action: () => {
-            this.trigger(AppEvent.selectSecondarySidebarTab, 'json-viewer')
-            this.trigger(AppEvent.toggleSecondarySidebar, true)
-            this.updateJsonViewer({ range: _.last(ranges) })
-          },
-        },
       ]
     },
     nullableCellsInRanges(ranges: RangeComponent[]): CellComponent[] {
@@ -1334,7 +1381,8 @@ export default Vue.extend({
     getActionValue(cell: CellComponent, s: string) {
       const clickedValue = cell.getValue();
       switch(s) {
-        case 'in': {
+        case 'in':
+        case 'not in': {
           const ranges = cell.getRanges();
           const selectedCells = ranges.flatMap(range => range.getCells().flat());
           const selectedValues = selectedCells
@@ -1353,10 +1401,10 @@ export default Vue.extend({
     },
     quickFilterMenuItem(cell: CellComponent) {
       const symbols = [
-        '=', '!=', '<', '<=', '>', '>=', 'in', 'like'
+        '=', '!=', '<', '<=', '>', '>=', 'in', 'not in', 'like'
       ]
       return {
-        label: createMenuItem("Quick Filter", "", this.$store.getters.isCommunity),
+        label: createMenuItem("Quick Filter", "", { ultimate: this.$store.getters.isCommunity }),
         disabled: _.isNil(cell.getValue()),
         menu: symbols.map((s) => {
           return {
@@ -1380,7 +1428,11 @@ export default Vue.extend({
       this.$refs.editorModal.openModal(cell.getValue(), undefined, eventParams)
     },
 
-    openEditorMenuByShortcut() {
+    openEditorMenuByShortcut(e: KeyboardEvent) {
+      // Only when the key was pressed inside the grid. Shift+Enter is a
+      // newline elsewhere (filter inputs, plugin prompts, whose iframes
+      // forward their key events to the document).
+      if (!this.tabulator?.element.contains(e.target as Node)) return
       const range: RangeComponent = _.last(this.tabulator.getRanges())
       const cell = range.getCells().flat()[0];
       // FIXME maybe we can avoid calling child methods directly like this?
@@ -1539,9 +1591,9 @@ export default Vue.extend({
       }
 
       // reflect changes in the detail view
-      if (this.positionRowOf(cell.getRow()) === this.selectedRowIndex) {
+      if (this.selectedRow === cell.getRow() || this.positionRowOf(cell.getRow()) === this.selectedRowPosition) {
         cell.getRow().invalidateForeignCache(cell.getField())
-        this.updateJsonViewer()
+        this.updateJsonViewer({ row: cell.getRow() })
       }
 
       // Dont handle cell edit if made on a pending insert
@@ -1644,6 +1696,7 @@ export default Vue.extend({
       this.tabulator.addRow({}, true).then(row => {
         this.addRowToPendingInserts(row)
         this.tabulator.scrollToRow(row, 'center', true)
+        this.updateJsonViewer({ row })
       })
     },
     async handlePasteAsNewRows() {
@@ -1762,11 +1815,21 @@ export default Vue.extend({
 
       // remove pending updates for the row marked for deletion
       discardedUpdates.forEach(update => this.discardColumnUpdate(update))
+      // TODO (@day): we will also probably need to add this to the history somehow?? maybe it already is?
 
       this.$set(this.pendingChanges, 'updates', _.without(this.pendingChanges.updates, discardedUpdates))
 
       // the component doesn't really matter, tabulator just throws if you don't pass one
       this.tabulator.modules.history.action('queuePendingDelete', nullComponent, rows)
+
+      if (this.selectedRow && (rows.includes(this.selectedRow) || this.selectedRow.getElement()?.classList?.contains('deleted'))) {
+        this.selectedRow = null
+        this.selectedRowPosition = null
+        this.selectedRowData = {}
+        this.selectedRowIndex = null
+        this.expandablePaths = []
+        this.updateJsonViewerSidebar()
+      }
     },
     removeRowsFromPendingDeletes(rows: RowComponent[]) {
       rows.forEach((row) => {
@@ -1778,11 +1841,15 @@ export default Vue.extend({
       this.$set(this.pendingChanges, 'deletes', newDeletes);
     },
     resetPendingChanges() {
+      if (this.tabulator) {
+        this.tabulator.modules.history.clear();
+      }
       this.pendingChanges = {
         inserts: [],
         updates: [],
         deletes: []
       }
+      this.$set(this.tab, 'unsavedChanges', false)
     },
     async copyToSql() {
       this.saveError = null
@@ -1839,8 +1906,9 @@ export default Vue.extend({
 
           const result = await this.connection.applyChanges(payload);
           const updateIncludedPK = this.pendingChanges.updates.find(e => e.column === e.pkColumn)
+          const rowCountChanged = this.hasPendingInserts || this.hasPendingDeletes
 
-          if (updateIncludedPK || this.hasPendingInserts || this.hasPendingDeletes || this.addedCol) {
+          if (updateIncludedPK || rowCountChanged || this.addedCol) {
             replaceData = true
             this.addedCol = false;
           } else if (this.hasPendingUpdates) {
@@ -1860,10 +1928,22 @@ export default Vue.extend({
           if (replaceData) {
             const niceChanges = this.$pluralize('change', this.pendingChangesCount, true);
             this.$noty.success(`${niceChanges} successfully applied`)
+            this.selectedRow = null
+            this.selectedRowPosition = null
+            this.selectedRowData = {}
+            this.selectedRowIndex = null
+            this.expandablePaths = []
             this.tabulator.replaceData()
           }
 
           this.resetPendingChanges()
+
+          if (rowCountChanged) {
+            await this.invalidateTableLength(this.table)
+            if (this.$bksConfig?.ui?.tableTable?.autoFetchRowCount) {
+              (this.$refs.tableLength as any)?.maybeAutoFetch?.()
+            }
+          }
 
 
         } catch (ex) {
@@ -1897,6 +1977,14 @@ export default Vue.extend({
     discardChanges() {
       this.saveError = null
       this.addedCol = false
+
+      if (this.selectedRow && this.pendingChanges.inserts.some(insert => insert.row === this.selectedRow)) {
+        this.selectedRow = null
+        this.selectedRowPosition = null
+        this.selectedRowData = {}
+        this.selectedRowIndex = null
+        this.expandablePaths = []
+      }
 
       this.pendingChanges.inserts.forEach(insert => this.tabulator.deleteRow(insert.row))
 
@@ -2123,6 +2211,7 @@ export default Vue.extend({
           totalRows = Number(count) || 0
         } else {
           totalRows = await this.connection.getTableLength(this.table.name, this.table.schema)
+          await this.setCachedTableLength({ table: this.table, count: totalRows })
         }
 
         const lastPage = Math.max(1, Math.ceil(totalRows / this.limit))
@@ -2147,6 +2236,7 @@ export default Vue.extend({
       // Re-fetch column metadata on explicit refresh so renames show up without
       // reopening the connection (issue #4567). No-ops when columns are unchanged.
       await this.$store.dispatch('updateTableColumns', this.table)
+      await this.invalidateTableLength(this.table)
 
       await this.tabulator.replaceData()
       const layout = this.tabulator.getColumnLayout();
@@ -2154,22 +2244,28 @@ export default Vue.extend({
       this.tabulator.setColumnLayout(layout);
       this.tabulator.setPage(page)
       if (!this.active) this.forceRedraw = true
+      if (this.$bksConfig?.ui?.tableTable?.autoFetchRowCount) {
+        (this.$refs.tableLength as any)?.maybeAutoFetch?.()
+      }
     },
     positionRowOf(row: RowComponent) {
       return (this.limit * (this.page - 1)) + (row.getPosition() || 0)
     },
-    updateJsonViewer(options: { range?: RangeComponent } = {}) {
+    updateJsonViewer(options: { range?: RangeComponent, row?: RowComponent } = {}) {
       const range = options.range ?? this.tabulator.getRanges()[0]
-      const row = range.getRows()[0]
-      if (!row) {
+      const row = options.row ?? range?.getRows?.()?.[0]
+      if (!row || row.getElement()?.classList?.contains('deleted')) {
         this.selectedRow = null
         this.selectedRowPosition = null
         this.selectedRowData = {}
+        this.selectedRowIndex = null
+        this.expandablePaths = []
+        this.updateJsonViewerSidebar()
         return
       }
       const position = this.positionRowOf(row)
       const data = row.getData("withForeignData")
-      const cachedExpandablePaths = row.getExpandablePaths()
+      const cachedExpandablePaths = row.getExpandablePaths ? row.getExpandablePaths() : []
       this.selectedRow = row
 
       // Clean the data first
@@ -2179,17 +2275,17 @@ export default Vue.extend({
       this.selectedRowIndex = this.primaryKeys?.map((key: string) => data[key]).join(',');
       this.selectedRowData = parseRowDataForJsonViewer(cleanedData, this.tableColumns)
       this.expandablePaths = this.rawTableKeys
-        .filter((key) => !row.hasForeignData([key.fromColumn]))
+        .filter((key) => !row.hasForeignData || !row.hasForeignData([key.fromColumn]))
         .map((key) => ({
           path: [key.fromColumn],
           tableKey: key,
         }))
-      this.expandablePaths.push(...cachedExpandablePaths)
+      this.expandablePaths.push(...(cachedExpandablePaths || []))
       this.updateJsonViewerSidebar()
     },
     updateJsonViewerSidebar() {
       const updatedData: UpdateOptions = {
-        dataId: this.selectedRowIndex,
+        dataId: this.selectedRowIndex || (this.selectedRowPosition !== null ? String(this.selectedRowPosition) : -1),
         value: this.selectedRowData,
         expandablePaths: this.expandablePaths,
         signs: this.selectedRowDataSigns,
@@ -2299,6 +2395,21 @@ export default Vue.extend({
     },
     handleRangeChange(ranges: RangeComponent[]) {
       this.updateJsonViewer({ range: ranges[0] })
+    },
+    /** Visualize button: hand the selection, or the table and its filters, to a plugin */
+    async openInPlugin(item: ContextItem, event: Event) {
+      const filters: TableFilter[] = Array.isArray(this.filters) ? this.filters : []
+      let where = _.isString(this.filters) ? this.filters : ''
+      try {
+        if (filters.length > 0) {
+          const conditions = await Promise.all(filters.map((filter) => this.connection.getQueryForFilter(filter)))
+          where = joinFilters(conditions, filters)
+        }
+      } catch (ex) {
+        log.error("Unable to build the filter condition for a plugin", ex)
+      }
+      const payload: GridStatusbarPayload = { selection: selectedCells(this.tabulator), table: this.table, filters, where }
+      item.handler({ ...payload, event })
     },
     handleSwitchedTab(tab) {
       if (tab === this.tab) {

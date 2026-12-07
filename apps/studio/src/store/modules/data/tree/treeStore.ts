@@ -107,9 +107,10 @@ export function treeActions<T extends HasId>(
 
       let error: ClientError | null = null;
 
+      const persistentParams = persistentIds.length > 0 ? { ids: persistentIds } : null;
       const params = local ?
-        [ { [parentKeys.plural]: parentIds }, { [parentKeys.plural]: []}, { ids: persistentIds } ] :
-        { [parentKeys.plural]: parentIds, ids: persistentIds };
+        _.compact([ { [parentKeys.plural]: parentIds }, { [parentKeys.plural]: []}, persistentParams ]) :
+        { [parentKeys.plural]: parentIds, ...persistentParams };
 
       try {
         await context.dispatch("load", {

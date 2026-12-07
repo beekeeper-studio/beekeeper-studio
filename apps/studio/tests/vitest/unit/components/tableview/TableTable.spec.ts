@@ -1,0 +1,418 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import Vue from "vue";
+import TimeAgo from "javascript-time-ago";
+import en from "javascript-time-ago/locale/en";
+import { shallowMount } from "@vue/test-utils";
+import TableTable from "@/components/tableview/TableTable.vue";
+import store from "@/store";
+import { AppEventMixin } from "@/common/AppEvent";
+import { ConfigMetadataProvider } from "@/common/bksConfig/ConfigMetadataProvider";
+import platformInfo from "@/common/platform_info";
+import { AppDbHandlers } from "@/handlers/appDbHandlers";
+import { TestOrmConnection } from "@tests/lib/TestOrmConnection";
+import { createConfig } from "@tests/vitest/integration/utils/config";
+
+const handlers = AppDbHandlers as Record<string, any>;
+
+TimeAgo.addDefaultLocale(en);
+
+Vue.mixin(AppEventMixin);
+
+function mountTableTable(tableName: string) {
+  store.commit("newConnection", {
+    id: 1,
+    connectionType: "postgresql",
+    defaultDatabase: "banana",
+  });
+
+  const $bksConfig = createConfig();
+  const $bksConfigUI = new ConfigMetadataProvider({
+    bksConfig: $bksConfig,
+    platformInfo,
+  });
+  const wrapper = shallowMount(TableTable, {
+    store,
+    propsData: {
+      active: false,
+      tab: { id: 1 },
+      table: { name: tableName, schema: "public", columns: [] },
+    },
+    mocks: {
+      $util: {
+        send(name: string, args: unknown) {
+          return handlers[name](args);
+        },
+      },
+      $bksConfig,
+      $bksConfigUI,
+      $pluralize: (word: string) => word,
+    },
+  });
+
+  return wrapper.vm as any;
+}
+
+// Regression coverage for #4222.
+// `buildPendingInserts` used to JSON.stringify every postgres jsonb cell, even
+// when the user typed a string (which Tabulator hands back unparsed). That
+// double-encoded the value before it ever left the renderer.
+describe("TableTable.vue — buildPendingInserts", () => {
+  const buildPendingInserts = (TableTable as any).options.methods.buildPendingInserts;
+
+  function makeContext({
+    columns,
+    rowData,
+    dialect = "postgresql",
+  }: {
+    columns: { columnName: string; dataType: string; generated?: boolean }[];
+    rowData: Record<string, unknown>;
+    dialect?: string;
+  }) {
+    return {
+      table: {
+        name: "jsontest",
+        schema: "public",
+        columns,
+      },
+      dialect,
+      dialectData: { requireDataset: false },
+      database: "banana",
+      pendingChanges: {
+        inserts: [{ row: { getData: () => rowData } }],
+        updates: [],
+        deletes: [],
+      },
+      isPrimaryKey(col: string) {
+        return col === "id";
+      },
+    };
+  }
+
+  it("does not JSON.stringify a jsonb cell that is already a string (issue-4222)", () => {
+    const ctx = makeContext({
+      columns: [
+        { columnName: "id", dataType: "integer" },
+        { columnName: "data", dataType: "jsonb" },
+      ],
+      rowData: { id: 1, data: '{"hello":"world"}' },
+    });
+
+    const [insert] = buildPendingInserts.call(ctx);
+
+    expect(insert.data[0].data).toBe('{"hello":"world"}');
+  });
+
+  it("JSON.stringifies a jsonb cell when the value is an object", () => {
+    const ctx = makeContext({
+      columns: [
+        { columnName: "id", dataType: "integer" },
+        { columnName: "data", dataType: "jsonb" },
+      ],
+      rowData: { id: 2, data: { hello: "world" } },
+    });
+
+    const [insert] = buildPendingInserts.call(ctx);
+
+    expect(insert.data[0].data).toBe('{"hello":"world"}');
+  });
+
+  it("leaves a JSON scalar string for a jsonb cell untouched (issue-4222)", () => {
+    const ctx = makeContext({
+      columns: [
+        { columnName: "id", dataType: "integer" },
+        { columnName: "data", dataType: "jsonb" },
+      ],
+      rowData: { id: 3, data: '"plain"' },
+    });
+
+    const [insert] = buildPendingInserts.call(ctx);
+
+    expect(insert.data[0].data).toBe('"plain"');
+  });
+
+  it("does not touch jsonb cells on non-postgres dialects", () => {
+    const ctx = makeContext({
+      columns: [
+        { columnName: "id", dataType: "integer" },
+        { columnName: "data", dataType: "jsonb" },
+      ],
+      rowData: { id: 4, data: { hello: "world" } },
+      dialect: "mysql",
+    });
+
+    const [insert] = buildPendingInserts.call(ctx);
+
+    expect(insert.data[0].data).toEqual({ hello: "world" });
+  });
+});
+
+// Regression coverage for #4567.
+// `refreshTable()` used to re-fetch table KEYS but not column metadata, so a
+// column rename was invisible after Refresh until the connection was reopened.
+describe("TableTable.vue — refreshTable re-fetches columns (#4567)", () => {
+  const refreshTable = (TableTable as any).options.methods.refreshTable;
+
+  function makeRefreshCtx({ table }: { table: any }) {
+    return {
+      // the component instance state refreshTable touches:
+      table,
+      tabulator: {
+        getPage: () => 1,
+        replaceData: vi.fn().mockResolvedValue(undefined),
+        getColumnLayout: () => [],
+        setColumns: vi.fn().mockResolvedValue(undefined),
+        setColumnLayout: vi.fn(),
+        setPage: vi.fn(),
+      },
+      tableColumns: [],
+      active: true,
+      forceRedraw: false,
+      // sibling method refreshTable calls:
+      getTableKeys: vi.fn().mockResolvedValue(undefined),
+      invalidateTableLength: vi.fn().mockResolvedValue(undefined),
+      // the store dispatch we are asserting on:
+      $store: { dispatch: vi.fn().mockResolvedValue(undefined) },
+    };
+  }
+
+  it("dispatches updateTableColumns on explicit refresh (issue-4567)", async () => {
+    const table = { name: "t", schema: "public", columns: [{ columnName: "c" }] };
+    const ctx = makeRefreshCtx({ table });
+
+    await refreshTable.call(ctx);
+
+    expect(ctx.$store.dispatch).toHaveBeenCalledWith("updateTableColumns", table);
+    expect(ctx.invalidateTableLength).toHaveBeenCalledWith(table);
+  });
+});
+
+describe("TableTable.vue — loadPersistence filters by tableId", () => {
+  beforeEach(async () => {
+    await TestOrmConnection.connect();
+  });
+
+  afterEach(async () => {
+    await TestOrmConnection.disconnect();
+  });
+
+  it("reads back the layout persisted for this table", async () => {
+    // public.one has to land first: the bug returned whichever row was
+    // inserted first, whatever table was asked for.
+    const one = mountTableTable("one");
+    await one.persistenceWriter(one.tableId, "columns", ["one"]);
+
+    const two = mountTableTable("two");
+    await two.persistenceWriter(two.tableId, "columns", ["two"]);
+
+    const vm = mountTableTable("two");
+    await vm.loadPersistence();
+
+    expect(vm.persistenceReader(vm.tableId, "columns")).toEqual(["two"]);
+  });
+
+  it("reads back nothing when this table has no persisted layout", async () => {
+    const one = mountTableTable("one");
+    await one.persistenceWriter(one.tableId, "columns", ["one"]);
+
+    const vm = mountTableTable("other");
+    await vm.loadPersistence();
+
+    expect(vm.persistenceReader(vm.tableId, "columns")).toBe(false);
+  });
+});
+
+describe("TableTable.vue — column alignment and new row JSON viewer (#4843)", () => {
+  const createColumnFromProps = (TableTable as any).options.methods.createColumnFromProps;
+
+  function makeColumnCtx({
+    primaryKeys = [],
+    foreignKeys = {},
+  }: {
+    primaryKeys?: string[];
+    foreignKeys?: Record<string, any[]>;
+  } = {}) {
+    return {
+      dialectData: { disabledFeatures: {} },
+      tableKeys: foreignKeys,
+      table: { name: "test", schema: "public", columns: [] },
+      primaryKeys,
+      isPrimaryKey: (col: string) => primaryKeys.includes(col),
+      slimDataType: (t: string) => t,
+      editorType: () => "text",
+      $bksConfig: {
+        ui: {
+          tableTable: {
+            minColumnWidth: 50,
+            maxColumnWidth: 500,
+            maxInitialWidth: 200,
+            dataTypeColors: false,
+          },
+          general: { binaryEncoding: "hex" },
+        },
+      },
+      headerFormatter: () => "",
+      resolveTabulatorMutator: () => undefined,
+      connectionType: "postgresql",
+      cellEditCheck: () => true,
+      cellTooltip: () => "",
+      fkClick: () => {},
+    };
+  }
+
+  it("aligns numeric primary keys to the right with primary-key class", () => {
+    const ctx = makeColumnCtx({ primaryKeys: ["id"] });
+    const col = createColumnFromProps.call(ctx, { columnName: "id", dataType: "int4" });
+
+    expect(col.cssClass).toContain("primary-key");
+    expect(col.cssClass).toContain("text-right");
+  });
+
+  it("aligns numeric foreign keys to the right with foreign-key class", () => {
+    const ctx = makeColumnCtx({
+      foreignKeys: {
+        user_id: [{ toTable: "users", toColumn: "id", isComposite: false }],
+      },
+    });
+    const col = createColumnFromProps.call(ctx, { columnName: "user_id", dataType: "integer" });
+
+    expect(col.cssClass).toContain("foreign-key");
+    expect(col.cssClass).toContain("text-right");
+  });
+
+  it("keeps text primary keys aligned left without text-right class", () => {
+    const ctx = makeColumnCtx({ primaryKeys: ["uuid"] });
+    const col = createColumnFromProps.call(ctx, { columnName: "uuid", dataType: "varchar" });
+
+    expect(col.cssClass).toContain("primary-key");
+    expect(col.cssClass).not.toContain("text-right");
+  });
+
+  it("aligns regular numeric columns to the right", () => {
+    const ctx = makeColumnCtx();
+    const col = createColumnFromProps.call(ctx, { columnName: "amount", dataType: "numeric" });
+
+    expect(col.cssClass).toContain("text-right");
+    expect(col.cssClass).not.toContain("primary-key");
+    expect(col.cssClass).not.toContain("foreign-key");
+  });
+
+  it("cellEdited updates JSON viewer when editing cell on selected row", () => {
+    const cellEdited = (TableTable as any).options.methods.cellEdited;
+    const mockRow = {
+      invalidateForeignCache: vi.fn(),
+      getCells: () => [{ getField: () => "id", getValue: () => 1 }],
+      getData: () => ({ id: 1, name: "edited" }),
+      getElement: () => ({ classList: { add: vi.fn(), remove: vi.fn() } }),
+    };
+    const mockCell = {
+      getRow: () => mockRow,
+      getField: () => "name",
+      getOldValue: () => "old",
+      getValue: () => "new",
+      getElement: () => ({ classList: { add: vi.fn(), remove: vi.fn() } }),
+    };
+
+    const ctx = {
+      isPrimaryKey: (col: string) => col === "id",
+      selectedRow: mockRow,
+      selectedRowPosition: 0,
+      selectedRowIndex: "1",
+      positionRowOf: () => 0,
+      updateJsonViewer: vi.fn(),
+      pendingChanges: { inserts: [], updates: [] },
+      table: { name: "test", schema: "public", columns: [{ columnName: "id" }, { columnName: "name" }] },
+      dialectData: { requireDataset: false },
+      database: "test",
+      $set: Vue.set,
+    };
+
+    cellEdited.call(ctx, mockCell);
+
+    expect(ctx.updateJsonViewer).toHaveBeenCalledWith({ row: mockRow });
+  });
+
+  it("cellAddRow inserts a new row and updates JSON viewer immediately", async () => {
+    const cellAddRow = (TableTable as any).options.methods.cellAddRow;
+    const mockRow = {
+      getElement: () => ({ classList: { add: vi.fn() } }),
+      getData: () => ({}),
+      getExpandablePaths: () => [],
+    };
+
+    const ctx = {
+      editable: true,
+      tabulator: {
+        addRow: vi.fn().mockResolvedValue(mockRow),
+        scrollToRow: vi.fn(),
+      },
+      addRowToPendingInserts: vi.fn(),
+      updateJsonViewer: vi.fn(),
+    };
+
+    await cellAddRow.call(ctx);
+
+    expect(ctx.addRowToPendingInserts).toHaveBeenCalledWith(mockRow);
+    expect(ctx.updateJsonViewer).toHaveBeenCalledWith({ row: mockRow });
+  });
+});
+
+describe("TableTable.vue — issue #4843 UX fixes", () => {
+  it("updates tab.unsavedChanges when pending changes exist and clears on reset", () => {
+    const vm = mountTableTable("test");
+    expect(vm.tab.unsavedChanges).toBe(false);
+
+    vm.pendingChanges.inserts.push({ row: {} });
+    expect(vm.pendingChangesCount).toBe(1);
+    (vm as any).$options.watch.pendingChangesCount.call(vm);
+    expect(vm.tab.unsavedChanges).toBe(true);
+
+    vm.resetPendingChanges();
+    expect(vm.tab.unsavedChanges).toBe(false);
+    expect(vm.pendingChangesCount).toBe(0);
+  });
+
+  it("clears stale selectedRowData and notifies sidebar when selected row is marked deleted", () => {
+    const vm = mountTableTable("test");
+    const fakeRow = {
+      delete: vi.fn(),
+      getElement: () => ({ classList: { add: vi.fn(), remove: vi.fn(), contains: (c: string) => c === "deleted" } }),
+      getCell: () => ({ getColumn: () => ({ getDefinition: () => ({ dataType: "int" }) }), getValue: () => 1, getField: () => "id" }),
+    };
+
+    vm.primaryKeys = ["id"];
+    vm.selectedRow = fakeRow;
+    vm.selectedRowData = { id: 1, name: "Alice" };
+    vm.selectedRowIndex = "1";
+    vm.tabulator = { modules: { history: { action: vi.fn() } } };
+
+    const updateSidebarSpy = vi.spyOn(vm, "updateJsonViewerSidebar");
+
+    vm.addRowsToPendingDeletes([fakeRow]);
+
+    expect(vm.selectedRow).toBeNull();
+    expect(vm.selectedRowData).toEqual({});
+    expect(vm.selectedRowIndex).toBeNull();
+    expect(updateSidebarSpy).toHaveBeenCalled();
+  });
+
+  it("updateJsonViewer clears selection and updates sidebar if row is deleted or null", () => {
+    const vm = mountTableTable("test");
+    const fakeDeletedRow = {
+      getElement: () => ({ classList: { contains: (c: string) => c === "deleted" } }),
+    };
+
+    vm.selectedRow = fakeDeletedRow;
+    vm.selectedRowData = { id: 1 };
+    const updateSidebarSpy = vi.spyOn(vm, "updateJsonViewerSidebar");
+
+    vm.updateJsonViewer({
+      range: {
+        getRows: () => [fakeDeletedRow],
+      } as any,
+    });
+
+    expect(vm.selectedRow).toBeNull();
+    expect(vm.selectedRowData).toEqual({});
+    expect(updateSidebarSpy).toHaveBeenCalled();
+  });
+});

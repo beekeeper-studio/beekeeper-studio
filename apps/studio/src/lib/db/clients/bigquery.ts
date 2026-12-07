@@ -14,6 +14,7 @@ import { buildDeleteQueries, buildInsertQuery, buildSelectQueriesFromUpdates, bu
 import { createCancelablePromise } from '@/common/utils';
 import { errors } from '@/lib/errors';
 import { BigQueryCursor } from './bigquery/BigQueryCursor';
+import { foreignKeyColumnsSql } from './bigquery/scripts';
 import { BigQueryData } from '@shared/lib/dialects/bigquery';
 import { IDbConnectionServer } from '../backendTypes';
 import _ from 'lodash';
@@ -67,6 +68,9 @@ export class BigQueryClient extends BasicDatabaseClient<BigQueryResult> {
 
   constructor(server: IDbConnectionServer, database: IDbConnectionDatabase) {
     super(null, bigqueryContext, server, database);
+
+    this.dialect = 'bigquery';
+    this.readOnlyMode = server?.config?.readOnlyMode || false;
   }
 
   async versionString(): Promise<string> {
@@ -175,90 +179,32 @@ export class BigQueryClient extends BasicDatabaseClient<BigQueryResult> {
   }
 
   async getOutgoingKeys(table: string, _schema?: string): Promise<TableKey[]> {
-    // Query for foreign keys FROM this table (referencing other tables)
+    // Foreign keys defined on this table (referencing other tables)
     const sql = `
-      SELECT
-        NULL as from_schema,
-        f.table_name as from_table,
-        f.column_name as from_column,
-        NULL as to_schema,
-        t.table_name as to_table,
-        t.column_name as to_column,
-        f.constraint_name,
-        NULL as update_rule,
-        NULL as delete_rule
-      FROM
-        ${this.wrapIdentifier(this.db)}.INFORMATION_SCHEMA.KEY_COLUMN_USAGE as f
-      JOIN ${this.wrapIdentifier(this.db)}.INFORMATION_SCHEMA.CONSTRAINT_COLUMN_USAGE as t
-      ON f.constraint_name = t.constraint_name
-      JOIN ${this.wrapIdentifier(this.db)}.INFORMATION_SCHEMA.TABLE_CONSTRAINTS as con
-      ON f.constraint_catalog = con.constraint_catalog
-      AND f.constraint_schema = con.constraint_schema
-      AND f.constraint_name = con.constraint_name
+      ${foreignKeyColumnsSql(this.wrapIdentifier(this.db))}
       WHERE f.table_schema = '${escapeString(this.db)}'
-      AND f.table_name = '${escapeString(table)}'
-      AND con.constraint_type = 'FOREIGN KEY'
+        AND f.table_name = '${escapeString(table)}'
+        AND con.constraint_type = 'FOREIGN KEY'
+      ORDER BY f.constraint_name, f.ordinal_position
     `;
-
     const data = await this.driverExecuteSingle(sql);
-
-    return data.rows.map((row) => ({
-      toTable: row.to_table,
-      toSchema: row.to_schema,
-      toColumn: row.to_column,
-      fromTable: row.from_table,
-      fromSchema: row.from_schema,
-      fromColumn: row.from_column,
-      constraintName: row.constraint_name,
-      onUpdate: row.update_rule,
-      onDelete: row.delete_rule,
-      isComposite: false
-    }));
+    return this.parseForeignKeys(data.rows);
   }
 
   async getIncomingKeys(table: string, _schema?: string): Promise<TableKey[]> {
-    // Query for foreign keys TO this table (other tables referencing this table)
+    // Foreign keys on other tables that reference this table
     const sql = `
-      SELECT
-        NULL as from_schema,
-        f.table_name as from_table,
-        f.column_name as from_column,
-        NULL as to_schema,
-        t.table_name as to_table,
-        t.column_name as to_column,
-        f.constraint_name,
-        NULL as update_rule,
-        NULL as delete_rule
-      FROM
-        ${this.wrapIdentifier(this.db)}.INFORMATION_SCHEMA.KEY_COLUMN_USAGE as f
-      JOIN ${this.wrapIdentifier(this.db)}.INFORMATION_SCHEMA.CONSTRAINT_COLUMN_USAGE as t
-      ON f.constraint_name = t.constraint_name
-      JOIN ${this.wrapIdentifier(this.db)}.INFORMATION_SCHEMA.TABLE_CONSTRAINTS as con
-      ON f.constraint_catalog = con.constraint_catalog
-      AND f.constraint_schema = con.constraint_schema
-      AND f.constraint_name = con.constraint_name
+      ${foreignKeyColumnsSql(this.wrapIdentifier(this.db))}
       WHERE f.table_schema = '${escapeString(this.db)}'
-      AND t.table_name = '${escapeString(table)}'
-      AND con.constraint_type = 'FOREIGN KEY'
+        AND t.table_name = '${escapeString(table)}'
+        AND con.constraint_type = 'FOREIGN KEY'
+      ORDER BY f.constraint_name, f.ordinal_position
     `;
-
-    const result = await this.driverExecuteSingle(sql);
-
-    return result.rows.map((row) => ({
-      toTable: row.to_table,
-      toSchema: row.to_schema,
-      toColumn: row.to_column,
-      fromTable: row.from_table,
-      fromSchema: row.from_schema,
-      fromColumn: row.from_column,
-      constraintName: row.constraint_name,
-      onUpdate: row.update_rule,
-      onDelete: row.delete_rule,
-      isComposite: false
-    }));
+    const data = await this.driverExecuteSingle(sql);
+    return this.parseForeignKeys(data.rows);
   }
 
-  async query(queryText: string, options: any = {}): Promise<CancelableQuery> {
+  async query(queryText: string, _tabId: number, options: any = {}): Promise<CancelableQuery> {
     log.debug('bigQuery query: ' + queryText);
     let job = null;
     const cancelable = createCancelablePromise({
@@ -270,6 +216,8 @@ export class BigQueryClient extends BasicDatabaseClient<BigQueryResult> {
 
     return {
       execute: async () => {
+        this.readOnlyCheck(queryText, {})
+
         // Get a query job first
         const jobOptions = { query: queryText, ...options };
         [job] = await this.client.createQueryJob(jobOptions)
@@ -284,7 +232,7 @@ export class BigQueryClient extends BasicDatabaseClient<BigQueryResult> {
           log.debug("wait for executeQuery job.id: ", job.id)
           const data = await Promise.race([
             cancelable.wait(),
-            this.driverExecuteSingle(queryText, job),
+            this.driverExecuteSingle(queryText, { job }),
           ])
           return _.isArray(data) ? data : [data];
         } catch (err) {
@@ -308,19 +256,7 @@ export class BigQueryClient extends BasicDatabaseClient<BigQueryResult> {
   }
 
   async executeQuery(queryText: string, options?: any): Promise<NgQueryResult[]> {
-    // Support passing a single query string and an object with params
-    // if (queryText instanceof String) {
-    //   queryText = { query: queries }
-    // }
-    let job = options?.job;
-    log.info("BIGQUERY, executing", queryText)
-    if (!job) {
-      [job] = await this.client.createQueryJob({query: queryText})
-    }
-
-    // Wait for the query to finish
-    const results = await job.getQueryResults()
-    return results.map((data) => this.parseRowQueryResult(data))
+    return await this.driverExecuteMultiple(queryText, options)
   }
 
   async listDatabases(_filter?: DatabaseFilterOptions): Promise<string[]> {
@@ -567,8 +503,8 @@ export class BigQueryClient extends BasicDatabaseClient<BigQueryResult> {
   protected async rawExecuteQuery(q: string, options: any): Promise<BigQueryResult | BigQueryResult[]> {
     log.info("BIGQUERY, executing", q);
     let job: bq.Job = options?.job;
-    const queryArgs = {query: q, ...options };
     if (!job) {
+      const queryArgs = {query: q, ...options };
       [job] = await this.client.createQueryJob(queryArgs);
     }
 
@@ -606,8 +542,9 @@ export class BigQueryClient extends BasicDatabaseClient<BigQueryResult> {
   // @ts-ignore
   private parseDryRunMetadata(metadata) {
     const queryStatistics = metadata.statistics.query;
-    // bytes -> TiB * bq price per TiB processed
-    const onDemandPricingEstimateUSD = queryStatistics.totalBytesBilled / (1024 ^ 4) * 6.25;
+    // bytes -> TiB * bq on-demand price per TiB processed
+    const BYTES_PER_TIB = 1024 ** 4;
+    const onDemandPricingEstimateUSD = Number(queryStatistics.totalBytesProcessed) / BYTES_PER_TIB * 6.25;
     const fields = [
       { name: 'statementType', id: 'statementType' },
       { name: 'totalBytesBilled', id: 'totalBytesBilled' },

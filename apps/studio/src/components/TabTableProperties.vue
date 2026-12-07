@@ -62,7 +62,7 @@
             <div class="statusbar-info col flex expand">
               <x-button
                 @click.prevent="openData"
-                class="btn btn-flat btn-icon end"
+                class="btn btn-flat end"
                 title="View Data"
               >
                 Data <i class="material-icons">north_east</i>
@@ -120,13 +120,26 @@
                 <x-menuitem @click.prevent="openTable">
                   <x-label>View Data</x-label>
                 </x-menuitem>
-                <template v-for="item in extraPopupMenu">
-                  <hr v-if="item.type === 'divider'" :key="item.slug">
+                <template v-for="(item, index) in extraPopupMenu">
+                  <hr v-if="item.type === 'divider'" :key="`divider-${index}`">
+                  <div
+                    v-else-if="item.type === 'label'"
+                    class="BksContextMenu-section-label"
+                    :key="item.id"
+                  >
+                    {{ item.label }}
+                  </div>
                   <x-menuitem
                     v-else
                     :key="item.slug"
+                    :disabled="item.disabled"
+                    :title="item.title"
                     @click.prevent="handleExtraStatusbarMenuClick($event, item)"
                   >
+                    <i
+                      v-if="item.leadingIcon"
+                      class="material-icons leading-icon"
+                    >{{ item.leadingIcon }}</i>
                     <x-label>{{ item.name }}</x-label>
                   </x-menuitem>
                 </template>
@@ -164,7 +177,7 @@ import TableSchemaValidationVue from './tableinfo/TableSchemaValidation.vue'
 import TableLength from '@/components/common/TableLength.vue'
 import { format as humanBytes } from 'bytes'
 import { AppEvent } from '@/common/AppEvent'
-import { mapState, mapGetters } from 'vuex'
+import { mapActions, mapState, mapGetters } from 'vuex'
 import rawLog from '@bksLogger'
 
 const log = rawLog.scope('TabTableProperties')
@@ -329,6 +342,7 @@ export default {
     },
   },
   methods: {
+    ...mapActions('tableLengths', { invalidateTableLength: 'invalidate' }),
     close() {
       this.$root.$emit(AppEvent.closeTab)
     },
@@ -353,9 +367,12 @@ export default {
     async initialize() {
       log.info("initializing")
       this.initialized = true
-      await this.refresh()
+      await this.loadProperties(false)
     },
     async refresh() {
+      await this.loadProperties(true)
+    },
+    async loadProperties(invalidateLength = true) {
       if (!this.table) return;
       log.info("refresh")
       this.loading = true
@@ -363,6 +380,9 @@ export default {
       // this.properties = null
       try {
         await this.$store.dispatch('updateTableColumns', this.table)
+        if (invalidateLength) {
+          await this.invalidateTableLength(this.table)
+        }
         console.log("getting primary keys")
         this.primaryKeys = await this.connection.getPrimaryKeys(this.table.name, this.table.schema);
         if (this.table.entityType === 'table') {
@@ -426,11 +446,11 @@ export default {
 
 .permission-warning {
   cursor: pointer;
-  color: #f39c12;
+  color: var(--warning-text);
 }
 
 .permission-warning:hover {
-  color: #e67e22;
+  color: var(--warning-text-contrast);
 }
 
 .permission-warning i {

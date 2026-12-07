@@ -200,7 +200,7 @@ export class DBTestUtil {
 
   async disconnect() {
     if (this.connection) await this.connection.disconnect();
-    // https://github.com/jestjs/jest/issues/11463
+    // An open knex pool keeps the test worker from exiting.
     if (this.knex) await this.knex.destroy();
     await TestOrmConnection.disconnect()
   }
@@ -865,6 +865,11 @@ export class DBTestUtil {
     result = r.result.map((r: any) => r.bananas || r.BANANAS)
     expect(result).toMatchObject(['pears', 'cheese'])
 
+    // filter test - builder not in clause
+    r = await this.connection.selectTop("MixedCase", 0, 10, [{ field: 'bananas', dir: 'DESC' }], [{ field: 'bananas', type: 'not in', value: ["cheese"] }], this.defaultSchema)
+    result = r.result.map((r: any) => r.bananas || r.BANANAS)
+    expect(result).toMatchObject(['pears'])
+
     await this.knex('MixedCase').where({bananas: 'cheese'}).delete()
 
     // filter test - raw
@@ -1482,7 +1487,7 @@ export class DBTestUtil {
     }
     if (this.dbType === 'sqlite') {
       // The streaming path below issues ~200 autocommit batches, each of which
-      // fsyncs; on a slow CI disk that outlives the jest hook timeout. One
+      // fsyncs; on a slow CI disk that outlives the hook timeout. One
       // transaction commits once. skipEmptyLines: unlike the streaming parser,
       // a whole-file parse emits a trailing all-empty row for the final newline.
       const rows = Papa.parse(fs.readFileSync(fileLocation, 'utf-8'), {
@@ -1496,19 +1501,66 @@ export class DBTestUtil {
       })
       return
     }
+    if (this.dbType === 'sqlserver') {
+      // SQL Server caps a statement at 2100 parameters, so bound inserts mean
+      // ~430 batches of 233 rows, each a fresh 2097-parameter plan compile —
+      // 40-60s per run. Sending each chunk as one JSON parameter and shredding
+      // it server-side with OPENJSON loads the whole fixture in a second or two.
+      const rows = Papa.parse(fs.readFileSync(fileLocation, 'utf-8'), {
+        header: true,
+        skipEmptyLines: true,
+      }).data as Record<string, any>[]
+      for (const rowChunk of _.chunk(rows, 10000)) {
+        await this.knex.raw(`
+          SET IDENTITY_INSERT organizations ON;
+          INSERT INTO organizations
+            (id, organization_id, name, website, country, description, founded, industry, number_of_employees)
+          SELECT id, organization_id, name, website, country, description, founded, industry, number_of_employees
+          FROM OPENJSON(?) WITH (
+            id int, organization_id nvarchar(255), name nvarchar(255), website nvarchar(255),
+            country nvarchar(255), description nvarchar(255), founded int, industry nvarchar(255),
+            number_of_employees int
+          );
+          SET IDENTITY_INSERT organizations OFF;
+        `, [JSON.stringify(rowChunk)])
+      }
+      return
+    }
+    if (this.dbType === 'oracle') {
+      // Oracle has no multi-row VALUES, so knex sends a multi-row insert as one
+      // statement per row (~25s for the fixture). executeMany binds the whole
+      // batch as an array in a single round trip.
+      const rows = Papa.parse(fs.readFileSync(fileLocation, 'utf-8'), {
+        header: true,
+        skipEmptyLines: true,
+      }).data as Record<string, any>[]
+      const columns = Object.keys(rows[0])
+      const numeric = ['id', 'founded', 'number_of_employees']
+      const sql = `INSERT INTO "organizations" (${columns.map((c) => `"${c}"`).join(', ')}) VALUES (${columns.map((c) => `:${c}`).join(', ')})`
+      const connection = await this.knex.client.acquireConnection()
+      try {
+        for (const rowChunk of _.chunk(rows, 10000)) {
+          const binds = rowChunk.map((row) => _.mapValues(row, (v, k) => numeric.includes(k) ? Number(v) : v))
+          await connection.executeMany(sql, binds, { autoCommit: true })
+        }
+      } finally {
+        await this.knex.client.releaseConnection(connection)
+      }
+      return
+    }
     return new Promise<void>( (resolve, reject) => {
       const fileStream = fs.createReadStream(fileLocation)
       const promises = []
-      const useStep = !!this.dbType.match(/firebird|sqlserver/i)
+      const useStep = this.dbType === 'firebird'
 
       let batch = []
-      const maxBatch = this.dbType === 'firebird' ? 255 : 233
+      const maxBatch = 255
 
       // The first failed batch is remembered and stops the pump. Batch
-      // promises never reject — each records its error instead — because jest
-      // may already have abandoned this hook (timeout) or torn the suite down
+      // promises never reject — each records its error instead — because the test
+      // runner may already have abandoned this hook (timeout) or torn the suite down
       // (knex.destroy() in afterAll) while Papa is still streaming chunks; a
-      // rejected promise with no handler attached kills the whole jest worker.
+      // rejected promise with no handler attached kills the whole test worker.
       let pumpError: Error | null = null
       const execBatch = async (batch: Record<string, any>[]) => {
         if (pumpError) return
@@ -1520,13 +1572,6 @@ export class DBTestUtil {
                 ${inserts}
               END
             `)
-          } else if (this.dbType === 'sqlserver') {
-            const { bindings, sql } = this.knex('organizations').insert(batch).toSQL()
-            await this.knex.raw(`
-              SET IDENTITY_INSERT organizations ON;
-                ${sql}
-              SET IDENTITY_INSERT organizations OFF;
-            `, bindings)
           } else {
             await this.knex('organizations').insert(batch)
           }
@@ -2434,26 +2479,23 @@ export class DBTestUtil {
       return expect.anything();
     }
 
-    // Test composite foreign keys functionality
+    // composite_child defines exactly one foreign key, and it is composite
     const tableKeys = await this.connection.getTableKeys('composite_child', this.defaultSchema);
+    expect(tableKeys).toHaveLength(1);
 
-    // Check that we have composite keys
-    const compositeKey = tableKeys.find(key => key.isComposite === true);
-    // If we have a composite key, assert its structure
-    expect(compositeKey).toBeDefined();
+    const compositeKey = tableKeys[0];
+    expect(compositeKey.isComposite).toBe(true);
+    expect(Array.isArray(compositeKey.fromColumn)).toBe(true);
+    expect(Array.isArray(compositeKey.toColumn)).toBe(true);
 
     const fromColumns = (compositeKey.fromColumn as string[]).map((c) => c.toLowerCase());
     const toColumns = (compositeKey.toColumn as string[]).map((c) => c.toLowerCase());
 
-    expect(compositeKey.isComposite).toBe(true);
-    expect(Array.isArray(compositeKey.fromColumn)).toBe(true);
-    expect(Array.isArray(compositeKey.toColumn)).toBe(true);
-    expect(compositeKey.fromColumn.length).toBeGreaterThan(1);
-    expect(compositeKey.toColumn.length).toBeGreaterThan(1);
-    expect(fromColumns).toContain('ref_id1');
-    expect(fromColumns).toContain('ref_id2');
-    expect(toColumns).toContain('parent_id1');
-    expect(toColumns).toContain('parent_id2');
+    // Column pairs must come back in constraint order with no duplicates, so
+    // that fromColumn[i] always references toColumn[i].
+    expect(fromColumns).toEqual(['ref_id1', 'ref_id2']);
+    expect(toColumns).toEqual(['parent_id1', 'parent_id2']);
+    expect(compositeKey.fromTable.toLowerCase()).toBe('composite_child');
     expect(compositeKey.toTable.toLowerCase()).toBe('composite_parent');
   }
 
@@ -2547,15 +2589,14 @@ export class DBTestUtil {
       .getIncomingKeys('composite_parent', this.defaultSchema)
       .then(normalizeTableKeys);
 
-    expect(tableKeys).toHaveLength(1);
-    expect(tableKeys).toStrictEqual(expect.arrayContaining([
+    expect(tableKeys).toStrictEqual([
       {
         toTable: 'composite_parent',
         fromTable: 'composite_child',
-        toColumn: expect.arrayContaining(['parent_id1', 'parent_id2']),
-        fromColumn: expect.arrayContaining(['ref_id1', 'ref_id2']),
+        toColumn: ['parent_id1', 'parent_id2'],
+        fromColumn: ['ref_id1', 'ref_id2'],
       }
-    ]));
+    ]);
   }
 
   async paramTest(params: string[]) {

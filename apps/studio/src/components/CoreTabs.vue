@@ -32,12 +32,11 @@
       <span class="actions add-tab-group" id="add-tab-group">
         <a
           @click.prevent="createQuery(null)"
-          class="btn-fab add-query"
+          class="btn btn-icon add-query"
         ><i class=" material-icons">add</i></a>
         <x-button
-          class="btn-fab add-tab-dropdown"
+          class="btn btn-icon add-tab-dropdown"
           menu
-          v-if="newTabDropdownItems.length > 1"
         >
           <i class="material-icons">arrow_drop_down</i>
           <x-menu>
@@ -53,12 +52,29 @@
                 <x-shortcut v-if="menuItem.shortcut" :value="menuItem.shortcut" />
               </x-menuitem>
             </template>
+            <hr>
+            <x-menuitem
+              v-if="!hasPluginTabItems"
+              disabled
+              :title="noPluginsItem.title"
+            >
+              <x-label>
+                <i class="material-icons">{{ noPluginsItem.leadingIcon }}</i>
+                {{ noPluginsItem.name }}
+              </x-label>
+            </x-menuitem>
+            <x-menuitem @click.prevent="openPluginManager">
+              <x-label>
+                <i class="material-icons">{{ managePluginsItem.leadingIcon }}</i>
+                {{ managePluginsItem.name }}
+              </x-label>
+            </x-menuitem>
           </x-menu>
         </x-button>
       </span>
       <a
         @click.prevent="showUpgradeModal"
-        class="btn btn-brand btn-icon btn-upgrade"
+        class="btn btn-primary btn-brand btn-upgrade"
         v-tooltip="'Upgrade for: backup/restore, import from file, larger query results, and more!'"
         v-if="$store.getters.isCommunity"
       >
@@ -68,7 +84,7 @@
     <x-progressbar v-if="activeTab?.isLoading" />
     <div class="tab-content">
       <div class="empty-editor-group empty flex-col  expand">
-        <div class="expand layout-center">
+        <div class="empty-tabs-content expand layout-center">
           <shortcut-hints type="core-tabs" />
         </div>
       </div>
@@ -288,6 +304,41 @@
       </template>
     </confirmation-modal>
 
+    <base-modal
+      :name="confirmWindowCloseModalId"
+      @submit="resolveConfirmWindowClose(true)"
+      @closed="resolveConfirmWindowClose(false)"
+    >
+      <template #title>
+        Close this window?
+      </template>
+      <p>{{ confirmWindowCloseMessage }}</p>
+      <div class="form-group">
+        <label class="checkbox form-row">
+          <input
+            v-model="dontConfirmWindowCloseAgain"
+            type="checkbox"
+          >
+          Don't show this again
+        </label>
+      </div>
+      <template #footer>
+        <button
+          class="btn btn-flat"
+          type="button"
+          @click.prevent="resolveConfirmWindowClose(false)"
+        >
+          Cancel
+        </button>
+        <button
+          class="btn btn-primary btn-danger"
+          type="submit"
+        >
+          Close Window
+        </button>
+      </template>
+    </base-modal>
+
     <sql-files-import-modal />
     <create-collection-modal />
   </div>
@@ -309,7 +360,9 @@ import DatabaseBackup from './TabDatabaseBackup.vue'
 import PluginShell from './TabPluginShell.vue'
 import PluginBase from './TabPluginBase.vue'
 import { AppEvent } from '../common/AppEvent'
-import { mapGetters, mapState } from 'vuex'
+import { managePluginsItem, noPluginsItem, openPluginManager } from '@/lib/menu/pluginMenuItems'
+import { RecentTabCycle } from '@/lib/tabs/RecentTabCycle'
+import { mapActions, mapGetters, mapState } from 'vuex'
 import Draggable from 'vuedraggable'
 import ShortcutHints from './editor/ShortcutHints.vue'
 import { FormatterDialect } from '@shared/lib/dialects/models'
@@ -323,6 +376,7 @@ import { DropzoneDropEvent } from '@/common/dropzone'
 import { readWebFile } from '@/common/utils'
 import Noty from 'noty'
 import ConfirmationModal from './common/modals/ConfirmationModal.vue'
+import BaseModal from './common/modals/BaseModal.vue'
 import CreateCollectionModal from './common/modals/CreateCollectionModal.vue'
 import SqlFilesImportModal from '@/components/common/modals/SqlFilesImportModal.vue'
 import Shell from './TabShell.vue'
@@ -330,6 +384,9 @@ import Shell from './TabShell.vue'
 import { safeSqlFormat as safeFormat } from '@/common/utils';
 import { TabTypeConfig, TransportOpenTab, TransportPluginTab, setFilters, matches, duplicate } from '@/common/transport/TransportOpenTab'
 import { wait } from '@/shared/lib/wait'
+import rawLog from '@bksLogger'
+
+const log = rawLog.scope('CoreTabs.vue')
 
 export default Vue.extend({
   props: [],
@@ -349,6 +406,7 @@ export default Vue.extend({
     DatabaseBackup,
     PendingChangesButton,
     ConfirmationModal,
+    BaseModal,
     SqlFilesImportModal,
     CreateCollectionModal,
     Shell,
@@ -357,6 +415,8 @@ export default Vue.extend({
   },
   data() {
     return {
+      // a walk through recently used tabs, while the modifier key is held
+      recentTabCycle: null as RecentTabCycle<TransportOpenTab> | null,
       showExportModal: false,
       tableExportOptions: null,
       dragOptions: {
@@ -374,9 +434,20 @@ export default Vue.extend({
       duplicateTableName: null,
       closingTab: null,
       confirmModalId: 'core-tabs-close-confirmation',
+      confirmWindowCloseModalId: 'core-tabs-confirm-window-close',
+      confirmWindowCloseMessage: '',
+      dontConfirmWindowCloseAgain: false,
+      confirmWindowCloseResolve: null as ((confirmed: boolean) => void) | null,
     }
   },
   watch: {
+    confirmsWindowClose: {
+      immediate: true,
+      handler(confirms: boolean) {
+        if (confirms) this.$bks.addWindowListener('close', this.handleWindowClose)
+        else this.$bks.removeWindowListener('close', this.handleWindowClose)
+      },
+    },
     // immediate: usedConfig is committed before the interface flips to
     // connected, so it is already set when this component mounts
     usedConfig: {
@@ -401,6 +472,7 @@ export default Vue.extend({
   computed: {
     ...mapState(['selectedSidebarItem']),
     ...mapState('tabs', { 'activeTab': 'active', 'tabs': 'tabs' }),
+    ...mapState('settings', { 'settings': 'settings' }),
     ...mapState(['connection', 'connectionType', 'usedConfig']),
     ...mapGetters({
        'dialect': 'dialect',
@@ -409,6 +481,20 @@ export default Vue.extend({
        'newTabDropdownItems': 'tabs/newTabDropdownItems',
        'getKeybindings': 'plugins/keybindings/getKeybindings',
     }),
+    confirmsWindowClose() {
+      return !this.settings.dontConfirmWindowClose?.value && this.tabs.some((tab) => tab.unsavedChanges)
+    },
+    hasPluginTabItems() {
+      return this.newTabDropdownItems.some(({ config }) =>
+        config.type === 'plugin-shell' || config.type === 'plugin-base'
+      )
+    },
+    noPluginsItem() {
+      return noPluginsItem
+    },
+    managePluginsItem() {
+      return managePluginsItem
+    },
     tabIcon() {
       return {
         type: this.dbEntityType,
@@ -476,8 +562,8 @@ export default Vue.extend({
     },
     keymap() {
       const result = this.$vHotkeyKeymap({
-        'tab.nextTab': this.nextTab,
-        'tab.previousTab': this.previousTab,
+        'tab.nextTab': this.switchToNextTab,
+        'tab.previousTab': this.switchToPreviousTab,
         'tab.reopenLastClosedTab': this.reopenLastClosedTab,
         'tab.switchTab1': this.handleSwitchTab.bind(this, 0),
         'tab.switchTab2': this.handleSwitchTab.bind(this, 1),
@@ -502,6 +588,10 @@ export default Vue.extend({
     this.$root.$refs.CoreTabs = this;
   },
   methods: {
+    ...mapActions('tableLengths', {
+      invalidateTableLength: 'invalidate',
+      invalidateSchemaTableLengths: 'invalidateSchema',
+    }),
     async updateTab(tab: TransportOpenTab) {
       const newTab = Object.assign({}, tab);
       await this.$store.commit('tabs/replaceTab', newTab);
@@ -520,6 +610,11 @@ export default Vue.extend({
         try {
           if (this.dbAction.toLowerCase() === 'drop') {
             await this.connection.dropElement(dbName, entityType?.toUpperCase(), schema);
+            if (dbName) {
+              await this.invalidateTableLength({ name: dbName, schema, entityType });
+            } else if (schema) {
+              await this.invalidateSchemaTableLengths(schema);
+            }
             // timeout is more about aesthetics so it doesn't refresh the table right away.
 
               setTimeout(() => {
@@ -531,6 +626,7 @@ export default Vue.extend({
           // TODO (@day): is this right?
           if (this.dbAction.toLowerCase() === 'truncate') {
             await this.connection.truncateElement(dbName, entityType?.toUpperCase(), schema);
+            await this.invalidateTableLength({ name: dbName, schema, entityType });
           }
 
           this.$noty.success(`${this.dbAction} completed successfully`)
@@ -686,9 +782,37 @@ export default Vue.extend({
         this.setActiveTab(this.tabItems[this.activeIdx - 1])
       }
     },
+    // The tab shortcuts. nextTab and previousTab always follow the tab bar.
+    switchToNextTab() {
+      if (this.switchesByRecentUse()) this.cycleRecentTabs(1)
+      else this.nextTab()
+    },
+    switchToPreviousTab() {
+      if (this.switchesByRecentUse()) this.cycleRecentTabs(-1)
+      else this.previousTab()
+    },
+    switchesByRecentUse() {
+      return this.$bksConfig.ui.tabs.switchingOrder === 'recent'
+    },
+    cycleRecentTabs(direction: 1 | -1) {
+      if (!this.activeTab) return
+      if (!this.recentTabCycle?.covers(this.tabItems)) {
+        this.recentTabCycle = new RecentTabCycle(this.tabItems, this.activeTab)
+      }
+      this.setActiveTab(this.recentTabCycle.step(direction))
+    },
+    endRecentTabCycle(event?: Event) {
+      if (!this.recentTabCycle) return
+      const key = event as KeyboardEvent
+      if (event?.type === 'keyup' && (key.ctrlKey || key.metaKey || key.altKey)) return
+      const passed = this.recentTabCycle.passedThrough(this.activeTab)
+      this.recentTabCycle = null
+      if (passed.length) this.$store.dispatch('tabs/restoreLastActive', passed)
+    },
     closeCurrentTab(_id?:number, options?: CloseTabOptions) {
       if (this.activeTab) this.close(this.activeTab, options)
     },
+    openPluginManager,
     async createTab(config: TabTypeConfig.Config) {
       if (config.type === "query") {
         this.createQuery()
@@ -756,10 +880,24 @@ export default Vue.extend({
       result.unsavedQueryText = optionalText
       await this.addTab(result)
     },
+    async selectTopColumnNames(table): Promise<string[]> {
+      if (table.columns?.length) return table.columns.map((c) => c.columnName)
+      try {
+        const columns = table.entityType === 'materialized-view'
+          ? await this.connection.listMaterializedViewColumns(table.name, table.schema)
+          : await this.connection.listTableColumns(table.name, table.schema)
+        return (columns || []).map((c) => c.columnName)
+      } catch (ex) {
+        log.warn(`Unable to list columns for '${table.name}', falling back to SELECT *`, ex)
+        return []
+      }
+    },
     async loadSelectTop(table) {
       try {
-        const query = await this.connection.selectTopSql(table.name, 0, 100, [], [], table.schema, ['*'])
-        this.createQuery(query.replace(/\s+/g, ' ').trim())
+        const columns = await this.selectTopColumnNames(table)
+        const selects = columns.length ? columns : ['*']
+        const query = await this.connection.selectTopSql(table.name, 0, 100, [], [], table.schema, selects)
+        this.createQuery(safeFormat(query, { language: FormatterDialect(this.dialect) }))
       } catch (ex) {
         this.$noty.error(`An error occured while loading the SQL for '${table.name}' - ${ex.message}`)
         throw ex
@@ -999,6 +1137,7 @@ export default Vue.extend({
       tab.entityType = table.entityType
       tab = setFilters(tab, filters)
       tab.titleScope = "all"
+      tab.unsavedChanges = false
       let existing = this.tabItems.find((t) => matches(t, tab))
       if (existing) {
         if (filters) {
@@ -1096,6 +1235,34 @@ export default Vue.extend({
       }
       this.$store.dispatch('tabs/unload')
     },
+    async handleWindowClose({ preventClose }) {
+      const unsavedTabs = this.tabs.filter((tab) => tab.unsavedChanges)
+      if (unsavedTabs.length === 0) return
+
+      this.confirmWindowCloseMessage = `You have ${unsavedTabs.length} unsaved ${this.$pluralize('tab', unsavedTabs.length)}. Are you sure?`
+      this.dontConfirmWindowCloseAgain = false
+      const confirmed = await new Promise<boolean>((resolve) => {
+        this.confirmWindowCloseResolve = resolve
+        this.$modal.show(this.confirmWindowCloseModalId)
+      })
+      if (!confirmed) return preventClose()
+
+      if (this.dontConfirmWindowCloseAgain) {
+        try {
+          await window.main.setConfirmWindowClose(false)
+        } catch (ex) {
+          log.error(ex)
+        }
+      }
+    },
+    // BaseModal emits `closed` after an explicit confirm/cancel too
+    resolveConfirmWindowClose(confirmed: boolean) {
+      const resolve = this.confirmWindowCloseResolve
+      if (!resolve) return
+      this.confirmWindowCloseResolve = null
+      this.$modal.hide(this.confirmWindowCloseModalId)
+      resolve(confirmed)
+    },
     async closeOther(tab: TransportOpenTab) {
       const others = _.without(this.tabItems, tab)
       const unsavedTabs = others.filter((t) => t.unsavedChanges)
@@ -1182,10 +1349,16 @@ export default Vue.extend({
   },
   beforeDestroy() {
     this.unregisterHandlers(this.rootBindings)
+    window.removeEventListener('keyup', this.endRecentTabCycle, true)
+    window.removeEventListener('blur', this.endRecentTabCycle)
+    this.$bks.removeWindowListener('close', this.handleWindowClose)
   },
 
   async mounted() {
     this.registerHandlers(this.rootBindings)
+    // Releasing the modifier key ends a walk through recently used tabs
+    window.addEventListener('keyup', this.endRecentTabCycle, true)
+    window.addEventListener('blur', this.endRecentTabCycle)
   }
 })
 </script>

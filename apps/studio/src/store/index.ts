@@ -20,7 +20,9 @@ import { IConnection } from '@/common/interfaces/IConnection'
 import { DataModules } from '@/store/DataModules'
 import { TabModule } from './modules/TabModule'
 import { HideEntityModule } from './modules/HideEntityModule'
+import { TableLengthModule, TableLengthState } from './modules/TableLengthModule'
 import { PinConnectionModule } from './modules/PinConnectionModule'
+import { ThemesModule } from './modules/themes'
 import { ElectronUtilityConnectionClient } from '@/lib/utility/ElectronUtilityConnectionClient'
 
 import { SmartLocalStorage } from '@/common/LocalStorage'
@@ -33,6 +35,7 @@ import ImportStoreModule from './modules/imports/ImportStoreModule'
 import { BackupModule } from './modules/backup/BackupModule'
 import { CloudClient } from '@/lib/cloud/CloudClient'
 import { ConnectionTypes, SnowflakeAuthType, SurrealAuthType } from '@/lib/db/types'
+import { recordConnectionFeatureUse } from '@/lib/paidFeatures'
 import { SidebarModule, State as SidebarState } from './modules/SidebarModule'
 import { isVersionLessThanOrEqual, parseVersion } from '@/common/version'
 import { PopupMenuModule } from './modules/PopupMenuModule'
@@ -131,6 +134,9 @@ export interface State {
 
   /** Set by VueX module. */
   sidebar?: SidebarState
+
+  /** Set by VueX module. */
+  tableLengths?: TableLengthState
 }
 
 Vue.use(Vuex)
@@ -140,6 +146,7 @@ const store = new Vuex.Store<State>({
   modules: {
     exports: ExportStoreModule,
     settings: SettingStoreModule,
+    themes: ThemesModule,
     pins: PinModule,
     tabs: TabModule,
     search: SearchModule,
@@ -156,6 +163,7 @@ const store = new Vuex.Store<State>({
     menuBar: MenuBarModule,
     plugins: PluginsModule,
     vim: VimStoreModule,
+    tableLengths: TableLengthModule,
   },
   state: {
     connection: new ElectronUtilityConnectionClient(),
@@ -332,7 +340,7 @@ const store = new Vuex.Store<State>({
       );
     },
     erDiagramAvailable(_state, getters) {
-      const items = getters["popupMenu/getExtraPopupMenu"]("structure.statusbar");
+      const items = getters["popupMenu/getPluginMenuItems"]("structure.statusbar");
       return items.some((item) => item.slug === "bks-er-diagram-showOneTable");
     }
   },
@@ -393,6 +401,10 @@ const store = new Vuex.Store<State>({
       state.namespaceList = []
       state.tables = []
       state.routines = []
+      if (state.tableLengths) {
+        state.tableLengths.counts = {}
+        state.tableLengths.fetching = {}
+      }
       state.entityFilter = {
         filterQuery: undefined,
         showTables: true,
@@ -515,7 +527,7 @@ const store = new Vuex.Store<State>({
     updateWindowTitle(context) {
       const config = context.state.usedConfig
       let title = config
-        ? `${BeekeeperPlugin.buildConnectionName(config)} - Beekeeper Studio`
+        ? `${BeekeeperPlugin.buildConnectionName(config, context.state.database)} - Beekeeper Studio`
         : 'Beekeeper Studio'
       if (context.getters.isTrial && context.getters.isUltimate) {
         const days = context.rootGetters['licenses/licenseDaysLeft']
@@ -526,6 +538,25 @@ const store = new Vuex.Store<State>({
       }
       context.commit('updateWindowTitle', title)
       window.main.setWindowTitle(title);
+    },
+
+    /**
+     * The connect that just succeeded created the SQLite file, so the Create
+     * flag has done its job. Clear it, so a later connect refuses the path
+     * again if the file goes missing. The stored copy is saved rather than
+     * `config`, which may hold form edits the user never saved.
+     */
+    async clearCreateDatabaseFile(context, config: IConnection) {
+      config.options = { ...config.options, createDatabaseFile: false }
+      if (_.isNil(config.id)) return
+
+      const saved: IConnection = context.state['data/connections'].items.find((c) => c.id === config.id)
+      if (saved?.options?.createDatabaseFile) {
+        await context.dispatch('data/connections/save', {
+          ...saved,
+          options: { ...saved.options, createDatabaseFile: false }
+        })
+      }
     },
 
     async saveConnection(context, config: IConnection) {
@@ -586,6 +617,9 @@ const store = new Vuex.Store<State>({
           window.main.enableConnectionMenuItems();
           context.commit('connected', true);
           context.dispatch('updateWindowTitle', resolvedConfig)
+          // Premium engines and enterprise auth are paid features; the
+          // trial-ended dialog leads with what was actually used.
+          recordConnectionFeatureUse(resolvedConfig)
 
           if (supportedFeatures.backups) {
             context.dispatch('backups/setConnectionConfigs', { config: resolvedConfig, supportedFeatures, serverConfig });
@@ -609,6 +643,9 @@ const store = new Vuex.Store<State>({
         try {
           await Vue.prototype.$util.send('appdb/tabhistory/clearDeletedTabs', { workspaceId: context.state.usedConfig.workspaceId, connectionId: context.state.usedConfig.id })
           await context.dispatch('checkVersion');
+          if (config.options?.createDatabaseFile) {
+            await context.dispatch('clearCreateDatabaseFile', config)
+          }
         } catch (ex) {
           log.error('post-connect housekeeping failed', ex)
         }
@@ -654,16 +691,54 @@ const store = new Vuex.Store<State>({
         }
       }
     },
-    async reconnect(context) {
-      if (context.state.connection) {
-        if (shouldPromptCockroachJwt(context.state.usedConfig)) {
-          return await context.dispatch('connect', { config: context.state.usedConfig });
-        }
+    async reconnect(context, options?: { silent?: boolean }) {
+      if (!context.state.connection) return false;
 
-        await context.state.connection.connect();
-        return true;
+      if (shouldPromptCockroachJwt(context.state.usedConfig)) {
+        return await context.dispatch('connect', { config: context.state.usedConfig });
       }
-      return false;
+
+      let notyClosed = false;
+      const noty: Nullable<Noty> = options?.silent
+        ? null
+        : Vue.prototype.$noty.info('Reconnecting...', {
+          timeout: false,
+          killer: 'reconnecting',
+          queue: 'reconnecting',
+          callbacks: {
+            onClose: () => (notyClosed = true),
+          },
+        })
+
+      try {
+        await context.state.connection.connect();
+        if (notyClosed) {
+          Vue.prototype.$noty.success('Connected')
+        } else {
+          noty?.setText('Connected')
+          noty?.setType('success')
+          noty?.setTimeout(2000)
+        }
+        return true;
+      } catch (err) {
+        noty?.close()
+        if (!options?.silent) {
+          Vue.prototype.$noty.error('Reconnection failed. Would you like to try again?', {
+            timeout: false,
+            closeWith: ['button'],
+            killer: 'reconnecting',
+            queue: 'reconnecting',
+            buttons: [
+              Noty.button('Close', 'btn btn-flat', (noty) => noty.close()),
+              Noty.button('Reconnect', 'btn btn-primary', (noty) => {
+                noty.close()
+                context.dispatch('reconnect')
+              }),
+            ],
+          })
+        }
+        throw err
+      }
     },
     async disconnect(context) {
       if (context.state.connection) {
@@ -700,6 +775,8 @@ const store = new Vuex.Store<State>({
 
       await Vue.prototype.$util.send('conn/changeDatabase', { newDatabase: databaseForServer });
       context.commit('database', newDatabase)
+      await context.dispatch('updateWindowTitle')
+      await context.dispatch('tableLengths/clear')
       await context.dispatch('updateTables')
       await context.dispatch('updateDatabaseList')
       await context.dispatch('updateRoutines')
@@ -713,8 +790,10 @@ const store = new Vuex.Store<State>({
       context.commit('databaseList', dbs);
       context.commit('namespace', newNamespace);
       context.commit('database', null);
+      await context.dispatch('updateWindowTitle');
       context.commit('tables', []);
       context.commit('routines', []);
+      await context.dispatch('tableLengths/clear');
     },
 
     async updateTableColumns(context, table: TableOrView) {

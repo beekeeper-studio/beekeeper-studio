@@ -478,9 +478,25 @@ declare interface IBksConfig {
         };
     };
     pluginSystem: {
-        allow: string[];
+        autoUpdate: boolean;
         communityDisabled: boolean;
         disabled: boolean;
+        officialDisabled: boolean;
+        proxyGithubPluginRequests: boolean;
+        registries: {
+            community: {
+                file: string;
+                owner: string;
+                repo: string;
+            };
+            official: {
+                file: string;
+                owner: string;
+                repo: string;
+            };
+        };
+        thirdPartyRegistriesDisabled: boolean;
+        unlistedDisabled: boolean;
     };
     plugins: {
         "bks-ai-shell": {
@@ -503,6 +519,11 @@ declare interface IBksConfig {
         lockMode: string;
         minPinLength: number;
     };
+    themeSystem: {
+        autoUpdate: boolean;
+        communityDisabled: boolean;
+        unlistedDisabled: boolean;
+    };
     ui: {
         connectionSidebar: {
             recentConnectionsLimit: number;
@@ -521,6 +542,7 @@ declare interface IBksConfig {
         };
         queryEditor: {
             autocomplete: {
+                activateOnTyping: boolean;
                 disableKeywordCompletion: boolean;
                 disableSchemaCompletion: boolean;
                 keywordCasing: string;
@@ -531,10 +553,20 @@ declare interface IBksConfig {
             primaryQueryAction: string;
             secondaryQueryAction: string;
         };
+        resultTable: {
+            dataTypeColors: boolean;
+        };
+        table: {
+            default: {
+                dataTypeColors: boolean;
+            };
+        };
         tableList: {
             itemHeight: number;
         };
         tableTable: {
+            autoFetchRowCount: boolean;
+            dataTypeColors: boolean;
             defaultColumnWidth: number;
             editTrigger: string;
             largeFieldWidth: number;
@@ -545,6 +577,9 @@ declare interface IBksConfig {
         };
         tableTriggers: {
             maxColumnWidth: number;
+        };
+        tabs: {
+            switchingOrder: string;
         };
     };
 }

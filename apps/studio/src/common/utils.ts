@@ -138,14 +138,25 @@ export function joinFilters(filters: string[], ops: TableFilter[] = []): string 
   return filters.reduce((a, b, idx) => `${a} ${ops[idx]?.op || 'AND'} ${b}`)
 }
 
+/** Filter types whose value is a list of values, eg `in` and `not in` */
+export function isListFilter(type: string): boolean {
+  return type === 'in' || type === 'not in'
+}
+
 /** Get rid of invalid filters and parse if needed */
 export function normalizeFilters(filters: TableFilter[]) {
   const normalized: TableFilter[] = [];
   for (const filter of filters as TableFilter[]) {
     if (!(filter.type && filter.field && (filter.value || filter.type.includes('is')))) continue;
-    if (filter.type === "in") {
-      const value = (filter.value as string).split(/\s*,\s*/);
+    if (isListFilter(filter.type)) {
+      // Quick Filter sets the value to an array of the selected cell values
+      const value = _.isArray(filter.value)
+        ? filter.value
+        : splitListFilterValue(filter.value.toString());
       normalized.push({ ...filter, value });
+      // Leave the caller's value alone: joining an array would split values
+      // that contain commas the next time it is normalized
+      continue;
     } else {
       normalized.push(filter);
 
@@ -156,6 +167,59 @@ export function normalizeFilters(filters: TableFilter[]) {
     filter.value = filter.value.toString();
   }
   return normalized;
+}
+
+/**
+ * Splits the text of an `in` / `not in` filter into its values. Besides the
+ * plain `foo, bar` form it reads the SQL list that "Copy for IN statement"
+ * produces, eg `(1, 2)` or `('a', 'it''s')`, one value per line: the wrapping
+ * parentheses and the quotes around each value are removed.
+ */
+function splitListFilterValue(text: string): string[] {
+  const list = unwrapSqlList(text.trim())
+  if (list === null) return text.split(/\s*,\s*/)
+  return splitOutsideQuotes(list).map((value) => unquoteSqlString(value.trim()))
+}
+
+// The text inside a parenthesized list, or null when the parentheses do not
+// wrap the whole text, eg `(555) 123-4567, (555) 987-6543`. A single value is
+// only unwrapped when it is a number or a quoted string, so `( 4182 )` copied
+// from one cell is read and `(none)` is kept as it is.
+function unwrapSqlList(text: string): string | null {
+  if (!text.startsWith('(') || !text.endsWith(')')) return null
+  let depth = 0
+  let inQuotes = false
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i]
+    if (char === "'") inQuotes = !inQuotes
+    if (inQuotes) continue
+    if (char === '(') depth++
+    if (char === ')') depth--
+    if (depth === 0 && i < text.length - 1) return null
+  }
+  if (depth !== 0) return null
+  const inner = text.slice(1, -1)
+  return /[,\n]/.test(inner) || isSqlLiteral(inner.trim()) ? inner : null
+}
+
+function isSqlLiteral(value: string): boolean {
+  return /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(value) || /^'[\s\S]*'$/.test(value)
+}
+
+function splitOutsideQuotes(list: string): string[] {
+  const values = ['']
+  let inQuotes = false
+  for (const char of list) {
+    if (char === "'") inQuotes = !inQuotes
+    if (char === ',' && !inQuotes) values.push('')
+    else values[values.length - 1] += char
+  }
+  return values
+}
+
+function unquoteSqlString(value: string): string {
+  const quoted = value.length >= 2 && value.startsWith("'") && value.endsWith("'")
+  return quoted ? value.slice(1, -1).replaceAll("''", "'") : value
 }
 
 /** Create an object for filter used in Row Filter Builder */
@@ -184,6 +248,21 @@ export function checkEmptyFilters(filters: TableFilter[]): boolean {
 export function entityId(schema: string, entity?: TableOrView | Routine) {
   if (entity) return `${entity.entityType}.${schema}.${entity.name}`;
   return `schema.${schema}`;
+}
+
+/** Determines if a table in the sidebar corresponds to the currently active tab */
+export function isTableActiveInTab(
+  table: { name?: string; schema?: string | null } | null | undefined,
+  activeTab: any
+): boolean {
+  if (!table?.name || !activeTab) return false;
+  if (!['table', 'table-properties'].includes(activeTab.tabType)) return false;
+
+  const activeName = activeTab.tableName || activeTab.table?.name;
+  const activeSchema = activeTab.schemaName ?? activeTab.table?.schema ?? null;
+  const thisSchema = table.schema ?? null;
+
+  return activeName === table.name && activeSchema === thisSchema;
 }
 
 export function isFile(e: DragEvent) {
@@ -290,16 +369,39 @@ export function stringifyWithBigInt(value: any): string {
   );
 }
 
-/** Convert Typed Array (Array Buffer View) to string based on `binaryEncoding` */
-export function typedArrayToString(typedArray: ArrayBufferView, forceEncoding?: 'hex' | 'base64') {
+/**
+ * Convert Typed Array (Array Buffer View) to string based on `binaryEncoding`.
+ * When maxChars is provided, only enough leading bytes to produce ~maxChars
+ * characters get converted, avoiding large string allocations for big buffers.
+ */
+export function typedArrayToString(typedArray: ArrayBufferView, forceEncoding?: 'hex' | 'base64', maxChars?: number) {
   const encoding = forceEncoding || window.bksConfig.ui.general.binaryEncoding
-  if (encoding === 'base64') {
-    // @ts-expect-error polyfill
-    return typedArray.toBase64();
-  } else {
-    // @ts-expect-error polyfill
-    return typedArray.toHex();
+
+  if (maxChars !== undefined && typedArray.byteLength > 0) {
+    const maxBytes = encoding === 'base64'
+      ? Math.floor(maxChars / 4) * 3
+      : Math.ceil(maxChars / 2)
+    if (typedArray.byteLength > maxBytes) {
+      const bytes = typedArray instanceof Uint8Array
+        ? typedArray.subarray(0, maxBytes)
+        : new Uint8Array(typedArray.buffer, typedArray.byteOffset, maxBytes)
+      // @ts-expect-error polyfill
+      return encoding === 'base64' ? bytes.toBase64() : bytes.toHex()
+    }
   }
+
+  // @ts-expect-error polyfill
+  return encoding === 'base64' ? typedArray.toBase64() : typedArray.toHex();
+}
+
+/**
+ * Number of characters `typedArrayToString` would produce for a buffer of
+ * `byteLength` bytes, without doing the conversion. Lets callers decide
+ * whether a buffer needs truncating before paying to encode it.
+ */
+export function encodedStringLength(byteLength: number, forceEncoding?: 'hex' | 'base64') {
+  const encoding = forceEncoding || window.bksConfig.ui.general.binaryEncoding
+  return encoding === 'base64' ? Math.ceil(byteLength / 3) * 4 : byteLength * 2
 }
 
 export function stringToTypedArray(str: string, forceEncoding?: 'hex' | 'base64') {

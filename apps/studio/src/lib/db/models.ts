@@ -170,7 +170,22 @@ export interface BksField {
   bksType: BksFieldType;
 }
 
-export type BksFieldType = 'BINARY' | 'UNKNOWN' | 'OBJECTID' | 'SURREALID';
+export type BksFieldType = 'UNKNOWN' |
+  'BINARY' |
+  'OBJECTID' |
+  'SURREALID' |
+  'STRING' |
+  'NUMBER' |
+  'INTEGER' |
+  'FLOAT' |
+  'DECIMAL' |
+  'BOOLEAN' |
+  'DATETIME' |
+  'DURATION' |
+  'UUID' |
+  'OBJECT' |
+  'ARRAY' |
+  'GEOMETRY';
 
 export interface TableChanges {
   inserts: TableInsert[];
@@ -238,6 +253,10 @@ export interface Routine extends DatabaseEntity {
   routineParams?: RoutineParam[];
   pinned?: boolean;
   type: RoutineType;
+}
+
+export interface PluginExecuteOptions {
+  forceReadOnly?: boolean;
 }
 
 export type IncludedFilterTypes = 'standard' | 'ilike'

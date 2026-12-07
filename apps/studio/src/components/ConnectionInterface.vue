@@ -2,7 +2,7 @@
   <div class="interface connection-interface">
     <privacy-banner class="privacyBanner" :privacy-mode="privacyMode" />
     <div class="interface-wrap row">
-      <sidebar class="connection-sidebar" ref="sidebar" v-show="sidebarShown">
+      <sidebar class="connection-sidebar primary-sidebar" ref="sidebar" v-show="sidebarShown">
         <connection-sidebar
           :selected-config="config"
           @remove="remove"
@@ -19,13 +19,13 @@
           </div>
           <div
             v-else-if="!config.connectionType"
-            class="empty-state"
+            class="empty-state welcome"
           >
-            <h3>Welcome to Beekeeper Studio</h3>
+            <h3 class="welcome-title">Welcome to Beekeeper Studio</h3>
             <p>Start by adding new connection.</p>
             <p>Or connection from a URL.</p>
             <div class="actions">
-              <button class="btn btn-primary" @click="create">
+              <button class="btn btn-primary new-connection-btn" @click="create">
                 <i class="material-icons">add</i>
                 New Connection
               </button>
@@ -34,7 +34,7 @@
               </ImportButton>
             </div>
           </div>
-          <div class="card-flat padding" :class="determineLabelColor" v-else>
+          <div class="connection-form-card card-flat padding" :class="determineLabelColor" v-else>
             <div class="connection-heading">
               <h3 class="card-title">
                 {{ pageTitle }}
@@ -42,7 +42,7 @@
               <button
                 v-if="isCloud && !isNewConnection && !isPersonal"
                 type="button"
-                class="btn btn-link btn-icon btn-small share-btn"
+                class="btn btn-small share-btn"
                 @click="share"
               >
                 <i class="material-icons">share</i>
@@ -55,7 +55,9 @@
             <error-alert :error="errors" title="Please fix the following errors" />
             <form @action="submit" v-if="config">
               <div class="connection-type-wrapper">
-                <div class="label">Connection Type</div>
+                <div class="label">
+                  Connection Type
+                </div>
                 <button
                   class="form-control connection-type-btn"
                   type="button"
@@ -223,7 +225,7 @@
                     </button>
                     <button
                       :disabled="testing || connecting"
-                      class="btn btn-primary"
+                      class="btn btn-primary btn-connect"
                       type="submit"
                       @click.prevent="submit"
                     >
@@ -269,8 +271,8 @@
               <a href="https://beekeeperstudio.io/pricing" class="">Upgrade</a>.
             </div>
             <div class="pitch" v-else>
-              🌟 <strong>AI Shell</strong> - Let an LLM explore your database and write SQL for you. Bring your own API key. Simply open a new tab to get started.
-              <a href="https://www.beekeeperstudio.io/features/sql-ai">Learn more</a>
+              🌟 <strong>Make Your Own Plugins!</strong> - Add your own functionality to the app and share it with the community!
+              <a href="https://www.beekeeperstudio.io/features/plugins">Learn more</a>
             </div>
           </template>
         </div>
@@ -653,8 +655,8 @@ export default Vue.extend({
         if (!this.config.name) {
           throw new Error("Name is required")
         }
-        // create token cache for azure auth
-        if (this.config.azureAuthOptions?.azureAuthEnabled && !this.config.authId) {
+        // Cloud connections do this at connect
+        if (!this.isCloud && this.config.azureAuthOptions?.azureAuthEnabled && !this.config.authId) {
           const cacheId = await this.$util.send('appdb/cache/new');
           this.config.authId = cacheId;
         }
@@ -747,7 +749,8 @@ export default Vue.extend({
     padding-right: 1.75rem;
     justify-content: flex-start;
     align-items: center;
-    background-color: transparent;
+    background: var(--input-bg);
+    border: var(--input-border);
 
     &::v-deep .database-icon {
       line-height: 0;

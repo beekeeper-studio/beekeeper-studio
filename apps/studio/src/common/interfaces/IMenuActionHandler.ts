@@ -10,6 +10,7 @@ export interface IMenuActionHandler {
   togglePrimarySidebar: (menuItem: Electron.MenuItem, browserWindow: ElectronWindow) => void
   toggleSecondarySidebar: (menuItem: Electron.MenuItem, browserWindow: ElectronWindow) => void
   togglePrivacyMode: (menuItem: Electron.MenuItem, browserWindow: ElectronWindow) => void
+  toggleConfirmWindowClose: (menuItem: Electron.MenuItem, browserWindow: ElectronWindow) => void
   quit: (menuItem: Electron.MenuItem, win: ElectronWindow) => void
   undo: (menuItem: Electron.MenuItem, win: ElectronWindow) => void
   redo: (menuItem: Electron.MenuItem, win: ElectronWindow) => void
@@ -31,13 +32,15 @@ export interface IMenuActionHandler {
   opendocs: (menuItem: Electron.MenuItem, win: ElectronWindow) => void
   contactSupport: (menuItem: Electron.MenuItem, win: ElectronWindow) => void
   openGettingStarted: (menuItem: Electron.MenuItem, win: ElectronWindow) => void
+  showUserConfig: (menuItem: Electron.MenuItem, win: ElectronWindow) => void
   newWindow: (menuItem: Electron.MenuItem, win: ElectronWindow) => void
   newQuery: (menuItem: Electron.MenuItem, win: ElectronWindow) => void
   newTab: (menuItem: Electron.MenuItem, win: ElectronWindow) => void
   closeTab: (menuItem: Electron.MenuItem, win: ElectronWindow) => void
   quickSearch: (menuItem: Electron.MenuItem, win: ElectronWindow) => void
-  switchTheme: (menuItem: Electron.MenuItem, win: ElectronWindow) => void
+  openAppearanceModal: (menuItem: Electron.MenuItem, win: ElectronWindow) => void
   reload: (menuItem: Electron.MenuItem, win: ElectronWindow) => void
+  reconnect: (menuItem: Electron.MenuItem, win: ElectronWindow) => void
   disconnect: (menuItem: Electron.MenuItem, win: ElectronWindow) => void
   addBeekeeper: (menuItem: Electron.MenuItem, win: ElectronWindow) => void
   enterLicense: (menuItem: Electron.MenuItem, win: ElectronWindow) => void
@@ -53,6 +56,7 @@ export interface IMenuActionHandler {
   simulatePlatform: (menuItem: Electron.MenuItem, win: ElectronWindow, platform: string) => void
   toggleBeta: (menuItem: Electron.MenuItem, win: ElectronWindow) => void
   managePlugins: (menuItem: Electron.MenuItem, win: ElectronWindow) => void
+  themePlayground: (menuItem: Electron.MenuItem, win: ElectronWindow) => void
   updatePin: (menuItem: Electron.MenuItem, win: ElectronWindow) => void
   keyboardShortcuts: (menuItem: Electron.MenuItem, win: ElectronWindow) => void
   /** `handleAction` is used by menus that are defined at runtime (unlike other
