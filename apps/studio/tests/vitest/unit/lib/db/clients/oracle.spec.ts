@@ -27,7 +27,8 @@ vi.mock('oracledb', () => {
 
 import fs from 'fs';
 import oracledb from 'oracledb';
-import { OracleClient, _resetOracleStateForTesting, splitOracleConnectionString } from '@commercial/backend/lib/db/clients/oracle';
+import { OracleClient, _resetOracleStateForTesting } from '@commercial/backend/lib/db/clients/oracle';
+import { splitOracleConnectionString, applyOracleConnectionStringPaste } from '@shared/lib/oracleConnectionString';
 
 function buildServer(overrides: Record<string, any> = {}) {
   return {
@@ -488,3 +489,26 @@ describe('OracleClient connection string credentials - sources', () => {
     expect(poolConfig).not.toHaveProperty('user');
   });
 });
+
+describe('applyOracleConnectionStringPaste', () => {
+  it('splits a pasted user/password@ string into its three parts', () => {
+    expect(applyOracleConnectionStringPaste('', 0, 0, 'scott/tiger@dbhost:1521/ORCL\n')).toEqual({
+      connectString: 'dbhost:1521/ORCL', user: 'scott', password: 'tiger',
+    })
+    expect(applyOracleConnectionStringPaste('old', 0, 3, 'scott/"p@ss"@MYALIAS')).toEqual({
+      connectString: 'MYALIAS', user: 'scott', password: 'p@ss',
+    })
+  })
+
+  it('works on the value the paste would produce, not the clipboard alone', () => {
+    expect(applyOracleConnectionStringPaste('dbhost/ORCL', 0, 0, 'scott/tiger@')).toEqual({
+      connectString: 'dbhost/ORCL', user: 'scott', password: 'tiger',
+    })
+  })
+
+  it('leaves a paste without credentials alone', () => {
+    for (const s of ['MYALIAS', 'dbhost:1521/ORCL', '/@MYALIAS', '(DESCRIPTION=(ADDRESS=(HOST=h))(CONNECT_DATA=(SERVICE_NAME=a/b@c)))']) {
+      expect(applyOracleConnectionStringPaste('', 0, 0, s)).toBeNull()
+    }
+  })
+})

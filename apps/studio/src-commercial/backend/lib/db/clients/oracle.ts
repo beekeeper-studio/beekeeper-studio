@@ -53,6 +53,7 @@ import { IDbConnectionServer } from '@/lib/db/backendTypes';
 import { GenericBinaryTranscoder } from '@/lib/db/serialization/transcoders';
 import Client_Oracledb from '@shared/lib/knex-oracledb';
 import fs from 'fs';
+import { splitOracleConnectionString } from '@shared/lib/oracleConnectionString';
 
 const log = rawLog.scope('oracle')
 
@@ -66,33 +67,6 @@ let oracleInitConfigDir: string | null = null
 export function _resetOracleStateForTesting() {
   oracleInitialized = false
   oracleInitConfigDir = null
-}
-
-// SQL*Plus style `user/password@connect_identifier`. node-oracledb does not read credentials
-// out of the connect string, so they are split off here. `/@connect_identifier` is the
-// SQL*Plus spelling of external (wallet or OS) authentication.
-//
-// Descriptors and URLs are left alone: neither `(DESCRIPTION=...)` nor `tcps://host/service`
-// has a user before the first slash. The split is at the first `@` after the password, so an
-// `@` later in the identifier survives. A password holding `@` or `/` must be double-quoted,
-// as in SQL*Plus -- which also keeps `host/service?wallet_location=/a@b` from being split.
-export interface OracleConnectionStringParts {
-  connectString: string
-  user?: string
-  password?: string
-  externalAuth?: boolean
-}
-
-const ORACLE_CREDENTIALS = /^([^\s@:()=/"]+)\/(?:"([^"]*)"|([^\s@/?"]+))@(.+)$/s
-
-export function splitOracleConnectionString(raw?: string): OracleConnectionStringParts {
-  const value = (raw || '').trim()
-  if (value.startsWith('/@') && value.length > 2) {
-    return { connectString: value.slice(2).trim(), externalAuth: true }
-  }
-  const match = ORACLE_CREDENTIALS.exec(value)
-  if (!match) return { connectString: value }
-  return { connectString: match[4].trim(), user: match[1], password: match[2] ?? match[3] }
 }
 
 const privileges = {

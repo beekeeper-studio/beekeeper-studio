@@ -67,11 +67,21 @@
       <div v-if="connectionMethod === 'connectionString'">
         <div class="form-group gutter">
           <label for="connectionString">Connection String or TNS alias</label>
-          <textarea
-            v-model="config.options.connectionString" name="connectionString" class="form-control" id=""
-            cols="30" rows="5"
-            :disabled="disabled"
-          />
+          <div class="connection-string-input">
+            <textarea
+              v-model="config.options.connectionString" name="connectionString" class="form-control" id=""
+              :class="{ masked: !showConnectionString }"
+              cols="30" rows="5"
+              spellcheck="false"
+              @paste="onConnectionStringPaste"
+              :disabled="disabled"
+            />
+            <i
+              @click.prevent="showConnectionString = !showConnectionString"
+              class="material-icons connection-string-toggle"
+              :title="showConnectionString ? 'Hide connection string' : 'Show connection string'"
+            >{{ showConnectionString ? 'visibility_off' : 'visibility' }}</i>
+          </div>
         </div>
         <div class="row gutter">
           <div class="col s6 form-group">
@@ -121,6 +131,7 @@ import CommonServerInputs from './CommonServerInputs.vue'
 import CommonAdvanced from './CommonAdvanced.vue'
 import SettingsInput from '../common/SettingsInput.vue'
 import { mapState } from 'vuex'
+import { applyOracleConnectionStringPaste, oracleConnectionStringHasPassword } from '@shared/lib/oracleConnectionString'
 
 export default Vue.extend({
   components: { CommonServerInputs, CommonAdvanced, SettingsInput },
@@ -131,15 +142,26 @@ export default Vue.extend({
       default: false
     }
   },
-  data: () => ({
-    help: "Optional, but required for advanced functionality like Native Network Encryption.",
-    oracleExpanded: true,
-    roles: [
-      { label: 'Default', value: null },
-      { label: 'SYSDBA', value: 'SYSDBA' },
-      { label: 'SYSOPER', value: 'SYSOPER' },
-    ],
-  }),
+  data() {
+    return {
+      // Shown by default: most strings are an alias or descriptor. A saved string that still
+      // holds a password starts hidden.
+      showConnectionString: !oracleConnectionStringHasPassword(this.config?.options?.connectionString),
+      help: "Optional, but required for advanced functionality like Native Network Encryption.",
+      oracleExpanded: true,
+      roles: [
+        { label: 'Default', value: null },
+        { label: 'SYSDBA', value: 'SYSDBA' },
+        { label: 'SYSOPER', value: 'SYSOPER' },
+      ],
+    }
+  },
+  watch: {
+    // The form is reused when another saved connection is opened.
+    config() {
+      this.showConnectionString = !oracleConnectionStringHasPassword(this.config?.options?.connectionString)
+    },
+  },
   computed: {
     ...mapState('settings', { 'settings': 'settings'}),
     connectionMethod: {
@@ -168,6 +190,25 @@ export default Vue.extend({
     }
   },
   methods: {
+    // A pasted SQL*Plus string (user/password@identifier) is split so the password lands in
+    // the masked, encrypted Password field instead of the connection string.
+    onConnectionStringPaste(event: ClipboardEvent) {
+      const input = event.target as HTMLTextAreaElement
+      if (!input || input.readOnly || input.disabled) return
+      const current = input.value || ''
+      const result = applyOracleConnectionStringPaste(
+        current,
+        input.selectionStart ?? current.length,
+        input.selectionEnd ?? current.length,
+        event.clipboardData?.getData('text') || ''
+      )
+      if (!result) return
+
+      event.preventDefault()
+      this.config.options = { ...this.config.options, connectionString: result.connectString }
+      this.config.username = result.user
+      this.config.password = result.password
+    },
     restart() {
       if(this.$config.isLinux) {
         this.restartNotification.show()
@@ -180,3 +221,24 @@ export default Vue.extend({
 
 })
 </script>
+
+<style scoped>
+.connection-string-input {
+  position: relative;
+}
+
+.connection-string-input textarea {
+  padding-right: 2.5rem;
+}
+
+.connection-string-input textarea.masked {
+  -webkit-text-security: disc;
+}
+
+.connection-string-input .connection-string-toggle {
+  position: absolute;
+  right: 12px;
+  top: 8px;
+  cursor: pointer;
+}
+</style>
