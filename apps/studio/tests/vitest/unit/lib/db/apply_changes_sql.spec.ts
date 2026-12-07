@@ -181,6 +181,24 @@ describe('buildUpdateQueries', () => {
       { table: 'users', column: 'name', value: 'ada', primaryKeys: [{ column: 'id', value: cyclic }] },
     ])).toThrow(/unserializable primary key value/)
   })
+
+  it('groups a binary primary key a driver wraps in its own type', () => {
+    // DuckDB's transcoder replaces a Uint8Array key with a DuckDBBlobValue,
+    // which keeps the bytes in `bytes` and adds a toSQL method.
+    const blob = (bytes: number[]) => ({ bytes: new Uint8Array(bytes), toSQL: () => 'blob' })
+    const update = (key: any, column: string, value: string) => ({
+      table: 'files',
+      column,
+      value,
+      primaryKeys: [{ column: 'id', value: key }],
+    })
+
+    expect(groupUpdatesByRow([
+      update(blob([1, 2]), 'name', 'a'),
+      update(blob([1, 2]), 'size', '1'),
+      update(blob([3, 4]), 'name', 'b'),
+    ])).toHaveLength(2)
+  })
 })
 
 describe('applyChangesSql', () => {

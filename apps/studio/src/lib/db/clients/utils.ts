@@ -327,6 +327,10 @@ function keyValue(value: unknown): string {
   if (typeof value === 'string') return `string:${value}`
   if (typeof value === 'boolean') return `boolean:${String(value)}`
   if (typeof value === 'object') {
+    // A driver may wrap binary data in its own type, e.g. DuckDBBlobValue holds
+    // the bytes in `bytes` and adds a toSQL method.
+    const bytes = (value as { bytes?: unknown }).bytes
+    if (bytes instanceof Uint8Array) return `bytes:${Buffer.from(bytes).toString('base64')}`
     // A primary key of an object type (a JSON column, a decimal) compares by
     // content. Keys are sorted so the same value always renders the same way.
     return `object:${stableValue(value)}`
