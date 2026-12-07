@@ -527,7 +527,7 @@ const store = new Vuex.Store<State>({
     updateWindowTitle(context) {
       const config = context.state.usedConfig
       let title = config
-        ? `${BeekeeperPlugin.buildConnectionName(config)} - Beekeeper Studio`
+        ? `${BeekeeperPlugin.buildConnectionName(config, context.state.database)} - Beekeeper Studio`
         : 'Beekeeper Studio'
       if (context.getters.isTrial && context.getters.isUltimate) {
         const days = context.rootGetters['licenses/licenseDaysLeft']
@@ -775,6 +775,7 @@ const store = new Vuex.Store<State>({
 
       await Vue.prototype.$util.send('conn/changeDatabase', { newDatabase: databaseForServer });
       context.commit('database', newDatabase)
+      await context.dispatch('updateWindowTitle')
       await context.dispatch('tableLengths/clear')
       await context.dispatch('updateTables')
       await context.dispatch('updateDatabaseList')
@@ -789,6 +790,7 @@ const store = new Vuex.Store<State>({
       context.commit('databaseList', dbs);
       context.commit('namespace', newNamespace);
       context.commit('database', null);
+      await context.dispatch('updateWindowTitle');
       context.commit('tables', []);
       context.commit('routines', []);
       await context.dispatch('tableLengths/clear');
