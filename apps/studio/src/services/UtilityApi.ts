@@ -917,7 +917,7 @@ export class UtilityApi {
     if (!answer.allowed) {
       throw new CliError(
         "ACTION_DENIED",
-        `The request to ${action} was denied.`,
+        `The request to ${action} was denied in Beekeeper Studio.`
       );
     }
     return answer;
@@ -989,11 +989,16 @@ export class UtilityApi {
     const selected = await this.selectConnection(context, connection);
     const connectionState = state(selected.id);
     if (!connectionState.cliClients.has(context.clientId)) {
+      const pending = connectionState.pendingCliClient?.id === context.clientId;
       throw new CliError(
         "NOT_APPROVED",
         "This client is not approved to use this connection.",
         {
-          hint: `Run \`bks request-access --connection "${selected.name}"\`, then approve it in Beekeeper Studio.`,
+          hint: pending
+            ? `This client's request for "${selected.name}" is still waiting in Beekeeper Studio. ` +
+              "Run the command again once it is approved."
+            : `Run \`bks request-access --connection "${selected.name}"\`, ` +
+              "then approve it in Beekeeper Studio.",
         },
       );
     }
