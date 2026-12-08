@@ -135,7 +135,7 @@
 import Vue, { PropType } from "vue";
 import type { Access, Permission, QueryAccess } from "@beekeeperstudio/rpc";
 import ControlRow from "@/components/common/ControlRow.vue";
-import PermissionSelect from "@/components/config/pages/cli/PermissionSelect.vue";
+import PermissionSelect from "@/components/common/modals/config/pages/cli/PermissionSelect.vue";
 
 export type AccessOption =
   | Exclude<keyof Access, "queriesRun">

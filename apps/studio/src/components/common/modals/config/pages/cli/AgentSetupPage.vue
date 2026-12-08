@@ -17,7 +17,7 @@
 
 <script lang="ts">
 import Vue from "vue";
-import ConfigPage from "@/components/config/ConfigPage.vue";
+import ConfigPage from "@/components/common/modals/config/ConfigPage.vue";
 
 export default Vue.extend({
   components: { ConfigPage },

@@ -205,7 +205,7 @@
 <script lang="ts">
 import Vue from "vue";
 import { mapGetters, mapState } from "vuex";
-import ConfigPage from "@/components/config/ConfigPage.vue";
+import ConfigPage from "@/components/common/modals/config/ConfigPage.vue";
 import ControlRow from "@/components/common/ControlRow.vue";
 import ExtensionPage from "@/components/plugins/ExtensionPage.vue";
 import PluginList from "@/components/plugins/PluginList.vue";

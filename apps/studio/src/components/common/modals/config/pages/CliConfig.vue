@@ -66,8 +66,8 @@
 import Vue from "vue";
 import { mapActions, mapState } from "vuex";
 import ControlRow from "@/components/common/ControlRow.vue";
-import ApprovalPage from "@/components/config/pages/cli/ApprovalPage.vue";
-import AgentSetupPage from "@/components/config/pages/cli/AgentSetupPage.vue";
+import ApprovalPage from "@/components/common/modals/config/pages/cli/ApprovalPage.vue";
+import AgentSetupPage from "@/components/common/modals/config/pages/cli/AgentSetupPage.vue";
 
 export default Vue.extend({
   components: {

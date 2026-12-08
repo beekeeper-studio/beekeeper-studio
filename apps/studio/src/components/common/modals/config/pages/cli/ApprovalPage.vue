@@ -117,9 +117,9 @@
 import Vue from "vue";
 import { mapActions, mapGetters, mapState } from "vuex";
 import ControlRow from "@/components/common/ControlRow.vue";
-import ConfigPage from "@/components/config/ConfigPage.vue";
+import ConfigPage from "@/components/common/modals/config/ConfigPage.vue";
 import ExpandableControlRow from "@/components/common/ExpandableControlRow.vue";
-import AccessForm from "@/components/config/pages/cli/AccessForm.vue";
+import AccessForm from "@/components/common/modals/config/pages/cli/AccessForm.vue";
 import UpgradeAlert from "@/components/upsell/UpgradeAlert.vue";
 import type { Access } from "@beekeeperstudio/rpc";
 
