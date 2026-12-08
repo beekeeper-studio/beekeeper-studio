@@ -13,5 +13,27 @@ services:
       WITH_MIRRORS: "false"
     volumes:
       - ../../../../dev/docker_greengage/init-and-run.sh:/init-and-run.sh:ro
+      # Greengage keeps its sockets in /tmp. Shared with the ssh container,
+      # for the socket tunnel test.
+      - greengage6_socket:/tmp
     command: ["bash", "/init-and-run.sh"]
     container_name: test_greengage6
+  # Reaches the coordinator's socket for the socket-over-SSH test.
+  ssh:
+    build:
+      context: ./
+      dockerfile: ./SSHDockerFile
+    container_name: test_greengage6_ssh
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/London
+      - PASSWORD_ACCESS=true
+      - USER_PASSWORD=password
+      - USER_NAME=beekeeper
+    ports:
+      - 2222
+    volumes:
+      - greengage6_socket:/sockets/greengage
+volumes:
+  greengage6_socket:

@@ -1,0 +1,54 @@
+# Databases that only the ssh container can reach, through their Unix sockets.
+# Each database shares its socket directory with the ssh container in a volume.
+# No database port is published, so a query can only work through the socket.
+version: '3'
+volumes:
+  mysql_socket:
+  mariadb_socket:
+  tidb_socket:
+services:
+  mysql:
+    image: mysql:8
+    container_name: test_ssh_socket_mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: example
+      MYSQL_DATABASE: integration_test
+    volumes:
+      - mysql_socket:/var/run/mysqld
+    network_mode: none
+  mariadb:
+    image: mariadb
+    container_name: test_ssh_socket_mariadb
+    environment:
+      MARIADB_ROOT_PASSWORD: example
+      MARIADB_DATABASE: integration_test
+    volumes:
+      - mariadb_socket:/run/mysqld
+    network_mode: none
+  tidb:
+    image: pingcap/tidb
+    container_name: test_ssh_socket_tidb
+    # TiDB puts its socket in /tmp as tidb-<port>.sock, writable by its own
+    # user only. Run it as the ssh container's user (PUID below).
+    user: "1000:1000"
+    volumes:
+      - tidb_socket:/tmp
+    network_mode: none
+  ssh:
+    build:
+      context: ./
+      dockerfile: ./SSHDockerFile
+    container_name: test_ssh_socket
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/London
+      - PASSWORD_ACCESS=true
+      - USER_PASSWORD=password
+      - USER_NAME=beekeeper
+    ports:
+      - 2222
+    volumes:
+      - mysql_socket:/sockets/mysql
+      - mariadb_socket:/sockets/mariadb
+      - tidb_socket:/sockets/tidb

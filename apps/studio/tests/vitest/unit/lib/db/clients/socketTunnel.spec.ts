@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { PsqlConnector } from '@/lib/db/clients/postgresql/PsqlConnector'
 import { MySqlConnector } from '@/lib/db/clients/mysql/MySqlConnector'
 import { NoopConnector } from '@/lib/db/clients/DatabaseConnector'
+import { findClient } from '@/lib/db/clients'
 import { IDbConnectionDatabase, IDbConnectionServerConfig } from '@/lib/db/types'
 import { IDbConnectionServer } from '@/lib/db/backendTypes'
 
@@ -166,6 +167,22 @@ describe('mysql driver config - socket mode and SSH tunnel', () => {
     expect(config.ssl).toBeUndefined()
   })
 
+  // The server sees a socket, so the driver must log in the way a socket
+  // client does, even though it dials the tunnel over TCP.
+  it('logs in as a socket client through the tunnel', async () => {
+    const tunnelled = await mysqlConfig(
+      { socketPathEnabled: true, localHost: TUNNEL.localHost, localPort: TUNNEL.localPort },
+      TUNNEL
+    )
+    expect(tunnelled.authPlugins.caching_sha2_password).toBeDefined()
+
+    const tcp = await mysqlConfig(
+      { localHost: TUNNEL.localHost, localPort: TUNNEL.localPort },
+      TUNNEL
+    )
+    expect(tcp.authPlugins.caching_sha2_password).toBeUndefined()
+  })
+
   it('gives the tunnel the socket path as it is', () => {
     const server = buildServer({
       client: 'mysql',
@@ -180,6 +197,13 @@ describe('mysql driver config - socket mode and SSH tunnel', () => {
 describe('connectors without socket support', () => {
   // A stale socketPathEnabled flag on a database with no socket mode keeps the
   // TCP forward it always had.
+  // Bedrock uses the MySQL connector, which can forward a socket, so it has
+  // to be turned away before it gets there (createServer does this).
+  it('include Bedrock', () => {
+    expect(findClient('bedrock').supportsSocketPath).toBe(false)
+    expect(findClient('mysql').supportsSocketPath).toBe(true)
+  })
+
   it('give the tunnel no socket', () => {
     const server = buildServer({ client: 'mongodb', socketPathEnabled: true })
     const connector = new NoopConnector({ server, database: DATABASE })

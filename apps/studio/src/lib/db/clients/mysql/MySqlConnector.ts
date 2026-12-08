@@ -212,6 +212,14 @@ export class MySqlConnector extends DatabaseConnector<mysql.PoolConnection> {
     if (server.sshTunnel) {
       config.host = server.config.localHost;
       config.port = server.config.localPort;
+      if (server.config.socketPathEnabled) {
+        // MySQL 8 treats a socket as a secure connection and expects the
+        // password the way a socket client sends it. The driver only sees a
+        // TCP connection to the tunnel, so it has to be told. Without this the
+        // first login of a caching_sha2_password user is denied.
+        config.authPlugins.caching_sha2_password =
+          mysql.authPlugins.caching_sha2_password({ overrideIsSecure: true });
+      }
     } else if (server.config.socketPathEnabled) {
       config.socketPath = server.config.socketPath;
       config.host = null;

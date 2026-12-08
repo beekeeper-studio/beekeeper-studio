@@ -306,6 +306,7 @@ export const CLIENTS: ClientConfig[] = [
     disabledFeatures: [
       'server:schema',
       'server:domain',
+      'server:socketPath',
       'server:socketPathWithCustomPort',
     ]
   },
