@@ -33,7 +33,7 @@ export default {
     type: String as PropType<Keymap>,
     validator(value: Keymap) {
       // NOTE: compared to v1, this doesn't support 'sublime'
-      return ["default", "vim", "emacs"].includes(value);
+      return ["default", "vim", "emacs", "helix"].includes(value);
     },
     default: "default",
   },

@@ -53,7 +53,7 @@ export interface ExtendedFeatureOptions extends FeatureOptions {
   semanticTokensEnabled?: boolean;
 }
 
-export type Keymap = "default" | "vim" | "emacs";
+export type Keymap = "default" | "vim" | "emacs" | "helix";
 
 export type Keybindings = {
   [key: string]: () => void;

@@ -204,6 +204,7 @@
     "@surrealdb/codemirror": "^1.0.0-beta.21",
     "@types/tabulator-tables": "^6.3.4",
     "ansi-to-html": "^0.7.2",
+    "codemirror-helix": "^0.6.1",
     "highlight.js": "^11.11.1",
     "sql-formatter": "15.9.0",
     "sql-query-identifier": "^3.2.0",

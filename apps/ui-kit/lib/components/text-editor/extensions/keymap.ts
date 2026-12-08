@@ -6,6 +6,7 @@ import * as VimLib from "@replit/codemirror-vim";
 import { Keymap } from "../types";
 import { applyVimLineNumbers } from "./lineNumbers";
 import { Clipboard, Config, extendVimOnCodeMirror, VimDirective } from "./vim";
+import { helix } from "codemirror-helix";
 
 const Vim = VimLib.Vim;
 
@@ -85,6 +86,8 @@ function buildKeymap(keymap: Keymap, options: VimOptions = {}): Extension {
     extendVimOnCodeMirror(Vim, options.config, options.keymaps, options.clipboard);
   } else if (keymap === "emacs") {
     extension = emacs();
+  } else if (keymap === "helix") {
+    extension = helix()
   }
 
   return extension;
