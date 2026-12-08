@@ -18,6 +18,7 @@ import dev10 from './dev-10'
 import dev11Greengage from './dev-11-greengage'
 import dev12 from './dev-12'
 import dev13 from './dev-13'
+import dev14 from './dev-14'
 import domains from './20200519'
 import encrypt from './20200917-encrypt-passwords'
 import sslFiles from './20201008-add-ssl-files'
@@ -103,6 +104,7 @@ import splitThemeDarkFlag from './20260908_split_theme_dark_flag'
 import addGithubPluginSetting from './20261021_add_github_plugin_setting.js'
 import addConfirmWindowCloseSetting from './20260929_add_confirm_window_close_setting'
 import addPluginEntryCache from './20261026_add_plugin_entry_cache.js'
+import addThemeEntryCache from './20261105_add_theme_entry_cache.js'
 
 import ultimate from './ultimate/index'
 
@@ -164,7 +166,8 @@ const realMigrations = [
   splitThemeDarkFlag,
   addGithubPluginSetting,
   addConfirmWindowCloseSetting,
-  addPluginEntryCache
+  addPluginEntryCache,
+  addThemeEntryCache
 ]
 
 // fixtures require the models
@@ -174,7 +177,7 @@ const fixtures = [
 
 const devMigrations = [
   dev1, dev2, dev3, dev4, dev5, dev6, dev7, dev8, dev9,
-  dev10, dev11Greengage, dev12, dev13
+  dev10, dev11Greengage, dev12, dev13, dev14
 ]
 
 const migrations = [...realMigrations, ...fixtures, ...devMigrations]

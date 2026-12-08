@@ -24,6 +24,8 @@ In these situations, Beekeeper will automatically resolve the correct table and 
 
 The default key combo to manually trigger autocomplete is `Ctrl+Space`.
 
+If you'd rather autocomplete only opened when you ask for it, set `activateOnTyping = false` in the [autocomplete configuration](#configuring-autocomplete), then restart the app.
+
 ![Image Alt Tag](../../assets/images/using-the-sql-editor-11.gif)
 
 ### Identifier quoting
@@ -52,6 +54,13 @@ Do you prefer `SELECT`, or `select`? By default Beekeeper Studio will match the 
 You can adjust autocomplete behaviors with the [config file](../configuration.md). These are the defaults:
 
 {% ini-include section="ui.queryEditor.autocomplete" %}
+
+To always complete keywords in uppercase, set `keywordCasing` to `upper` (or `lower` for always lowercase):
+
+```ini
+[ui.queryEditor.autocomplete]
+keywordCasing = upper
+```
 
 The quote character itself can be changed per database with `autocompleteQuoteCharacter` — useful if, say, your team prefers ANSI double quotes over brackets in SQL Server:
 

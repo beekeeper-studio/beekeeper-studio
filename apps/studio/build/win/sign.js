@@ -1,10 +1,29 @@
 const cp = require('child_process')
+const fs = require('fs')
 
 function isEmpty(value) {
   return !value || !value.length
 }
 
+// Windows PE files (exe, dll, Windows .node addons) start with "MZ".
+// Some packages ship .node binaries for every platform (eg snowflake-sdk's
+// minicore), and jsign rejects the macOS/Linux ones.
+function isPortableExecutable(file) {
+  const fd = fs.openSync(file, 'r')
+  try {
+    const header = Buffer.alloc(2)
+    fs.readSync(fd, header, 0, 2, 0)
+    return header.toString('latin1') === 'MZ'
+  } finally {
+    fs.closeSync(fd)
+  }
+}
+
 exports.default = async function (configuration) {
+  if (!isPortableExecutable(configuration.path)) {
+    console.log(`build/sign.js: Skipping non-Windows binary ${configuration.path}`);
+    return null;
+  }
 
   // jsign --keystore: the KMS keyRing resource path
   // (projects/<project>/locations/<loc>/keyRings/<ring>)
