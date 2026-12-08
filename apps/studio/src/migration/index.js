@@ -104,6 +104,7 @@ import addGithubPluginSetting from './20261021_add_github_plugin_setting.js'
 import addConfirmWindowCloseSetting from './20260929_add_confirm_window_close_setting'
 import addPluginEntryCache from './20261026_add_plugin_entry_cache.js'
 import addThemeEntryCache from './20261105_add_theme_entry_cache.js'
+import addCliApprovalSettings from './20261208_add_cli_approval_settings.js'
 
 import ultimate from './ultimate/index'
 
@@ -167,6 +168,7 @@ const realMigrations = [
   addConfirmWindowCloseSetting,
   addPluginEntryCache,
   addThemeEntryCache,
+  addCliApprovalSettings,
 ]
 
 // fixtures require the models

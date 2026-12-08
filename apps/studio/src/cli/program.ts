@@ -63,8 +63,8 @@ export function createProgram(options: {
         "Name shown in the approval request. Defaults to the calling program's name.",
       ),
     )
-    // Read by the bks wrapper script, which picks the dev build; nothing to do here.
-    .addOption(new Option("--dev").hideHelp());
+    // Read by apps/studio/build/bks script to use in dev environment
+    .addOption(new Option("--dev").env("BKS_CLI_DEV").hideHelp());
 
   let client: Client;
   const requestOptions = { signal: options.signal };

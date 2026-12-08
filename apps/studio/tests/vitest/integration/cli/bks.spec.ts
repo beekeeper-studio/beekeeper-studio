@@ -26,7 +26,7 @@ vi.mock("../../../../../rpc/src/process", () => ({
   listProcessAncestry: () => [],
   findBksProcess: () => ({ pid: 1000, name: "Test Runner" }),
 }));
-import { CliError } from "@beekeeperstudio/rpc";
+import { ActionAnswer, CliError } from "@beekeeperstudio/rpc";
 import {
   SocketServerPort,
   RpcServer,
@@ -48,7 +48,7 @@ class TestUtilityApi extends UtilityApi {
 let requests = 0;
 
 /** Runs `command` against the test server and returns what it printed. */
-async function exec(command: string, signal?: AbortSignal) {
+async function shell(command: string, signal?: AbortSignal) {
   let out = "";
   let err = "";
   const before = requests;
@@ -151,27 +151,25 @@ describe("bks", () => {
         entitiesRead: "allow",
         columnsRead: "allow",
         relationsRead: "allow",
-        queriesRun: {
-          listing: "allow",
-          information: "deny",
-          modification: "deny",
-          anonBlock: "deny",
-          unknown: "deny",
-        },
+        listingQueriesRun: "allow",
+        informationQueriesRun: "deny",
+        modificationQueriesRun: "deny",
+        anonBlockQueriesRun: "deny",
+        unknownQueriesRun: "deny",
         openTabs: "deny",
         savedQueriesRead: "deny",
         savedQueriesWrite: "deny",
       }));
 
-      await exec("bks r");
-      const result = await exec("bks schemas");
+      await shell("bks r");
+      const result = await shell("bks schemas");
       expect(result.err).toBeFalsy();
       expect(result.json()).toStrictEqual({ schemas: [] });
       expect(state("test-state").cliClients.size).toBe(1);
     });
 
     it("does not work without approval", async () => {
-      const result = await exec("bks schemas");
+      const result = await shell("bks schemas");
       expect(result.err).toContain("NOT_APPROVED");
       expect(state("test-state").cliClients.size).toBe(0);
     });
@@ -180,13 +178,13 @@ describe("bks", () => {
       rendererServer.register("cli/requestAccess", async () => {
         throw new CliError("APPROVAL_DENIED", "Denied.");
       });
-      const result = await exec("bks request-access");
+      const result = await shell("bks request-access");
       expect(result.err).toContain("APPROVAL_DENIED");
       expect(result.err).not.toContain("--help");
     });
 
     it("points to --help only when the command was typed wrong", async () => {
-      const result = await exec("bks request-access --bogus");
+      const result = await shell("bks request-access --bogus");
       expect(result.err).toContain("--help");
     });
   });
@@ -209,7 +207,7 @@ describe("bks", () => {
     });
 
     it("cancels the request on the first interruption and waits for the app's reply", async () => {
-      const promise = exec("bks saved-queries list", abortOnInterrupt());
+      const promise = shell("bks saved-queries list", abortOnInterrupt());
 
       process.emit("SIGINT");
       const result = await promise;
@@ -221,7 +219,7 @@ describe("bks", () => {
 
     it("exits on the second interruption without waiting for the app", async () => {
       let settled = false;
-      const result = exec("bks saved-queries list", abortOnInterrupt());
+      const result = shell("bks saved-queries list", abortOnInterrupt());
       result.finally(() => (settled = true));
 
       process.emit("SIGINT");
@@ -243,13 +241,11 @@ describe("bks", () => {
         entitiesRead: "allow",
         columnsRead: "allow",
         relationsRead: "allow",
-        queriesRun: {
-          listing: "allow",
-          information: "deny",
-          modification: "deny",
-          anonBlock: "deny",
-          unknown: "deny",
-        },
+        listingQueriesRun: "allow",
+        informationQueriesRun: "deny",
+        modificationQueriesRun: "deny",
+        anonBlockQueriesRun: "deny",
+        unknownQueriesRun: "deny",
         openTabs: "allow",
         savedQueriesRead: "deny",
         savedQueriesWrite: "deny",
@@ -263,31 +259,31 @@ describe("bks", () => {
           throw new CliError("NOT_FOUND", `No open tab with id ${tabId}.`);
         }
       });
-      await exec("bks r");
+      await shell("bks r");
     });
 
     it("lists the open connections, approved once a command ran", async () => {
       state("test-state").cliClients.clear();
-      const before = await exec("bks connections");
+      const before = await shell("bks connections");
       expect(before.json().connections).toEqual([
         expect.objectContaining({ name: "Local Dev", approved: false }),
       ]);
-      await exec("bks request-access");
-      const after = await exec("bks connections");
+      await shell("bks request-access");
+      const after = await shell("bks connections");
       expect(after.json().connections).toEqual([
         expect.objectContaining({ name: "Local Dev", approved: true }),
       ]);
     });
 
     it("leaves out the file path of a file based database", async () => {
-      const result = await exec("bks connections");
+      const result = await shell("bks connections");
       expect(result.json().connections[0]).not.toHaveProperty(
         "defaultDatabase",
       );
     });
 
     it("lists tables", async () => {
-      const result = await exec("bks tables");
+      const result = await shell("bks tables");
       const names = result.json().entities.map((e) => e.name);
       expect(names).toEqual(["orders", "users"]);
     });
@@ -301,13 +297,13 @@ describe("bks", () => {
       ["entities -t view", ["recent_users"]],
       ["entities", ["orders", "recent_users", "users"]],
     ])("lists entities of the given types: %s", async (command, expected) => {
-      const result = await exec(`bks ${command}`);
+      const result = await shell(`bks ${command}`);
       const names = result.json().entities.map((e) => e.name);
       expect(names.sort()).toEqual(expected);
     });
 
     it("rejects unknown entity types without contacting the app", async () => {
-      const result = await exec("bks entities -t sequence");
+      const result = await shell("bks entities -t sequence");
       expect(result.error?.code).toBe("commander.invalidArgument");
       expect(result.sent).toBe(false);
     });
@@ -316,7 +312,7 @@ describe("bks", () => {
       ["structure users", "users"],
       ["structure main.users", "users"],
     ])("describes a table: %s", async (command, name) => {
-      const result = (await exec(`bks ${command}`)).json();
+      const result = (await shell(`bks ${command}`)).json();
       expect(result.name).toBe(name);
       expect(result.columns.map((c) => c.name)).toEqual([
         "id",
@@ -326,14 +322,14 @@ describe("bks", () => {
     });
 
     it("warns that --schema is ignored on a database without schemas", async () => {
-      const result = (await exec("bks structure users --schema nope")).json();
+      const result = (await shell("bks structure users --schema nope")).json();
       expect(result.warnings).toContain(
         "This connection has no schemas, so --schema was ignored.",
       );
     });
 
     it("keeps a dotted name whole when --schema is given", async () => {
-      const result = await exec("bks structure main.users --schema main");
+      const result = await shell("bks structure main.users --schema main");
       expect(result.err).toContain("main.users");
     });
 
@@ -341,13 +337,13 @@ describe("bks", () => {
       ["structure", "commander.missingArgument"],
       ["structure a b", "commander.excessArguments"],
     ])("needs exactly one name for structure: %s", async (command, code) => {
-      const result = await exec(`bks ${command}`);
+      const result = await shell(`bks ${command}`);
       expect(result.error?.code).toBe(code);
       expect(result.sent).toBe(false);
     });
 
     it("keeps numeric looking names as text", async () => {
-      const result = await exec("bks structure 2024");
+      const result = await shell("bks structure 2024");
       expect(result.err).toContain('"2024"');
     });
 
@@ -355,7 +351,7 @@ describe("bks", () => {
       const file = path.join(os.tmpdir(), `bks-cli-it-${process.pid}.sql`);
       fs.writeFileSync(file, "select email from users where id = 2");
       try {
-        await exec(`bks create-tab query --file ${file}`);
+        await shell(`bks create-tab query --file ${file}`);
         expect(created.at(-1)).toEqual({
           tab: "query",
           sql: "select email from users where id = 2",
@@ -366,7 +362,7 @@ describe("bks", () => {
     });
 
     it("says the --file can't be read instead of printing a stack trace", async () => {
-      const result = await exec(
+      const result = await shell(
         "bks create-tab query --file /nonexistent/report.sql",
       );
       expect(result.err).toContain(
@@ -380,7 +376,7 @@ describe("bks", () => {
       vi.spyOn(process, "stdin", "get").mockReturnValue(
         Readable.from(["select count(*) as n from users"]) as any,
       );
-      await exec("bks create-tab query -");
+      await shell("bks create-tab query -");
       expect(created.at(-1)).toEqual({
         tab: "query",
         sql: "select count(*) as n from users",
@@ -392,27 +388,27 @@ describe("bks", () => {
       ["create-tab table users", "commander.unknownCommand"],
       ["create-tab query --schema public", "commander.unknownOption"],
     ])("rejects bad create-tab usage: %s", async (command, code) => {
-      const result = await exec(`bks ${command}`);
+      const result = await shell(`bks ${command}`);
       expect(result.error?.code).toBe(code);
       expect(result.sent).toBe(false);
     });
 
     it("needs something to change for saved-queries update", async () => {
-      const result = await exec("bks saved-queries update 3");
+      const result = await shell("bks saved-queries update 3");
       expect(result.err).toContain("pass a new --title, new SQL, or both");
       expect(result.sent).toBe(false);
-      expect((await exec("bks saved-queries get abc")).sent).toBe(false);
+      expect((await shell("bks saved-queries get abc")).sent).toBe(false);
     });
 
     it("rejects sql given both ways", async () => {
-      const result = await exec("bks create-tab query select 1 --file x.sql");
+      const result = await shell("bks create-tab query select 1 --file x.sql");
       expect(result.err).toContain("not both");
       expect(result.sent).toBe(false);
     });
 
     it("opens a query tab with or without sql", async () => {
-      await exec("bks create-tab query select count(*) from users");
-      await exec("bks create-tab query");
+      await shell("bks create-tab query select count(*) from users");
+      await shell("bks create-tab query");
       expect(created.slice(-2)).toEqual([
         { tab: "query", sql: "select count(*) from users" },
         { tab: "query" },
@@ -420,38 +416,38 @@ describe("bks", () => {
     });
 
     it("prints the created tab", async () => {
-      const result = await exec("bks create-tab query select 1");
+      const result = await shell("bks create-tab query select 1");
       expect(result.json()).toEqual({ tabId: created.length });
     });
 
     it("switches to a tab by the id create-tab query printed", async () => {
-      const tabId = (await exec("bks create-tab query")).json().tabId;
-      const result = await exec(`bks switch-tab ${tabId}`);
+      const tabId = (await shell("bks create-tab query")).json().tabId;
+      const result = await shell(`bks switch-tab ${tabId}`);
       expect(result.error).toBeNull();
       expect(result.out).toBe("");
-      expect((await exec("bks switch-tab 999")).error?.message).toContain(
+      expect((await shell("bks switch-tab 999")).error?.message).toContain(
         "Error (NOT_FOUND): No open tab with id 999.",
       );
     });
 
     it.each(["-v", "--version"])("prints the version: %s", async (flag) => {
-      const result = await exec(`bks ${flag}`);
+      const result = await shell(`bks ${flag}`);
       expect(result.out).toBe("1.2.3\n");
       expect(result.sent).toBe(false);
     });
 
     it("prints the result as one line of JSON by default and fails on an error reply", async () => {
-      const result = await exec("bks schemas");
+      const result = await shell("bks schemas");
       expect(result.out.trimEnd()).not.toContain("\n");
       expect(JSON.parse(result.out)).toMatchObject({ schemas: [] });
-      const missing = await exec("bks structure nothing");
+      const missing = await shell("bks structure nothing");
       expect(missing.out).toBe("");
       expect(missing.err).toContain("NOT_FOUND");
     });
 
     it("runs a query from its words", async () => {
       const result = (
-        await exec("bks query select name from users order by id")
+        await shell("bks query select name from users order by id")
       ).json();
       expect(result.results[0].rows).toEqual([
         { name: "Ann" },
@@ -460,40 +456,40 @@ describe("bks", () => {
     });
 
     it("needs sql for a query", async () => {
-      const result = await exec("bks query");
+      const result = await shell("bks query");
       expect(result.err).toContain("query needs SQL");
       expect(result.sent).toBe(false);
     });
 
     it("rejects statements the client was not granted", async () => {
-      const result = await exec("bks query delete from users");
+      const result = await shell("bks query delete from users");
       expect(result.err).toContain("NOT_PERMITTED");
       const check = (
-        await exec("bks query select count(*) as n from users")
+        await shell("bks query select count(*) as n from users")
       ).json();
       expect(check.results[0].rows).toEqual([{ n: 2 }]);
     });
 
     it("points to a typo before permissions when the sql can't be recognised", async () => {
-      const result = await exec("bks query selec 1");
+      const result = await shell("bks query selec 1");
       expect(result.err).toContain("could not be recognised");
       expect(result.err).toContain("Check the SQL for typos first.");
     });
 
     it("prints markdown", async () => {
-      const query = await exec(
+      const query = await shell(
         "bks query select name from users order by id -f md",
       );
       expect(query.out).toContain("## Result (SELECT, 2 rows)");
       expect(query.out).toMatch(/\| Ann +\|/);
 
-      expect((await exec("bks connections -f md")).out).toMatch(
+      expect((await shell("bks connections -f md")).out).toMatch(
         /\| Local Dev +\|/,
       );
-      expect((await exec("bks entities -f md")).out).toMatch(
+      expect((await shell("bks entities -f md")).out).toMatch(
         /\| recent_users +\| view +\|/,
       );
-      const structure = (await exec("bks structure users -f md")).out;
+      const structure = (await shell("bks structure users -f md")).out;
       expect(structure).toContain("# users (table)");
       expect(structure).toContain("## Columns");
       expect(structure).toContain("## Primary key");
@@ -501,7 +497,7 @@ describe("bks", () => {
     });
 
     it("rejects an unknown format", async () => {
-      const result = await exec("bks connections --format xml");
+      const result = await shell("bks connections --format xml");
       expect(result.error?.code).toBe("commander.invalidArgument");
       expect(result.sent).toBe(false);
     });
@@ -509,7 +505,7 @@ describe("bks", () => {
     it.each(["--help", "help", "tables -h"])(
       "prints help: %s",
       async (command) => {
-        const result = await exec(`bks ${command}`);
+        const result = await shell(`bks ${command}`);
         expect(result.error?.exitCode).toBe(0);
         expect(result.out).toContain("Usage: bks");
         expect(result.sent).toBe(false);
@@ -525,10 +521,92 @@ describe("bks", () => {
     ])(
       "rejects bad usage without contacting the app: %s",
       async (command, code) => {
-        const result = await exec(`bks ${command}`);
+        const result = await shell(`bks ${command}`);
         expect(result.error?.code).toBe(code);
         expect(result.sent).toBe(false);
       },
     );
+  });
+
+  describe("query permissions", () => {
+    let resolvers: PromiseWithResolvers<ActionAnswer> | undefined;
+
+    async function allow() {
+      await vi.waitFor(() => expect(resolvers).toBeDefined());
+      resolvers.resolve({ allowed: true });
+    }
+
+    async function deny() {
+      await vi.waitFor(() => expect(resolvers).toBeDefined());
+      resolvers.resolve({ allowed: false });
+    }
+
+    beforeEach(async () => {
+      // @ts-expect-error we just need a few permissions
+      rendererServer.register("cli/requestAccess", async () => ({
+        listingQueriesRun: "allow",
+        informationQueriesRun: "always-ask",
+        modificationQueriesRun: "deny",
+      }));
+      rendererServer.register("cli/confirmAction", async () => {
+        resolvers = Promise.withResolvers();
+        return await resolvers.promise;
+      });
+      resolvers = undefined;
+      await shell("bks r");
+    });
+
+    it("allow: runs", async () => {
+      const result = await shell("bks query select 1");
+      expect(result.err).toBe("");
+    });
+
+    it("always-ask: runs when allowed", async () => {
+      const result = shell("bks query explain select 1");
+      await allow();
+      expect((await result).err).toBe("");
+    });
+
+    it("always-ask: fails when denied", async () => {
+      const result = shell("bks query explain select 1");
+      await deny();
+      expect((await result).err).toContain("ACTION_DENIED");
+    });
+
+    it("allow + always-ask: runs when allowed", async () => {
+      const result = shell("bks query select 1; explain select 1");
+      await allow();
+      expect((await result).err).toBe("");
+    });
+
+    it("allow + always-ask: fails when denied", async () => {
+      const result = shell("bks query select 1; explain select 1");
+      await deny();
+      expect((await result).err).toContain("ACTION_DENIED");
+    });
+
+    it("deny: fails without asking", async () => {
+      const result = await shell("bks query delete from users");
+      expect(result.err).toContain("NOT_PERMITTED");
+    });
+
+    it("allow + deny: fails without asking", async () => {
+      const result = await shell("bks query select 1; delete from users");
+      expect(result.err).toContain("NOT_PERMITTED");
+    });
+
+    it("always-ask + deny: fails without asking", async () => {
+      const result = await shell(
+        "bks query explain select 1; delete from users",
+      );
+      expect(result.err).toContain("NOT_PERMITTED");
+    });
+
+    it("allow + always-ask + deny: fails without asking", async () => {
+      const result = await shell(
+        "bks query select 1; explain select 1; delete from users",
+      );
+      expect(result.err).toContain("NOT_PERMITTED");
+    });
   });
 });

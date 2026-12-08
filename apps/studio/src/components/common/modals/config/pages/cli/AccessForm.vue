@@ -37,62 +37,62 @@
     </control-row>
 
     <control-row
-      v-if="!hideOptions.includes('queriesRun.listing')"
+      v-if="!hideOptions.includes('listingQueriesRun')"
       title="Queries: Listing"
       description="Custom queries that read data, e.g. SELECT"
     >
       <permission-select
-        :value="value.queriesRun.listing"
+        :value="value.listingQueriesRun"
         :disabled="disabled"
-        @input="updateQueryAccess('listing', $event)"
+        @input="update({ listingQueriesRun: $event })"
       />
     </control-row>
 
     <control-row
-      v-if="!hideOptions.includes('queriesRun.information')"
+      v-if="!hideOptions.includes('informationQueriesRun')"
       title="Queries: Information"
       description="Custom queries that describe tables or plans, e.g. EXPLAIN (not EXPLAIN ANALYZE)"
     >
       <permission-select
-        :value="value.queriesRun.information"
+        :value="value.informationQueriesRun"
         :disabled="disabled"
-        @input="updateQueryAccess('information', $event)"
+        @input="update({ informationQueriesRun: $event })"
       />
     </control-row>
 
     <control-row
-      v-if="!hideOptions.includes('queriesRun.modification')"
+      v-if="!hideOptions.includes('modificationQueriesRun')"
       title="Queries: Modification"
       description="Custom queries that change data or schema, e.g. INSERT, DROP"
     >
       <permission-select
-        :value="value.queriesRun.modification"
+        :value="value.modificationQueriesRun"
         :disabled="disabled"
-        @input="updateQueryAccess('modification', $event)"
+        @input="update({ modificationQueriesRun: $event })"
       />
     </control-row>
 
     <control-row
-      v-if="!hideOptions.includes('queriesRun.anonBlock')"
+      v-if="!hideOptions.includes('anonBlockQueriesRun')"
       title="Queries: Anonymous blocks"
       description="Custom procedural code, e.g. DO or BEGIN ... END"
     >
       <permission-select
-        :value="value.queriesRun.anonBlock"
+        :value="value.anonBlockQueriesRun"
         :disabled="disabled"
-        @input="updateQueryAccess('anonBlock', $event)"
+        @input="update({ anonBlockQueriesRun: $event })"
       />
     </control-row>
 
     <control-row
-      v-if="!hideOptions.includes('queriesRun.unknown')"
+      v-if="!hideOptions.includes('unknownQueriesRun')"
       title="Queries: Unknown"
       description="Custom queries not covered above."
     >
       <permission-select
-        :value="value.queriesRun.unknown"
+        :value="value.unknownQueriesRun"
         :disabled="disabled"
-        @input="updateQueryAccess('unknown', $event)"
+        @input="update({ unknownQueriesRun: $event })"
       />
     </control-row>
 
@@ -133,13 +133,11 @@
 
 <script lang="ts">
 import Vue, { PropType } from "vue";
-import type { Access, Permission, QueryAccess } from "@beekeeperstudio/rpc";
+import type { Access } from "@beekeeperstudio/rpc";
 import ControlRow from "@/components/common/ControlRow.vue";
 import PermissionSelect from "@/components/common/modals/config/pages/cli/PermissionSelect.vue";
 
-export type AccessOption =
-  | Exclude<keyof Access, "queriesRun">
-  | `queriesRun.${keyof QueryAccess}`;
+export type AccessOption = keyof Access;
 
 export default Vue.extend({
   components: { ControlRow, PermissionSelect },
@@ -149,18 +147,13 @@ export default Vue.extend({
       required: true,
     },
     disabled: Boolean,
-    /** Paths into `value` whose rows are hidden, e.g. "queriesRun.modification". */
+    /** Keys of `value` whose rows are hidden, e.g. "modificationQueriesRun". */
     hideOptions: {
       type: Array as PropType<AccessOption[]>,
       default: () => [] as AccessOption[],
     },
   },
   methods: {
-    updateQueryAccess(key: keyof QueryAccess, permission: Permission) {
-      this.update({
-        queriesRun: { ...this.value.queriesRun, [key]: permission },
-      });
-    },
     update(patch: Partial<Access>) {
       this.$emit("input", { ...this.value, ...patch });
     },

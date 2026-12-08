@@ -34,10 +34,7 @@
       v-tooltip="cliTooltip"
       @click="openCliConfig"
     >
-      <span
-        class="cli-raw-icon"
-        v-html="terminalIcon"
-      />
+      <cli-icon />
       <span
         v-if="pendingApproval"
         class="cli-pending-badge"
@@ -51,14 +48,13 @@
   import { mapActions, mapGetters, mapState } from "vuex";
   import { AppEvent } from "@/common/AppEvent";
   import CoreAccountButton from './core/CoreAccountButton.vue'
-  import terminalIcon from "@coolicons/svg/line/regular/terminal.svg?raw";
+  import CliIcon from "@/components/common/icons/CliIcon.vue";
 
   export default {
     props: ['activeItem'],
     data() {
       return {
         grantsListenerId: null,
-        terminalIcon,
       };
     },
     computed: {
@@ -68,11 +64,9 @@
         const count = this.clients.length;
         let tooltip;
         if (count === 0) {
-          tooltip = "No approved clients";
-        } else if (count === 1) {
-          tooltip = "1 approved client";
+          tooltip = "No connected MCP / CLI";
         } else {
-          tooltip = `${count} approved clients`;
+          tooltip = `${count} connected MCP / CLI`;
         }
         return tooltip;
       },
@@ -93,17 +87,15 @@
         this.trigger(AppEvent.openCliConfig);
       },
     },
-    components: { CoreAccountButton },
+    components: { CoreAccountButton, CliIcon },
   }
 </script>
 
 <style lang="scss" scoped>
-// Extra selectors outweigh .interface-wrap .global-items .nav-item in global.scss
 .global-items .nav-item.selectable.approved {
   isolation: isolate;
   color: var(--primary-contrast);
 
-  // 34px square, inset from the 44px button
   &::after {
     content: "";
     position: absolute;
@@ -114,10 +106,8 @@
   }
 }
 
-// The raw SVG keeps stroke="currentColor", so it follows the text colour
-.cli-raw-icon ::v-deep svg {
+::v-deep .cli-icon svg {
   width: 24px;
   height: 24px;
 }
-
 </style>

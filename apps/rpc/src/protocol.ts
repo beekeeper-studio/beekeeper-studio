@@ -54,24 +54,23 @@ export const WRITE_EXECUTION_TYPES: readonly ExecutionType[] = [
 
 export type Permission = "allow" | "always-ask" | "deny";
 
-/** One permission per execution type a query may need. */
-export interface QueryAccess {
-  listing: Permission;
-  information: Permission;
-  modification: Permission;
-  anonBlock: Permission;
-  unknown: Permission;
-}
+/** The Access keys that hold one permission per query execution type. */
+export type QueryAccessKey =
+  | "listingQueriesRun"
+  | "informationQueriesRun"
+  | "modificationQueriesRun"
+  | "anonBlockQueriesRun"
+  | "unknownQueriesRun";
 
 export const QUERY_ACCESS_EXECUTION_TYPES: Record<
-  keyof QueryAccess,
+  QueryAccessKey,
   ExecutionType
 > = {
-  listing: "LISTING",
-  information: "INFORMATION",
-  modification: "MODIFICATION",
-  anonBlock: "ANON_BLOCK",
-  unknown: "UNKNOWN",
+  listingQueriesRun: "LISTING",
+  informationQueriesRun: "INFORMATION",
+  modificationQueriesRun: "MODIFICATION",
+  anonBlockQueriesRun: "ANON_BLOCK",
+  unknownQueriesRun: "UNKNOWN",
 };
 
 /** What the user approved a client to do on one connection. */
@@ -79,7 +78,11 @@ export interface Access {
   entitiesRead: Permission;
   columnsRead: Permission;
   relationsRead: Permission;
-  queriesRun: QueryAccess;
+  listingQueriesRun: Permission;
+  informationQueriesRun: Permission;
+  modificationQueriesRun: Permission;
+  anonBlockQueriesRun: Permission;
+  unknownQueriesRun: Permission;
   savedQueriesRead: Permission;
   savedQueriesWrite: Permission;
   openTabs: Permission;

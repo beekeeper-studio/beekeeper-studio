@@ -11,12 +11,9 @@
       <x-switch :toggled="enabled" @click.prevent="enabled = !enabled" />
     </control-row>
     <control-row
+      title="Connect Claude Code"
       description="Give your AI agent access to your database without sharing your credentials."
     >
-      <template #title>
-        Link an AI agent
-        <i class="material-icons ai-icon">auto_awesome</i>
-      </template>
       <button
         type="button"
         class="btn btn-flat"
@@ -25,7 +22,6 @@
         Set up…
       </button>
     </control-row>
-    <h3>Clients</h3>
     <div v-if="pendingApproval" class="pending-approval">
       <control-row
         :title="pendingApproval.clientName"
@@ -40,6 +36,7 @@
         </button>
       </control-row>
     </div>
+    <h3>Connected clients</h3>
     <control-row
       v-for="client in clients"
       :key="client.id"
@@ -54,8 +51,8 @@
         Revoke
       </button>
     </control-row>
-    <p v-if="!clients.length && !pendingApproval" class="text-muted">
-      No approved clients.
+    <p v-if="!clients.length && !pendingApproval">
+      MCP and CLI connections will show up here.
     </p>
     <agent-setup-page />
     <approval-page />

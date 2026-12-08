@@ -65,8 +65,7 @@
       class="btn btn-small btn-view-all"
       @click="openCliAgentSetup"
     >
-      Link your agent ...
-      <i class="material-icons sparkle-icon">auto_awesome</i>
+      Connect Claude Code ...
     </button>
   </div>
 </template>
@@ -107,10 +106,6 @@ type ShortcutHintsType = 'core-tabs' | 'query-editor'
   }
 </script>
 <style lang="scss" scoped>
-.sparkle-icon {
-  color: inherit;
-}
-
 .shortcut-hints {
   display: flex;
   flex-direction: column;

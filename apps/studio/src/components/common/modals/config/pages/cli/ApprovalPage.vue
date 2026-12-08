@@ -1,9 +1,6 @@
 <template>
   <config-page id="cli-approval" title="Review Request">
-    <div
-      v-if="pendingApproval"
-      :key="pendingApproval.clientId"
-    >
+    <div v-if="pendingApproval" :key="pendingApproval.clientId">
       <p class="approval-summary">
         <strong>{{ pendingApproval.clientName }}</strong>
         requests access to
@@ -31,9 +28,9 @@
           <access-form
             :value="readOnlyAccess"
             :hide-options="[
-              'queriesRun.modification',
-              'queriesRun.anonBlock',
-              'queriesRun.unknown',
+              'modificationQueriesRun',
+              'anonBlockQueriesRun',
+              'unknownQueriesRun',
               'savedQueriesRead',
               'savedQueriesWrite',
               'openTabs',
@@ -87,7 +84,7 @@
             />
           </template>
           <access-form
-            :value="savedCustomAccess"
+            :value="cliCustomAccess"
             :disabled="isCommunity"
             @input="editCustomAccess"
           />
@@ -95,16 +92,20 @@
       </control-row>
     </div>
     <p v-else class="text-muted">No pending request</p>
-    <template v-if="pendingApproval" #footer>
+    <template v-if="pendingApproval" #footer="footer">
       <div class="approval-actions">
-        <button type="button" class="btn btn-flat" @click.prevent="deny">
+        <button
+          type="button"
+          class="btn btn-flat"
+          @click.prevent="deny(footer)"
+        >
           Deny
         </button>
         <button
           type="button"
           class="btn btn-primary"
           :disabled="!canApprove"
-          @click.prevent="approve"
+          @click.prevent="approve(footer)"
         >
           Approve
         </button>
@@ -118,6 +119,7 @@ import Vue from "vue";
 import { mapActions, mapGetters, mapState } from "vuex";
 import ControlRow from "@/components/common/ControlRow.vue";
 import ConfigPage from "@/components/common/modals/config/ConfigPage.vue";
+import type { ConfigPageFooter } from "@/components/common/modals/config/ConfigPage.vue";
 import ExpandableControlRow from "@/components/common/ExpandableControlRow.vue";
 import AccessForm from "@/components/common/modals/config/pages/cli/AccessForm.vue";
 import UpgradeAlert from "@/components/upsell/UpgradeAlert.vue";
@@ -131,7 +133,6 @@ export default Vue.extend({
     AccessForm,
     UpgradeAlert,
   },
-  inject: ["config"],
   data() {
     return {
       preset: "read-only",
@@ -139,27 +140,8 @@ export default Vue.extend({
   },
   computed: {
     ...mapState("cli", ["pendingApproval"]),
-    ...mapState("settings", ["settings"]),
+    ...mapGetters("settings", ["cliApprovalPreset", "cliCustomAccess"]),
     ...mapGetters(["isCommunity"]),
-    savedPreset(): string {
-      const value = this.settings.cliApprovalPreset?.value;
-      return ["read-only", "full", "custom"].includes(value)
-        ? value
-        : "read-only";
-    },
-    // A saved custom access may predate options added later, so missing ones fall back to read only.
-    savedCustomAccess(): Access {
-      try {
-        const saved = JSON.parse(this.settings.cliCustomAccess?.value);
-        // Saved before permissions were allow/ask/deny instead of booleans.
-        if (typeof saved.queriesRun !== "object") {
-          return { ...this.readOnlyAccess };
-        }
-        return { ...this.readOnlyAccess, ...saved };
-      } catch {
-        return { ...this.readOnlyAccess };
-      }
-    },
     canApprove(): boolean {
       return !this.isCommunity || this.preset === "read-only";
     },
@@ -168,13 +150,11 @@ export default Vue.extend({
         entitiesRead: "allow",
         columnsRead: "allow",
         relationsRead: "allow",
-        queriesRun: {
-          listing: "allow",
-          information: "allow",
-          modification: "deny",
-          anonBlock: "deny",
-          unknown: "deny",
-        },
+        listingQueriesRun: "allow",
+        informationQueriesRun: "allow",
+        modificationQueriesRun: "deny",
+        anonBlockQueriesRun: "deny",
+        unknownQueriesRun: "deny",
         savedQueriesRead: "deny",
         savedQueriesWrite: "deny",
         openTabs: "deny",
@@ -185,13 +165,11 @@ export default Vue.extend({
         entitiesRead: "allow",
         columnsRead: "allow",
         relationsRead: "allow",
-        queriesRun: {
-          listing: "allow",
-          information: "allow",
-          modification: "allow",
-          anonBlock: "allow",
-          unknown: "allow",
-        },
+        listingQueriesRun: "allow",
+        informationQueriesRun: "allow",
+        modificationQueriesRun: "allow",
+        anonBlockQueriesRun: "allow",
+        unknownQueriesRun: "allow",
         savedQueriesRead: "allow",
         savedQueriesWrite: "allow",
         openTabs: "allow",
@@ -204,45 +182,34 @@ export default Vue.extend({
       if (this.preset === "full") {
         return this.fullAccess;
       }
-      return this.savedCustomAccess;
+      return this.cliCustomAccess;
     },
   },
   watch: {
     pendingApproval: {
       immediate: true,
       handler() {
-        this.preset = this.savedPreset;
+        this.preset = this.cliApprovalPreset;
       },
     },
   },
   methods: {
-    ...mapActions("cli", ["approvePendingApproval", "denyPendingApproval"]),
+    ...mapActions("cli", ["approvePending", "denyPending"]),
     ...mapActions("settings", { saveSetting: "save" }),
     async editCustomAccess(access: Access) {
       this.preset = "custom";
-      await this.saveSetting({
-        key: "cliCustomAccess",
-        value: JSON.stringify(access),
-      });
+      await this.saveSetting({ key: "cliCustomAccess", value: access });
     },
-    async rememberChoice() {
-      await this.$store.dispatch("settings/save", {
-        key: "cliApprovalPreset",
-        value: this.preset,
-      });
-    },
-    approve() {
+    approve(footer: ConfigPageFooter) {
       if (!this.canApprove) {
         return;
       }
-      this.approvePendingApproval(this.access);
-      this.rememberChoice();
-      this.config.openTab("cli");
-      this.$modal.hide("config-modal");
+      this.approvePending({ access: this.access, preset: this.preset });
+      footer.closeOrBack();
     },
-    deny() {
-      this.denyPendingApproval();
-      this.config.openTab("cli");
+    deny(footer: ConfigPageFooter) {
+      this.denyPending();
+      footer.closeOrBack();
     },
   },
 });

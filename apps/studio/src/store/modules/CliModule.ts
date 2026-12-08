@@ -60,10 +60,18 @@ export const CliModule: Module<State, RootState> = {
       );
       context.commit("setClients", clients);
     },
-    approvePendingApproval(context, access: Access) {
-      context.state.approvalResolvers.resolve(access);
+    async approvePending(
+      context,
+      approval: { access: Access; preset: string },
+    ) {
+      context.state.approvalResolvers.resolve(approval.access);
+      await context.dispatch(
+        "settings/save",
+        { key: "cliApprovalPreset", value: approval.preset },
+        { root: true },
+      );
     },
-    denyPendingApproval(context) {
+    denyPending(context) {
       context.state.approvalResolvers.reject(
         new CliError("APPROVAL_DENIED", "Approval was denied."),
       );

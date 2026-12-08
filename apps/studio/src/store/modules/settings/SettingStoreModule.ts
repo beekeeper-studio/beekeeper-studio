@@ -4,6 +4,7 @@ import _ from 'lodash'
 import Vue from 'vue'
 import { Module } from 'vuex'
 import config from "@/config";
+import type { Access } from "@beekeeperstudio/rpc";
 
 interface State {
   settings: IGroupedUserSettings,
@@ -101,6 +102,28 @@ const SettingStoreModule: Module<State, any> = {
       !_.isEmpty(state.settings["editResultsHintShown"]?.value),
     startedEditingResult: (state) =>
       !_.isEmpty(state.settings["startedEditingResult"]?.value),
+    cliApprovalPreset(state) {
+      const value = state.settings.cliApprovalPreset?.value;
+      return ["read-only", "full", "custom"].includes(value as string)
+        ? value
+        : "read-only";
+    },
+    cliCustomAccess(state): Access {
+      return {
+        entitiesRead: "allow",
+        columnsRead: "allow",
+        relationsRead: "allow",
+        listingQueriesRun: "allow",
+        informationQueriesRun: "allow",
+        modificationQueriesRun: "deny",
+        anonBlockQueriesRun: "deny",
+        unknownQueriesRun: "deny",
+        savedQueriesRead: "deny",
+        savedQueriesWrite: "deny",
+        openTabs: "deny",
+        ...state.settings.cliCustomAccess?.value as Partial<Access>,
+      };
+    },
   },
 }
 

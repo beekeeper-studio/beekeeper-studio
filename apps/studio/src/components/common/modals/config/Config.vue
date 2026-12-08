@@ -18,12 +18,16 @@
           :aria-selected="page.containsActivePage ? 'true' : 'false'"
           @click="openTab(page.id)"
         >
-          <slot :name="`tab-icon-${page.id}`">
-            <i
-              v-if="page.icon"
-              class="material-icons"
-            >{{ page.icon }}</i>
-          </slot>
+          <i
+            v-if="typeof page.icon === 'string'"
+            class="material-icons"
+          >{{ page.icon }}</i>
+          <component
+            :is="page.icon"
+            v-else-if="page.icon"
+            class="component-icon"
+            filled
+          />
           <span :class="{ 'no-icon': !page.icon }">
             {{ page.title }}
           </span>
@@ -99,8 +103,8 @@ export default Vue.extend({
       this.nextChange = "tab";
       this.open(id);
     },
-    back(fallbackId: string) {
-      const previousId = this.history.pop() ?? fallbackId;
+    back() {
+      const previousId = this.history.pop() ?? this.activePage.parentPage.id;
       this.nextChange = "back";
       this.open(previousId);
     },
@@ -112,6 +116,9 @@ export default Vue.extend({
     },
     unregister(page) {
       this.pages = this.pages.filter((p) => p !== page);
+    },
+    clearHistory() {
+      this.history = [];
     },
   },
 });
@@ -168,6 +175,16 @@ export default Vue.extend({
     text-align: center;
   }
 
+  .component-icon {
+    justify-content: center;
+    width: var(--icon-width);
+
+    ::v-deep svg {
+      width: 1.1rem;
+      height: 1.1rem;
+    }
+  }
+
   .no-icon {
     padding-left: calc(var(--icon-width) + var(--btn-gap));
   }
@@ -194,7 +211,7 @@ export default Vue.extend({
 
     .slideover-header {
       height: 2.6rem;
-      padding: 0 0.5rem 0.4rem;
+      padding: 0 0.5rem 0.4rem 0.1rem;
 
       h2 {
         margin: 0;

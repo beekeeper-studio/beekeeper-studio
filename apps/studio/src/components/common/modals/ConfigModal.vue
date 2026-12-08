@@ -6,23 +6,16 @@
     min-width="50rem"
     max-width="50rem"
     height="46rem"
+    @closed="onClosed"
   >
-    <config v-model="activeId">
+    <config ref="config" v-model="activeId">
       <config-page id="themes" title="Themes" icon="palette">
         <themes-config />
       </config-page>
       <config-page id="plugins" title="Plugins" icon="extension" fill-height>
         <plugins-config @loading="loadingPlugins = $event" />
       </config-page>
-      <template #tab-icon-cli>
-        <span class="cli-tab-icon">
-          <span
-            class="cli-raw-icon"
-            v-html="terminalIcon"
-          />
-        </span>
-      </template>
-      <config-page id="cli" title="CLI" icon="settings_remote">
+      <config-page id="cli" title="MCP / CLI" :icon="CliIcon">
         <cli-config />
       </config-page>
     </config>
@@ -33,7 +26,7 @@
 import Vue from "vue";
 import { AppEvent } from "@/common/AppEvent";
 import BaseModal from "@/components/common/modals/BaseModal.vue";
-import terminalIcon from "@coolicons/svg/fill/regular/terminal.svg?raw";
+import CliIcon from "@/components/common/icons/CliIcon.vue";
 import Config from "@/components/common/modals/config/Config.vue";
 import ConfigPage from "@/components/common/modals/config/ConfigPage.vue";
 import ThemesConfig from "@/components/common/modals/config/pages/ThemesConfig.vue";
@@ -54,7 +47,7 @@ export default Vue.extend({
       modalName: "config-modal",
       activeId: "themes",
       loadingPlugins: false,
-      terminalIcon,
+      CliIcon,
     };
   },
   computed: {
@@ -79,6 +72,10 @@ export default Vue.extend({
     this.unregisterHandlers(this.rootBindings);
   },
   methods: {
+    onClosed() {
+      this.$refs.config.openTab("themes");
+      this.$refs.config.clearHistory();
+    },
     openAppearance() {
       this.activeId = "themes";
       this.$modal.show(this.modalName);
@@ -95,7 +92,8 @@ export default Vue.extend({
       this.$modal.show(this.modalName);
     },
     openCliApproval() {
-      this.activeId = "cli-approval";
+      // Clears the history, so Approve closes the modal instead of going back
+      this.$refs.config.openTab("cli-approval");
       this.$modal.show(this.modalName);
     },
     openCliAgentSetup() {
@@ -107,28 +105,6 @@ export default Vue.extend({
 </script>
 
 <style lang="scss" scoped>
-// Same box as the other tab icons in Config.vue
-.cli-tab-icon {
-  display: inline-flex;
-  justify-content: center;
-  width: 1.25rem;
-  font-size: 1.1rem;
-
-  .cli-svg-icon {
-    width: 1.1rem;
-    height: 1.1rem;
-  }
-
-  .cli-raw-icon {
-    display: flex;
-  }
-
-  .cli-raw-icon ::v-deep svg {
-    width: 1.1rem;
-    height: 1.1rem;
-  }
-}
-
 .config ::v-deep {
   .config-content > :first-child {
     margin-top: 0;

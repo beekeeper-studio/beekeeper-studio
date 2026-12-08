@@ -20,7 +20,7 @@ import {
   ActionAnswer,
   ActionRequest,
   Permission,
-  QueryAccess,
+  QueryAccessKey,
   OpenConnection,
   SavedQuery,
   SavedQuerySummary,
@@ -89,7 +89,7 @@ function cancelQuery(query: CancelableQuery): void {
 }
 
 /** For calls made without a socket, e.g. from tests. */
-type AccessKey = Exclude<keyof Access, "queriesRun">;
+type AccessKey = Exclude<keyof Access, QueryAccessKey>;
 
 const PERMISSION_LABELS: Record<AccessKey, string> = {
   entitiesRead: "read entities",
@@ -100,24 +100,13 @@ const PERMISSION_LABELS: Record<AccessKey, string> = {
   savedQueriesWrite: "write saved queries",
 };
 
-const PERMISSIONS: Permission[] = ["allow", "always-ask", "deny"];
-
-function toPermission(value: unknown): Permission {
-  if (PERMISSIONS.includes(value as Permission)) {
-    return value as Permission;
-  }
-  return "deny";
-}
-
 function executionTypesWith(
-  queryAccess: QueryAccess,
+  access: Access,
   permission: Permission,
 ): ExecutionType[] {
-  const keys = Object.keys(
-    QUERY_ACCESS_EXECUTION_TYPES,
-  ) as (keyof QueryAccess)[];
+  const keys = Object.keys(QUERY_ACCESS_EXECUTION_TYPES) as QueryAccessKey[];
   return keys
-    .filter((key) => queryAccess[key] === permission)
+    .filter((key) => access[key] === permission)
     .map((key) => QUERY_ACCESS_EXECUTION_TYPES[key]);
 }
 
@@ -302,8 +291,8 @@ export class UtilityApi {
       const defaultDatabase = connectionState.dialectData?.localFile
         ? undefined
         : connectionState.usedConfig?.defaultDatabase ||
-          connectionState.database ||
-          undefined;
+        connectionState.database ||
+        undefined;
       return {
         id: connectionState.id,
         name: connectionDisplayName(connectionState),
@@ -403,7 +392,10 @@ export class UtilityApi {
       params.schema,
     );
     const entity = found.entity;
-    const warnings = [...schemaWarnings(state, params.schema), ...found.warnings];
+    const warnings = [
+      ...schemaWarnings(state, params.schema),
+      ...found.warnings,
+    ];
     const target = entity.schema ?? undefined;
 
     const columnsRead = await this.isAllowed(state, context, "columnsRead");
@@ -492,8 +484,8 @@ export class UtilityApi {
     }
     const state = await this.findActiveState(context, params.connection);
     const access = state.cliClients.get(context.clientId).access;
-    const allowed = executionTypesWith(access.queriesRun, "allow");
-    const asked = executionTypesWith(access.queriesRun, "always-ask");
+    const allowed = executionTypesWith(access, "allow");
+    const asked = executionTypesWith(access, "always-ask");
     // The user's own edit runs without checks, the same as in a query tab.
     let editedSql: string | undefined;
     try {
@@ -781,40 +773,20 @@ export class UtilityApi {
     requester: ApprovalRequester,
     answer: Access,
   ): Access {
-    // The renderer's answer may hold unknown permissions, or write
-    // permissions on a read only connection.
-    const queriesRun = {} as QueryAccess;
-    const queryKeys = Object.keys(
-      QUERY_ACCESS_EXECUTION_TYPES,
-    ) as (keyof QueryAccess)[];
-    for (const key of queryKeys) {
-      const type = QUERY_ACCESS_EXECUTION_TYPES[key];
-      if (selected.readOnlyMode && WRITE_EXECUTION_TYPES.includes(type)) {
-        queriesRun[key] = "deny";
-      } else {
-        queriesRun[key] = toPermission(answer.queriesRun?.[key]);
-      }
-    }
-    const access: Access = {
-      entitiesRead: toPermission(answer.entitiesRead),
-      columnsRead: toPermission(answer.columnsRead),
-      relationsRead: toPermission(answer.relationsRead),
-      queriesRun,
-      savedQueriesRead: toPermission(answer.savedQueriesRead),
-      savedQueriesWrite: toPermission(answer.savedQueriesWrite),
-      openTabs: toPermission(answer.openTabs),
-    };
     const connectionState = state(selected.id);
+    const access: Access = { ...answer };
+    _.map(QUERY_ACCESS_EXECUTION_TYPES, (type, key) => {
+      if (selected.readOnlyMode && WRITE_EXECUTION_TYPES.includes(type)) {
+        access[key] = "deny";
+      }
+    });
     connectionState.cliClients.set(requester.clientId, {
       id: requester.clientId,
       name: requester.clientName,
       access,
       approvedAt: Date.now(),
     });
-    connectionState.port?.postMessage({
-      type: "cli/grantsChanged",
-      input: {},
-    });
+    connectionState.port?.postMessage({ type: "cli/grantsChanged", input: {} });
     return access;
   }
 
@@ -924,7 +896,7 @@ export class UtilityApi {
     if (!answer.allowed) {
       throw new CliError(
         "ACTION_DENIED",
-        `The request to ${action} was denied in Beekeeper Studio.`
+        `The request to ${action} was denied in Beekeeper Studio.`,
       );
     }
     return answer;
@@ -1003,9 +975,9 @@ export class UtilityApi {
         {
           hint: pending
             ? `This client's request for "${selected.name}" is still waiting in Beekeeper Studio. ` +
-              "Run the command again once it is approved."
+            "Run the command again once it is approved."
             : `Run \`bks request-access --connection "${selected.name}"\`, ` +
-              "then approve it in Beekeeper Studio.",
+            "then approve it in Beekeeper Studio.",
         },
       );
     }

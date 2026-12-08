@@ -1,7 +1,7 @@
 <template>
-  <config-page id="cli-agent-setup" title="Link an AI Agent">
+  <config-page id="cli-agent-setup" title="Connect Claude Code">
     <p>
-      You can link your CLI agent to your database. Beekeeper Studio keeps your
+      You can connect your CLI agent to your database. Beekeeper Studio keeps your
       database credentials private, and only perform actions you approve.
     </p>
     <p>To get started, copy this prompt and paste it into your agent:</p>

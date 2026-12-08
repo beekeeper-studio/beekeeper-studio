@@ -14,7 +14,7 @@
     </template>
     <slot :open="config.open" />
     <template v-if="$scopedSlots.footer" #footer="{ close }">
-      <slot name="footer" :close="close" />
+      <slot name="footer" :close="close" :close-or-back="closeOrBack" />
     </template>
   </slideover>
   <div
@@ -42,6 +42,12 @@
 import Vue from "vue";
 import Slideover from "@/components/common/Slideover.vue";
 
+export interface ConfigPageFooter {
+  close: () => void;
+  /** Go back in history, or close if no history. */
+  closeOrBack: () => void;
+}
+
 export default Vue.extend({
   name: "ConfigPage",
   components: { Slideover },
@@ -63,9 +69,9 @@ export default Vue.extend({
       type: String,
       required: true,
     },
-    /** Material icon name shown in the tab. Only used by top-level pages. */
+    /** Material icon name, or a component from components/common/icons. */
     icon: {
-      type: String,
+      type: [String, Function],
       default: null,
     },
     /** Show a progress bar at the top of the page. */
@@ -108,10 +114,17 @@ export default Vue.extend({
     this.config.unregister(this);
   },
   methods: {
+    closeOrBack() {
+      if (this.config.history.length) {
+        this.config.back();
+      } else {
+        this.$modal.hide("config-modal");
+      }
+    },
     onSlideoverClose() {
       // Also fires when another page took over, which must not navigate again.
       if (this.isActive) {
-        this.config.back(this.parentPage.id);
+        this.config.back();
       }
     },
     syncSlideover() {
