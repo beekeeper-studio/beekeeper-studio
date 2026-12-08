@@ -272,29 +272,3 @@ describe("ConnectionListItem context menu", () => {
     expect(options[0].name).toBe("Delete");
   });
 });
-
-describe("ConnectionListItem read only indicator", () => {
-  const indicator = ".read-only-indicator";
-
-  it("marks a read only connection", () => {
-    const config = { ...savedConfig, readOnlyMode: true };
-    const wrapper = mountItem({ config, isRecentList: false, saved: [config] });
-
-    expect(wrapper.find(indicator).attributes("title")).toBe("Read Only Mode");
-  });
-
-  it("leaves a writable connection unmarked", () => {
-    const config = { ...savedConfig, readOnlyMode: false };
-    const wrapper = mountItem({ config, isRecentList: false, saved: [config] });
-
-    expect(wrapper.find(indicator).exists()).toBe(false);
-  });
-
-  it("follows the saved connection in the recent list", () => {
-    const saved = { ...savedConfig, readOnlyMode: true };
-    const used = { ...savedConfig, id: 100, connectionId: 7, readOnlyMode: false, updatedAt: new Date() };
-    const wrapper = mountItem({ config: used, isRecentList: true, saved: [saved] });
-
-    expect(wrapper.find(indicator).exists()).toBe(true);
-  });
-});

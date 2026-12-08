@@ -25,11 +25,17 @@
       <div class="connection-title flex-col expand">
         <div class="title">
           <editable-text
+            :class="{ renaming: rename }"
             :initial-value="label"
             :rename="rename"
             @submit="submitRename"
             @cancel="rename = false"
           />
+          <i
+            v-if="displayConfig.readOnlyMode"
+            class="material-icons read-only-indicator"
+            title="Read Only Mode"
+          >lock</i>
         </div>
         <div class="subtitle">
           <span
@@ -51,11 +57,6 @@
           </span>
         </div>
       </div>
-      <i
-        v-if="displayConfig.readOnlyMode"
-        class="material-icons read-only-indicator"
-        title="Read Only Mode"
-      >lock</i>
       <span class="badge"><span>{{ displayConfig.connectionType }}</span></span>
       <span
         v-if="!isRecentList"
@@ -374,13 +375,21 @@ export default {
   min-width: 0;
 
   .title {
+    display: flex;
+    align-items: center;
     position: relative;
     width: 100%;
     overflow: visible;
   }
 
+  // sized to its text, so the read only icon sits right after the name
   .editable-text {
-    width: 100%;
+    min-width: 0;
+
+    // the rename input takes its width from here
+    &.renaming {
+      flex-grow: 1;
+    }
   }
 }
 
@@ -395,7 +404,7 @@ export default {
 
 .read-only-indicator {
   flex-shrink: 0;
-  margin-right: 0.35rem;
+  margin-left: 0.35rem;
   font-size: 0.9rem;
   opacity: 0.6;
 }
