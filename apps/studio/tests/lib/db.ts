@@ -2086,13 +2086,23 @@ export class DBTestUtil {
       clickhouse: `"bananas" = 'pears'`,
     }
 
+    const expectedQuery = expectedQueries[this.dbType] || expectedQueries[this.dialect]
+
     const actualQuery = await this.connection.getQueryForFilter({
       field: "bananas",
       type: "=",
       value: "pears",
     })
 
-    expect(actualQuery).toBe(expectedQueries[this.dbType] || expectedQueries[this.dialect])
+    expect(actualQuery).toBe(expectedQuery)
+
+    const actualQueryWithWhere = await this.connection.getQueryForFilter({
+      field: "bananas",
+      type: "=",
+      value: "somewhere",
+    })
+
+    expect(actualQueryWithWhere).toBe(expectedQuery.replace("'pears'", "'somewhere'"))
   }
 
   private async createTables() {
