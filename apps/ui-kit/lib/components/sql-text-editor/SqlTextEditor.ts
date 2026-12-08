@@ -61,7 +61,10 @@ export class SqlTextEditor extends TextEditor {
    * Get base extensions for the editor
    */
   protected getExtensions(config: ExtensionConfiguration): Extension[] {
-    const baseExtensions = super.getExtensions(config);
+    const baseExtensions = super.getExtensions({
+      ...config,
+      activateOnTyping: this.extensionsConfig.activateOnTyping,
+    });
     return [
       baseExtensions,
       sqlExtensions({

@@ -286,6 +286,7 @@ module.exports = {
     signtoolOptions: {
       sign: "./build/win/sign.js",
     },
+    signExts: [".node"]
   },
   portable: {
     "artifactName": "${productName}-${version}" + windowsArchSuffix + "-portable.exe",

@@ -6,11 +6,11 @@ import { RoutineTypeNames } from "./models"
 import { format, ParamItems } from 'sql-formatter'
 import { Dialect, FormatterDialect } from '@/shared/lib/dialects/models'
 
-export function splitQueries(queryText: string, dialect: IdentifierDialect): IdentifyResult[] {
+export function splitQueries(queryText: string, dialect: IdentifierDialect, options: Partial<Options> = {}): IdentifyResult[] {
   if(_.isEmpty(queryText.trim())) {
     return []
   }
-  const { queries: result } = safelyIdentify(queryText, { dialect });
+  const { queries: result } = safelyIdentify(queryText, { dialect, ...options });
   return result;
 }
 
