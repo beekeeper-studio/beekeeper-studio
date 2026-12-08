@@ -2096,7 +2096,6 @@ export class DBTestUtil {
 
     expect(actualQuery).toBe(expectedQuery)
 
-    // the "where" keyword inside the value must not cut the condition short
     const actualQueryWithWhere = await this.connection.getQueryForFilter({
       field: "bananas",
       type: "=",

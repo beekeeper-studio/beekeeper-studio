@@ -795,8 +795,6 @@ export abstract class BasicDatabaseClient<RawResultType extends BaseQueryResult,
       queryBuilder = this.knex.where(filter.field, filter.type, filter.value);
     }
 
-    // Remove the leading `select * where` that knex generates. Only the first
-    // occurrence of "where" is the keyword, the field or the value may contain it too.
     const query = queryBuilder.toString();
     return query.slice(query.indexOf("where") + "where".length).trim();
   }
