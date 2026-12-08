@@ -260,7 +260,7 @@ export function extensions(config: ExtensionConfiguration = {}) {
       },
       // Here rather than the stylesheet so it outranks the vim package's own
       // theme and the .cm-panel rule above, which resolves to white.
-      "&.cm-editor .cm-panels .cm-panel.cm-vim-panel": {
+      "&.cm-editor .cm-panels .cm-panel.cm-vim-panel, &.cm-editor .cm-panels .cm-panel.cm-hx-status-panel, &.cm-editor .cm-panels .cm-panel.cm-hx-command-panel": {
         backgroundColor: "var(--editor-vim-panel-bg)",
         color: "var(--editor-vim-panel-fg)",
         fontFamily: "var(--editor-font-family, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace)",
@@ -275,7 +275,7 @@ export function extensions(config: ExtensionConfiguration = {}) {
         minHeight: "0",
         lineHeight: "1.5",
       },
-      "&.cm-editor .cm-panels .cm-vim-panel input, &.cm-editor .cm-panels .cm-vim-panel button": {
+      "&.cm-editor .cm-panels .cm-vim-panel input, &.cm-editor .cm-panels .cm-vim-panel button, &.cm-editor .cm-panels .cm-hx-command-input": {
         boxSizing: "border-box",
         height: "auto",
         margin: "0",
@@ -309,6 +309,20 @@ export function extensions(config: ExtensionConfiguration = {}) {
       },
       "&.cm-editor .cm-panels .cm-vim-panel button": {
         cursor: "default",
+      },
+      "&.cm-editor .cm-panels .cm-hx-command-panel-flex": {
+        minHeight: "1.5em",
+      },
+      "&.cm-editor .cm-panels .cm-hx-command-popup": {
+        backgroundColor: "var(--editor-bg)",
+        borderTop: "var(--editor-vim-panel-border)",
+        padding: "2px 0",
+        boxSizing: "border-box",
+        width: "100%",
+        zIndex: "1",
+      },
+      "&.cm-editor .cm-panels .cm-hx-command-popup:not(:has(.cm-hx-command-autocomplete > *))": {
+        display: "none",
       },
       // Autocomplete hints
       ".cm-tooltip": {
