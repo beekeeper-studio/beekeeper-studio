@@ -28,6 +28,9 @@ The AI Shell embeds your agent right inside Beekeeper Studio. It has deep SQL aw
 5. Get results
 6. Ask more questions
 
+!!! tip "Default shortcut"
+    `Ctrl/Cmd + Shift + L` opens a new AI Shell tab from the keyboard. Rebind it in your config with `[keybindings.plugins.bks-ai-shell]` and `new-tab-dropdown-item = <your-binding>`.
+
 ## AI Shell Pricing
 
 The AI Shell **is included in all paid versions of Beekeeper Studio**, with no additional charge. Note that you are responsible for the costs incurred with your AI provider, as Beekeeper does not act as a middle-man in any way.
