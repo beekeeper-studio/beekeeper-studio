@@ -21,6 +21,7 @@ import { DataModules } from '@/store/DataModules'
 import { TabModule } from './modules/TabModule'
 import { HideEntityModule } from './modules/HideEntityModule'
 import { TableLengthModule, TableLengthState } from './modules/TableLengthModule'
+import { TableRelationsModule, TableRelationsState } from './modules/TableRelationsModule'
 import { PinConnectionModule } from './modules/PinConnectionModule'
 import { ThemesModule } from './modules/themes'
 import { ElectronUtilityConnectionClient } from '@/lib/utility/ElectronUtilityConnectionClient'
@@ -137,6 +138,7 @@ export interface State {
 
   /** Set by VueX module. */
   tableLengths?: TableLengthState
+  tableRelations?: TableRelationsState
 }
 
 Vue.use(Vuex)
@@ -164,6 +166,7 @@ const store = new Vuex.Store<State>({
     plugins: PluginsModule,
     vim: VimStoreModule,
     tableLengths: TableLengthModule,
+    tableRelations: TableRelationsModule,
   },
   state: {
     connection: new ElectronUtilityConnectionClient(),
@@ -404,6 +407,9 @@ const store = new Vuex.Store<State>({
       if (state.tableLengths) {
         state.tableLengths.counts = {}
         state.tableLengths.fetching = {}
+      }
+      if (state.tableRelations) {
+        state.tableRelations.relations = {}
       }
       state.entityFilter = {
         filterQuery: undefined,
@@ -828,6 +834,7 @@ const store = new Vuex.Store<State>({
       context.commit("namespaceList", namespaceList);
     },
     async updateTables(context) {
+      await context.dispatch('tableRelations/clear')
       // FIXME: We should only load tables for the active/default schema
       //        then we should load new tables when a schema is expanded in the sidebar
       //        or for auto-complete in the editor.
