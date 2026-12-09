@@ -30,6 +30,8 @@ export interface ConnectionOptions {
   // SQLite: create the database file on the next connect instead of refusing a
   // missing one. Set by the Create button, cleared once a connect succeeds.
   createDatabaseFile?: boolean
+  // MongoDB: connect with the legacy driver, for servers older than 4.2 (4.0)
+  mongoLegacyServer?: boolean
 }
 
 function parseConnectionType(t: Nullable<ConnectionType>) {

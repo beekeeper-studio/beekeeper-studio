@@ -2,6 +2,7 @@ import { IDbConnectionServer } from "@/lib/db/backendTypes";
 import { BasicDatabaseClient, ExecutionContext, QueryLogOptions } from "@/lib/db/clients/BasicDatabaseClient";
 import { DatabaseElement, IDbConnectionDatabase } from "@/lib/db/types";
 import { AggregationCursor, Collection, Db, Document, MongoClient, ObjectId } from 'mongodb';
+import { MongoClient as LegacyMongoClient } from 'mongodb-legacy';
 import rawLog from '@bksLogger';
 import { BksField, BksFieldType, CancelableQuery, ExtendedTableColumn, NgQueryResult, OrderBy, PrimaryKeyColumn, Routine, SchemaFilterOptions, StreamResults, SupportedFeatures, TableChanges, TableColumn, TableDelete, TableFilter, TableIndex, TableInsert, TableOrView, TableProperties, TableResult, TableTrigger, TableUpdate, TableUpdateResult } from "@/lib/db/models";
 import { CreateTableSpec, IndexAlterations, TableKey } from "@/shared/lib/dialects/models";
@@ -137,7 +138,12 @@ export class MongoDBClient extends BasicDatabaseClient<QueryResult> {
       );
     }
 
-    this.conn = new MongoClient(url);
+    // Driver 6.17+ requires MongoDB 4.2 (wire version 8). Servers on 4.0 opt in to
+    // the legacy driver, pinned to 6.16, the last release that supports wire version 7.
+    // Both drivers share the same bson package, so documents and ObjectIds are interchangeable.
+    this.conn = this.server.config.options?.mongoLegacyServer
+      ? new LegacyMongoClient(url) as unknown as MongoClient
+      : new MongoClient(url);
 
     this.conn.on('connectionCreated', (event) => {
       log.debug('Pool connection %d acquired on %s', event.connectionId, event.address);
