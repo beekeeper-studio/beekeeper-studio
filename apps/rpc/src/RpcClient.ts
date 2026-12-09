@@ -1,5 +1,6 @@
 import { CancelError, CliError } from "./protocol";
 import type {
+  BuiltinNotificationMap,
   Method,
   Notification,
   Port,
@@ -14,13 +15,14 @@ import type {
  */
 export class RpcClient<
   MethodMap extends Record<keyof MethodMap, Method> = Record<string, Method>,
+  NotificationMap extends Record<keyof NotificationMap, Method> = Record<
+    string,
+    Method
+  >,
 > {
   private listenerCount = 0;
 
-  constructor(
-    private readonly port: Port,
-    private readonly clientId: string,
-  ) {}
+  constructor(private readonly port: Port) { }
 
   request<K extends keyof MethodMap & string>(
     name: K,
@@ -29,20 +31,13 @@ export class RpcClient<
   ): Promise<Awaited<ReturnType<MethodMap[K]>>> {
     const id = options.id ?? crypto.randomUUID();
     const { resolve, reject, promise } = Promise.withResolvers<any>();
+    const onAbort = () => this.notify("$/cancel", { id });
+    const onMessage = (event: { data: Reply }) => {
+      const reply = event.data;
 
-    const onAbort = () => this.cancel(id);
-    const onMessage = (event: { data: unknown }) => {
-      if (
-        !(
-          typeof event.data === "object" &&
-          "type" in event.data &&
-          event.data.type === "response"
-        )
-      ) {
+      if (reply?.type !== "reply" && reply?.type !== "error") {
         return;
       }
-
-      const reply = event.data["input"] as unknown as Reply;
       if (reply.id !== id) {
         return;
       }
@@ -82,29 +77,19 @@ export class RpcClient<
     this.listenerCount++;
     options.signal?.addEventListener("abort", onAbort, { once: true });
 
-    const request: Request = { id, name, args };
-    this.port.postMessage({
-      type: "request",
-      input: request,
-      clientId: this.clientId,
-    });
+    this.port.postMessage({ id, name, args } as Request);
 
     return promise;
   }
 
-  /** Runs the handler registered under `name` without waiting for a reply. */
-  private notify(name: string, args?: unknown): void {
-    const notification: Notification = { name, args };
+  notify<K extends keyof (NotificationMap & BuiltinNotificationMap) & string>(
+    name: K,
+    args: Parameters<(NotificationMap & BuiltinNotificationMap)[K]>[0],
+  ): void {
     this.port.postMessage({
-      type: "notification",
-      input: notification,
-      clientId: this.clientId,
-    });
-  }
-
-  /** Asks the server to abort the handler. The server's reply settles it. */
-  cancel(id: string): void {
-    this.notify("$/cancel", { id });
+      name,
+      args,
+    } as Notification);
   }
 
   getListenerCount() {

@@ -1,6 +1,7 @@
-import { CancelError, CliError } from "./protocol";
+import { CancelError, isRequest } from "./protocol";
 import type {
-  CallContext,
+  CancelNotification,
+  RequestContext,
   Method,
   Notification,
   Port,
@@ -26,15 +27,32 @@ function rejectWithReason(
   reject(signal.reason);
 }
 
+export interface RpcServerHooks {
+  beforeCall: (args: unknown, context: RequestContext) => Promise<void> | void;
+}
+
 /** Handles requests from RpcClient over a message port. */
 export class RpcServer<
   MethodMap extends Record<keyof MethodMap, Method> = Record<string, Method>,
+  NotificationMap extends Record<keyof NotificationMap, Method> = Record<
+    string,
+    Method
+  >,
 > {
   private readonly handlers = new Map<
     keyof MethodMap,
     MethodMap[keyof MethodMap]
   >();
+  private readonly notificationHandlers = new Map<
+    keyof NotificationMap,
+    NotificationMap[keyof NotificationMap]
+  >();
   private readonly runningRequests = new Map<string, AbortController>();
+  private readonly hooks: {
+    [K in keyof RpcServerHooks]: RpcServerHooks[K][];
+  } = {
+      beforeCall: [],
+    };
 
   constructor(private readonly port: Port) {
     this.handleMessage = this.handleMessage.bind(this);
@@ -48,15 +66,25 @@ export class RpcServer<
     }
   }
 
+  on<K extends keyof RpcServerHooks>(name: K, hook: RpcServerHooks[K]): void {
+    this.hooks[name].push(hook);
+  }
+
   register<K extends keyof MethodMap>(name: K, handler: MethodMap[K]): void {
     this.handlers.set(name, handler);
+  }
+
+  onNotify<K extends keyof NotificationMap>(
+    name: K,
+    handler: NotificationMap[K],
+  ): void {
+    this.notificationHandlers.set(name, handler);
   }
 
   unregisterAll(): void {
     this.handlers.clear();
   }
 
-  /** Removes the handler only if it is still the one registered under `name`. */
   unregister<K extends keyof MethodMap>(name: K, handler: MethodMap[K]): void {
     if (this.handlers.get(name) === handler) {
       this.handlers.delete(name);
@@ -73,73 +101,47 @@ export class RpcServer<
     }
   }
 
-  /**
-   * Runs the handler registered under `name` with `args` and a context whose
-   * signal `cancel(id)` aborts.
-   */
-  private async call<K extends keyof MethodMap>(
-    id: string,
-    name: K,
-    args: unknown,
-    clientId: string,
-    request?: Request,
-  ): Promise<Awaited<ReturnType<MethodMap[K]>>> {
-    const handler = this.handlers.get(name);
-    if (!handler) {
-      const methods = [...this.handlers.keys()].map(String);
-      throw new UnknownMethodError(String(name), methods);
+  private handleMessage(event: { data: any }): void {
+    if (isRequest(event.data)) {
+      this.handleRequest(event.data);
+    } else {
+      this.handleNotify(event.data);
     }
+  }
+
+  /**
+   * Runs the handler registered under the request's name with a context whose
+   * signal `cancel(id)` aborts, and posts its result or error back.
+   */
+  private async handleRequest(request: Request): Promise<void> {
     const controller = new AbortController();
-    this.runningRequests.set(id, controller);
-    // The handler may ignore the signal, so stop waiting on it once aborted
-    const cancelled = Promise.withResolvers<never>();
-    controller.signal.addEventListener(
-      "abort",
-      rejectWithReason.bind(null, cancelled.reject, controller.signal),
-      { once: true },
-    );
-    const context: CallContext = {
-      signal: controller.signal,
-      request,
-      clientId,
-    };
     try {
-      const result = await Promise.race([
-        handler(args, context),
+      const handler = this.handlers.get(request.name as keyof MethodMap);
+      if (!handler) {
+        const methods = [...this.handlers.keys()].map(String);
+        throw new UnknownMethodError(request.name, methods);
+      }
+      this.runningRequests.set(request.id, controller);
+      // The handler may ignore the signal, so stop waiting on it once aborted
+      const cancelled = Promise.withResolvers<never>();
+      controller.signal.addEventListener(
+        "abort",
+        rejectWithReason.bind(null, cancelled.reject, controller.signal),
+        { once: true },
+      );
+      const context: RequestContext = {
+        signal: controller.signal,
+        request,
+      };
+      for (const hook of this.hooks.beforeCall) {
+        await Promise.race([hook(request.args, context), cancelled.promise]);
+      }
+      const data = await Promise.race([
+        handler(request.args, context),
         cancelled.promise,
       ]);
-      return result as Awaited<ReturnType<MethodMap[K]>>;
-    } finally {
-      this.runningRequests.delete(id);
-    }
-  }
-
-  private handleMessage(event: { data: any }): void {
-    if (event.data?.type === "request") {
-      this.handleRequest(event.data.input, event.data.clientId);
-    } else if (event.data?.type === "notification") {
-      this.handleNotify(event.data.input, event.data.clientId);
-    }
-  }
-
-  private async handleRequest(
-    request: Request,
-    clientId: string,
-  ): Promise<void> {
-    try {
-      if (typeof clientId !== "string" || !clientId) {
-        throw new CliError("USAGE", "Malformed request: expected a clientId.");
-      }
-      const name = request.name as keyof MethodMap;
-      const data = await this.call(
-        request.id,
-        name,
-        request.args,
-        clientId,
-        request,
-      );
       const reply: Reply = { id: request.id, type: "reply", data };
-      this.port.postMessage({ type: "response", input: reply });
+      this.port.postMessage(reply);
     } catch (e) {
       const reply: Reply = {
         id: request.id,
@@ -150,27 +152,23 @@ export class RpcServer<
         errorHint: e?.hint,
         errorDetail: e?.details,
       };
-      this.port.postMessage({ type: "response", input: reply });
+      this.port.postMessage(reply);
+    } finally {
+      if (this.runningRequests.get(request.id) === controller) {
+        this.runningRequests.delete(request.id);
+      }
     }
   }
 
-  private async handleNotify(
-    notification: Notification,
-    clientId: string,
-  ): Promise<void> {
-    if (typeof clientId !== "string" || !clientId) {
-      return;
-    }
+  private handleNotify(notification: Notification): void {
     if (notification.name === "$/cancel") {
-      const args = notification.args as { id: string };
-      this.cancel(args.id);
+      const cancel = notification as CancelNotification;
+      this.cancel(cancel.args.id);
       return;
     }
-    const name = notification.name as keyof MethodMap;
-    try {
-      await this.call(crypto.randomUUID(), name, notification.args, clientId);
-    } catch (e) {
-      console.error(`Notification ${notification.name} failed`, e);
-    }
+    const handler = this.notificationHandlers.get(
+      notification.name as keyof NotificationMap,
+    );
+    handler?.(notification.args);
   }
 }

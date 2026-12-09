@@ -16,16 +16,12 @@ Usage: bks [options] [command]
 
 Runs commands against a database connection that is already open in the
 Beekeeper Studio desktop app. A client has to be approved first: run
-request-access.
+request-access, then pass the token it prints to each command with --token.
 
 Options:
   -v, --version               Output the version number
   -S, --socket <path>         Socket the app listens on. Defaults to the app's
                               socket. (env: BKS_CLI_SOCKET)
-  -i, --client-id <id>        Client id the app approves. Defaults to the
-                              calling program's process id.
-  -n, --client-name <name>    Name shown in the approval request. Defaults to
-                              the calling program's name.
   -h, --help                  display help for command
 
 Commands:
@@ -43,6 +39,8 @@ Commands:
   switch-tab [options] <id>   Switch to an open tab
   request-access|r [options]  Ask for access to a connection. Opens a dialog in
                               the app and waits until it is answered
+  revoke <token>              Revoke a token. Commands sent with it fail from
+                              then on
   saved-queries               Read and write the queries saved in the app
   help [command]              display help for command
 ```
@@ -95,6 +93,12 @@ bks request-access
 bks request-access --connection "Local Postgres"
 ```
 
+Once approved, it prints a token. Pass it with `--token` to every later command:
+
+```bash
+bks tables --token bks_3f9a...
+```
+
 ![The Review Request page in the CLI config, with the Custom preset expanded](../assets/images/cli-review-request.png)
 
 The request shows the client's name and a preset to start from:
@@ -139,15 +143,15 @@ To change the permission, revoke the client and run `request-access` again.
 | Option | Description |
 | ------ | ------- |
 | `-S, --socket <path>` | Socket the app listens on. Defaults to `BKS_CLI_SOCKET` or the app's socket |
-| `-i, --client-id <id>` | Client id the app approves. Defaults to the calling program's process id |
-| `-n, --client-name <name>` | Name shown in the approval request. Defaults to the calling program's name |
 | `-h, --help` | Prints usage |
 
 ## Commands
 
+Every command except `connections`, `request-access` and `revoke` takes `-t, --token <token>`, the token printed by `request-access`.
+
 ### `connections`
 
-Lists the connections open in the app, with each one's id, name, database type and whether the calling client is approved for it. Use the name or id with `--connection`. Doesn't need approval.
+Lists the connections open in the app, with each one's id, name and database type. Use the name or id with `request-access --connection`. Doesn't need approval.
 
 ```bash
 bks connections
@@ -167,7 +171,6 @@ bks schemas [options]
 
 | Option | Description |
 | ------ | ----------- |
-| `-c, --connection <name>` | Connection name or id |
 | `-f, --format <format>` | `json` (default; the result as one line of JSON) or `md` (markdown) |
 
 ### `tables`
@@ -180,7 +183,6 @@ bks tables [options]
 
 | Option | Description |
 | ------ | ----------- |
-| `-c, --connection <name>` | Connection name or id |
 | `-s, --schema <schema>` | Limit to one schema |
 | `-f, --format <format>` | `json` (default; the result as one line of JSON) or `md` (markdown) |
 
@@ -194,9 +196,8 @@ bks entities [options]
 
 | Option | Description |
 | ------ | ----------- |
-| `-c, --connection <name>` | Connection name or id |
 | `-s, --schema <schema>` | Limit to one schema |
-| `-t, --type <types...>` | One or more of `table`, `view`, `materialized-view` and `routine`. Plurals and the aliases `materialized_view`, `matview`, `function` and `procedure` also work |
+| `-T, --type <types...>` | One or more of `table`, `view`, `materialized-view` and `routine` |
 | `-f, --format <format>` | `json` (default; the result as one line of JSON) or `md` (markdown) |
 
 ### `structure`
@@ -209,7 +210,6 @@ bks structure <name> [options]
 
 | Option | Description |
 | ------ | ----------- |
-| `-c, --connection <name>` | Connection name or id |
 | `-s, --schema <schema>` | Limit to one schema. `<name>` also accepts `schema.table` |
 | `-f, --format <format>` | `json` (default; the result as one line of JSON) or `md` (markdown) |
 
@@ -225,7 +225,6 @@ bks query <sql> [options]
 
 | Option | Description |
 | ------ | ----------- |
-| `-c, --connection <name>` | Connection name or id |
 | `--file <path>` | Read SQL from a file. Pass `-` as the SQL to read stdin |
 | `-f, --format <format>` | `json` (default; the result as one line of JSON) or `md` (markdown) |
 
@@ -239,7 +238,6 @@ bks create-tab query [sql] [options]
 
 | Option | Description |
 | ------ | ----------- |
-| `-c, --connection <name>` | Connection name or id |
 | `--file <path>` | Read SQL from a file. Pass `-` as the SQL to read stdin |
 
 ### `switch-tab`
@@ -250,13 +248,10 @@ Switches the app to an open tab. Use the id `create-tab` printed. Needs the **Op
 bks switch-tab <id> [options]
 ```
 
-| Option | Description |
-| ------ | ----------- |
-| `-c, --connection <name>` | Connection name or id |
 
 ### `request-access`
 
-Also available as `bks r`. Asks for access to a connection: shows the request in the app and waits for the answer. Prints the access that was granted. See [Approving clients](#approving-clients).
+Also available as `bks r`. Asks for access to a connection: shows the request in the app and waits for the answer. Prints `{ "token": "..." }`. Pass that token with `--token` to every later command. See [Approving clients](#approving-clients).
 
 ```bash
 bks request-access [options]
@@ -265,7 +260,15 @@ bks request-access [options]
 | Option | Description |
 | ------ | ----------- |
 | `-c, --connection <name>` | Connection name or id |
-| `-f, --format <format>` | Output format: `json` (default) or `md` |
+| `-n, --client-name <name>` | Name shown in the approval request. Defaults to the parent process name |
+
+### `revoke`
+
+Revokes a token and its approval. Commands sent with it fail with `INVALID_TOKEN` from then on.
+
+```bash
+bks revoke <token>
+```
 
 ### `saved-queries`
 
@@ -282,7 +285,6 @@ bks saved-queries update <id> [sql] [--title <title>] [options]
 
 | Option | Description |
 | ------ | ----------- |
-| `-c, --connection <name>` | Connection name or id. Saved queries aren't tied to a connection, but the client has to be approved for the one it uses |
 | `--file <path>` | `create` and `update`: read SQL from a file |
 | `--title <title>` | `update`: new title |
 | `-f, --format <format>` | `list`: `json` (default) or `md` (markdown) |
@@ -297,10 +299,10 @@ bks help [command]
 
 ### Choosing a connection
 
-If only one connection is open, or the client is approved for exactly one of the open connections, it's used automatically. Otherwise pass `--connection`:
+A token is approved for one connection, and every command run with it uses that connection. Pick the connection when requesting access. If only one connection is open, it's used automatically. Otherwise pass `--connection`:
 
 ```bash
-bks tables --connection "Local Postgres"
+bks request-access --connection "Local Postgres"
 ```
 
 ### Environment variables
@@ -324,7 +326,7 @@ Every CLI call is logged as one line of JSON in `cli.log`, next to the app's oth
 Each line records the request and a summary of the result, never the data:
 
 ```json
-{"time":"2026-10-30T13:12:40.512Z","method":"getTableStructure","clientId":"17366","clientName":"claude","params":{"name":"users","schema":"public"},"ok":true,"durationMs":14,"responseBytes":412,"result":{"schema":"public","name":"users","entityType":"table","columns":4,"warnings":0}}
+{"time":"2026-10-30T13:12:40.512Z","method":"getTableStructure","tokenHash":"9f2c41ab07de","clientName":"claude","params":{"name":"users","schema":"public"},"ok":true,"durationMs":14,"responseBytes":412,"result":{"schema":"public","name":"users","entityType":"table","columns":4,"warnings":0}}
 ```
 
 !!! note "SQL longer than 10,000 characters is cut in the log."
@@ -334,7 +336,7 @@ Each line records the request and a summary of the result, never the data:
 Give your agent the CLI instead of a connection string. In the CLI config, click **Set up…** next to **Link an AI agent**, then copy the prompt and paste it into your agent:
 
 ```text
-Use the `bks` command to work with my database through Beekeeper Studio. Run `bks --help` to see the commands, then run `bks r` and wait for me to approve it.
+Use the `bks` command to work with my database through Beekeeper Studio. Run `bks --help` to see the commands, then run `bks r` and wait for me to approve it. Pass the token it prints with --token to every later command.
 ```
 
 ## How it works
@@ -345,36 +347,33 @@ Use the `bks` command to work with my database through Beekeeper Studio. Run `bk
 
 ### Finding the client
 
-The client reports its own id and name to Beekeeper Studio. Pass them with `--client-id` and `--client-name`:
+A client is identified by its token. When you approve a request, the app makes a random token, ties the approval to it and sends it back to `bks request-access`, which prints it. The name in the approval request comes from `--client-name`, or the name of the program that ran `bks`:
 
 ```bash
-bks -i my-agent -n "My Agent" request-access
-bks -i my-agent tables
+bks request-access -n "My Agent"
+bks tables --token bks_3f9a...
 ```
 
-If you don't pass them, `bks` finds the program that ran it, such as your AI agent or terminal, and uses its process id and name.
-
-!!! warning "The process id and name are what `bks` reports, not something the app can check. Any program running as your user account can use the socket and claim an approved client's id, so approve only what the connection can safely allow."
+!!! warning "The name is what `bks` reports, not something the app can check. Anyone who has the token can use the client's access, so keep it private."
 
 ### Access per connection
 
-Each connection is approved separately, until it's closed or the client is revoked. To use another connection, run `bks request-access --connection <name>` and approve it there.
+Each token is approved for one connection, until that connection is closed or the token is revoked. To use another connection, run `bks request-access --connection <name>`, approve it, and use the token it prints.
 
-Approval is tied to the client id, which by default is the program running `bks`. If your agent starts sub-agents, they share its approval. If you start another agent or open a new terminal, it's a new client and needs its own approval, unless you pass the same `--client-id`.
+Approval is tied to the token. Every program that passes the same `--token` shares the approval, such as sub-agents your agent starts.
 
 ### When approval ends
 
 An approval lasts until one of these happens:
 
 - The connection is closed or reconnected.
-- You click **Revoke** next to the client in the CLI config, which ends its approvals on every connection.
+- You click **Revoke** next to the client in the CLI config, which ends its approval.
+- The client runs `bks revoke <token>`, which does the same.
 - The app quits.
 
-### What the client id doesn't prove
+### What the token doesn't prove
 
-The app has no way to check the client id or name that `bks` sends. Any program running as your user account can open the socket and send an approved client's id, or pass it with `--client-id`. Other user accounts can't open the socket at all.
-
-A process id can also be reused. If an approved program exits while its connection stays open, a later program that gets the same id is treated as the same client. Close the connection, or revoke the client, once you're done with it.
+The app has no way to check who sends a token. Any program running as your user account that has the token can use it. Other user accounts can't open the socket at all. Revoke the client once you're done with it.
 
 !!! warning "Approve only the access that is safe for any program on your account to have, for as long as the connection is open."
 
@@ -384,25 +383,28 @@ A process id can also be reused. If an approved program exits while its connecti
 # List open connections
 bks connections
 
+# Ask for access, then pass the printed token with -t
+bks request-access --connection "Local Postgres"
+
 # List tables in the public schema
-bks tables --schema public
+bks tables --schema public -t bks_3f9a...
 
 # Describe a table
-bks structure public.users
+bks structure public.users -t bks_3f9a...
 
 # Run a query
-bks query "select id, email from users limit 10"
+bks query "select id, email from users limit 10" -t bks_3f9a...
 
 # Run SQL from a file and print it as markdown
-bks query --file ./report.sql --format md
+bks query --file ./report.sql --format md -t bks_3f9a...
 
 # Read SQL from stdin
-echo "select count(*) from orders" | bks query -
+echo "select count(*) from orders" | bks query - -t bks_3f9a...
 
 # Open a query tab in the app with this SQL
-bks create-tab query "select * from orders"
+bks create-tab query "select * from orders" -t bks_3f9a...
 
 # Save a query, then change its SQL
-bks saved-queries create "Big orders" "select * from orders where total > 1000"
-bks saved-queries update 12 "select * from orders where total > 5000"
+bks saved-queries create "Big orders" "select * from orders where total > 1000" -t bks_3f9a...
+bks saved-queries update 12 "select * from orders where total > 5000" -t bks_3f9a...
 ```

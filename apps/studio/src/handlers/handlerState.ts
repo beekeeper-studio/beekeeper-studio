@@ -1,5 +1,4 @@
 import { IConnection } from "@/common/interfaces/IConnection";
-import type { Access } from "@beekeeperstudio/rpc";
 import { CloudClient } from "@/lib/cloud/CloudClient";
 import { BasicDatabaseClient } from "@/lib/db/clients/BasicDatabaseClient";
 import { CancelableQuery } from "@/lib/db/models";
@@ -7,6 +6,7 @@ import { IDbConnectionPublicServer } from "@/lib/db/serverTypes";
 import { Export } from "@/lib/export";
 import ImportClass from "@/lib/import"
 import { SqlGenerator } from "@shared/lib/sql/SqlGenerator";
+import type { ApprovedClientSnapshot } from "@/services/cliServer/types";
 import type { DialectData } from "@shared/lib/dialects/models";
 import { ChildProcessWithoutNullStreams } from "child_process";
 import { MessagePortMain } from "electron";
@@ -14,7 +14,6 @@ import { FSWatcher } from "fs";
 import fs from "fs";
 import tmp from 'tmp';
 import rawLog from "@bksLogger";
-import type { ApprovedClientSnapshot } from "@/handlers/cliServerHandlers";
 import { RpcClient } from "@beekeeperstudio/rpc/internal";
 import type { RendererMethods } from "@/lib/utility/RendererMethods";
 
@@ -50,12 +49,9 @@ export class State {
   /** Set when connected. */
   dialectData: DialectData = null;
 
-  /** CLI clients approved for this connection, by client name. */
-  cliClients: Map<string, ApprovedClientSnapshot> = new Map();
+  approvedCliClients: ApprovedClientSnapshot[] = [];
   /** Aborted when the connection closes, so CLI requests waiting on its window end with it. */
   cliRequestsAbort: AbortController = new AbortController();
-  /** The CLI client waiting for the user to answer its approval dialog. Null access means denied. */
-  pendingCliClient: { id: string; name: string; answer: Promise<Access | null> } = null;
 
   // enums
   enumsInitialized = false;

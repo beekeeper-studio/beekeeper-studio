@@ -3,7 +3,6 @@ import type {
   ConnectionsResult,
   EntitiesResult,
   QueryResult,
-  RequestAccessResult,
   SavedQueriesResult,
   SchemasResult,
   StructureResult,
@@ -43,40 +42,19 @@ function warningsBlock(warnings?: string[]): string[] {
 }
 
 const markdownFormatters = {
-  access(result: RequestAccessResult): string {
-    const access = result.access;
-    const lines = [
-      "Approved.",
-      "",
-      `- Read entity names: ${access.entitiesRead}`,
-      `- Read columns: ${access.columnsRead}`,
-      `- Read table relations: ${access.relationsRead}`,
-      `- Queries: Listing: ${access.listingQueriesRun}`,
-      `- Queries: Information: ${access.informationQueriesRun}`,
-      `- Queries: Modification: ${access.modificationQueriesRun}`,
-      `- Queries: Anonymous blocks: ${access.anonBlockQueriesRun}`,
-      `- Queries: Unknown: ${access.unknownQueriesRun}`,
-      `- Read saved queries: ${access.savedQueriesRead}`,
-      `- Create and edit saved queries: ${access.savedQueriesWrite}`,
-      `- Open and switch tabs: ${access.openTabs}`,
-    ];
-    return lines.join("\n");
-  },
-
   connections(result: ConnectionsResult): string {
     const connections = result.connections;
     if (!connections || connections.length === 0) {
       return "No open connections.";
     }
     return table(
-      ["Name", "Id", "Type", "Default database", "Read only", "Approved"],
+      ["Name", "Id", "Type", "Default database", "Read only"],
       connections.map((c) => [
         c.name,
         c.id,
         c.connectionType,
         c.defaultDatabase,
         yesNo(c.readOnlyMode),
-        yesNo(c.approved),
       ]),
     );
   },

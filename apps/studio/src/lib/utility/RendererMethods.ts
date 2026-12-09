@@ -1,4 +1,4 @@
-import type { Access, CallContext, TabType } from "@beekeeperstudio/rpc";
+import type { Access, RequestContext, TabType } from "@beekeeperstudio/rpc";
 import type {
   ActionAnswer,
   ActionRequest,
@@ -19,18 +19,18 @@ export interface SwitchTabParams {
 export interface RendererMethods {
   "cli/openTab": (
     params: OpenTabParams,
-    context: CallContext,
+    context: RequestContext,
   ) => Promise<number>;
   "cli/switchTab": (
     params: SwitchTabParams,
-    context: CallContext,
+    context: RequestContext,
   ) => Promise<void>;
   "cli/requestAccess": (
     params: ApprovalRequester,
-    context: CallContext,
+    context: RequestContext,
   ) => Promise<Access>;
   "cli/confirmAction": (
     params: ActionRequest,
-    context: CallContext,
+    context: RequestContext,
   ) => Promise<ActionAnswer>;
 }

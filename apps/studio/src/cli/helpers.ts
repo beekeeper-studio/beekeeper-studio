@@ -2,6 +2,7 @@ import os from "os";
 import fs from "fs";
 import path from "path";
 import { text } from "stream/consumers";
+import * as childProcess from "child_process";
 import {
   CommandUnknownOpts,
   InvalidArgumentError,
@@ -34,13 +35,20 @@ export const ENTITY_TYPE_ALIASES = {
 
 export type EntityTypeAlias = keyof typeof ENTITY_TYPE_ALIASES;
 
-export function resolveEntityTypes(
-  aliases: EntityTypeAlias[] | undefined,
-): EntityType[] | undefined {
-  if (!aliases) {
-    return undefined;
+export function entityType(
+  value: string,
+  previous: EntityType[] | undefined,
+): EntityType[] {
+  if (!Object.hasOwn(ENTITY_TYPE_ALIASES, value)) {
+    const choices = Object.keys(ENTITY_TYPE_ALIASES).join(", ");
+    throw new InvalidArgumentError(`Allowed choices are ${choices}.`);
   }
-  return [...new Set(aliases.map((alias) => ENTITY_TYPE_ALIASES[alias]))];
+  const type = ENTITY_TYPE_ALIASES[value as EntityTypeAlias];
+  const types = previous ?? [];
+  if (types.includes(type)) {
+    return types;
+  }
+  return [...types, type];
 }
 
 export function savedQueryId(value: string): number {
@@ -76,6 +84,11 @@ export const formatOption = new Option("-f, --format <format>", "Output format")
 export const connectionOption = new Option(
   "-c, --connection <name>",
   "Which open connection to use, by name or id. Optional if only one is open.",
+).argParser(singleValue);
+
+export const tokenOption = new Option(
+  "-t, --token <token>",
+  "Token printed by request-access",
 ).argParser(singleValue);
 
 export const schemaOption = new Option(
@@ -192,10 +205,7 @@ export function formatErrorPayload(error: ErrorPayload): string {
   if (Array.isArray(connections) && connections.length > 0) {
     lines.push("Open connections:");
     for (const c of connections) {
-      const flags = [
-        c.approved ? "approved" : "not approved",
-        c.readOnlyMode ? "read only" : null,
-      ]
+      const flags = [c.readOnlyMode ? "read only" : null]
         .filter(Boolean)
         .join(", ");
       lines.push(`  - ${c.name} [${c.connectionType}] id=${c.id} (${flags})`);
@@ -241,5 +251,32 @@ export async function send(
   } else if (output !== undefined) {
     const json = JSON.stringify(output);
     command.configureOutput().writeOut(json + "\n");
+  }
+}
+
+/** Used as a fallback when --client-name is not passed. */
+export function parentProcessName(): string {
+  try {
+    if (process.platform === "win32") {
+      const name = childProcess.execFileSync(
+        "powershell.exe",
+        [
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          `(Get-Process -Id ${process.ppid}).ProcessName`,
+        ],
+        { encoding: "utf8", timeout: 5000, windowsHide: true },
+      );
+      return name.trim() || "Unknown client";
+    }
+    const name = childProcess.execFileSync(
+      "ps",
+      ["-o", "comm=", "-p", String(process.ppid)],
+      { encoding: "utf8", timeout: 1000 },
+    );
+    return path.basename(name.trim()) || "Unknown client";
+  } catch {
+    return "Unknown client";
   }
 }

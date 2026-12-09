@@ -2,7 +2,12 @@ import { EventEmitter } from "./EventEmitter";
 import fs from "fs";
 import net from "net";
 import { isWindowsPipePath } from "./socketPath";
-import type { Message, Reply, Request } from "./protocol";
+import {
+  type Notification,
+  type Reply,
+  type Request,
+  isRequest,
+} from "./protocol";
 
 const DEFAULT_MAX_REQUEST_BYTES = 16 * 1024 * 1024;
 
@@ -10,8 +15,6 @@ const DEFAULT_MAX_REQUEST_BYTES = 16 * 1024 * 1024;
 export interface RequestHandledEvent {
   /** Null when the request line was not valid JSON. */
   request: Request | null;
-  /** Who sent it, as the client claims. Null when the line was rejected unread. */
-  clientId: string | null;
   response: Reply;
   durationMs: number;
   responseBytes: number;
@@ -56,16 +59,12 @@ interface Response {
   socket: net.Socket;
   reply: Reply;
   request: Request | null;
-  clientId: string | null;
   started: number;
 }
 
 interface PendingRequest {
   socket: net.Socket;
   request: Request;
-  /** The id the client sent, null for clients older than ids on the wire. */
-  sentId: string | null;
-  clientId: string;
   started: number;
   hangUp: () => void;
 }
@@ -91,7 +90,7 @@ export function probeSocket(
 
 /** A port adapter that lets RpcServer serve requests over a local socket. */
 export class SocketServerPort extends EventEmitter<{
-  message: (event: { data: Message }) => void;
+  message: (event: { data: Request | Notification }) => void;
   requestHandled: (event: RequestHandledEvent) => void;
 }> {
   private server: net.Server | null = null;
@@ -200,16 +199,16 @@ export class SocketServerPort extends EventEmitter<{
 
   /** Called by RpcServer with each response. */
   postMessage(message: unknown): void {
-    const response = message as Extract<Message, { type: "response" }>;
-    const pending = this.pending.get(response.input.id);
+    const response = message as Reply;
+    const pending = this.pending.get(response.id);
     if (!pending) {
       return;
     }
-    this.pending.delete(response.input.id);
+    this.pending.delete(response.id);
     pending.socket.off("end", pending.hangUp);
     pending.socket.off("close", pending.hangUp);
 
-    const reply: Reply = { ...response.input, id: pending.sentId };
+    const reply: Reply = { ...response };
     if (reply.type === "error") {
       if (reply.errorName === "UnknownMethodError") {
         reply.errorCode = "USAGE";
@@ -225,7 +224,6 @@ export class SocketServerPort extends EventEmitter<{
       socket: pending.socket,
       reply,
       request: pending.request,
-      clientId: pending.clientId,
       started: pending.started,
     });
   }
@@ -331,7 +329,8 @@ export class SocketServerPort extends EventEmitter<{
   }
 
   private handleLine(socket: net.Socket, line: string): void {
-    let message: Message | null = null;
+    let message: Request | Notification;
+
     try {
       message = JSON.parse(line);
     } catch {
@@ -342,13 +341,7 @@ export class SocketServerPort extends EventEmitter<{
       return;
     }
 
-    if (message?.type === "notification") {
-      socket.end();
-      this.emit("message", { data: message });
-      return;
-    }
-
-    if (message?.type !== "request") {
+    if (typeof message?.name !== "string") {
       this.respondUsageError(
         socket,
         "Malformed CLI request: expected a request message.",
@@ -356,42 +349,39 @@ export class SocketServerPort extends EventEmitter<{
       return;
     }
 
-    const clientId = message.clientId;
-    const sentId = message.input?.id ?? null;
-    const id = sentId ?? crypto.randomUUID();
-    if (this.pending.has(id)) {
-      this.respondUsageError(
-        socket,
-        `A request with id ${id} is already running.`,
-      );
-      return;
-    }
+    if (isRequest(message)) {
+      if (this.pending.has(message.id)) {
+        this.respondUsageError(
+          socket,
+          `A request with id ${message.id} is already running.`,
+        );
+        return;
+      }
 
-    const request: Request = { ...message.input, id };
-    const hangUp = () =>
-      this.emit("message", {
-        data: {
-          type: "notification",
-          input: { name: "$/cancel", args: { id } },
-          clientId,
+      const pending = {
+        socket,
+        request: message,
+        started: Date.now(),
+        hangUp: () => {
+          this.emit("message", {
+            data: { name: "$/cancel", args: { id: message.id } },
+          });
         },
-      });
-    // A client that half-closed to mark the end of its request is still listening.
-    if (!socket.readableEnded) {
-      socket.once("end", hangUp);
+      };
+
+      // A client that half-closed to mark the end of its request is still listening.
+      if (!socket.readableEnded) {
+        socket.once("end", pending.hangUp);
+      }
+      socket.once("close", pending.hangUp);
+
+      this.pending.set(message.id, pending);
+      this.emit("message", { data: message });
+    } else {
+      // end here cause this is notification
+      socket.end();
+      this.emit("message", { data: message });
     }
-    socket.once("close", hangUp);
-    this.pending.set(id, {
-      socket,
-      request,
-      sentId,
-      clientId,
-      started: Date.now(),
-      hangUp,
-    });
-    this.emit("message", {
-      data: { type: "request", input: request, clientId },
-    });
   }
 
   private respondUsageError(socket: net.Socket, error: string): void {
@@ -405,7 +395,6 @@ export class SocketServerPort extends EventEmitter<{
       socket,
       reply,
       request: null,
-      clientId: null,
       started: Date.now(),
     });
   }
@@ -415,8 +404,7 @@ export class SocketServerPort extends EventEmitter<{
     let response = reply;
     let payload: string;
     try {
-      const message: Message = { type: "response", input: response };
-      payload = JSON.stringify(message, serializeBigInt);
+      payload = JSON.stringify(response, serializeBigInt);
     } catch (error) {
       response = {
         id: reply.id,
@@ -424,15 +412,13 @@ export class SocketServerPort extends EventEmitter<{
         error: `Could not serialize the response: ${error?.message ?? error}`,
         errorCode: "INTERNAL",
       };
-      const message: Message = { type: "response", input: response };
-      payload = JSON.stringify(message);
+      payload = JSON.stringify(response);
     }
     if (!outgoing.socket.destroyed) {
       outgoing.socket.end(payload + "\n");
     }
     const event: RequestHandledEvent = {
       request: outgoing.request,
-      clientId: outgoing.clientId,
       response,
       durationMs: Date.now() - outgoing.started,
       responseBytes: Buffer.byteLength(payload),

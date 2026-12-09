@@ -1,3 +1,5 @@
+import crypto from 'crypto'
+import _ from 'lodash'
 import { redactMessage } from '@/lib/log/redact'
 import { Request } from '@beekeeperstudio/rpc'
 import { RequestHandledEvent } from '@beekeeperstudio/rpc/internal'
@@ -6,8 +8,8 @@ import { getConnectedStates } from '@/handlers/handlerState'
 export interface CliAuditEntry {
   time: string
   method: string | null
-  /** Who made the call, as the client claims. */
-  clientId: string | null
+  /** A hash of the client's token, so the token itself never reaches the log. */
+  tokenHash: string | null
   /** The client's name, as the bks command detected it. Null when it isn't known yet. */
   clientName: string | null
   /** The params as received, SQL included (cut at CLI_AUDIT_SQL_MAX_CHARS). */
@@ -33,7 +35,7 @@ export function summarizeResult(method: string | null, result: any): Record<stri
   switch (method) {
     case 'getConnections': {
       const connections: any[] = result.connections || []
-      return { connections: connections.length, approved: connections.filter((c) => c?.approved).length }
+      return { connections: connections.length }
     }
     case 'getSchemas':
       return { schemas: (result.schemas || []).length }
@@ -69,13 +71,25 @@ export function summarizeResult(method: string | null, result: any): Record<stri
 
 function auditParams(request: Request | null): Record<string, unknown> | null {
   if (!request?.args || typeof request.args !== 'object') return null
-  const params: Record<string, unknown> = { ...request.args }
+  const params: Record<string, unknown> = _.omit(request.args, 'token')
   if (typeof params.sql === 'string' && params.sql.length > CLI_AUDIT_SQL_MAX_CHARS) {
     params.sqlLength = params.sql.length
     params.sql = params.sql.slice(0, CLI_AUDIT_SQL_MAX_CHARS)
     params.sqlTruncated = true
   }
   return params
+}
+
+export function hashToken(token: string | null): string | null {
+  if (!token) {
+    return null
+  }
+  return crypto.createHash('sha256').update(token).digest('hex').slice(0, 12)
+}
+
+function tokenOf(request: Request | null): string | null {
+  const token = (request?.args as { token?: unknown } | null | undefined)?.token
+  return typeof token === 'string' ? token : null
 }
 
 export function buildAuditEntry(
@@ -87,7 +101,7 @@ export function buildAuditEntry(
   const entry: CliAuditEntry = {
     time: now.toISOString(),
     method,
-    clientId: event.clientId,
+    tokenHash: hashToken(tokenOf(event.request)),
     clientName,
     params: auditParams(event.request),
     ok: event.response?.type === 'reply',
@@ -134,11 +148,12 @@ export class CliAuditLog {
     if (typeof sent === 'string' && sent) {
       return sent
     }
-    if (!event.clientId) {
+    const token = tokenOf(event.request)
+    if (!token) {
       return null
     }
     for (const connectionState of getConnectedStates()) {
-      const client = connectionState.cliClients.get(event.clientId)
+      const client = connectionState.approvedCliClients.find((c) => c.token === token)
       if (client) {
         return client.name
       }

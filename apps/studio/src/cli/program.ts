@@ -11,16 +11,18 @@ import {
   parseTableName,
   readSql,
   schemaOption,
+  tokenOption,
   send,
   tableTarget,
   ENTITY_TYPE_ALIASES,
   EntityTypeAlias,
-  resolveEntityTypes,
+  entityType,
   savedQueryId,
   singleValue,
   formatErrorPayload,
   failRuntime,
   notRunningMessage,
+  parentProcessName,
 } from "./helpers";
 import { Client, isCliError, isConnectError } from "@beekeeperstudio/rpc";
 import { toMarkdown } from "./markdown";
@@ -41,7 +43,7 @@ export function createProgram(options: {
   const program = new Command("bks")
     .version(options.version, "-v, --version", "Output the version number")
     .description(
-      "Runs commands against a database connection that is already open in the Beekeeper Studio desktop app. A client has to be approved first: run request-access.",
+      "Runs commands against a database connection that is already open in the Beekeeper Studio desktop app. A client has to be approved first: run request-access, then pass the token it prints to each command with --token.",
     )
     .configureHelp({ showGlobalOptions: true })
     .showHelpAfterError("(add --help for usage)")
@@ -51,18 +53,6 @@ export function createProgram(options: {
         "Socket the app listens on. Defaults to the app's socket.",
       ).env("BKS_CLI_SOCKET"),
     )
-    .addOption(
-      new Option(
-        "-i, --client-id <id>",
-        "Client id the app approves. Defaults to the calling program's process id.",
-      ),
-    )
-    .addOption(
-      new Option(
-        "-n, --client-name <name>",
-        "Name shown in the approval request. Defaults to the calling program's name.",
-      ),
-    )
     // Read by apps/studio/build/bks script to use in dev environment
     .addOption(new Option("--dev").env("BKS_CLI_DEV").hideHelp());
 
@@ -70,12 +60,7 @@ export function createProgram(options: {
   const requestOptions = { signal: options.signal };
 
   program.hook("preAction", () => {
-    const globals = program.opts();
-    client = new Client({
-      socketPath: globals.socket,
-      id: globals.clientId,
-      name: globals.clientName,
-    });
+    client = new Client({ socketPath: program.opts().socket });
     client.on("error", (error) => {
       if (isConnectError(error)) {
         failRuntime(program, notRunningMessage(client.socketPath));
@@ -112,11 +97,14 @@ export function createProgram(options: {
   program
     .command("schemas")
     .description("List the schemas in the connected database")
-    .addOption(connectionOption)
     .addOption(formatOption)
+    .addOption(tokenOption)
     .action(async (opts, command) => {
       await send(command, async () => {
-        const result = await client.getSchemas({ connection: opts.connection }, requestOptions);
+        const result = await client.getSchemas(
+          { token: opts.token },
+          requestOptions,
+        );
         if (opts.format === "md") {
           return toMarkdown("schemas", result);
         }
@@ -127,16 +115,15 @@ export function createProgram(options: {
   program
     .command("tables")
     .description("List tables (same as entities --type table)")
-    .addOption(connectionOption)
     .addOption(schemaOption)
     .addOption(formatOption)
+    .addOption(tokenOption)
     .action(async (opts, command) => {
       await send(command, async () => {
-        const result = await client.getEntities({
-          connection: opts.connection,
-          schema: opts.schema,
-          entityTypes: ["table"],
-        }, requestOptions);
+        const result = await client.getEntities(
+          { token: opts.token, schema: opts.schema, entityTypes: ["table"] },
+          requestOptions,
+        );
         if (opts.format === "md") {
           return toMarkdown("entities", result);
         }
@@ -147,21 +134,20 @@ export function createProgram(options: {
   program
     .command("entities")
     .description("List tables, views, materialized views and routines")
-    .addOption(connectionOption)
     .addOption(schemaOption)
     .addOption(
-      new Option("-t, --type <types...>", "Only these types").choices(
-        Object.keys(ENTITY_TYPE_ALIASES) as EntityTypeAlias[],
-      ),
+      new Option("-T, --type <types...>", "Only these types")
+        .choices(Object.keys(ENTITY_TYPE_ALIASES) as EntityTypeAlias[])
+        .argParser(entityType),
     )
     .addOption(formatOption)
+    .addOption(tokenOption)
     .action(async (opts, command) => {
       await send(command, async () => {
-        const result = await client.getEntities({
-          connection: opts.connection,
-          schema: opts.schema,
-          entityTypes: resolveEntityTypes(opts.type),
-        }, requestOptions);
+        const result = await client.getEntities(
+          { token: opts.token, schema: opts.schema, entityTypes: opts.type },
+          requestOptions,
+        );
         if (opts.format === "md") {
           return toMarkdown("entities", result);
         }
@@ -180,15 +166,15 @@ export function createProgram(options: {
         "Table or view, optionally as schema.name",
       ).argParser(parseTableName),
     )
-    .addOption(connectionOption)
     .addOption(schemaOption)
     .addOption(formatOption)
+    .addOption(tokenOption)
     .action(async (name, opts, command) => {
       await send(command, async () => {
-        const result = await client.getTableStructure({
-          connection: opts.connection,
-          ...tableTarget(name, opts.schema),
-        }, requestOptions);
+        const result = await client.getTableStructure(
+          { token: opts.token, ...tableTarget(name, opts.schema) },
+          requestOptions,
+        );
         if (opts.format === "md") {
           return toMarkdown("structure", result);
         }
@@ -204,18 +190,18 @@ export function createProgram(options: {
     .addArgument(
       new Argument("[sql...]", "SQL to run, or - to read it from stdin"),
     )
-    .addOption(connectionOption)
     .addOption(fileOption)
     .addOption(formatOption)
+    .addOption(tokenOption)
     .action(async (words, opts, command) => {
       const sql = await readSql(command, words, opts.file, {
         required: true,
       });
       await send(command, async () => {
-        const result = await client.runQuery({
-          connection: opts.connection,
-          sql: sql as string,
-        }, requestOptions);
+        const result = await client.runQuery(
+          { token: opts.token, sql: sql as string },
+          requestOptions,
+        );
         if (opts.format === "md") {
           return toMarkdown("query", result);
         }
@@ -238,29 +224,32 @@ export function createProgram(options: {
         "SQL to put in the tab, or - to read it from stdin",
       ),
     )
-    .addOption(connectionOption)
     .addOption(fileOption)
+    .addOption(tokenOption)
     .action(async (words, opts, command) => {
       const sql = await readSql(command, words, opts.file, {
         required: false,
       });
-      await send(command, () => client.openTab({
-        connection: opts.connection,
-        tab: "query",
-        sql,
-      }, requestOptions));
+      await send(command, () =>
+        client.openTab(
+          { token: opts.token, tab: "query", sql },
+          requestOptions,
+        ),
+      );
     });
 
   program
     .command("switch-tab")
     .description("Switch to an open tab")
     .addArgument(new Argument("<id>", "Id of the tab"))
-    .addOption(connectionOption)
+    .addOption(tokenOption)
     .action(async (id, opts, command) => {
-      await send(command, () => client.switchTab({
-        connection: opts.connection,
-        tabId: Number(id),
-      }, requestOptions));
+      await send(command, () =>
+        client.switchTab(
+          { token: opts.token, tabId: Number(id) },
+          requestOptions,
+        ),
+      );
     });
 
   program
@@ -270,16 +259,31 @@ export function createProgram(options: {
       "Ask for access to a connection. Opens a dialog in the app and waits until it is answered",
     )
     .addOption(connectionOption)
-    .addOption(formatOption)
+    .addOption(
+      new Option(
+        "-n, --client-name <name>",
+        "Name shown in the approval request. Defaults to the parent process name.",
+      ).argParser(singleValue),
+    )
     .action(async (opts, command) => {
+      await send(command, () =>
+        client.requestAccess(
+          {
+            connection: opts.connection,
+            clientName: opts.clientName ?? parentProcessName(),
+          },
+          requestOptions,
+        ),
+      );
+    });
+
+  program
+    .command("revoke")
+    .description("Revoke a token. Commands sent with it fail from then on")
+    .argument("<token>", "The token to revoke")
+    .action(async (token, _opts, command) => {
       await send(command, async () => {
-        const result = await client.requestAccess({
-          connection: opts.connection,
-        }, requestOptions);
-        if (opts.format === "md") {
-          return toMarkdown("access", result);
-        }
-        return result;
+        await client.revoke({ token }, requestOptions);
       });
     });
 
@@ -290,11 +294,14 @@ export function createProgram(options: {
   savedQueries
     .command("list")
     .description("List the saved queries")
-    .addOption(connectionOption)
     .addOption(formatOption)
+    .addOption(tokenOption)
     .action(async (opts, command) => {
       await send(command, async () => {
-        const result = await client.getSavedQueries({ connection: opts.connection }, requestOptions);
+        const result = await client.getSavedQueries(
+          { token: opts.token },
+          requestOptions,
+        );
         if (opts.format === "md") {
           return toMarkdown("savedQueries", result);
         }
@@ -305,13 +312,14 @@ export function createProgram(options: {
   savedQueries
     .command("get")
     .description("Print a saved query, its SQL included")
-    .addArgument(new Argument("<id>", "Id of the saved query").argParser(savedQueryId))
-    .addOption(connectionOption)
+    .addArgument(
+      new Argument("<id>", "Id of the saved query").argParser(savedQueryId),
+    )
+    .addOption(tokenOption)
     .action(async (id, opts, command) => {
-      await send(command, () => client.getSavedQuery({
-        connection: opts.connection,
-        id,
-      }, requestOptions));
+      await send(command, () =>
+        client.getSavedQuery({ token: opts.token, id }, requestOptions),
+      );
     });
 
   savedQueries
@@ -321,38 +329,43 @@ export function createProgram(options: {
     .addArgument(
       new Argument("[sql...]", "SQL to save, or - to read it from stdin"),
     )
-    .addOption(connectionOption)
     .addOption(fileOption)
+    .addOption(tokenOption)
     .action(async (title, words, opts, command) => {
       const sql = await readSql(command, words, opts.file, { required: true });
-      await send(command, () => client.createSavedQuery({
-        connection: opts.connection,
-        title,
-        text: sql as string,
-      }, requestOptions));
+      await send(command, () =>
+        client.createSavedQuery(
+          { token: opts.token, title, text: sql as string },
+          requestOptions,
+        ),
+      );
     });
 
   savedQueries
     .command("update")
     .description("Change the title or the SQL of a saved query")
-    .addArgument(new Argument("<id>", "Id of the saved query").argParser(savedQueryId))
+    .addArgument(
+      new Argument("<id>", "Id of the saved query").argParser(savedQueryId),
+    )
     .addArgument(
       new Argument("[sql...]", "New SQL, or - to read it from stdin"),
     )
-    .addOption(new Option("--title <title>", "New title").argParser(singleValue))
-    .addOption(connectionOption)
+    .addOption(
+      new Option("--title <title>", "New title").argParser(singleValue),
+    )
     .addOption(fileOption)
+    .addOption(tokenOption)
     .action(async (id, words, opts, command) => {
       const sql = await readSql(command, words, opts.file, { required: false });
       if (sql === undefined && opts.title === undefined) {
         command.error("error: pass a new --title, new SQL, or both.");
       }
-      await send(command, () => client.updateSavedQuery({
-        connection: opts.connection,
-        id,
-        title: opts.title,
-        text: sql,
-      }, requestOptions));
+      await send(command, () =>
+        client.updateSavedQuery(
+          { token: opts.token, id, title: opts.title, text: sql },
+          requestOptions,
+        ),
+      );
     });
 
   return program;

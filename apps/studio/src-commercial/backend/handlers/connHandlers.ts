@@ -234,7 +234,7 @@ export const ConnHandlers: IConnectionHandlers = {
     await UsedConnection.recordUse(config);
 
     state(sId).server = server;
-    state(sId).cliClients.clear();
+    state(sId).approvedCliClients = [];
     state(sId).port.postMessage({ type: "cli/grantsChanged", input: {} });
     state(sId).usedConfig = config;
     state(sId).connection = connection;
@@ -310,7 +310,7 @@ export const ConnHandlers: IConnectionHandlers = {
     s.database = null;
     s.generator = null;
     s.dialectData = null;
-    s.cliClients.clear();
+    s.approvedCliClients = [];
     s.cliRequestsAbort.abort();
     s.cliRequestsAbort = new AbortController();
     s.port?.postMessage({ type: "cli/grantsChanged", input: {} });

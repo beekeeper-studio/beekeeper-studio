@@ -1,7 +1,7 @@
 import Vue from "vue";
 import { Module } from "vuex";
 import { State as RootState } from "../index";
-import type { ApprovedClientSnapshot } from "@/handlers/cliServerHandlers";
+import type { ApprovedClientSnapshot } from "@/services/cliServer/types";
 import { CliError } from "@beekeeperstudio/rpc";
 import type { Access } from "@beekeeperstudio/rpc";
 import type {
@@ -88,8 +88,8 @@ export const CliModule: Module<State, RootState> = {
     denyReviewingAction(context) {
       context.state.reviewingAction.resolvers.resolve({ allowed: false });
     },
-    async revokeClient(_context, id: string) {
-      await Vue.prototype.$util.send("cliServer/revokeClient", { id });
+    async revokeClient(_context, token: string) {
+      await Vue.prototype.$util.send("cliServer/revokeClient", { token });
     },
   },
 };

@@ -16,6 +16,7 @@ export const METHODS = [
   "createSavedQuery",
   "updateSavedQuery",
   "requestAccess",
+  "revokeToken",
 ] as const;
 
 export type MethodName = (typeof METHODS)[number];
@@ -107,7 +108,7 @@ export interface ActionAnswer {
 
 /** What the approval dialog shows. */
 export interface ApprovalRequester {
-  clientId: string;
+  token: string;
   clientName: string;
   connectionName: string;
   readOnlyMode: boolean;
@@ -120,8 +121,7 @@ export interface ConnectionsResult {
 }
 
 export interface SchemasParams {
-  /** Name or id of the open connection to use. Optional when only one connection is open or approved. */
-  connection?: string;
+  token: string;
 }
 
 export interface SchemasResult {
@@ -129,7 +129,7 @@ export interface SchemasResult {
 }
 
 export interface EntitiesParams {
-  connection?: string;
+  token: string;
   schema?: string;
   /** Defaults to every type. */
   entityTypes?: EntityType[];
@@ -142,7 +142,7 @@ export interface EntitiesResult {
 }
 
 export interface StructureParams {
-  connection?: string;
+  token: string;
   /** Table or view name. */
   name: string;
   schema?: string;
@@ -168,7 +168,7 @@ export interface StructureResult {
 }
 
 export interface OpenTabParams {
-  connection?: string;
+  token: string;
   tab: TabType;
   /** SQL to prefill a query tab with. */
   sql?: string;
@@ -179,7 +179,7 @@ export interface OpenTabResult {
 }
 
 export interface QueryParams {
-  connection?: string;
+  token: string;
   sql: string;
 }
 
@@ -190,7 +190,7 @@ export interface QueryResult {
 }
 
 export interface SwitchTabParams {
-  connection?: string;
+  token: string;
   tabId: number;
 }
 
@@ -200,11 +200,15 @@ export interface RequestAccessParams {
 }
 
 export interface RequestAccessResult {
-  access: Access;
+  token: string;
+}
+
+export interface RevokeTokenParams {
+  token: string;
 }
 
 export interface SavedQueriesParams {
-  connection?: string;
+  token: string;
 }
 
 export interface SavedQuerySummary {
@@ -224,7 +228,7 @@ export interface SavedQueriesResult {
 }
 
 export interface SavedQueryParams {
-  connection?: string;
+  token: string;
   id: number;
 }
 
@@ -233,13 +237,13 @@ export interface SavedQueryResult {
 }
 
 export interface CreateSavedQueryParams {
-  connection?: string;
+  token: string;
   title: string;
   text: string;
 }
 
 export interface UpdateSavedQueryParams {
-  connection?: string;
+  token: string;
   id: number;
   title?: string;
   text?: string;
@@ -259,11 +263,11 @@ export interface Methods {
   createSavedQuery: (params: CreateSavedQueryParams) => SavedQueryResult;
   updateSavedQuery: (params: UpdateSavedQueryParams) => void;
   requestAccess: (params: RequestAccessParams) => RequestAccessResult;
+  revokeToken: (params: RevokeTokenParams) => void;
 }
 
 export interface Request {
-  /** Missing from clients older than ids on the wire. */
-  id?: string;
+  id: string;
   name: string;
   args: unknown;
 }
@@ -276,14 +280,9 @@ export interface RequestOptions {
 
 export type Method = (...args: unknown[]) => unknown;
 
-/** What RpcServer passes to a handler after its args. */
-export interface CallContext {
-  /** Aborted when the request is cancelled. */
-  signal?: AbortSignal;
-  /** The request being handled. Missing for notifications. */
-  request?: Request;
-  /** Who sent it? */
-  clientId: string;
+export interface RequestContext {
+  signal: AbortSignal;
+  request: Request;
 }
 
 export interface NodeMessagePort {
@@ -294,17 +293,25 @@ export interface NodeMessagePort {
 
 export type Port = MessagePort | NodeMessagePort;
 
-/** A one-way message to a named handler. Nothing is sent back. */
 export interface Notification {
   name: string;
   args: unknown;
 }
 
-/** What travels over the socket or port: one of these per line or post. */
-export type Message =
-  | { type: "request"; input: Request; clientId: string }
-  | { type: "notification"; input: Notification; clientId: string }
-  | { type: "response"; input: Reply };
+export function isRequest(
+  message: Request | Notification,
+): message is Request {
+  return "id" in message;
+}
+
+export interface BuiltinNotificationMap {
+  "$/cancel": (args: { id: string }) => void;
+}
+
+export interface CancelNotification {
+  name: "$/cancel";
+  args: { id: string };
+}
 
 export type ErrorCode =
   | "USAGE"
@@ -312,6 +319,7 @@ export type ErrorCode =
   | "CLI_DISABLED"
   | "NO_OPEN_CONNECTIONS"
   | "NOT_APPROVED"
+  | "INVALID_TOKEN"
   | "APPROVAL_DENIED"
   | "APPROVAL_PENDING"
   | "CONNECTION_CLOSED"
@@ -396,8 +404,6 @@ export interface OpenConnection {
   connectionType: string;
   defaultDatabase?: string;
   readOnlyMode: boolean;
-  /** Whether the calling client has been approved for this connection. */
-  approved: boolean;
 }
 
 export interface Entity {

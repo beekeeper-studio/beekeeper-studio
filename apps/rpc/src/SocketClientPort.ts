@@ -1,8 +1,13 @@
 import { EventEmitter } from "./EventEmitter";
 import net from "net";
-import type { ErrorCode, Message, Reply } from "./protocol";
+import type {
+  ErrorCode,
+  Notification,
+  Reply,
+  Request,
+} from "./protocol";
 
-function ignoreError(): void {}
+function ignoreError(): void { }
 
 /** A CliError reply, so RpcClient rejects with a CliError like the app's own. */
 function cliErrorReply(id: string, error: string): Reply {
@@ -24,7 +29,7 @@ class SocketExchange {
   constructor(
     private readonly port: SocketClientPort,
     socketPath: string,
-    private readonly message: Extract<Message, { type: "request" }>,
+    private readonly message: Request,
   ) {
     this.socket = net.createConnection(socketPath);
   }
@@ -55,14 +60,14 @@ class SocketExchange {
       return;
     }
     const error = "Beekeeper Studio closed the connection without replying.";
-    this.finish(cliErrorReply(this.message.input.id, error));
+    this.finish(cliErrorReply(this.message.id, error));
   }
 
   private handleError(error: NodeJS.ErrnoException): void {
     // The socket's code (ENOENT, ECONNREFUSED, ...) tells "app not running" apart
     const errorCode = error.code as ErrorCode;
     const reply: Reply = {
-      id: this.message.input.id,
+      id: this.message.id,
       type: "error",
       error: error.message,
       errorName: error.name,
@@ -72,24 +77,26 @@ class SocketExchange {
   }
 
   private handleLine(line: string): void {
-    let message: Message;
+    let reply: Reply;
+
     try {
-      message = JSON.parse(line);
+      reply = JSON.parse(line);
     } catch {
       const error = "Beekeeper Studio sent a reply that is not valid JSON.";
-      this.finish(cliErrorReply(this.message.input.id, error));
+      this.finish(cliErrorReply(this.message.id, error));
       return;
     }
+
     if (
-      message?.type !== "response" ||
-      typeof message.input !== "object" ||
-      message.input?.id !== this.message.input.id
+      (reply?.type !== "reply" && reply?.type !== "error") ||
+      reply.id !== this.message.id
     ) {
       const error = "Beekeeper Studio sent an unexpected reply.";
-      this.finish(cliErrorReply(this.message.input.id, error));
+      this.finish(cliErrorReply(this.message.id, error));
       return;
     }
-    this.finish(message.input);
+
+    this.finish(reply);
   }
 
   private finish(reply: Reply): void {
@@ -104,30 +111,31 @@ class SocketExchange {
 
 /** A port adapter that lets RpcClient send requests over a local socket. */
 export class SocketClientPort extends EventEmitter<{
-  message: (event: { data: Message }) => void;
+  message: (event: { data: Reply }) => void;
 }> {
   constructor(private readonly socketPath: string) {
     super();
   }
 
   postMessage(message: unknown): void {
-    const outgoing = message as Message;
-    if (outgoing.type === "notification") {
+    const outgoing = message as Request | Notification;
+    if (!("id" in outgoing)) {
       const socket = net.createConnection(this.socketPath);
       // A lost notification has nobody to report to
       socket.on("error", ignoreError);
       socket.end(JSON.stringify(outgoing) + "\n");
       return;
     }
-    if (outgoing.type === "request") {
-      const exchange = new SocketExchange(this, this.socketPath, outgoing);
-      exchange.start();
-    }
+    const exchange = new SocketExchange(
+      this,
+      this.socketPath,
+      outgoing as Request,
+    );
+    exchange.start();
   }
 
   /** Hands a reply to RpcClient, as if it came in over a port. */
   receive(reply: Reply): void {
-    const message: Message = { type: "response", input: reply };
-    this.emit("message", { data: message });
+    this.emit("message", { data: reply });
   }
 }

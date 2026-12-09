@@ -1,13 +1,13 @@
 import { PluginManager } from "@/services/plugin";
 import { ThemeManager } from "@/services/theme/ThemeManager";
 import { SocketServerPort } from "@beekeeperstudio/rpc/internal";
-import { UtilityApi } from "@/services/UtilityApi";
+import { CliServer } from "@/services/cliServer/CliServer";
 
 class Context {
-  utilityApi: UtilityApi;
   pluginManager: PluginManager;
   themeManager: ThemeManager;
   cliSocket: SocketServerPort;
+  cliServer: CliServer;
 }
 
 /** State shared across all renderer sessions in the utility process */

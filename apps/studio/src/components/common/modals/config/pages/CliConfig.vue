@@ -39,14 +39,14 @@
     <h3>Connected clients</h3>
     <control-row
       v-for="client in clients"
-      :key="client.id"
+      :key="client.token"
       :title="client.name"
       :description="`Approved ${$bks.timeAgo(client.approvedAt)}`"
     >
       <button
         type="button"
         class="btn btn-flat"
-        @click.prevent="revokeClient(client.id)"
+        @click.prevent="revokeClient(client.token)"
       >
         Revoke
       </button>

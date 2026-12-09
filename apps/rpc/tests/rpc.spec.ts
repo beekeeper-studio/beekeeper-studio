@@ -1,8 +1,8 @@
 import { RpcClient } from "../src/RpcClient";
 import { CancelError, CliError } from "../src/protocol";
-import type { CallContext } from "../src/protocol";
+import type { RequestContext } from "../src/protocol";
 import { RpcServer } from "../src/RpcServer";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 describe("Basic RPC Tests", () => {
   let serverPort: MessagePort;
@@ -18,7 +18,7 @@ describe("Basic RPC Tests", () => {
     server = new RpcServer(serverPort);
     server.initialize();
 
-    client = new RpcClient(clientPort, "test-client");
+    client = new RpcClient(clientPort);
   });
 
   afterEach(() => {
@@ -39,7 +39,7 @@ describe("Basic RPC Tests", () => {
     });
 
     const promise = client.request("ping", {}, { id: "id-123" });
-    client.cancel("id-123");
+    client.notify("$/cancel", { id: "id-123" });
     await expect(promise).rejects.toBeInstanceOf(CancelError);
   });
 
@@ -47,11 +47,14 @@ describe("Basic RPC Tests", () => {
   // still running requests.
   it("cancels all requests", async () => {
     const resolvers = Promise.withResolvers<void>();
-    server.register("ping", () => resolvers.promise);
+    let started = 0;
+    server.register("ping", () => {
+      started++;
+      return resolvers.promise;
+    });
 
     const requests = [client.request("ping"), client.request("ping")];
-    // Let both requests reach the server before cancelling
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await vi.waitFor(() => expect(started).toBe(2));
     server.cancelAll("The window was closed.");
 
     await expect(requests[0]).rejects.toBeInstanceOf(CancelError);
@@ -102,57 +105,65 @@ describe("Basic RPC Tests", () => {
     await expect(promise).rejects.toMatchObject({ code: "PING_FAILED" });
   });
 
-  it("passes the request, client id and a signal to the handler", async () => {
-    server.register("echo", (_args: unknown, context: CallContext) => ({
+  it("passes the request and a signal to the handler", async () => {
+    server.register("echo", (_args: unknown, context: RequestContext) => ({
       name: context.request?.name,
-      clientId: context.clientId,
       aborted: context.signal.aborted,
     }));
     await expect(client.request("echo")).resolves.toEqual({
       name: "echo",
-      clientId: "test-client",
       aborted: false,
     });
   });
 
   it("can reply to multiple clients at once", async () => {
     const released = Promise.withResolvers<void>();
-    server.register("whoami", async (_args: unknown, context: CallContext) => {
+    server.register("ping", async () => {
       await released.promise;
-      return context.clientId;
+      return "pong";
     });
-    const other = new RpcClient(clientPort, "other-client");
+    const other = new RpcClient(clientPort);
 
-    const replies = [client.request("whoami"), other.request("whoami")];
+    const replies = [client.request("ping"), other.request("ping")];
     released.resolve();
 
-    await expect(Promise.all(replies)).resolves.toEqual([
-      "test-client",
-      "other-client",
-    ]);
+    await expect(Promise.all(replies)).resolves.toEqual(["pong", "pong"]);
   });
 
-  it("rejects a request without a client id", async () => {
-    server.register("ping", () => "pong");
-    const reply = Promise.withResolvers<unknown>();
-    clientPort.addEventListener("message", (event) =>
-      reply.resolve(event.data),
-    );
-
-    clientPort.postMessage({
-      type: "request",
-      input: { id: "id-1", name: "ping", args: {} },
+  it("runs beforeCall hooks in order before the handler", async () => {
+    const calls: string[] = [];
+    const seen: { args: unknown; name: string }[] = [];
+    server.on("beforeCall", (args, context) => {
+      seen.push({ args, name: context.request.name });
+      calls.push("first");
+    });
+    server.on("beforeCall", () => {
+      calls.push("second");
+    });
+    server.register("ping", () => {
+      calls.push("handler");
+      return "pong";
     });
 
-    await expect(reply.promise).resolves.toMatchObject({
-      type: "response",
-      input: {
-        id: "id-1",
-        type: "error",
-        error: "Malformed request: expected a clientId.",
-        errorCode: "USAGE",
-      },
+    await expect(client.request("ping", { n: 1 })).resolves.toBe("pong");
+    expect(calls).toEqual(["first", "second", "handler"]);
+    expect(seen).toEqual([{ args: { n: 1 }, name: "ping" }]);
+  });
+
+  it("refuses the call when a beforeCall hook throws", async () => {
+    let called = false;
+    server.on("beforeCall", () => {
+      throw new CliError("NOT_PERMITTED", "No.");
     });
+    server.register("ping", () => {
+      called = true;
+      return "pong";
+    });
+
+    await expect(client.request("ping")).rejects.toMatchObject({
+      code: "NOT_PERMITTED",
+    });
+    expect(called).toBe(false);
   });
 
   it("replies with the hint and details of an error", async () => {
@@ -167,9 +178,34 @@ describe("Basic RPC Tests", () => {
 
     await expect(client.request("ping")).rejects.toThrow("nope");
     expect(replies.at(-1)).toMatchObject({
-      type: "response",
-      input: { errorHint: "look elsewhere", errorDetail: { tried: 1 } },
+      errorHint: "look elsewhere",
+      errorDetail: { tried: 1 },
     });
+  });
+
+  it("replies with error if message format is wrong", async () => {
+    const replies = Promise.withResolvers<unknown>();
+    clientPort.addEventListener("message", (event) =>
+      replies.resolve(event.data),
+    );
+
+    clientPort.postMessage({ id: "123", foo: "bar" });
+
+    await expect(replies.promise).resolves.toEqual({
+      id: "123",
+      type: "error",
+      error: 'Unknown method "undefined".',
+      errorName: "UnknownMethodError",
+    });
+  });
+
+  it("runs the handler registered for a notification", async () => {
+    const received = Promise.withResolvers<unknown>();
+    server.onNotify("refresh", (args) => received.resolve(args));
+
+    client.notify("refresh", { table: "users" });
+
+    await expect(received.promise).resolves.toEqual({ table: "users" });
   });
 
   it("rejects with a CliError that keeps its code, hint and details", async () => {

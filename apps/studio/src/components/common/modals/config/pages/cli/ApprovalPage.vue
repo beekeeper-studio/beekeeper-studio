@@ -1,6 +1,6 @@
 <template>
   <config-page id="cli-approval" title="Review Request">
-    <div v-if="pendingApproval" :key="pendingApproval.clientId">
+    <div v-if="pendingApproval" :key="pendingApproval.token">
       <p class="approval-summary">
         <strong>{{ pendingApproval.clientName }}</strong>
         requests access to

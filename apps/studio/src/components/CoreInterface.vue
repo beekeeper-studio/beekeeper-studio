@@ -80,7 +80,7 @@
     ActionRequest,
     ApprovalRequester,
   } from "@beekeeperstudio/rpc";
-  import type { CallContext } from "@beekeeperstudio/rpc";
+  import type { RequestContext } from "@beekeeperstudio/rpc";
   import Noty from "noty";
   import { escapeHtml } from "@shared/lib/tabulator";
   import terminalIcon from "@coolicons/svg/line/regular/terminal.svg?raw";
@@ -391,7 +391,7 @@
       },
       requestCliAccess(
         params: ApprovalRequester,
-        context: CallContext,
+        context: RequestContext,
       ): Promise<Access> {
         const resolvers = Promise.withResolvers<Access>();
         this.setPendingApproval({ requester: params, resolvers });
@@ -441,7 +441,7 @@
       },
       confirmCliAction(
         params: ActionRequest,
-        context: CallContext,
+        context: RequestContext,
       ): Promise<ActionAnswer> {
         const resolvers = Promise.withResolvers<ActionAnswer>();
         const clientName = escapeHtml(params.clientName);

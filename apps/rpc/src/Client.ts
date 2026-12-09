@@ -11,6 +11,7 @@ import {
   QueryResult,
   RequestAccessParams,
   RequestAccessResult,
+  RevokeTokenParams,
   RequestOptions,
   SavedQueriesParams,
   SavedQueriesResult,
@@ -26,7 +27,6 @@ import {
 import { RpcClient } from "./RpcClient";
 import { SocketClientPort } from "./SocketClientPort";
 import { defaultCliSocketPath } from "./socketPath";
-import { findBksProcess, listProcessAncestry } from "./process";
 
 export const CLI_EXIT_OK = 0;
 export const CLI_EXIT_ERROR = 1;
@@ -49,34 +49,17 @@ export function isConnectError(error: any): boolean {
 export interface ClientOptions {
   /** Defaults to the installed app's socket. */
   socketPath?: string;
-  /** What the app approves. Defaults to the calling program's process id. */
-  id?: string;
-  /** Shown in the approval dialog. Defaults to the calling program's name. */
-  name?: string;
 }
 
 export class Client extends EventEmitter<{ error: (error: unknown) => void }> {
   private readonly rpc: RpcClient<Methods>;
   /** The socket this client talks to. */
   readonly socketPath: string;
-  private readonly clientName: string;
 
   constructor(public readonly options: ClientOptions = {}) {
     super();
-
-    // Reading the process tree is slow on Windows, so skip it when nothing is left to find.
-    const caller =
-      options.id && options.name
-        ? null
-        : (findBksProcess(listProcessAncestry(process.ppid)) ?? {
-            pid: process.ppid,
-            name: "Unknown client",
-          });
     this.socketPath = options.socketPath ?? defaultCliSocketPath();
-    const port = new SocketClientPort(this.socketPath);
-
-    this.clientName = options.name ?? caller.name;
-    this.rpc = new RpcClient<Methods>(port, options.id ?? String(caller.pid));
+    this.rpc = new RpcClient(new SocketClientPort(this.socketPath));
   }
 
   getConnections(options: RequestOptions = {}): Promise<ConnectionsResult> {
@@ -84,14 +67,14 @@ export class Client extends EventEmitter<{ error: (error: unknown) => void }> {
   }
 
   getSchemas(
-    params: SchemasParams = {},
+    params: SchemasParams,
     options: RequestOptions = {},
   ): Promise<SchemasResult> {
     return this.request("getSchemas", params, options);
   }
 
   getEntities(
-    params: EntitiesParams = {},
+    params: EntitiesParams,
     options: RequestOptions = {},
   ): Promise<EntitiesResult> {
     return this.request("getEntities", params, options);
@@ -129,14 +112,14 @@ export class Client extends EventEmitter<{ error: (error: unknown) => void }> {
     params: RequestAccessParams = {},
     options: RequestOptions = {},
   ): Promise<RequestAccessResult> {
-    return this.request(
-      "requestAccess",
-      {
-        ...params,
-        clientName: params.clientName ?? this.clientName,
-      },
-      options,
-    );
+    return this.request("requestAccess", params, options);
+  }
+
+  revoke(
+    params: RevokeTokenParams,
+    options: RequestOptions = {},
+  ): Promise<void> {
+    return this.request("revokeToken", params, options);
   }
 
   getSavedQueries(
@@ -172,7 +155,7 @@ export class Client extends EventEmitter<{ error: (error: unknown) => void }> {
    * rejects with CancelError once the app replies.
    */
   cancel(id: string): void {
-    this.rpc.cancel(id);
+    this.rpc.notify("$/cancel", { id });
   }
 
   private async request<K extends keyof Methods & string>(
@@ -192,3 +175,4 @@ export class Client extends EventEmitter<{ error: (error: unknown) => void }> {
     }
   }
 }
+

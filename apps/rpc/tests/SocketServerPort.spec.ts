@@ -11,7 +11,7 @@ import {
 } from "../src/SocketServerPort";
 import { RpcServer } from "../src/RpcServer";
 import { CliError } from "../src/protocol";
-import type { CallContext } from "../src/protocol";
+import type { RequestContext } from "../src/protocol";
 
 const quiet = { info() {}, warn() {}, error() {} };
 
@@ -55,12 +55,9 @@ function sendRawString(text: string, { end = false } = {}): Promise<string> {
   });
 }
 
-/** Sends one request message and returns the reply inside the response. */
 async function send(request: object): Promise<object> {
-  const message = { type: "request", input: request, clientId: "test-client" };
-  const line = await sendRawString(JSON.stringify(message) + "\n");
-  const response = JSON.parse(line);
-  return response.input;
+  const line = await sendRawString(JSON.stringify(request) + "\n");
+  return JSON.parse(line);
 }
 
 beforeEach(() => {
@@ -94,29 +91,26 @@ describe("SocketServerPort", () => {
 
     await expect(
       sendRawString(
-        '{"type":"request","input":{"id":"1","name":"method1","args":{}},"clientId":"test-client"}\n',
+        '{"id":"1","name":"method1","args":{}}\n',
       ),
     ).resolves.toBe(
-      '{"type":"response","input":' +
-      '{"id":"1","type":"reply","data":{"big":"9007199254740993"}}}\n',
+      '{"id":"1","type":"reply","data":{"big":"9007199254740993"}}\n',
     );
     await expect(
       sendRawString(
-        '{"type":"request","input":{"name":"method2"},"clientId":"test-client"}\n',
+        '{"id":"2","name":"method2"}\n',
       ),
     ).resolves.toBe(
-      '{"type":"response","input":' +
-      '{"id":null,"type":"error","error":"nope","errorName":"CliError",' +
-      '"errorCode":"NOT_FOUND","errorHint":"look elsewhere"}}\n',
+      '{"id":"2","type":"error","error":"nope","errorName":"CliError",' +
+      '"errorCode":"NOT_FOUND","errorHint":"look elsewhere"}\n',
     );
     await expect(
       sendRawString(
-        '{"type":"request","input":{"name":"method3","args":{}},"clientId":"test-client"}\n',
+        '{"id":"3","name":"method3","args":{}}\n',
       ),
     ).resolves.toBe(
-      '{"type":"response","input":' +
-      '{"id":null,"type":"error","error":"boom","errorName":"Error",' +
-      '"errorCode":"INTERNAL"}}\n',
+      '{"id":"3","type":"error","error":"boom","errorName":"Error",' +
+      '"errorCode":"INTERNAL"}\n',
     );
   });
 
@@ -126,8 +120,8 @@ describe("SocketServerPort", () => {
     await server.adapter.start();
 
     for (const method of ["missing", "toString", "__proto__"]) {
-      await expect(send({ name: method, args: {} })).resolves.toEqual({
-        id: null,
+      await expect(send({ id: "1", name: method, args: {} })).resolves.toEqual({
+        id: "1",
         type: "error",
         error: `Unknown method "${method}".`,
         errorName: "UnknownMethodError",
@@ -144,13 +138,10 @@ describe("SocketServerPort", () => {
 
     await expect(sendRawString("not json\n")).resolves.toBe(
       JSON.stringify({
-        type: "response",
-        input: {
-          id: null,
-          type: "error",
-          error: "Malformed CLI request: expected one JSON object per line.",
-          errorCode: "USAGE",
-        },
+        id: null,
+        type: "error",
+        error: "Malformed CLI request: expected one JSON object per line.",
+        errorCode: "USAGE",
       }) + "\n",
     );
     expect(events).toHaveLength(1);
@@ -162,16 +153,13 @@ describe("SocketServerPort", () => {
     server.server.register("method1", async () => ({}));
     await server.adapter.start();
 
-    const line = JSON.stringify({ id: "1", name: "method1" }) + "\n";
+    const line = JSON.stringify({ id: "1" }) + "\n";
     await expect(sendRawString(line)).resolves.toBe(
       JSON.stringify({
-        type: "response",
-        input: {
-          id: null,
-          type: "error",
-          error: "Malformed CLI request: expected a request message.",
-          errorCode: "USAGE",
-        },
+        id: null,
+        type: "error",
+        error: "Malformed CLI request: expected a request message.",
+        errorCode: "USAGE",
       }) + "\n",
     );
   });
@@ -183,18 +171,11 @@ describe("SocketServerPort", () => {
 
     await expect(
       sendRawString(
-        JSON.stringify({
-          type: "request",
-          input: { name: "method1" },
-          clientId: "test-client",
-        }),
+        JSON.stringify({ id: "1", name: "method1" }),
         { end: true },
       ),
     ).resolves.toBe(
-      JSON.stringify({
-        type: "response",
-        input: { id: null, type: "reply", data: { pong: true } },
-      }) + "\n",
+      JSON.stringify({ id: "1", type: "reply", data: { pong: true } }) + "\n",
     );
   });
 
@@ -226,13 +207,13 @@ describe("SocketServerPort", () => {
     });
     await server.adapter.start();
 
-    await expect(send({ name: "method1" })).resolves.toEqual({
-      id: null,
+    await expect(send({ id: "1", name: "method1" })).resolves.toEqual({
+      id: "1",
       type: "reply",
       data: {},
     });
-    await expect(send({ name: "method1" })).resolves.toEqual({
-      id: null,
+    await expect(send({ id: "1", name: "method1" })).resolves.toEqual({
+      id: "1",
       type: "reply",
       data: {},
     });
@@ -241,7 +222,7 @@ describe("SocketServerPort", () => {
   it("tells a running method when its caller hangs up", async () => {
     const server = createApp();
     const hungUp = new Promise<void>((resolve) => {
-      server.server.register("method1", async (_params: unknown, context: CallContext) => {
+      server.server.register("method1", async (_params: unknown, context: RequestContext) => {
         await new Promise((done) =>
           context.signal.addEventListener("abort", done),
         );
@@ -253,11 +234,7 @@ describe("SocketServerPort", () => {
 
     const socket = net.createConnection(socketPath);
     socket.on("connect", () => {
-      const message = {
-        type: "request",
-        input: { name: "method1" },
-        clientId: "test-client",
-      };
+      const message = { id: "1", name: "method1" };
       socket.write(JSON.stringify(message) + "\n");
       setTimeout(() => socket.destroy(), 20);
     });
@@ -271,11 +248,7 @@ describe("SocketServerPort", () => {
 
     const reply = send({ id: "id-123", name: "method1" });
     await new Promise((resolve) => setTimeout(resolve, 20));
-    const notification = {
-      type: "notification",
-      input: { name: "$/cancel", args: { id: "id-123" } },
-      clientId: "test-client",
-    };
+    const notification = { name: "$/cancel", args: { id: "id-123" } };
     await sendRawString(JSON.stringify(notification) + "\n");
 
     await expect(reply).resolves.toEqual({
@@ -293,11 +266,7 @@ describe("SocketServerPort", () => {
 
     // Raw, because this request never gets a reply: parsing the empty text
     // left when the server stops would be an unhandled rejection
-    sendRawString(JSON.stringify({
-      type: "request",
-      input: { id: "id-123", name: "method1" },
-      clientId: "test-client",
-    }) + "\n");
+    sendRawString(JSON.stringify({ id: "id-123", name: "method1" }) + "\n");
     await new Promise((resolve) => setTimeout(resolve, 20));
     await expect(send({ id: "id-123", name: "method1" })).resolves.toEqual({
       id: null,
@@ -333,8 +302,8 @@ describe("SocketServerPort", () => {
       const server = createApp();
       server.server.register("method1", async () => ({}));
       await server.adapter.start();
-      await expect(send({ name: "method1" })).resolves.toEqual({
-        id: null,
+      await expect(send({ id: "1", name: "method1" })).resolves.toEqual({
+        id: "1",
         type: "reply",
         data: {},
       });
@@ -355,8 +324,8 @@ describe("SocketServerPort", () => {
       );
       expect(error?.code).toBe("EADDRINUSE");
       await second.adapter.stop();
-      await expect(send({ name: "method1" })).resolves.toEqual({
-        id: null,
+      await expect(send({ id: "1", name: "method1" })).resolves.toEqual({
+        id: "1",
         type: "reply",
         data: { from: "first" },
       });

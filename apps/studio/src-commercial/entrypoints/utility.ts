@@ -54,7 +54,6 @@ import {
 import * as sms from 'source-map-support'
 import { WorkspaceHandlers } from '@/handlers/workspaceHandlers';
 import { ConfigHandlers } from '@/handlers/configHandlers';
-import { UtilityApi } from '@/services/UtilityApi';
 import { CliAuditLog, createElectronLogSink } from '@/services/cliServer/auditLog';
 import ExtensionRegistry from '@/services/extension/ExtensionRegistry';
 import globals from '@/common/globals';
@@ -206,11 +205,11 @@ async function initState(sId: string, port: MessagePortMain) {
   newState(sId);
 
   state(sId).port = port;
-  state(sId).rendererClient = new RpcClient(port, "utility-process");
+  state(sId).rendererClient = new RpcClient(port);
 
   state(sId).port.on('message', ({ data }: { data: Request }) => {
     // RpcClient handles these itself
-    if ((data as { type?: string }).type === 'response') {
+    if ((data as { type?: string }).type) {
       return;
     }
     const { id, name, args } = data;
@@ -258,16 +257,12 @@ async function init() {
   });
   const cliServer = new CliServer({ bksConfig: BksConfig, port: cliSocket });
   cliServer.initialize();
-  const utilityApi = new UtilityApi();
-  for (const command of utilityApi.getCliApis()) {
-    cliServer.register(command.name, command.func);
-  }
   cliSocket.on("requestHandled", (event) => auditLog.record(event));
 
-  context.utilityApi = utilityApi;
   context.pluginManager = pluginManager;
   context.themeManager = themeManager;
   context.cliSocket = cliSocket;
+  context.cliServer = cliServer;
 
   pluginManager.initialize().catch((e) => {
     log.error("Error initializing plugin manager", e);
