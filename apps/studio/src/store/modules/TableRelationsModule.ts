@@ -15,6 +15,9 @@ export interface TableRelationsState {
 
 const asArray = (columns: string | string[]) => (Array.isArray(columns) ? columns : [columns]);
 
+/** Engines without named constraints (SQLite) report a numeric id instead. */
+const constraintName = (name?: string) => (name && !/^\d+$/.test(name) ? name : undefined);
+
 /**
  * Converts the foreign keys leaving and entering a table into relations for
  * the editor's JOIN completion. A self-referencing key shows up in both lists
@@ -25,7 +28,7 @@ export function toTableRelations(outgoing: TableKey[], incoming: TableKey[]): Ta
   const relations: TableRelation[] = [];
   for (const key of [...outgoing, ...incoming]) {
     const relation: TableRelation = {
-      constraintName: key.constraintName,
+      constraintName: constraintName(key.constraintName),
       fromSchema: key.fromSchema,
       fromTable: key.fromTable,
       fromColumns: asArray(key.fromColumn),

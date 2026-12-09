@@ -43,6 +43,11 @@ describe('toTableRelations', () => {
     expect(relation.toColumns).toEqual(['id', 'store_id']);
   });
 
+  it('drops numeric ids engines report instead of constraint names', () => {
+    const [relation] = toTableRelations([key({ constraintName: '0' })], []);
+    expect(relation.constraintName).toBeUndefined();
+  });
+
   it('dedupes a self-referencing key present in both lists', () => {
     const selfRef = key({
       constraintName: 'employees_manager_fk',
