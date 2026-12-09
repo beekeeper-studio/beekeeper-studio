@@ -34,6 +34,17 @@ The AI Shell plugin brings artificial intelligence directly into your database w
 
 The AI Shell appears as a new tab type that you can open alongside your regular query tabs, with a built-in result viewer for any queries it runs.
 
+## Plugin Keyboard Shortcuts
+
+Plugins that place items in the new tab dropdown or the Tools menu can also respond to a keyboard shortcut. Users assign the shortcut in the [ini config](./configuration.md) under `[keybindings.plugins.<plugin-id>]`, using the menu item's command as the key:
+
+```ini
+[keybindings.plugins.bks-ai-shell]
+new-tab-dropdown-item = ctrlOrCmd+shift+l
+```
+
+The AI Shell includes that `Ctrl/Cmd+Shift+L` binding by default.
+
 ## Installing Plugins
 
 1. Go to Tools > Manage Plugins
