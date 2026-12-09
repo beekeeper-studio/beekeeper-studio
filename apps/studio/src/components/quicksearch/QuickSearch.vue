@@ -20,6 +20,12 @@
           @click.prevent="searchTerm = null"
         ><i class="material-icons">cancel</i></span>
       </div>
+      <p
+        class="hint column-index-status"
+        v-if="columnIndexStatusText"
+      >
+        {{ columnIndexStatusText }}
+      </p>
       <ul
         class="results no-results"
         v-if="!results.length && searchTerm"
@@ -70,7 +76,7 @@
         class="results empty"
         v-if="!results.length && !searchTerm"
       >
-        <p>Type a table name or query name</p>
+        <p>Type a table, column or query name</p>
         <div class="shortcut-item">
           <div>Open </div>
           <div class="shortcut">
@@ -109,31 +115,47 @@
         class="results"
         v-if="results && results.length"
       >
-        <li
-          class="result-item"
-          v-for="(blob, idx) in results"
-          :key="idx"
-          :class="{selected: idx === selectedItem}"
-          @click.prevent="handleClick($event, blob)"
-        >
-          <table-icon
-            v-if="blob.type === 'table'"
-            :table="blob.item"
-          />
-          <i
-            class="material-icons item-icon query"
-            v-if="blob.type === 'query'"
-          >code</i>
-          <i
-            class="material-icons item-icon connection"
-            v-if="blob.type === 'connection'"
-          >power</i>
-          <i
-            class="material-icons item-icon database"
-            v-if="blob.type === 'database'"
-          >storage</i>
-          <span v-html="blob.highlight" />
-        </li>
+        <template v-for="(blob, idx) in results">
+          <li
+            class="group-header"
+            v-if="isFirstColumn(idx)"
+            :key="`columns-header-${idx}`"
+          >
+            Columns
+          </li>
+          <li
+            class="result-item"
+            :key="idx"
+            :class="{selected: idx === selectedItem}"
+            @click.prevent="handleClick($event, blob)"
+          >
+            <table-icon
+              v-if="blob.type === 'table'"
+              :table="blob.item"
+            />
+            <i
+              class="material-icons item-icon query"
+              v-if="blob.type === 'query'"
+            >code</i>
+            <i
+              class="material-icons item-icon connection"
+              v-if="blob.type === 'connection'"
+            >power</i>
+            <i
+              class="material-icons item-icon database"
+              v-if="blob.type === 'database'"
+            >storage</i>
+            <i
+              class="material-icons item-icon column"
+              v-if="blob.type === 'column'"
+            >view_column</i>
+            <span v-html="blob.highlight" />
+            <span
+              class="hint column-parent"
+              v-if="blob.type === 'column'"
+            >{{ columnParent(blob.item) }} · {{ blob.item.dataType }}</span>
+          </li>
+        </template>
       </ul>
     </div>
   </div>
@@ -147,12 +169,15 @@ import { AppEvent } from '@/common/AppEvent'
 import TableIcon from '@/components/common/TableIcon.vue'
 import { escapeHtml } from '@shared/lib/tabulator'
 import { isUltimateType } from '@/common/interfaces/IConnection'
-import { searchItems } from '@/store/modules/SearchModule'
+import { searchItems, searchPrepared } from '@/store/modules/SearchModule'
+
+const RESULT_LIMIT = 20
 
 export default Vue.extend({
   components: { TableIcon },
   mounted() {
     document.addEventListener('mousedown', this.maybeHide)
+    this.$store.dispatch('columnIndex/ensureLoaded')
     this.$nextTick(() => {
       this.$refs.searchBox.focus()
       this.getTabHistory()
@@ -181,7 +206,8 @@ export default Vue.extend({
     },
     searchTermAndDatabase() {
       if (this.searchTerm) {
-        this.results = searchItems(this.database, this.searchTerm, 20)
+        const columns = this.columnIndex ? searchPrepared(this.columnIndex, this.searchTerm, RESULT_LIMIT) : []
+        this.results = [...searchItems(this.database, this.searchTerm, RESULT_LIMIT), ...columns]
 
         if (this.selectedItem >= this.results.length) this.selectedItem = this.results.length - 1
       } else {
@@ -192,6 +218,10 @@ export default Vue.extend({
     searchTerm() {
       this.search(this.searchTerm)
     },
+    columnIndexStatus(status) {
+      // invalidated while open (schema refresh): load it again
+      if (status === 'idle') this.$store.dispatch('columnIndex/ensureLoaded')
+    },
   },
   computed: {
     ...mapState(['usedConfig']),
@@ -200,8 +230,14 @@ export default Vue.extend({
     ...mapState('search', ['searching']),
     ...mapState('tabs', { 'tabs': 'tabs' }),
     ...mapGetters("plugins/snapshots", ['snapshotsById']),
+    ...mapState('columnIndex', { columnIndexStatus: 'status', columnIndex: 'index' }),
     searchTermAndDatabase() {
-      return [this.searchTerm ,this.database];
+      return [this.searchTerm, this.database, this.columnIndex];
+    },
+    columnIndexStatusText() {
+      if (this.columnIndexStatus === 'loading') return 'Indexing columns…'
+      if (this.columnIndexStatus === 'error') return 'Column search unavailable'
+      return null
     },
     elements() {
       if (this.$refs.menu) {
@@ -257,8 +293,30 @@ export default Vue.extend({
       e.stopPropagation()
       this.selectedItem = this.selectedItem + 1
     },
+    isFirstColumn(idx: number) {
+      return this.results[idx]?.type === 'column' && this.results[idx - 1]?.type !== 'column'
+    },
+    columnParent(column) {
+      return `${column.schemaName}.${column.tableName}`
+    },
+    /** The column's table or view as a table result, or null with an error shown. */
+    columnTableResult(result) {
+      const { schemaName, tableName } = result.item
+      const table = this.tables.find((t) =>
+        t.name === tableName && (t.schema || this.$store.state.database) === schemaName
+      )
+      if (!table) {
+        this.$noty.error(`Table not found: ${schemaName}.${tableName}`)
+        return null
+      }
+      return { ...result, type: 'table', item: table }
+    },
     async submit(result, persistSearch = false) {
       if(!result?.item) return
+      if (result.type === 'column') {
+        const tableResult = this.columnTableResult(result)
+        return tableResult && this.submit(tableResult, persistSearch)
+      }
       switch (result.type) {
         case 'table':
           this.$root.$emit(AppEvent.loadTable, {table: result.item})
@@ -292,6 +350,10 @@ export default Vue.extend({
     },
     submitAlt(result, persistSearch = false) {
       if(!result?.item) return
+      if (result.type === 'column') {
+        const tableResult = this.columnTableResult(result)
+        return tableResult && this.submitAlt(tableResult, persistSearch)
+      }
 
       if (result.type === 'table') {
         this.$root.$emit(AppEvent.openTableProperties, { table: result.item })
@@ -369,5 +431,28 @@ export default Vue.extend({
     left: 0;
     right: 0;
   }
+
+  .group-header {
+    color: var(--text-muted);
+    font-size: 0.85em;
+    text-transform: uppercase;
+    cursor: default;
+  }
+
+  .column-parent {
+    margin-left: auto;
+    padding-left: 1rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.column-index-status {
+  margin: 0;
+  padding: 0 1rem 0.5rem;
+  color: var(--text-muted);
+  font-size: 0.85em;
 }
 </style>
