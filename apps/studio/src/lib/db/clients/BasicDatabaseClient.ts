@@ -795,9 +795,8 @@ export abstract class BasicDatabaseClient<RawResultType extends BaseQueryResult,
       queryBuilder = this.knex.where(filter.field, filter.type, filter.value);
     }
 
-    return queryBuilder.toString()
-      .split("where")[1]
-      .trim();
+    const query = queryBuilder.toString();
+    return query.slice(query.indexOf("where") + "where".length).trim();
   }
 
   // Manual transaction management

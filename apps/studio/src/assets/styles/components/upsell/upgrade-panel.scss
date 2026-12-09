@@ -1,86 +1,148 @@
 
 // Shared upgrade prompt used inside the upgrade modal AND inline in tabs
-// (multi-table export, import-from-file, backup, plugins, AI shell).
+// (multi-table export, import-from-file, backup, plugins, AI shell) and on the
+// connection screen.
 //
-// The panel renders standard dialog markup — .dialog-content, .dialog-c-title,
-// .dialog-c-subtitle — so it inherits the chrome every other dialog in the app
-// gets from vue-js-modal.scss. Only the bits that don't exist elsewhere live
-// here: the feature list, the link row, and the standalone card surface.
+// Layout: logo + heading, a compact grid of paid features (the one the user
+// clicked moves to the top and is tinted), a rotating quote, the upsell
+// buttons and a two-item assurance footer. Honey (the logo yellow) is the only
+// accent; everything else comes from the theme's gray scale so custom themes
+// carry over.
 
 .upgrade-panel {
+  // One theme hue per feature row, so light/dark and custom themes carry
+  // over. Cloud is a blue/green mix (teal) until themes define one.
+  --upgrade-honey: var(--yellow-text);
+  --upgrade-icon-ai: var(--purple-text);
+  --upgrade-icon-import-export: var(--green-text);
+  --upgrade-icon-editable-results: var(--blue-text);
+  --upgrade-icon-json: color-mix(in srgb, var(--orange-text) 70%, var(--text));
+  --upgrade-icon-cloud: color-mix(in srgb, color-mix(in srgb, var(--blue-text), var(--green-text)) 70%, var(--text));
+  --upgrade-icon-enterprise: var(--yellow-text);
+
   width: 100%;
   // Set explicitly: outside a modal the panel would otherwise inherit whatever
   // text color the surrounding tab pane happens to use.
   color: var(--text);
 
-  .dialog-c-title {
+  .upgrade-panel-body {
+    padding: 1.4rem 1.5rem 0;
+  }
+
+  .upgrade-panel-header {
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+    // Room for the modal's close button.
+    padding-right: 2rem;
+  }
+
+  .upgrade-panel-logo {
+    width: 36px;
+    height: 40px;
+    flex-shrink: 0;
+    display: block;
+  }
+
+  .upgrade-panel-heading {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0;
+  }
+
+  .upgrade-panel-title {
+    margin: 0;
+    padding: 0;
+    font-size: 1.15rem;
+    font-weight: 500;
+    line-height: 1.25;
     color: var(--text-contrast);
   }
 
-  .dialog-c-subtitle {
+  .upgrade-panel-subtitle {
     margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.45;
+    color: var(--text-muted);
   }
 
-  // Two-column checklist of what a paid license includes.
+  // Feature grid: one row per paid feature, like rows in a result grid.
   .upgrade-feature-list {
-    margin: $gutter-w 0 0;
-    padding: 0;
-    list-style: none;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    column-gap: $gutter-w * 1.5;
-    row-gap: $gutter-h;
+    margin-top: 1rem;
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 1px var(--border-subtle);
+    overflow: hidden;
+  }
 
-    li {
-      display: flex;
-      align-items: center;
-      gap: $gutter-h * 1.25;
-      font-size: 0.875rem;
-      color: var(--text);
+  .upgrade-feature {
+    display: grid;
+    grid-template-columns: 18px 166px minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 0.625rem;
+    padding: 0.45rem 0.75rem;
+    border-bottom: 1px solid var(--border-subtle);
+    font-size: 0.875rem;
+
+    .upgrade-feature-icon {
+      font-size: 17px;
     }
+    .upgrade-feature-title {
+      color: var(--text-contrast);
+      font-weight: 500;
+    }
+    .upgrade-feature-blurb {
+      font-size: 0.8rem;
+      line-height: 1.35;
+      color: var(--text-muted);
+    }
+    .upgrade-feature-lock {
+      font-size: 15px;
+      color: var(--upgrade-honey);
+    }
+
+    // The feature the user tried to use.
+    &.upgrade-feature--selected {
+      background: color-mix(in srgb, var(--yellow-solid-bg) 7%, transparent);
+      .upgrade-feature-blurb {
+        color: var(--text);
+      }
+    }
+
+    &--ai .upgrade-feature-icon { color: var(--upgrade-icon-ai); }
+    &--import-export .upgrade-feature-icon { color: var(--upgrade-icon-import-export); }
+    &--editable-results .upgrade-feature-icon { color: var(--upgrade-icon-editable-results); }
+    &--json .upgrade-feature-icon { color: var(--upgrade-icon-json); }
+    &--cloud .upgrade-feature-icon { color: var(--upgrade-icon-cloud); }
+    &--enterprise .upgrade-feature-icon { color: var(--upgrade-icon-enterprise); }
+  }
+
+  .upgrade-feature-more {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.45rem 0.75rem;
+    background: color-mix(in srgb, var(--text) 3%, transparent);
+    font-size: 0.8rem;
+    color: var(--text);
+    text-decoration: none;
 
     .material-icons {
       font-size: 16px;
       color: var(--text-muted);
-      flex-shrink: 0;
     }
-  }
-
-  .upgrade-panel-links {
-    margin: $gutter-w 0 0;
-    font-size: 0.8rem;
-    line-height: 1.5;
-
-    a {
-      display: inline-flex;
-      align-items: center;
-      gap: $gutter-h * 0.875;
-      color: var(--text);
-      text-decoration: none;
-
-      span {
-        text-decoration: underline;
-        text-decoration-color: var(--text-muted);
-      }
-      &:hover span {
-        text-decoration-color: currentColor;
-      }
-      .material-icons {
-        font-size: 16px;
-        color: var(--text-muted);
-      }
+    &:hover,
+    &:focus-visible {
+      color: var(--text-contrast);
+      background: color-mix(in srgb, var(--text) 6%, transparent);
     }
   }
 
   // Rotating customer quote. Quotes share one grid cell (see
-  // UpgradeTestimonials.vue), so the box keeps the height of the longest one.
+  // UpgradeTestimonials.vue), so the block keeps the height of the longest one.
   .upgrade-testimonials {
     display: grid;
-    margin: $gutter-w 0 0;
-    padding: $gutter-h * 1.5 $gutter-w;
-    border-left: 2px solid var(--border-subtle);
-    border-radius: 0 6px 6px 0;
-    background: color-mix(in srgb, var(--text) 4%, transparent);
+    margin: 1rem 0 0;
 
     .upgrade-testimonial {
       grid-area: 1 / 1;
@@ -102,12 +164,21 @@
       color: var(--text-contrast);
     }
 
+    .quote-mark {
+      color: var(--upgrade-honey);
+      font-size: 1.35rem;
+      line-height: 0;
+      vertical-align: -0.25em;
+      margin-right: 0.1em;
+    }
+
     figcaption {
-      margin-top: $gutter-h * 0.75;
-      font-size: 0.75rem;
+      margin-top: 0.25rem;
+      font-size: 0.8rem;
       color: var(--text-muted);
 
       .author {
+        color: var(--text);
         font-weight: 600;
       }
       .sep {
@@ -122,48 +193,50 @@
     }
   }
 
-  // The shared upsell buttons are this panel's dialog footer, so give them the
-  // same metrics .vue-dialog-buttons uses everywhere else.
   > .upsell-buttons {
-    padding: 0 $gutter-w $gutter-w;
-    padding-left: $gutter-w * 1.5;
+    padding: 1rem 1.5rem;
   }
 
-  // Lifetime-license callout: a quiet strip under the buttons, full width of
-  // the panel. The tooltip carries the 12-month condition the asterisk points to.
-  .upgrade-lifetime {
+  // Lifetime access + money back guarantee. Tooltips carry the details.
+  .upgrade-assurances {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: $gutter-h;
-    padding: $gutter-h * 1.25 $gutter-w;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.75rem;
+    padding: 0.5rem 1.5rem;
     border-top: 1px solid var(--border-subtle);
-    background: color-mix(in srgb, var(--text) 4%, transparent);
     font-size: 0.8rem;
-    color: var(--text-muted);
+  }
+
+  .upgrade-assurance {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 28px;
+    color: var(--text-contrast);
+    font-weight: 500;
     cursor: help;
 
-    strong {
-      color: var(--text-contrast);
-      font-weight: 600;
-    }
     .material-icons {
       font-size: 18px;
-      color: var(--primary-text, var(--text));
+      color: var(--upgrade-honey);
     }
-    .asterisk {
-      margin-left: 1px;
+    span {
+      text-decoration: underline dotted;
+      text-decoration-color: var(--border);
+      text-underline-offset: 4px;
     }
   }
 
   // Standalone (inline in a tab, or on the connection screen): the panel
   // supplies the card surface a modal would otherwise provide.
   &.upgrade-panel--standalone {
-    max-width: 520px;
+    max-width: 560px;
     margin: 1.5rem auto;
     background: var(--bg-subtle);
     border-radius: 8px;
-    overflow: hidden; // clips the lifetime strip to the card's corners
+    overflow: hidden; // clips the footer to the card's corners
     @include card-shadow;
 
     // Panels with a preview in the slot need more room.
