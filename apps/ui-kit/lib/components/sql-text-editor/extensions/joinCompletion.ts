@@ -51,6 +51,11 @@ const ON_POSITION = new RegExp(
   "i"
 );
 
+/** Whether `text` ends with `JOIN <table> [alias] ON `. */
+export function isJoinOnPosition(text: string): boolean {
+  return ON_POSITION.test(text) && /\s$/.test(text);
+}
+
 /** `JOIN <optional partial identifier>` at the end */
 const TABLE_POSITION = /\bJOIN\s+["`[]?\w*$/i;
 

@@ -30,6 +30,7 @@ import { columnsToCompletions, getAliases } from "../utils";
 import { configFacet, entities } from "./customSql";
 import { syntaxTree } from "@codemirror/language";
 import { matchEntity } from "../../../utils/entity";
+import { isJoinOnPosition } from "./joinCompletion";
 
 type ColumnsGetter = (
   entity: Entity,
@@ -58,12 +59,14 @@ function sqlContextComplete({ activateOnTyping = true, triggerAfterOn = false } 
 
           // Check if we just typed a space after FROM or JOIN, or after an
           // UPDATE that starts a statement (not `FOR UPDATE`, `DO UPDATE`
-          // or `ON DUPLICATE KEY UPDATE`), or after ON when JOIN conditions
-          // are configured
+          // or `ON DUPLICATE KEY UPDATE`), or after the ON of a JOIN when
+          // JOIN conditions are configured
           if (
             /\b(FROM|JOIN)\s$/i.test(textBefore) ||
             /(?:^|;)\s*UPDATE\s$/i.test(textBefore) ||
-            (triggerAfterOn && /\bON\s$/i.test(textBefore))
+            (triggerAfterOn &&
+              /\bON\s$/i.test(textBefore) &&
+              isJoinOnPosition(update.state.sliceDoc(Math.max(0, cursor - 1000), cursor)))
           ) {
             // Trigger autocomplete
             if (activateOnTyping) startCompletion(update.view);

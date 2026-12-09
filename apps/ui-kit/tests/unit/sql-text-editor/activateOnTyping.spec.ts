@@ -86,6 +86,27 @@ describe("JOIN ON trigger", () => {
     editor.destroy();
   });
 
+  it("stays closed after an ON that does not follow a JOIN", async () => {
+    const editor = createEditor("INSERT INTO orders (id) VALUES (1) ON", { relationsGetter });
+
+    type(editor, " ");
+    await settle();
+
+    expect(completionStatus(editor.view.state)).toBeNull();
+    editor.destroy();
+  });
+
+  it("opens when ON is on its own line", async () => {
+    const editor = createEditor("SELECT * FROM orders o JOIN customers c\nON", { relationsGetter });
+
+    type(editor, " ");
+    await settle();
+
+    expect(currentCompletions(editor.view.state).map((c) => c.label))
+      .toContain("c.id = o.customer_id");
+    editor.destroy();
+  });
+
   it("stays closed after ON without a relations getter", async () => {
     const editor = createEditor(query);
 
