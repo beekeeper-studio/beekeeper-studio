@@ -32,6 +32,10 @@ export interface StatementTable {
 
 /** Ranks ON conditions above columns (boost 10) and keywords. */
 const CONDITION_BOOST = 20;
+/** Extra boost for tables linked by a foreign key to the statement's tables. */
+const RELATED_BOOST = 5;
+// "type" is the fallback for entities without an entityType (see utils.ts)
+const TABLE_TYPES = ["table", "view", "materialized-view", "type"];
 
 const IDENT = String.raw`(?:"(?:[^"]|"")+"|\x60[^\x60]+\x60|\[[^\]]+\]|[A-Za-z_][\w$]*)`;
 const TABLE_REF = String.raw`${IDENT}(?:\s*\.\s*${IDENT})?`;
@@ -46,6 +50,9 @@ const ON_POSITION = new RegExp(
   String.raw`\bJOIN\s+${TABLE_REF}${ALIAS}\s+ON\s+["\x60\[]?\w*$`,
   "i"
 );
+
+/** `JOIN <optional partial identifier>` at the end */
+const TABLE_POSITION = /\bJOIN\s+["`[]?\w*$/i;
 
 function unquote(id: string): string {
   if (id.startsWith('"')) return id.slice(1, -1).replace(/""/g, '"');
@@ -166,6 +173,37 @@ async function conditionCompletions(
     .map(({ label, detail }) => ({ label, detail, type: "join", boost: CONDITION_BOOST }));
 }
 
+/** Lowercased names of tables linked by a foreign key to `tables`. */
+async function relatedTableNames(
+  tables: StatementTable[],
+  getter: RelationsGetter
+): Promise<Set<string>> {
+  const lists = await Promise.all(tables.map(async (t) => (await getter(toEntity(t))) || []));
+  const related = new Set<string>();
+  tables.forEach((table, i) => {
+    for (const r of lists[i]) {
+      if (matches(table, r.fromTable, r.fromSchema)) related.add(r.toTable.toLowerCase());
+      if (matches(table, r.toTable, r.toSchema)) related.add(r.fromTable.toLowerCase());
+    }
+  });
+  return related;
+}
+
+async function rankRelatedTables(
+  text: string,
+  options: Completion[],
+  getter: RelationsGetter
+): Promise<Completion[]> {
+  const tables = scanStatementTables(text);
+  if (!tables.length) return options;
+  const related = await relatedTableNames(tables, getter);
+  return options.map((o) =>
+    TABLE_TYPES.includes(o.type) && related.has(o.label.toLowerCase())
+      ? { ...o, boost: (o.boost ?? 0) + RELATED_BOOST, detail: "related" }
+      : o
+  );
+}
+
 export function joinCompletionSource(getter: RelationsGetter): Extension {
   return schemaCompletionFilter.of(async (context, source, options) => {
     if (source.parents.length > 0) return options;
@@ -173,6 +211,9 @@ export function joinCompletionSource(getter: RelationsGetter): Extension {
     try {
       if (ON_POSITION.test(text)) {
         return (await conditionCompletions(context.state, text, getter)).concat(options);
+      }
+      if (TABLE_POSITION.test(text)) {
+        return await rankRelatedTables(text, options, getter);
       }
     } catch (e) {
       console.error(e);

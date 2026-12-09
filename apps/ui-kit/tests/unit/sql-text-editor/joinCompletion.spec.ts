@@ -149,3 +149,44 @@ describe("ON condition completion", () => {
     expect(options.some((o) => o.label === "fallback_column")).toBe(true)
   })
 })
+
+describe("related table ranking after JOIN", () => {
+  const option = (options: Completion[], label: string) =>
+    options.find((o) => o.label === label && o.type !== "join")
+
+  it("ranks related tables first after JOIN", async () => {
+    const options = await complete("select * from orders o join |")
+    const customers = option(options, "customers")
+    const orderItems = option(options, "order_items")
+    const products = option(options, "products")
+    const auditLog = option(options, "audit_log")
+    expect(customers?.detail).toBe("related")
+    expect(orderItems?.detail).toBe("related")
+    expect(products?.detail).not.toBe("related")
+    expect(customers!.boost ?? 0).toBeGreaterThan(products!.boost ?? 0)
+    expect(orderItems!.boost ?? 0).toBeGreaterThan(auditLog!.boost ?? 0)
+  })
+
+  it("considers every table already in the statement", async () => {
+    const options = await complete("select * from customers c join orders o on c.id = o.customer_id join |")
+    expect(option(options, "order_items")?.detail).toBe("related")
+  })
+
+  it("partial prefix still ranks", async () => {
+    const options = await complete("select * from orders join cu|")
+    expect(option(options, "customers")?.detail).toBe("related")
+  })
+
+  it("no getter leaves table boosts unchanged", async () => {
+    const options = await complete("select * from orders o join |", { relationsGetter: undefined })
+    expect(options.some((o) => o.detail === "related")).toBe(false)
+  })
+
+  it("falls back when the getter throws", async () => {
+    const options = await complete("select * from orders o join |", {
+      relationsGetter: () => { throw new Error("boom") },
+    })
+    expect(option(options, "customers")).toBeDefined()
+    expect(options.some((o) => o.detail === "related")).toBe(false)
+  })
+})
