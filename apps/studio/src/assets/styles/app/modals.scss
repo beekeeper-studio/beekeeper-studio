@@ -16,7 +16,7 @@
   // The vendor stylesheet forces `width: 100% !important` on every modal, so
   // vue-js-modal's width prop can't reach it — cap the width here instead.
   &.upgrade-modal .v--modal {
-    max-width: 520px;
+    max-width: 560px;
     overflow: hidden; // clips the panel's lifetime strip to the rounded corners
   }
 
