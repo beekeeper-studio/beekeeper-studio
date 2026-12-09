@@ -42,6 +42,9 @@ Commands:
   revoke <token>              Revoke a token. Commands sent with it fail from
                               then on
   saved-queries               Read and write the queries saved in the app
+  mcp [options]               Run an MCP server on stdin and stdout, for AI
+                              agents that use the Model Context Protocol. It
+                              asks for access on its own and keeps the tokens
   help [command]              display help for command
 ```
 
@@ -289,6 +292,20 @@ bks saved-queries update <id> [sql] [--title <title>] [options]
 | `--title <title>` | `update`: new title |
 | `-f, --format <format>` | `list`: `json` (default) or `md` (markdown) |
 
+### `mcp`
+
+Runs an MCP server on stdin and stdout, for AI agents that use the Model Context Protocol. It asks for access and keeps the tokens on its own, so it takes no `--token`. See [Using it as an MCP server](#using-it-as-an-mcp-server).
+
+```bash
+bks mcp [options]
+```
+
+| Option | Description |
+| ------ | ----------- |
+| `-c, --connection <name>` | Connection to use when a tool call names none |
+| `-n, --client-name <name>` | Name shown in the approval request. Defaults to the name the MCP client reports |
+| `--max-rows <count>` | Rows per result that `run_query` returns unless the call asks for more. Defaults to 100 |
+
 ### `help`
 
 Prints usage for `bks`, or for one command.
@@ -338,6 +355,59 @@ Give your agent the CLI instead of a connection string. In the CLI config, click
 ```text
 Use the `bks` command to work with my database through Beekeeper Studio. Run `bks --help` to see the commands, then run `bks r` and wait for me to approve it. Pass the token it prints with --token to every later command.
 ```
+
+## Using it as an MCP server
+
+Agents that use the [Model Context Protocol](https://modelcontextprotocol.io) can run `bks mcp` as an MCP server instead of running `bks` commands. The agent then calls tools, and `bks mcp` asks for access and keeps the token for it. The agent never sees a token.
+
+Add it to the agent's MCP servers. For Claude Code:
+
+```bash
+claude mcp add beekeeper-studio -- bks mcp
+```
+
+For agents configured with JSON:
+
+```json
+{
+  "mcpServers": {
+    "beekeeper-studio": {
+      "command": "bks",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+With the Linux AppImage, the command is the AppImage and the arguments are `["bks", "mcp"]`.
+
+### Tools
+
+| Tool | Does |
+| ---- | ---- |
+| `list_connections` | Lists the open connections, and whether the agent has access to each. Needs no approval |
+| `request_access` | Asks for access to a connection ahead of time, or again after it was denied |
+| `list_schemas` | Same as `bks schemas` |
+| `list_entities` | Same as `bks entities` |
+| `describe_table` | Same as `bks structure` |
+| `run_query` | Same as `bks query`, with at most 100 rows per result unless the call asks for more |
+| `open_query_tab` | Same as `bks create-tab query` |
+| `switch_tab` | Same as `bks switch-tab` |
+| `list_saved_queries`, `get_saved_query`, `create_saved_query`, `update_saved_query` | Same as `bks saved-queries` |
+
+Each tool takes an optional `connection`, a connection name or id. It can be left out when only one connection is open, or only one is approved.
+
+### Approval
+
+The first tool call for a connection shows the request in the app, the same as `bks request-access`. The request names the agent as the MCP client reports itself. Approving it covers the later calls too.
+
+A call waits up to 30 seconds for the answer. If the request is still open by then, the call returns, and the agent is told to ask you to answer it in the app. The request stays open, and the next call uses the answer.
+
+Once a request is denied, later calls fail without asking again, until the agent calls `request_access`.
+
+When the agent stops `bks mcp`, the approval requests it left open are cancelled and its access is revoked.
+
+Long values in query results are cut at 1,000 characters, so one large value doesn't fill the agent's context.
 
 ## How it works
 
