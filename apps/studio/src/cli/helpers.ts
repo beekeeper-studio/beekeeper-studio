@@ -59,14 +59,6 @@ export function savedQueryId(value: string): number {
   return id;
 }
 
-export function positiveInteger(value: string): number {
-  const number = Number(value);
-  if (!Number.isInteger(number) || number < 1) {
-    throw new InvalidArgumentError("Expected a whole number above 0.");
-  }
-  return number;
-}
-
 export function singleValue(
   value: string,
   previous: string | undefined,

@@ -42,9 +42,9 @@ Commands:
   revoke <token>              Revoke a token. Commands sent with it fail from
                               then on
   saved-queries               Read and write the queries saved in the app
-  mcp [options]               Run an MCP server on stdin and stdout, for AI
-                              agents that use the Model Context Protocol. It
-                              asks for access on its own and keeps the tokens
+  mcp                         Connect an AI agent over the Model Context
+                              Protocol: pipes stdin and stdout to the MCP server
+                              in the app, which asks for access itself
   help [command]              display help for command
 ```
 
@@ -294,17 +294,11 @@ bks saved-queries update <id> [sql] [--title <title>] [options]
 
 ### `mcp`
 
-Runs an MCP server on stdin and stdout, for AI agents that use the Model Context Protocol. It asks for access and keeps the tokens on its own, so it takes no `--token`. See [Using it as an MCP server](#using-it-as-an-mcp-server).
+Connects an AI agent over the Model Context Protocol. It pipes stdin and stdout to the MCP server in the app, so it takes no `--token` and no other options besides `--socket`. See [Using it as an MCP server](#using-it-as-an-mcp-server).
 
 ```bash
-bks mcp [options]
+bks mcp
 ```
-
-| Option | Description |
-| ------ | ----------- |
-| `-c, --connection <name>` | Connection to use when a tool call names none |
-| `-n, --client-name <name>` | Name shown in the approval request. Defaults to the name the MCP client reports |
-| `--max-rows <count>` | Rows per result that `run_query` returns unless the call asks for more. Defaults to 100 |
 
 ### `help`
 
@@ -358,7 +352,7 @@ Use the `bks` command to work with my database through Beekeeper Studio. Run `bk
 
 ## Using it as an MCP server
 
-Agents that use the [Model Context Protocol](https://modelcontextprotocol.io) can run `bks mcp` as an MCP server instead of running `bks` commands. The agent then calls tools, and `bks mcp` asks for access and keeps the token for it. The agent never sees a token.
+Agents that use the [Model Context Protocol](https://modelcontextprotocol.io) can run `bks mcp` as an MCP server instead of running `bks` commands. `bks mcp` passes the agent's messages to the MCP server in the app and its replies back. Access is approved in the app, the same as for `bks request-access`, and the agent never sees a token.
 
 Add it to the agent's MCP servers. For Claude Code:
 
@@ -381,37 +375,11 @@ For agents configured with JSON:
 
 With the Linux AppImage, the command is the AppImage and the arguments are `["bks", "mcp"]`.
 
-### Tools
-
-| Tool | Does |
-| ---- | ---- |
-| `list_connections` | Lists the open connections, and whether the agent has access to each. Needs no approval |
-| `request_access` | Asks for access to a connection ahead of time, or again after it was denied |
-| `list_schemas` | Same as `bks schemas` |
-| `list_entities` | Same as `bks entities` |
-| `describe_table` | Same as `bks structure` |
-| `run_query` | Same as `bks query`, with at most 100 rows per result unless the call asks for more |
-| `open_query_tab` | Same as `bks create-tab query` |
-| `switch_tab` | Same as `bks switch-tab` |
-| `list_saved_queries`, `get_saved_query`, `create_saved_query`, `update_saved_query` | Same as `bks saved-queries` |
-
-Each tool takes an optional `connection`, a connection name or id. It can be left out when only one connection is open, or only one is approved.
-
-### Approval
-
-The first tool call for a connection shows the request in the app, the same as `bks request-access`. The request names the agent as the MCP client reports itself. Approving it covers the later calls too.
-
-A call waits up to 30 seconds for the answer. If the request is still open by then, the call returns, and the agent is told to ask you to answer it in the app. The request stays open, and the next call uses the answer.
-
-Once a request is denied, later calls fail without asking again, until the agent calls `request_access`.
-
-When the agent stops `bks mcp`, the approval requests it left open are cancelled and its access is revoked.
-
-Long values in query results are cut at 1,000 characters, so one large value doesn't fill the agent's context.
+Beekeeper Studio has to be running when the agent starts `bks mcp`. If the app quits, `bks mcp` exits and the agent shows the server as failed. Reconnect it once the app is running again; in Claude Code, that's **Reconnect** in `/mcp`.
 
 ## How it works
 
-`bks` sends one request over a local socket (a named pipe on Windows) that only your user account can open, and prints the reply. Nothing is exposed on the network and no credentials leave the app.
+`bks` sends one request over a local socket (a named pipe on Windows) that only your user account can open, and prints the reply. `bks mcp` keeps its connection open for as long as the agent runs it. Nothing is exposed on the network and no credentials leave the app.
 
 ## How clients are identified and approved
 

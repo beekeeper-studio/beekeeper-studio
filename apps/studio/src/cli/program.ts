@@ -23,16 +23,10 @@ import {
   failRuntime,
   notRunningMessage,
   parentProcessName,
-  positiveInteger,
 } from "./helpers";
-import {
-  Client,
-  isCliError,
-  isConnectError,
-  MAX_QUERY_ROWS,
-} from "@beekeeperstudio/rpc";
+import { Client, isCliError, isConnectError } from "@beekeeperstudio/rpc";
 import { toMarkdown } from "./markdown";
-import { DEFAULT_MAX_ROWS } from "./mcp/limits";
+import { pipeMcp } from "./mcp";
 
 /**
  * The `bks` program. Each command sends its request to the running app and
@@ -378,34 +372,28 @@ export function createProgram(options: {
   program
     .command("mcp")
     .description(
-      "Run an MCP server on stdin and stdout, for AI agents that use the Model Context Protocol. It asks for access on its own and keeps the tokens",
+      "Connect an AI agent over the Model Context Protocol: pipes stdin and stdout to the MCP server in the app, which asks for access itself",
     )
-    .addOption(connectionOption)
-    .addOption(
-      new Option(
-        "-n, --client-name <name>",
-        "Name shown in approval requests. Defaults to the name the MCP client reports.",
-      ).argParser(singleValue),
-    )
-    .addOption(
-      new Option(
-        "--max-rows <count>",
-        `Rows per result that run_query returns unless the call asks for more (at most ${MAX_QUERY_ROWS})`,
-      )
-        .argParser(positiveInteger)
-        .default(DEFAULT_MAX_ROWS),
-    )
-    .action(async (opts) => {
-      // Loaded on demand: the MCP SDK would slow down every other command's start.
-      const { runMcpServer } = await import("./mcp/server");
-      await runMcpServer({
-        socketPath: program.opts().socket,
-        version: options.version,
+    .action(async (_opts, command) => {
+      const end = await pipeMcp({
+        socketPath: client.socketPath,
         signal: options.signal,
-        connection: opts.connection,
-        clientName: opts.clientName,
-        maxRows: Math.min(opts.maxRows, MAX_QUERY_ROWS),
+      }).catch((error) => {
+        if (isConnectError(error)) {
+          failRuntime(command, notRunningMessage(client.socketPath));
+        }
+        throw error;
       });
+      if (end === "app") {
+        failRuntime(
+          command,
+          formatErrorPayload({
+            code: "APP_CLOSED",
+            message: "Beekeeper Studio closed the connection.",
+            hint: "Reconnect this MCP server in the agent once Beekeeper Studio is running.",
+          }),
+        );
+      }
     });
 
   return program;
