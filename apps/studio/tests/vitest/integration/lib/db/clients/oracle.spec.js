@@ -3,6 +3,7 @@ import path from 'path';
 import { DockerComposeEnvironment, GenericContainer, Wait } from 'testcontainers'
 import { DBTestUtil, dbtimeout } from '@tests/lib/db'
 import { runCommonTests } from './all'
+import { runSchemaFilterTests } from './schemaFilter'
 import { createServer } from '@commercial/backend/lib/db/server'
 import fs from 'fs'
 import os from 'os'
@@ -95,6 +96,28 @@ BEEKEEPER =
         skipCreateDatabase: true,
       });
       await util.setupdb()
+
+      // Same names in two schemas (Oracle users), for the schema filter
+      // tests. Created as SYSTEM, then granted to BEEKEEPER so they show up
+      // in its ALL_* views.
+      const admin = await OracleDB.getConnection({
+        user: 'system',
+        password: 'password',
+        connectString: `${container.getHost()}:${container.getMappedPort(1521)}/BEEKEEPER`,
+      })
+      try {
+        for (const schema of ['BKS_SF_A', 'BKS_SF_B']) {
+          await admin.execute(`CREATE USER ${schema} IDENTIFIED BY password QUOTA UNLIMITED ON USERS`)
+          await admin.execute(`CREATE TABLE ${schema}.BKS_DUP_TABLE (id NUMBER PRIMARY KEY)`)
+          await admin.execute(`CREATE VIEW ${schema}.BKS_DUP_VIEW AS SELECT id FROM ${schema}.BKS_DUP_TABLE`)
+          await admin.execute(`CREATE PROCEDURE ${schema}.BKS_DUP_ROUTINE AS BEGIN NULL; END;`)
+          await admin.execute(`GRANT SELECT ON ${schema}.BKS_DUP_TABLE TO BEEKEEPER`)
+          await admin.execute(`GRANT SELECT ON ${schema}.BKS_DUP_VIEW TO BEEKEEPER`)
+          await admin.execute(`GRANT EXECUTE ON ${schema}.BKS_DUP_ROUTINE TO BEEKEEPER`)
+        }
+      } finally {
+        await admin.close()
+      }
 
     })
 
@@ -335,6 +358,13 @@ BEEKEEPER =
 
     describe("Common DB Tests", () => {
       runCommonTests(getUtil, false)
+    })
+
+    // The client lists no materialized views
+    runSchemaFilterTests(getUtil, {
+      schemas: ['BKS_SF_A', 'BKS_SF_B'],
+      kinds: ['table', 'view', 'routine'],
+      reportedName: (name) => name.toUpperCase(),
     })
 
     describe("queryStream double execution", () => {

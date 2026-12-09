@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } 
 import { GenericContainer, Wait } from 'testcontainers'
 import { DBTestUtil, dbtimeout } from '@tests/lib/db'
 import { runCommonTests, runReadOnlyTests } from './all'
+import { runSchemaFilterTests } from './schemaFilter'
 import { DatabaseElement, IDbConnectionServerConfig } from '@/lib/db/types'
 import { IDbConnectionServer } from '@/lib/db/backendTypes'
 import { SQLServerClient } from '@/lib/db/clients/sqlserver'
@@ -101,6 +102,14 @@ function testWith(dockerTag: string, readonly: boolean) {
       await util.knex.schema.raw("CREATE TABLE withbits(id int, bitcol bit NOT NULL)");
       await util.knex.schema.raw("CREATE TABLE [my[socks]]](id int, name varchar(20))");
       await util.knex.schema.raw("INSERT INTO [my[socks]]](id, name) VALUES (1, 'blue')");
+
+      // Same names in two schemas, for the schema filter tests
+      for (const schema of ['bks_sf_a', 'bks_sf_b']) {
+        await util.knex.schema.raw(`CREATE SCHEMA ${schema}`)
+        await util.knex.schema.raw(`CREATE TABLE ${schema}.bks_dup_table (id int PRIMARY KEY)`)
+        await util.knex.schema.raw(`CREATE VIEW ${schema}.bks_dup_view AS SELECT id FROM ${schema}.bks_dup_table`)
+        await util.knex.schema.raw(`CREATE PROCEDURE ${schema}.bks_dup_routine AS SELECT 1`)
+      }
     })
 
     afterAll(async () => {
@@ -138,6 +147,12 @@ function testWith(dockerTag: string, readonly: boolean) {
       } else {
         runCommonTests(getUtil, { dbReadOnlyMode: readonly })
       }
+    })
+
+    // The client lists no materialized (indexed) views
+    runSchemaFilterTests(getUtil, {
+      schemas: ['bks_sf_a', 'bks_sf_b'],
+      kinds: ['table', 'view', 'routine'],
     })
 
     describe("Param tests", () => {

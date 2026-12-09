@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeAll, afterAll } from "vitest"
 import { DockerComposeEnvironment } from 'testcontainers'
 import { DBTestUtil, dbtimeout } from '@tests/lib/db'
 import { runCommonTests } from './all';
+import { runSchemaFilterTests } from './schemaFilter';
 import { runSshTests } from './ssh/commonSshTests';
 
 describe("CockroachDB Tests", () => {
@@ -40,6 +41,13 @@ describe("CockroachDB Tests", () => {
       CREATE INDEX expression_with_jsonb_operator ON test_indexes ((data #>> '{a,b,1}'));
     `);
 
+    // Same names in two schemas, for the schema filter tests
+    for (const schema of ['bks_sf_a', 'bks_sf_b']) {
+      await util.knex.raw(`CREATE SCHEMA ${schema}`)
+      await util.knex.raw(`CREATE TABLE ${schema}.bks_dup_table (id INTEGER PRIMARY KEY)`)
+      await util.knex.raw(`CREATE VIEW ${schema}.bks_dup_view AS SELECT id FROM ${schema}.bks_dup_table`)
+    }
+
   })
 
   afterAll(async () => {
@@ -54,6 +62,12 @@ describe("CockroachDB Tests", () => {
 
   describe("Common Tests", () => {
     runCommonTests(() => util)
+  })
+
+  // The client lists no materialized views, and v22.1 has no user-defined functions
+  runSchemaFilterTests(() => util, {
+    schemas: ['bks_sf_a', 'bks_sf_b'],
+    kinds: ['table', 'view'],
   })
 
   it("should be able to list basic indexes", async () => {

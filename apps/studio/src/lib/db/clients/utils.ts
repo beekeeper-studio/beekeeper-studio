@@ -66,6 +66,23 @@ export function buildSchemaFilter(filter, schemaField, wrapIdentifier: (s: strin
   return where.join(' AND ');
 }
 
+/**
+ * In-memory counterpart of `buildSchemaFilter`, for clients that list
+ * entities with commands that take no WHERE clause (e.g. Snowflake's
+ * `SHOW VIEWS`). Same rules: `schema` wins, otherwise `only` / `ignore`.
+ */
+export function filterBySchema<T>(rows: T[], filter: { schema?: string, only?: string[], ignore?: string[] } | undefined, getSchema: (row: T) => string): T[] {
+  if (!filter) return rows
+  const { schema, only, ignore } = filter
+  if (schema) return rows.filter((row) => getSchema(row) === schema)
+  return rows.filter((row) => {
+    const s = getSchema(row)
+    if (only?.length && !only.includes(s)) return false
+    if (ignore?.length && ignore.includes(s)) return false
+    return true
+  })
+}
+
 export function buildDatabaseFilter(filter, databaseField, wrapIdentifier: (s: string) => string = ansiWrapIdentifier) {
   if (!filter) {
     return null

@@ -3,6 +3,7 @@ import { Network} from "testcontainers"
 import { DBTestUtil, dbtimeout } from "@tests/lib/db"
 import { TrinoBackingPostgresDriver, TrinoHttpDriver, TrinoNginxProxy } from './trino/container'
 import { TableOrView } from "@/lib/db/models"
+import { runSchemaFilterTests } from "./schemaFilter"
 
 describe('Trino integration tests', () => {
   vi.setConfig({ testTimeout: dbtimeout, hookTimeout: dbtimeout })
@@ -18,6 +19,12 @@ describe('Trino integration tests', () => {
     await TrinoBackingPostgresDriver.start('latest', false, false, network)
     dbfeeder = new DBTestUtil(TrinoBackingPostgresDriver.config, "banana", TrinoBackingPostgresDriver.utilOptions)
     await dbfeeder.setupdb()
+
+    // Same names in two schemas, for the schema filter tests
+    for (const schema of ['bks_sf_a', 'bks_sf_b']) {
+      await dbfeeder.knex.raw(`CREATE SCHEMA ${schema}`)
+      await dbfeeder.knex.raw(`CREATE TABLE ${schema}.bks_dup_table (id INTEGER PRIMARY KEY)`)
+    }
 
     // Start Trino (HTTP only, on the docker network)
     await TrinoHttpDriver.start('latest', false, network)
@@ -41,6 +48,12 @@ describe('Trino integration tests', () => {
     await TrinoHttpDriver.stop()
     await dbfeeder.disconnect()
     await TrinoBackingPostgresDriver.stop()
+  })
+
+  // The Trino client lists no views, materialized views or routines
+  runSchemaFilterTests(() => httpUtil, {
+    schemas: ['bks_sf_a', 'bks_sf_b'],
+    kinds: ['table'],
   })
 
   describe("Read Operations (HTTP)", () => {

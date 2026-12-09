@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest"
 import { DBTestUtil } from "@tests/lib/db";
 import tmp from "tmp";
 import { runCommonTests } from "./all";
+import { runSchemaFilterTests } from "./schemaFilter";
 import { IDbConnectionServerConfig } from "@/lib/db/types";
 import path from "path";
 import fs from "fs";
@@ -49,6 +50,13 @@ function testWith(options: typeof TEST_VERSIONS[number]) {
         dbOptions
       );
       await util.setupdb();
+
+      // Same names in two schemas, for the schema filter tests
+      for (const schema of ["bks_sf_a", "bks_sf_b"]) {
+        await util.knex.raw(`CREATE SCHEMA ${schema}`);
+        await util.knex.raw(`CREATE TABLE ${schema}.bks_dup_table (id INTEGER PRIMARY KEY)`);
+        await util.knex.raw(`CREATE VIEW ${schema}.bks_dup_view AS SELECT id FROM ${schema}.bks_dup_table`);
+      }
     });
 
     afterAll(async () => {
@@ -66,6 +74,12 @@ function testWith(options: typeof TEST_VERSIONS[number]) {
 
     describe("Common Tests", () => {
       runCommonTests(() => util);
+    });
+
+    // DuckDB has no materialized views, and the client lists no routines
+    runSchemaFilterTests(() => util, {
+      schemas: ["bks_sf_a", "bks_sf_b"],
+      kinds: ["table", "view"],
     });
 
     it("should parse all binary columns", async () => {

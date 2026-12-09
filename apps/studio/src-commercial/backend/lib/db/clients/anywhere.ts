@@ -126,7 +126,7 @@ export class SQLAnywhereClient extends BasicDatabaseClient<SQLAnywhereResult> {
   }
 
   async listTables(filter?: FilterOptions): Promise<TableOrView[]> {
-    const schemaFilter = buildSchemaFilter(filter, 'table_schema', (s) => this.wrapIdentifier(s));
+    const schemaFilter = buildSchemaFilter(filter, 'u.user_name', (s) => this.wrapIdentifier(s));
     const sql = `
       SELECT
         t.table_name,
@@ -148,7 +148,7 @@ export class SQLAnywhereClient extends BasicDatabaseClient<SQLAnywhereResult> {
   }
 
   async listViews(filter?: FilterOptions): Promise<TableOrView[]> {
-    const schemaFilter = buildSchemaFilter(filter, 'table_schema', (s) => this.wrapIdentifier(s));
+    const schemaFilter = buildSchemaFilter(filter, 'u.user_name', (s) => this.wrapIdentifier(s));
     const sql = `
       SELECT
         t.table_name,
@@ -156,7 +156,7 @@ export class SQLAnywhereClient extends BasicDatabaseClient<SQLAnywhereResult> {
       FROM SYS.SYSTABLE t
       JOIN SYS.SYSUSER u ON t.creator = u.user_id
       WHERE t.table_type = 'VIEW'
-      ${schemaFilter ? `WHERE ${schemaFilter}` : ''}
+      ${schemaFilter ? `AND ${schemaFilter}` : ''}
       ORDER BY table_schema, table_name;
     `;
 
@@ -591,7 +591,7 @@ export class SQLAnywhereClient extends BasicDatabaseClient<SQLAnywhereResult> {
   }
 
   async listMaterializedViews(filter?: FilterOptions): Promise<TableOrView[]> {
-    const schemaFilter = buildSchemaFilter(filter, 'table_schema', (s) => this.wrapIdentifier(s));
+    const schemaFilter = buildSchemaFilter(filter, 'u.user_name', (s) => this.wrapIdentifier(s));
     const sql = `
       SELECT
         t.table_name,
@@ -599,7 +599,7 @@ export class SQLAnywhereClient extends BasicDatabaseClient<SQLAnywhereResult> {
       FROM SYS.SYSTABLE t
       JOIN SYS.SYSUSER u ON t.creator = u.user_id
       WHERE t.table_type = 'MAT VIEW'
-      ${schemaFilter ? `WHERE ${schemaFilter}` : ''}
+      ${schemaFilter ? `AND ${schemaFilter}` : ''}
       ORDER BY table_schema, table_name;
     `;
 

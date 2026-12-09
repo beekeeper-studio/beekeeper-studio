@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeAll, afterAll } from "vitest"
 import { GenericContainer, StartedTestContainer, Wait } from 'testcontainers'
 import { DBTestUtil, dbtimeout } from '@tests/lib/db'
 import { runCommonTests, runReadOnlyTests } from './all'
+import { runSchemaFilterTests } from './schemaFilter'
 import { TableInsert } from '@/lib/db/models'
 import { errorMessages } from '@/lib/db/clients/utils'
 import { PostgresClient, STQOptions } from '@/lib/db/clients/postgresql'
@@ -147,6 +148,17 @@ function testWith(dockerTag: TestVersion, socket = false, readonly = false) {
         CREATE INDEX expression_with_double_quote ON test_indexes (('"' || first_name));
         ${jsonbIndex}
       `);
+
+      // Same names in two schemas, for the schema filter tests
+      for (const schema of ['bks_sf_a', 'bks_sf_b']) {
+        await util.knex.raw(`
+          CREATE SCHEMA ${schema};
+          CREATE TABLE ${schema}.bks_dup_table (id INTEGER PRIMARY KEY);
+          CREATE VIEW ${schema}.bks_dup_view AS SELECT id FROM ${schema}.bks_dup_table;
+          CREATE MATERIALIZED VIEW ${schema}.bks_dup_matview AS SELECT id FROM ${schema}.bks_dup_table;
+          CREATE FUNCTION ${schema}.bks_dup_routine() RETURNS integer AS $$ SELECT 1 $$ LANGUAGE sql;
+        `)
+      }
     })
 
     afterAll(async () => {
@@ -775,6 +787,11 @@ function testWith(dockerTag: TestVersion, socket = false, readonly = false) {
       } else {
         runCommonTests(() => util, { dbReadOnlyMode: readonly })
       }
+    })
+
+    runSchemaFilterTests(() => util, {
+      schemas: ['bks_sf_a', 'bks_sf_b'],
+      kinds: ['table', 'view', 'materializedView', 'routine'],
     })
 
     describe("Param tests", () => {

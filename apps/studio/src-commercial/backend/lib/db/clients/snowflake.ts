@@ -7,7 +7,7 @@ import { Connection, ConnectionOptions, Pool, PoolOptions } from "snowflake-sdk"
 import BksConfig from "@/common/bksConfig";
 import rawLog from '@bksLogger'
 import { BksField, CancelableQuery, DatabaseFilterOptions, ExtendedTableColumn, FieldDescriptor, FilterOptions, NgQueryResult, OrderBy, PrimaryKeyColumn, Routine, SchemaFilterOptions, StreamResults, SupportedFeatures, TableChanges, TableColumn, TableDelete, TableFilter, TableIndex, TableInsert, TableOrView, TableProperties, TableResult, TableTrigger, TableUpdate, TableUpdateResult } from "@/lib/db/models";
-import { buildDeleteQueries, buildInsertQueries, buildSchemaFilter, buildSelectQueriesFromUpdates, buildSelectTopQuery, buildUpdateQueries, errorMessages, escapeString } from "@/lib/db/clients/utils";
+import { buildDeleteQueries, buildInsertQueries, buildSchemaFilter, buildSelectQueriesFromUpdates, buildSelectTopQuery, buildUpdateQueries, errorMessages, escapeString, filterBySchema } from "@/lib/db/clients/utils";
 import _ from "lodash";
 import { ForeignKeyRow, TableKey } from "@/shared/lib/dialects/models";
 import { IdentifyResult } from "sql-query-identifier/lib/defines";
@@ -225,16 +225,18 @@ export class SnowflakeClient extends BasicDatabaseClient<SnowflakeResult, Connec
     } as TableOrView));
   }
 
-  async listViews(_filter?: FilterOptions): Promise<TableOrView[]> {
+  async listViews(filter?: FilterOptions): Promise<TableOrView[]> {
+    // SHOW VIEWS takes no WHERE clause, so the schema filter is applied to
+    // the rows it returns.
     const sql = `
       SHOW VIEWS IN DATABASE
     `;
 
     const data = await this.driverExecuteSingle(sql);
 
-    return data.rows
-      .filter((row) => row.is_materialized === 'false')
-      .map((row) => ({
+    return filterBySchema(data.rows, filter, (row: any) => row.schema_name)
+      .filter((row: any) => row.is_materialized === 'false')
+      .map((row: any) => ({
         name: row.name,
         schema: row.schema_name
       } as TableOrView));
@@ -245,7 +247,7 @@ export class SnowflakeClient extends BasicDatabaseClient<SnowflakeResult, Connec
     return [];
   }
 
-  async listMaterializedViews(_filter?: FilterOptions): Promise<TableOrView[]> {
+  async listMaterializedViews(filter?: FilterOptions): Promise<TableOrView[]> {
     const sql = `
       SHOW MATERIALIZED VIEWS IN DATABASE
     `;
@@ -253,8 +255,8 @@ export class SnowflakeClient extends BasicDatabaseClient<SnowflakeResult, Connec
     try {
       const data = await this.driverExecuteSingle(sql);
 
-      return data.rows
-        .map((row) => ({
+      return filterBySchema(data.rows, filter, (row: any) => row.schema_name)
+        .map((row: any) => ({
           name: row.name,
           schema: row.schema_name
         } as TableOrView));
