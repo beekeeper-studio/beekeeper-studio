@@ -13,13 +13,13 @@
   // Muted versions of the theme hues, one per feature row. Mixed toward the
   // body text color so they read as tinted grays rather than brand colors,
   // and follow light/dark and custom themes.
-  --upgrade-honey: var(--yellow-11);
-  --upgrade-icon-ai: color-mix(in srgb, var(--purple-11) 70%, var(--text));
-  --upgrade-icon-import-export: color-mix(in srgb, var(--green-11) 55%, var(--text));
-  --upgrade-icon-editable-results: color-mix(in srgb, var(--blue-11) 70%, var(--text));
-  --upgrade-icon-json: color-mix(in srgb, var(--orange-11) 70%, var(--text));
-  --upgrade-icon-cloud: color-mix(in srgb, color-mix(in srgb, var(--blue-11), var(--green-11)) 70%, var(--text));
-  --upgrade-icon-enterprise: color-mix(in srgb, var(--yellow-11) 65%, var(--text));
+  --upgrade-honey: var(--yellow-text);
+  --upgrade-icon-ai: color-mix(in srgb, var(--purple-text) 70%, var(--text));
+  --upgrade-icon-import-export: color-mix(in srgb, var(--green-text) 55%, var(--text));
+  --upgrade-icon-editable-results: color-mix(in srgb, var(--blue-text) 70%, var(--text));
+  --upgrade-icon-json: color-mix(in srgb, var(--orange-text) 70%, var(--text));
+  --upgrade-icon-cloud: color-mix(in srgb, color-mix(in srgb, var(--blue-text), var(--green-text)) 70%, var(--text));
+  --upgrade-icon-enterprise: color-mix(in srgb, var(--yellow-text) 65%, var(--text));
 
   width: 100%;
   // Set explicitly: outside a modal the panel would otherwise inherit whatever
@@ -104,7 +104,7 @@
 
     // The feature the user tried to use.
     &.upgrade-feature--selected {
-      background: color-mix(in srgb, var(--yellow-9) 7%, transparent);
+      background: color-mix(in srgb, var(--yellow-solid-bg) 7%, transparent);
       .upgrade-feature-blurb {
         color: var(--text);
       }
