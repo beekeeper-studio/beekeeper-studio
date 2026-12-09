@@ -8,6 +8,7 @@ import { BeeCursor, TableColumn, TableFilter, TableOrView } from '../db/models'
 import { ExportOptions, ExportStatus, ProgressCallback, ExportProgress } from './models'
 import _ from 'lodash'
 import { Mutators } from '../data/tools'
+import { uniqueColumnNames } from '@shared/lib/uniqueColumnNames'
 import { BasicDatabaseClient } from '../db/clients/BasicDatabaseClient'
 
 const log = rawlog.scope('export/export')
@@ -67,16 +68,8 @@ export abstract class Export {
 
   get dedupedColumns(): TableColumn[] {
     if (!this.columns) return []
-    const found: Map<string, number> = new Map()
-    return this.columns.map((c) => {
-      const nuCol: TableColumn = { ...c }
-      found.set(c.columnName, (found.get(c.columnName) || 0) + 1)
-      const counter = found.get(c.columnName) || 0
-      if (counter > 1) {
-        nuCol.columnName = `${c.columnName}_${counter}`
-      }
-      return nuCol
-    })
+    const names = uniqueColumnNames(this.columns.map((c) => c.columnName))
+    return this.columns.map((c, i) => ({ ...c, columnName: names[i] }))
   }
 
 
@@ -215,7 +208,15 @@ export abstract class Export {
         rows.length > 0 &&
         this.status === ExportStatus.Exporting
       )
-      await this.cursor?.close()
+      await this.closeCursor()
+  }
+
+  // Close the cursor once. Most cursors hold a pooled connection until
+  // they are closed, so a failed export must close it too.
+  private async closeCursor(): Promise<void> {
+    const cursor = this.cursor
+    this.cursor = undefined
+    await cursor?.close()
   }
 
   async finalizeExport(): Promise<void> {
@@ -245,6 +246,11 @@ export abstract class Export {
       this.status = ExportStatus.Error
       this.error = error
       log.error(error)
+      try {
+        await this.closeCursor()
+      } catch (closeError) {
+        log.warn('could not close the export cursor', closeError)
+      }
       await this.fileHandle?.close()
       if (this.options.deleteOnAbort) {
         await promises.unlink(this.filePath)

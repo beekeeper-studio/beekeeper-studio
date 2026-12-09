@@ -5,11 +5,11 @@ import knexlib from 'knex'
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const CassandraKnex = require('cassandra-knex/dist/cassandra_knex.cjs')
 import { BigQueryClient } from '../knex-bigquery'
-import { identify } from 'sql-query-identifier'
 import { Client_DuckDB } from '@shared/lib/knex-duckdb'
 import { ClickhouseKnexClient } from "@shared/lib/knex-clickhouse";
 import Client_Firebird from '@shared/lib/knex-firebird'
 import Client_Oracledb from '@shared/lib/knex-oracledb'
+import Client_StarRocks from '@shared/lib/knex-starrocks'
 import { SnowflakeDialect } from '@beekeeperstudio/knex-snowflake-dialect'
 import { safelyIdentify } from '@/lib/db/sql_tools'
 
@@ -67,9 +67,12 @@ export class SqlGenerator {
         // TODO: autoincrement makes cassandra just roll over and die Need to remove it from the default values.
         // Other than that, was creating tables pretty ok I think
         let col: Knex.ColumnBuilder;
-        if (column.dataType.match(/autoincrement/i) && ['postgresql', 'greengage'].includes(this.dialect)) {
+        const isAutoIncrement = column.dataType.match(/autoincrement/i);
+        if (isAutoIncrement && ['postgresql', 'greengage'].includes(this.dialect)) {
           col = table.specificType(column.columnName, 'serial')
-        } else if (column.dataType.match(/autoincrement/i)) {
+        } else if (isAutoIncrement && this._connection.dbConfig.client === 'tidb') {
+          col = table.specificType(column.columnName, 'int unsigned auto_increment')
+        } else if (isAutoIncrement) {
           col = table.increments(column.columnName)
         } else {
           col = table.specificType(column.columnName, column.dataType)
@@ -112,6 +115,8 @@ export class SqlGenerator {
 
     if (this.dialect === 'oracle') {
         this.knex = knexlib({ client: Client_Oracledb })
+    } else if (this.dialect === 'starrocks') {
+        this.knex = knexlib({ client: Client_StarRocks })
     } else if (this.isNativeKnex) {
         this.knex = knexlib({ client: this.knexDialect })
     } else if (this.dialect === 'duckdb') {

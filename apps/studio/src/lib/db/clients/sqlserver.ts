@@ -36,7 +36,7 @@ import { AzureAuthService } from '../authentication/azure';
 import { IDbConnectionServer } from '../backendTypes';
 import { GenericBinaryTranscoder } from '../serialization/transcoders';
 import { SqlServerConnector } from './sqlserver/SqlServerConnector';
-export { flattenErrorText, sqlServerConnectHint, sqlServerConnectHints } from './sqlserver/SqlServerConnector';
+export { flattenErrorText, isSqlServerDatabaseUnavailable, isSqlServerDefaultDatabaseUnavailable, isSqlServerLoginRejection, sqlServerConnectHint, sqlServerConnectHints, sqlServerLoginMessage } from './sqlserver/SqlServerConnector';
 import { IdentifyResult } from 'sql-query-identifier/lib/defines';
 const log = logRaw.scope('sql-server')
 
@@ -203,7 +203,9 @@ export class SQLServerClient extends BasicDatabaseClient<SQLServerResult, Reques
   }
 
   async executeQuery(queryText: string, options: ExecuteOptions = {}): Promise<NgQueryResult[]> {
-    const commands = this.identifyCommands(queryText);
+    // SQL Server stores the exact text of a CREATE/ALTER object in sys.sql_modules,
+    // so keep each statement's leading comments instead of dropping them.
+    const commands = this.identifyCommands(queryText, { includeLeadingComments: true });
 
     const results: NgQueryResult[] = [];
 

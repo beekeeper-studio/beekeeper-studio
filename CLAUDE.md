@@ -16,7 +16,7 @@ Beekeeper Studio is a cross-platform SQL editor and database manager built with 
 - **Frontend**: Vue.js 2.7, TypeScript, Vuex for state management
 - **Desktop**: Electron 44.9.1
 - **Build**: ESBuild (main process), Vite (renderer process)
-- **Testing**: Vitest for unit and integration tests (see `apps/studio/tests/VITEST_MIGRATION.md`); Playwright for e2e. **All new tests must be Vitest specs in `apps/studio/tests/vitest/`.**
+- **Testing**: Vitest for unit and integration tests (specs live in `apps/studio/tests/vitest/`); Playwright for e2e.
 - **Styling**: SCSS with multiple themes
 
 ### Key Entry Points
@@ -52,6 +52,7 @@ pnpm lib:dev              # Start UI kit in development/watch mode
 
 # Testing
 pnpm test:unit            # Unit tests (Vitest, tests/vitest/unit) + ui-kit tests
+pnpm test:integration:setup # One-time: download the Oracle instant client (needed for oracle specs and full runs)
 pnpm test:integration     # Integration tests
 pnpm test:e2e             # End-to-end tests with Playwright
 pnpm test:ci              # Non-DB integration tests (alias for vitest:ci)
@@ -146,8 +147,8 @@ Always run tests from the appropriate directory:
 Studio's tests resolve `@beekeeperstudio/ui-kit/vue/*` imports from ui-kit's built output, so run `pnpm lib:build` first if ui-kit hasn't been built.
 
 Test files are organized in `apps/studio/tests/`:
-- `vitest/unit/` - Unit tests (Vitest — put new unit tests here)
-- `vitest/integration/` - Integration tests (Vitest — put new integration tests here)
+- `vitest/unit/` - Unit tests
+- `vitest/integration/` - Integration tests
 - `e2e/` - End-to-end tests with Playwright
 
 ## Development Workflow
@@ -156,6 +157,34 @@ Test files are organized in `apps/studio/tests/`:
 2. **Start development**: `pnpm bks:dev` (from root) or `pnpm electron:serve` (from apps/studio)
 3. **Run tests**: `pnpm test:unit` before committing
 4. **Build**: `pnpm bks:build` for production build
+
+## Running the App to Check a Change (Agents)
+
+Check a UI change in the real app, not only in unit tests:
+
+- **Build and launch headless**: `pnpm build` in `apps/studio`, then launch
+  `dist/main.js` with Playwright's `_electron` (as `e2e/helpers/launchElectron.ts`
+  does), with `TEST_MODE=1`, under `xvfb-run -a` when there is no display.
+  Run the script from `apps/studio` so it resolves `playwright`.
+- **A database without Docker**: SQLite. Click `new-connection`, then
+  `connection-type-sqlite`, then `connection-type-picker-next` (test ids), fill
+  `#Database` with a file path and click Connect.
+- **Clipboard**: read it in the main process,
+  `app.evaluate(({ clipboard }) => clipboard.readText())`.
+- **Downloads** ("Download as ..."): in the main process, add a `will-download`
+  listener on `session.defaultSession` that calls `item.setSavePath(...)`.
+- **Paid features** (Query to File, export, JSON sidebar, ...): click
+  **Start free trial** in any upgrade prompt, e.g. the one Run ▸ "Run All to
+  File" opens in the free version. The trial is local, with no network call. It
+  persists in the app's data across launches, and the title bar then reads
+  "Free Trial (14 days left)".
+- **Export modal**: its Output Directory opens a native dialog. Set
+  `localStorage['export/directory']` to the folder you want before opening the
+  modal, and it starts there.
+- **Install in a Claude Code cloud session**: some dependencies are GitHub
+  tarballs from other `beekeeper-studio/*` repos (xel, noty, ini,
+  cassandra-knex, node-sqlanywhere, vue-web-component-wrapper). The proxy
+  refuses them (403) until those repos are attached to the session, read-only.
 
 ## UI Copy Style
 

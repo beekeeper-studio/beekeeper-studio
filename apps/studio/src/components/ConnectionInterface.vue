@@ -257,6 +257,7 @@
           <upgrade-panel
             v-if="shouldUpsell"
             :feature-name="friendlyConnectionType"
+            connection
             standalone
             class="connection-upgrade-panel"
           />

@@ -56,6 +56,7 @@
       >
         <upgrade-panel
           :feature-name="selectedType?.name"
+          connection
         />
       </slideover>
     </template>

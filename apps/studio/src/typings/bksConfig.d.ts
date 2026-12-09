@@ -543,6 +543,7 @@ declare interface IBksConfig {
         };
         queryEditor: {
             autocomplete: {
+                activateOnTyping: boolean;
                 disableKeywordCompletion: boolean;
                 disableSchemaCompletion: boolean;
                 keywordCasing: string;
@@ -565,6 +566,7 @@ declare interface IBksConfig {
             itemHeight: number;
         };
         tableTable: {
+            autoFetchRowCount: boolean;
             dataTypeColors: boolean;
             defaultColumnWidth: number;
             editTrigger: string;
@@ -576,6 +578,9 @@ declare interface IBksConfig {
         };
         tableTriggers: {
             maxColumnWidth: number;
+        };
+        tabs: {
+            switchingOrder: string;
         };
     };
 }
