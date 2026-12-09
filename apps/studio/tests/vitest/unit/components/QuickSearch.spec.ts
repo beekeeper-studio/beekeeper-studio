@@ -13,14 +13,14 @@ localVue.directive('hotkey', {})
 const column = (tableName: string, columnName: string, schemaName = 'public', dataType = 'text') =>
   ({ schemaName, tableName, columnName, dataType })
 
-function mountQuickSearch({ tables = [], rows = [], status = 'ready', database = 'db' }: any = {}) {
+function mountQuickSearch({ tables = [], rows = [], status = 'ready', database = 'db', connectionType = 'postgresql' }: any = {}) {
   const ensureLoaded = vi.fn()
   const entities = tables.map((t) => {
     const title = t.schema ? `${t.schema}.${t.name}` : t.name
     return { item: t, type: 'table', title, id: title }
   })
   const store = new Vuex.Store<any>({
-    state: { usedConfig: { workspaceId: 1, id: 1 }, tables, database },
+    state: { usedConfig: { workspaceId: 1, id: 1 }, tables, database, connectionType },
     getters: { isUltimate: () => false },
     modules: {
       search: { namespaced: true, state: { searching: false }, getters: { database: () => entities }, actions: { search() {} } },
@@ -131,6 +131,29 @@ describe('Quick Search column results', () => {
 
     expect(wrapper.find('.column-index-status').text()).toBe('Indexing columns…')
     expect(wrapper.findAll('.result-item').length).toBe(1)
+  })
+
+  it('keeps the selected result scrolled into view', async () => {
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    const rows = Array.from({ length: 30 }, (_, n) => column('users', `id_${n}`))
+    const { wrapper } = mountQuickSearch({ rows })
+
+    await search(wrapper, 'id')
+    await wrapper.setData({ selectedItem: 15 })
+    await Vue.nextTick()
+
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' })
+    expect(scrollIntoView.mock.contexts.at(-1).classList.contains('selected')).toBe(true)
+  })
+
+  it.each([
+    ['postgresql', 'Type a table, column or query name'],
+    ['sqlite', 'Type a table or query name'],
+  ])('describes what %s can search for', (connectionType, text) => {
+    const { wrapper } = mountQuickSearch({ connectionType })
+
+    expect(wrapper.find('.results.empty p').text()).toBe(text)
   })
 
   it('shows a hint when column search fails', async () => {

@@ -826,6 +826,8 @@ const store = new Vuex.Store<State>({
         log.debug('Should I update table columns?', updated)
         if (updated?.length) {
           context.commit('table', { ...table, columns })
+          // columns changed (e.g. Structure tab edit), not a first load: refresh Quick Search's index
+          if (table.columns?.length) await context.dispatch('columnIndex/invalidate')
         }
       } finally {
         context.commit("columnsLoading", null)

@@ -76,7 +76,7 @@
         class="results empty"
         v-if="!results.length && !searchTerm"
       >
-        <p>Type a table, column or query name</p>
+        <p>{{ supportsColumns ? 'Type a table, column or query name' : 'Type a table or query name' }}</p>
         <div class="shortcut-item">
           <div>Open </div>
           <div class="shortcut">
@@ -170,6 +170,7 @@ import TableIcon from '@/components/common/TableIcon.vue'
 import { escapeHtml } from '@shared/lib/tabulator'
 import { isUltimateType } from '@/common/interfaces/IConnection'
 import { searchItems, searchPrepared } from '@/store/modules/SearchModule'
+import { supportsColumnSearch } from '@/lib/db/columnSearch'
 
 const RESULT_LIMIT = 20
 
@@ -202,7 +203,10 @@ export default Vue.extend({
       } else if (this.results.length && this.selectedItem >= this.results.length) {
         this.selectedItem = 0
       }
-
+      // results can be taller than the window (entities + columns)
+      this.$nextTick(() => {
+        this.$refs.menu?.querySelector('.result-item.selected')?.scrollIntoView({ block: 'nearest' })
+      })
     },
     searchTermAndDatabase() {
       if (this.searchTerm) {
@@ -233,6 +237,9 @@ export default Vue.extend({
     ...mapState('columnIndex', { columnIndexStatus: 'status', columnIndex: 'index' }),
     searchTermAndDatabase() {
       return [this.searchTerm, this.database, this.columnIndex];
+    },
+    supportsColumns() {
+      return supportsColumnSearch(this.$store.state.connectionType)
     },
     columnIndexStatusText() {
       if (this.columnIndexStatus === 'loading') return 'Indexing columns…'
@@ -424,6 +431,8 @@ export default Vue.extend({
 <style scoped lang="scss">
 .results {
   position: relative;
+  max-height: 70vh;
+  overflow-y: auto;
 
   x-progressbar {
     position: absolute;
