@@ -10,16 +10,15 @@
 // carry over.
 
 .upgrade-panel {
-  // Muted versions of the theme hues, one per feature row. Mixed toward the
-  // body text color so they read as tinted grays rather than brand colors,
-  // and follow light/dark and custom themes.
+  // One theme hue per feature row, so light/dark and custom themes carry
+  // over. Cloud is a blue/green mix (teal) until themes define one.
   --upgrade-honey: var(--yellow-text);
-  --upgrade-icon-ai: color-mix(in srgb, var(--purple-text) 70%, var(--text));
-  --upgrade-icon-import-export: color-mix(in srgb, var(--green-text) 55%, var(--text));
-  --upgrade-icon-editable-results: color-mix(in srgb, var(--blue-text) 70%, var(--text));
+  --upgrade-icon-ai: var(--purple-text);
+  --upgrade-icon-import-export: var(--green-text);
+  --upgrade-icon-editable-results: var(--blue-text);
   --upgrade-icon-json: color-mix(in srgb, var(--orange-text) 70%, var(--text));
   --upgrade-icon-cloud: color-mix(in srgb, color-mix(in srgb, var(--blue-text), var(--green-text)) 70%, var(--text));
-  --upgrade-icon-enterprise: color-mix(in srgb, var(--yellow-text) 65%, var(--text));
+  --upgrade-icon-enterprise: var(--yellow-text);
 
   width: 100%;
   // Set explicitly: outside a modal the panel would otherwise inherit whatever
