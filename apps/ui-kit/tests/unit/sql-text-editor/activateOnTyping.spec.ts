@@ -1,4 +1,4 @@
-import { completionStatus, startCompletion } from "@codemirror/autocomplete";
+import { completionStatus, currentCompletions, startCompletion } from "@codemirror/autocomplete";
 import { SqlTextEditor } from "../../../lib/components/sql-text-editor/SqlTextEditor";
 import { SQLExtensionsConfig } from "../../../lib/components/sql-text-editor/extensions";
 
@@ -61,6 +61,38 @@ describe("activateOnTyping", () => {
     await settle();
 
     expect(completionStatus(editor.view.state)).toBe("active");
+    editor.destroy();
+  });
+});
+
+describe("JOIN ON trigger", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  const query = "SELECT * FROM orders o JOIN customers c ON";
+  const relationsGetter = () => [
+    { fromTable: "orders", fromColumns: ["customer_id"], toTable: "customers", toColumns: ["id"] },
+  ];
+
+  it("opens join conditions after typing a space after ON", async () => {
+    const editor = createEditor(query, { relationsGetter });
+
+    type(editor, " ");
+    await settle();
+
+    expect(currentCompletions(editor.view.state).map((c) => c.label))
+      .toContain("c.id = o.customer_id");
+    editor.destroy();
+  });
+
+  it("stays closed after ON without a relations getter", async () => {
+    const editor = createEditor(query);
+
+    type(editor, " ");
+    await settle();
+
+    expect(completionStatus(editor.view.state)).toBeNull();
     editor.destroy();
   });
 });

@@ -36,7 +36,7 @@ type ColumnsGetter = (
   options: Completion[]
 ) => string[] | Promise<string[]>;
 
-function sqlContextComplete({ activateOnTyping = true } = {}): Extension {
+function sqlContextComplete({ activateOnTyping = true, triggerAfterOn = false } = {}): Extension {
   return [
     EditorView.updateListener.of((update) => {
       // Check if typing occurred
@@ -58,8 +58,13 @@ function sqlContextComplete({ activateOnTyping = true } = {}): Extension {
 
           // Check if we just typed a space after FROM or JOIN, or after an
           // UPDATE that starts a statement (not `FOR UPDATE`, `DO UPDATE`
-          // or `ON DUPLICATE KEY UPDATE`)
-          if (/\b(FROM|JOIN)\s$/i.test(textBefore) || /(?:^|;)\s*UPDATE\s$/i.test(textBefore)) {
+          // or `ON DUPLICATE KEY UPDATE`), or after ON when JOIN conditions
+          // are configured
+          if (
+            /\b(FROM|JOIN)\s$/i.test(textBefore) ||
+            /(?:^|;)\s*UPDATE\s$/i.test(textBefore) ||
+            (triggerAfterOn && /\bON\s$/i.test(textBefore))
+          ) {
             // Trigger autocomplete
             if (activateOnTyping) startCompletion(update.view);
           } else {
