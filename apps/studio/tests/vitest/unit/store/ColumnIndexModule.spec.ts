@@ -11,7 +11,7 @@ const rows = [
 ]
 
 function makeStore(connectionType: string, executeQuery: (...args: any[]) => any, dialect = connectionType === 'mariadb' ? 'mysql' : connectionType) {
-  return new Vuex.Store({
+  return new Vuex.Store<any>({
     state: { database: 'db', connectionType, connection: { executeQuery } as any },
     getters: { dialect: () => dialect },
     mutations: { database(state: any, value: string) { state.database = value } },
