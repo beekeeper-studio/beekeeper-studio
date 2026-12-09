@@ -490,12 +490,7 @@ export function toHtmlTable(
   const escape = (val: any) => {
     if (val === null || val === undefined) return ""
     const str = typeof val === "object" ? JSON.stringify(val) : String(val)
-    return str
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;")
+    return _.escape(str)
   }
 
   const headerHtml = headers && headers.length > 0
