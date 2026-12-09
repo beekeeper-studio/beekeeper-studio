@@ -24,21 +24,35 @@
         v-if="showFeatures"
         class="upgrade-feature-list"
       >
-        <div
+        <component
+          :is="hasVideo(feature) ? 'button' : 'div'"
           v-for="feature in features"
           :key="feature.id"
           class="upgrade-feature"
-          :class="[`upgrade-feature--${feature.id}`, { 'upgrade-feature--selected': feature.id === matchedFeatureId }]"
+          :class="[`upgrade-feature--${feature.id}`, {
+            'upgrade-feature--selected': feature.id === matchedFeatureId,
+            'upgrade-feature--playable': hasVideo(feature),
+            'upgrade-feature--playing': feature.id === videoFeatureId,
+          }]"
+          :type="hasVideo(feature) ? 'button' : null"
+          :aria-pressed="hasVideo(feature) ? String(feature.id === videoFeatureId) : null"
+          :title="hasVideo(feature) ? `Watch ${feature.title}` : null"
+          @click="hasVideo(feature) && toggleVideo(feature)"
         >
           <i class="material-icons upgrade-feature-icon">{{ feature.icon }}</i>
           <span class="upgrade-feature-title">{{ feature.title }}</span>
           <span class="upgrade-feature-blurb">{{ feature.blurb }}</span>
           <i
-            v-if="feature.id === matchedFeatureId"
+            v-if="hasVideo(feature)"
+            class="material-icons upgrade-feature-play"
+            aria-hidden="true"
+          >play_arrow</i>
+          <i
+            v-else-if="feature.id === matchedFeatureId"
             class="material-icons upgrade-feature-lock"
             aria-label="Requires a paid license"
           >lock</i>
-        </div>
+        </component>
         <a
           href="#"
           class="upgrade-feature-more"
@@ -69,6 +83,40 @@
         <span>30 day money back guarantee</span>
       </span>
     </div>
+    <transition name="upgrade-video">
+      <aside
+        v-if="videoFeature"
+        class="upgrade-video-panel"
+        aria-label="Feature video"
+      >
+        <div class="upgrade-video-header">
+          <i
+            class="material-icons upgrade-feature-icon"
+            :class="`upgrade-video-icon--${videoFeature.id}`"
+          >{{ videoFeature.icon }}</i>
+          <h4 class="upgrade-video-title">
+            {{ videoFeature.title }}
+          </h4>
+          <button
+            class="btn btn-icon upgrade-video-close"
+            aria-label="Close video"
+            @click.prevent="videoFeatureId = null"
+          >
+            <i class="material-icons">clear</i>
+          </button>
+        </div>
+        <video
+          :key="videoFeature.id"
+          class="upgrade-video"
+          :src="videoFeature.video"
+          :aria-label="`${videoFeature.title} demo`"
+          autoplay
+          muted
+          loop
+          playsinline
+        />
+      </aside>
+    </transition>
   </div>
 </template>
 
@@ -77,6 +125,8 @@ import Vue from 'vue'
 import UpsellButtons from './common/UpsellButtons.vue'
 import UpgradeTestimonials from './UpgradeTestimonials.vue'
 import logoUrl from '@/assets/logo.svg'
+import editableResultsVideo from '@/assets/videos/editable-query-results.mp4'
+import jsonSidebarVideo from '@/assets/videos/json-sidebar.mp4'
 
 const UPGRADE_URL = 'https://www.beekeeperstudio.io/upgrade'
 
@@ -89,6 +139,9 @@ interface Feature {
   // Feature names (as passed in featureName, lowercased) that point at this
   // row. The matching row moves to the top and gets highlighted.
   matches: string[]
+  // Short looping demo clip (vertical, 9:16). Rows with one open it in a
+  // side panel when clicked.
+  video?: string
 }
 
 const PAID_FEATURES: Feature[] = [
@@ -112,6 +165,7 @@ const PAID_FEATURES: Feature[] = [
     blurb: 'Edit query output like a table',
     icon: 'edit_note',
     matches: ['editable query results'],
+    video: editableResultsVideo,
   },
   {
     id: 'json',
@@ -119,6 +173,7 @@ const PAID_FEATURES: Feature[] = [
     blurb: 'Vertical JSON view for complex tables',
     icon: 'data_object',
     matches: ['json sidebar', 'json row viewer'],
+    video: jsonSidebarVideo,
   },
   {
     id: 'cloud',
@@ -184,12 +239,25 @@ export default Vue.extend({
     wide: {
       type: Boolean,
       default: false
+    },
+    // Experimental: rows with a demo clip become buttons that open the clip
+    // in a side panel to the right of the panel. Only the modal turns this
+    // on, since the side panel sits outside the panel's box.
+    featureVideos: {
+      type: Boolean,
+      default: false
     }
   },
   data() {
-    return { logoUrl }
+    return {
+      logoUrl,
+      videoFeatureId: null as string | null,
+    }
   },
   computed: {
+    videoFeature(): Feature | null {
+      return PAID_FEATURES.find((f) => f.id === this.videoFeatureId) ?? null
+    },
     matchedFeatureId(): string | null {
       if (this.connection) return 'enterprise'
       if (!this.featureName) return null
@@ -215,7 +283,18 @@ export default Vue.extend({
         : 'Unlock a full suite of power tools, including…'
     }
   },
+  watch: {
+    videoFeatureId(id: string | null) {
+      this.$emit('video-toggled', !!id)
+    }
+  },
   methods: {
+    hasVideo(feature: Feature): boolean {
+      return this.featureVideos && !!feature.video
+    },
+    toggleVideo(feature: Feature) {
+      this.videoFeatureId = this.videoFeatureId === feature.id ? null : feature.id
+    },
     learnMore() {
       this.$native.openLink(UPGRADE_URL)
     }

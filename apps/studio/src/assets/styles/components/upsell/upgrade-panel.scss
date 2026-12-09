@@ -20,6 +20,7 @@
   --upgrade-icon-cloud: color-mix(in srgb, color-mix(in srgb, var(--blue-text), var(--green-text)) 70%, var(--text));
   --upgrade-icon-enterprise: var(--yellow-text);
 
+  position: relative; // anchors the feature video side panel
   width: 100%;
   // Set explicitly: outside a modal the panel would otherwise inherit whatever
   // text color the surrounding tab pane happens to use.
@@ -100,6 +101,50 @@
       font-size: 15px;
       color: var(--upgrade-honey);
     }
+    .upgrade-feature-play {
+      font-size: 18px;
+      color: var(--text-muted);
+    }
+
+    // Rows with a demo clip are buttons that open the video side panel.
+    &.upgrade-feature--playable {
+      width: 100%;
+      margin: 0;
+      border-top: 0;
+      border-left: 0;
+      border-right: 0;
+      border-radius: 0;
+      background: transparent;
+      font: inherit;
+      font-size: 0.875rem;
+      color: inherit;
+      text-align: left;
+      text-transform: none;
+      cursor: pointer;
+
+      &:hover {
+        background: color-mix(in srgb, var(--text) 4%, transparent);
+        .upgrade-feature-play {
+          color: var(--text-contrast);
+        }
+      }
+      &:focus-visible {
+        outline: 2px solid var(--upgrade-honey);
+        outline-offset: -2px;
+      }
+    }
+
+    // The row whose clip is showing.
+    &.upgrade-feature--playing {
+      background: color-mix(in srgb, var(--yellow-solid-bg) 7%, transparent);
+      .upgrade-feature-blurb {
+        color: var(--text);
+      }
+      .upgrade-feature-play,
+      &:hover .upgrade-feature-play {
+        color: var(--upgrade-honey);
+      }
+    }
 
     // The feature the user tried to use.
     &.upgrade-feature--selected {
@@ -115,6 +160,86 @@
     &--json .upgrade-feature-icon { color: var(--upgrade-icon-json); }
     &--cloud .upgrade-feature-icon { color: var(--upgrade-icon-cloud); }
     &--enterprise .upgrade-feature-icon { color: var(--upgrade-icon-enterprise); }
+  }
+
+  // Experimental: a tall looping demo clip for the clicked feature, in a
+  // panel that slides out to the right of the modal. It matches the modal's
+  // height, so opening it never changes the modal's size.
+  .upgrade-video-panel {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 100%;
+    width: 280px;
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+    padding: 0.875rem 1rem 1rem;
+    background: var(--bg-base);
+    border-left: 1px solid var(--border-subtle);
+    border-radius: 0 var(--panel-border-radius) var(--panel-border-radius) 0;
+    box-shadow: var(--panel-shadow);
+    // Keeps the shadow from darkening the modal along the seam.
+    clip-path: inset(-40px -40px -40px 0);
+  }
+
+  .upgrade-video-header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 32px;
+
+    .upgrade-feature-icon {
+      font-size: 17px;
+    }
+  }
+
+  .upgrade-video-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--text-contrast);
+  }
+
+  .upgrade-video-close {
+    opacity: 0.5;
+    &:hover {
+      opacity: 1;
+    }
+  }
+
+  .upgrade-video-icon--editable-results { color: var(--upgrade-icon-editable-results); }
+  .upgrade-video-icon--json { color: var(--upgrade-icon-json); }
+
+  .upgrade-video {
+    display: block;
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    object-fit: cover;
+    border-radius: 6px;
+    background: var(--background);
+    box-shadow: 0 0 0 1px var(--border-subtle);
+  }
+
+  .upgrade-video-enter-active,
+  .upgrade-video-leave-active {
+    transition: transform 0.2s ease, opacity 0.2s ease;
+  }
+  .upgrade-video-enter,
+  .upgrade-video-leave-to {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .upgrade-video-enter-active,
+    .upgrade-video-leave-active {
+      transition: none;
+    }
   }
 
   .upgrade-feature-more {
