@@ -6,6 +6,7 @@ import type {
   CliActivityEnded,
   CliActivityStarted,
 } from "@/services/cliServer/auditLog";
+import type { JSONRPCID } from "json-rpc-2.0";
 import { CliError } from "@beekeeperstudio/rpc";
 import type { Access } from "@beekeeperstudio/rpc";
 import type {
@@ -16,7 +17,7 @@ import type {
 
 /** One CLI call, as seen through its activity entries. */
 export interface CliActivity {
-  requestId: string;
+  requestId: JSONRPCID;
   started: CliActivityStarted | null;
   ended: CliActivityEnded | null;
 }
@@ -36,7 +37,7 @@ interface State {
   reviewingAction: ReviewingAction | null;
   activities: CliActivity[];
   /** The call an activity tab should select when it next shows. */
-  focusedActivity: { clientId: string; requestId: string } | null;
+  focusedActivity: { clientId: string; requestId: JSONRPCID } | null;
 }
 
 export const CliModule: Module<State, RootState> = {
@@ -87,7 +88,7 @@ export const CliModule: Module<State, RootState> = {
     // Running calls stay so the running badge doesn't lose track of them.
     focusActivity(
       state,
-      focus: { clientId: string; requestId: string } | null,
+      focus: { clientId: string; requestId: JSONRPCID } | null,
     ) {
       state.focusedActivity = focus;
     },
@@ -117,12 +118,6 @@ export const CliModule: Module<State, RootState> = {
     },
   },
   actions: {
-    async loadClients(context) {
-      const clients: ApprovedClientSnapshot[] = await Vue.prototype.$util.send(
-        "cliServer/approvedClients",
-      );
-      context.commit("setClients", clients);
-    },
     async approvePending(
       context,
       approval: { access: Access; preset: string },

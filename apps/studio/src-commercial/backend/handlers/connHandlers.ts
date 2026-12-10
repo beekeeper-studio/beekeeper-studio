@@ -235,7 +235,7 @@ export const ConnHandlers: IConnectionHandlers = {
 
     state(sId).server = server;
     state(sId).cliClients = [];
-    state(sId).port.postMessage({ type: "cli/grantsChanged", input: {} });
+    state(sId).rendererClient.notify("cli/clientsChanged", []);
     state(sId).usedConfig = config;
     state(sId).connection = connection;
     state(sId).dialectData = getDialectData(dialectFor(config.connectionType));
@@ -313,7 +313,7 @@ export const ConnHandlers: IConnectionHandlers = {
     s.cliClients = [];
     s.cliRequestsAbort.abort();
     s.cliRequestsAbort = new AbortController();
-    s.port?.postMessage({ type: "cli/grantsChanged", input: {} });
+    s.rendererClient?.notify("cli/clientsChanged", []);
   },
   'conn/getServerConfig': async function({ sId }: { sId: string }) {
     return state(sId).server.getServerConfig();

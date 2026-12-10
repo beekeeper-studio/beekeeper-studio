@@ -51,21 +51,19 @@
 </template>
 
 <script>
-  import { mapActions, mapGetters, mapState } from "vuex";
+  import { mapGetters, mapMutations, mapState } from "vuex";
   import { AppEvent } from "@/common/AppEvent";
   import CoreAccountButton from './core/CoreAccountButton.vue'
   import CliIcon from "@/components/common/icons/CliIcon.vue";
 
   export default {
     props: ['activeItem'],
-    data() {
-      return {
-        grantsListenerId: null,
-      };
-    },
     computed: {
       ...mapState("cli", ["pendingApproval", "clients"]),
       ...mapGetters("cli", ["approved", "runningCount"]),
+      rendererNotifications() {
+        return [{ "cli/clientsChanged": this.setClients }];
+      },
       cliTooltip() {
         const count = this.clients.length;
         let tooltip;
@@ -77,18 +75,8 @@
         return tooltip;
       },
     },
-    mounted() {
-      this.loadClients();
-      this.grantsListenerId = this.$util.addListener(
-        "cli/grantsChanged",
-        this.loadClients
-      );
-    },
-    beforeDestroy() {
-      this.$util.removeListener(this.grantsListenerId);
-    },
     methods: {
-      ...mapActions("cli", ["loadClients"]),
+      ...mapMutations("cli", ["setClients"]),
       openCliConfig() {
         this.trigger(AppEvent.openCliConfig);
       },
