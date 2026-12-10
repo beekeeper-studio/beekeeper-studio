@@ -1,5 +1,5 @@
 import { RpcClient } from "../src/RpcClient";
-import { CancelError, CliError } from "../src/protocol";
+import { CancelError, CliError, RpcError, RpcErrorCode } from "../src/protocol";
 import type { RequestContext } from "../src/protocol";
 import { RpcServer } from "../src/RpcServer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -39,7 +39,7 @@ describe("Basic RPC Tests", () => {
     });
 
     const promise = client.request("ping", {}, { id: "id-123" });
-    client.notify("$/cancel", { id: "id-123" });
+    client.notify("$/cancelRequest", { id: "id-123" });
     await expect(promise).rejects.toBeInstanceOf(CancelError);
   });
 
@@ -77,9 +77,11 @@ describe("Basic RPC Tests", () => {
     const pong = () => "pong";
     server.onRequest("ping", pong).dispose();
 
-    await expect(client.request("ping")).rejects.toThrow(
-      'Unknown method "ping".',
-    );
+    const promise = client.request("ping");
+    await expect(promise).rejects.toThrow('Unknown method "ping".');
+    await expect(promise).rejects.toMatchObject({
+      code: RpcErrorCode.MethodNotFound,
+    });
   });
 
   it("throws an error when a request fails", async () => {
@@ -100,17 +102,21 @@ describe("Basic RPC Tests", () => {
     });
 
     const promise = client.request("ping");
-    await expect(promise).rejects.toThrow("ping failed");
-    await expect(promise).rejects.toMatchObject({ code: "PING_FAILED" });
+    await expect(promise).rejects.toBeInstanceOf(RpcError);
+    await expect(promise).rejects.toMatchObject({
+      message: "ping failed",
+      code: RpcErrorCode.InternalError,
+      data: { name: "Error", code: "PING_FAILED" },
+    });
   });
 
   it("passes the request and a signal to the handler", async () => {
     server.onRequest("echo", (_args: unknown, context: RequestContext) => ({
-      name: context.request?.name,
+      method: context.request?.method,
       aborted: context.signal.aborted,
     }));
     await expect(client.request("echo")).resolves.toEqual({
-      name: "echo",
+      method: "echo",
       aborted: false,
     });
   });
@@ -131,9 +137,9 @@ describe("Basic RPC Tests", () => {
 
   it("runs beforeRequest hooks in order before the handler", async () => {
     const calls: string[] = [];
-    const seen: { args: unknown; name: string }[] = [];
-    server.on("beforeRequest", (args, context) => {
-      seen.push({ args, name: context.request.name });
+    const seen: { params: unknown; method: string }[] = [];
+    server.on("beforeRequest", (params, context) => {
+      seen.push({ params, method: context.request.method });
       calls.push("first");
     });
     server.on("beforeRequest", () => {
@@ -146,7 +152,7 @@ describe("Basic RPC Tests", () => {
 
     await expect(client.request("ping", { n: 1 })).resolves.toBe("pong");
     expect(calls).toEqual(["first", "second", "handler"]);
-    expect(seen).toEqual([{ args: { n: 1 }, name: "ping" }]);
+    expect(seen).toEqual([{ params: { n: 1 }, method: "ping" }]);
   });
 
   it("refuses the call when a beforeRequest hook throws, skipping everything after", async () => {
@@ -209,26 +215,57 @@ describe("Basic RPC Tests", () => {
     clientPort.addEventListener("message", (event) => replies.push(event.data));
 
     await expect(client.request("ping")).rejects.toThrow("nope");
-    expect(replies.at(-1)).toMatchObject({
-      errorHint: "look elsewhere",
-      errorDetail: { tried: 1 },
+    expect(replies.at(-1)).toEqual({
+      jsonrpc: "2.0",
+      id: expect.any(String),
+      error: {
+        code: RpcErrorCode.CliError,
+        message: "nope",
+        data: {
+          name: "CliError",
+          code: "NOT_FOUND",
+          hint: "look elsewhere",
+          details: { tried: 1 },
+        },
+      },
     });
   });
 
-  it("replies with error if message format is wrong", async () => {
-    const replies = Promise.withResolvers<unknown>();
-    clientPort.addEventListener("message", (event) =>
-      replies.resolve(event.data),
-    );
+  it("sends JSON-RPC 2.0 requests and responses", async () => {
+    server.onRequest("ping", () => undefined);
+    const toServer: unknown[] = [];
+    const toClient: unknown[] = [];
+    serverPort.addEventListener("message", (event) => toServer.push(event.data));
+    clientPort.addEventListener("message", (event) => toClient.push(event.data));
 
-    clientPort.postMessage({ id: "123", foo: "bar" });
+    await expect(client.request("ping", undefined, { id: "id-1" })).resolves.toBeNull();
+    await client.request("ping", { n: 1 }, { id: "id-2" });
 
-    await expect(replies.promise).resolves.toEqual({
-      id: "123",
-      type: "error",
-      error: 'Unknown method "undefined".',
-      errorName: "UnknownMethodError",
-    });
+    expect(toServer).toEqual([
+      { jsonrpc: "2.0", id: "id-1", method: "ping" },
+      { jsonrpc: "2.0", id: "id-2", method: "ping", params: { n: 1 } },
+    ]);
+    // A method that returns nothing still answers with a result, as JSON-RPC requires.
+    expect(toClient).toEqual([
+      { jsonrpc: "2.0", id: "id-1", result: null },
+      { jsonrpc: "2.0", id: "id-2", result: null },
+    ]);
+  });
+
+  it("ignores messages on the port that are not JSON-RPC requests", async () => {
+    const handler = vi.fn(() => "pong");
+    server.onRequest("ping", handler);
+    const replies: unknown[] = [];
+    clientPort.addEventListener("message", (event) => replies.push(event.data));
+
+    // Other traffic shares the utility process's port, such as its own replies.
+    clientPort.postMessage({ id: "123", type: "reply", data: "x" });
+    clientPort.postMessage({ id: "124", method: "ping" });
+    clientPort.postMessage({ jsonrpc: "2.0", id: "125", result: "x" });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(handler).not.toHaveBeenCalled();
+    expect(replies).toEqual([]);
   });
 
   it("runs the handler registered for a notification", async () => {
@@ -295,7 +332,7 @@ describe("Basic RPC Tests", () => {
       });
 
       await expect(
-        server.invoke({ id: "in-1", name: "ping", args: { n: 1 } }),
+        server.invoke({ jsonrpc: "2.0", id: "in-1", method: "ping", params: { n: 1 } }),
       ).resolves.toEqual({ wrapped: "pong 1 for agent" });
       expect(order).toEqual(["before", "around", "handler"]);
       await new Promise((resolve) => setTimeout(resolve, 10));
@@ -313,13 +350,13 @@ describe("Basic RPC Tests", () => {
       });
 
       await expect(
-        server.invoke({ id: "in-1", name: "ping", args: {} }),
+        server.invoke({ jsonrpc: "2.0", id: "in-1", method: "ping", params: {} }),
       ).rejects.toMatchObject({ code: "NOT_APPROVED" });
       await expect(
-        server.invoke({ id: "in-2", name: "ping", args: { token: "t" } }),
+        server.invoke({ jsonrpc: "2.0", id: "in-2", method: "ping", params: { token: "t" } }),
       ).rejects.toMatchObject({ code: "NOT_FOUND", hint: "look elsewhere" });
       await expect(
-        server.invoke({ id: "in-3", name: "nope", args: { token: "t" } }),
+        server.invoke({ jsonrpc: "2.0", id: "in-3", method: "nope", params: { token: "t" } }),
       ).rejects.toThrow('Unknown method "nope".');
     });
 
@@ -332,7 +369,7 @@ describe("Basic RPC Tests", () => {
 
       const controller = new AbortController();
       const promise = server.invoke(
-        { id: "in-1", name: "ping", args: {} },
+        { jsonrpc: "2.0", id: "in-1", method: "ping", params: {} },
         { signal: controller.signal },
       );
       const signal = await seen.promise;
@@ -348,7 +385,7 @@ describe("Basic RPC Tests", () => {
         return new Promise(() => {});
       });
 
-      const promise = server.invoke({ id: "in-1", name: "ping", args: {} });
+      const promise = server.invoke({ jsonrpc: "2.0", id: "in-1", method: "ping", params: {} });
       await started.promise;
       server.cancel("in-1");
       await expect(promise).rejects.toBeInstanceOf(CancelError);
@@ -360,7 +397,7 @@ describe("Basic RPC Tests", () => {
 
       await expect(
         server.invoke(
-          { id: "in-1", name: "ping", args: {} },
+          { jsonrpc: "2.0", id: "in-1", method: "ping", params: {} },
           { signal: AbortSignal.abort() },
         ),
       ).rejects.toBeInstanceOf(CancelError);

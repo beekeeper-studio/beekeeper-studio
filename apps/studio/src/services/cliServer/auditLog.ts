@@ -1,14 +1,13 @@
 import crypto from "crypto";
 import _ from "lodash";
-import type { Request } from "@beekeeperstudio/rpc";
-import type { Reply } from "@beekeeperstudio/rpc";
+import type { Request, RequestId, Response } from "@beekeeperstudio/rpc";
 import type { CliRequestContext } from "./types";
 
 /** Written when a call starts. */
 export interface CliActivityStarted {
   event: "started";
   time: string;
-  requestId: string;
+  requestId: RequestId;
   method: string;
   /** A hash of the client's token, so the token itself never reaches the log. Null without a token. */
   clientId: string | null;
@@ -79,8 +78,8 @@ export function summarizeResult(
 }
 
 function auditParams(request: Request): Record<string, unknown> | null {
-  if (!request?.args || typeof request.args !== "object") return null;
-  const params: Record<string, unknown> = _.omit(request.args, "token");
+  if (!request?.params || typeof request.params !== "object") return null;
+  const params: Record<string, unknown> = _.omit(request.params, "token");
   if (
     typeof params.sql === "string" &&
     params.sql.length > CLI_AUDIT_SQL_MAX_CHARS
@@ -100,7 +99,7 @@ export function hashToken(token: string | null): string | null {
 }
 
 function tokenOf(request: Request): string | null {
-  const token = (request?.args as { token?: unknown } | null | undefined)
+  const token = (request?.params as { token?: unknown } | null | undefined)
     ?.token;
   return typeof token === "string" ? token : null;
 }
@@ -111,13 +110,13 @@ export function buildStartedEntry(
   call: AuditedCall,
   now: Date = new Date(),
 ): CliActivityStarted {
-  const sentName = (call.request.args as { clientName?: unknown } | undefined)
+  const sentName = (call.request.params as { clientName?: unknown } | undefined)
     ?.clientName;
   return {
     event: "started",
     time: now.toISOString(),
     requestId: call.request.id,
-    method: call.request.name,
+    method: call.request.method,
     clientId: call.client?.id ?? hashToken(tokenOf(call.request)),
     // request-access sends the name itself; later calls are named by their approval.
     clientName:
@@ -129,22 +128,22 @@ export function buildStartedEntry(
 
 export function buildEndedEntry(
   call: AuditedCall,
-  reply: Reply,
+  response: Response,
   now: Date = new Date(),
 ): CliActivityEnded {
   const entry: CliActivityEnded = {
     ...buildStartedEntry(call, now),
     event: "ended",
-    ok: reply.type === "reply",
+    ok: !("error" in response),
     durationMs: Math.max(0, now.getTime() - call.startedAt),
   };
-  if (reply.type === "reply") {
-    entry.result = summarizeResult(entry.method, reply.data);
-  } else {
+  if ("error" in response) {
     entry.error = {
-      code: reply.errorCode ?? "INTERNAL",
-      message: reply.error ?? "",
+      code: response.error.data?.code ?? "INTERNAL",
+      message: response.error.message ?? "",
     };
+  } else {
+    entry.result = summarizeResult(entry.method, response.result);
   }
   return entry;
 }

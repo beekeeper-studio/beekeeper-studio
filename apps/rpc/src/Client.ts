@@ -1,3 +1,4 @@
+import { CliError, RpcError, RpcErrorCode } from "./protocol";
 import type { Methods, RequestOptions } from "./protocol";
 import { RpcClient } from "./RpcClient";
 import { SocketClientPort } from "./SocketClientPort";
@@ -9,6 +10,31 @@ export const CLI_EXIT_USAGE = 2;
 
 const CONNECT_ERROR_CODE =
   /^(ENOENT|ECONNREFUSED|EACCES|ENOTSOCK|EPIPE|ECONNRESET)$/;
+
+/** JSON-RPC errors that mean the request itself was wrong, which the CLI reports as usage errors. */
+const USAGE_RPC_CODES: readonly number[] = [
+  RpcErrorCode.ParseError,
+  RpcErrorCode.InvalidRequest,
+  RpcErrorCode.MethodNotFound,
+  RpcErrorCode.InvalidParams,
+];
+
+/** Whether `error` is a failure to reach the app's socket at all. */
+export function isConnectError(error: unknown): boolean {
+  return (
+    error instanceof RpcError &&
+    error.code === RpcErrorCode.TransportError &&
+    CONNECT_ERROR_CODE.test(error.data?.code ?? "")
+  );
+}
+
+/** A CliError for any other JSON-RPC error, so the CLI has one kind of error to report. */
+function toCliError(error: RpcError): CliError {
+  if (USAGE_RPC_CODES.includes(error.code)) {
+    return new CliError("USAGE", error.message);
+  }
+  return new CliError("INTERNAL", error.message);
+}
 
 export interface ClientOptions {
   /** Defaults to the installed app's socket. */
@@ -32,21 +58,26 @@ export class Client extends RpcClient<Methods> {
    * rejects with CancelError once the app replies.
    */
   cancel(id: string): void {
-    this.notify("$/cancel", { id });
+    this.notify("$/cancelRequest", { id });
   }
 
   override async request<K extends keyof Methods & string>(
-    name: K,
+    method: K,
     params?: Parameters<Methods[K]>[0],
     options: RequestOptions = {},
   ): Promise<Awaited<ReturnType<Methods[K]>>> {
     try {
-      return await super.request(name, params, options);
+      return await super.request(method, params, options);
     } catch (error) {
-      if (CONNECT_ERROR_CODE.test((error as any)?.code ?? "")) {
-        this.options.onConnectError?.(error);
+      if (!(error instanceof RpcError)) {
+        throw error;
       }
-      throw error;
+      if (isConnectError(error)) {
+        this.options.onConnectError?.(error);
+        // Keep the socket's code (ENOENT, ...) for callers without onConnectError.
+        throw error;
+      }
+      throw toCliError(error);
     }
   }
 }

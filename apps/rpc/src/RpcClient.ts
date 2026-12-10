@@ -1,17 +1,41 @@
-import { CancelError, CliError } from "./protocol";
+import {
+  CancelError,
+  CliError,
+  JSONRPC_VERSION,
+  RpcError,
+  RpcErrorCode,
+  isErrorResponse,
+  isResponse,
+} from "./protocol";
 import type {
   BuiltinNotificationMap,
+  ErrorObject,
   Method,
   Notification,
   Port,
-  Reply,
   Request,
+  RequestId,
   RequestOptions,
+  Response,
 } from "./protocol";
+
+/** The error a request rejects with for a JSON-RPC error object. */
+export function fromErrorObject(id: RequestId, error: ErrorObject): Error {
+  if (error.code === RpcErrorCode.RequestCancelled) {
+    return new CancelError(id, error.message);
+  }
+  if (error.code === RpcErrorCode.CliError && error.data?.code) {
+    return new CliError(error.data.code as CliError["code"], error.message, {
+      hint: error.data.hint,
+      details: error.data.details,
+    });
+  }
+  return new RpcError(error.code, error.message, error.data);
+}
 
 /**
  * Calls the methods a RpcServer registered, over any port that reaches
- * that renderer. Replies come back over the same port.
+ * that renderer. Responses come back over the same port.
  */
 export class RpcClient<
   MethodMap extends Record<keyof MethodMap, Method> = Record<string, Method>,
@@ -25,20 +49,17 @@ export class RpcClient<
   constructor(private readonly port: Port) { }
 
   request<K extends keyof MethodMap & string>(
-    name: K,
-    args?: Parameters<MethodMap[K]>[0],
+    method: K,
+    params?: Parameters<MethodMap[K]>[0],
     options: RequestOptions = {},
   ): Promise<Awaited<ReturnType<MethodMap[K]>>> {
     const id = options.id ?? crypto.randomUUID();
     const { resolve, reject, promise } = Promise.withResolvers<any>();
-    const onAbort = () => this.notify("$/cancel", { id });
-    const onMessage = (event: { data: Reply }) => {
-      const reply = event.data;
+    const onAbort = () => this.notify("$/cancelRequest", { id });
+    const onMessage = (event: { data: Response }) => {
+      const response = event.data;
 
-      if (reply?.type !== "reply" && reply?.type !== "error") {
-        return;
-      }
-      if (reply.id !== id) {
+      if (!isResponse(response) || response.id !== id) {
         return;
       }
 
@@ -51,20 +72,10 @@ export class RpcClient<
       this.listenerCount--;
       options.signal?.removeEventListener("abort", onAbort);
 
-      if (reply.errorName === "CancelError") {
-        reject(new CancelError(id, reply.error));
-      } else if (reply.errorName === "CliError") {
-        reject(
-          new CliError(reply.errorCode, reply.error, {
-            hint: reply.errorHint,
-            details: reply.errorDetail,
-          }),
-        );
-      } else if (reply.type === "error") {
-        const error = new Error(reply.error);
-        reject(Object.assign(error, { code: reply.errorCode }));
+      if (isErrorResponse(response)) {
+        reject(fromErrorObject(id, response.error));
       } else {
-        resolve(reply.data);
+        resolve(response.result);
       }
     };
 
@@ -77,19 +88,24 @@ export class RpcClient<
     this.listenerCount++;
     options.signal?.addEventListener("abort", onAbort, { once: true });
 
-    this.port.postMessage({ id, name, args } as Request);
+    const request: Request = { jsonrpc: JSONRPC_VERSION, id, method };
+    if (params !== undefined) {
+      request.params = params;
+    }
+    this.port.postMessage(request);
 
     return promise;
   }
 
   notify<K extends keyof (NotificationMap & BuiltinNotificationMap) & string>(
-    name: K,
-    args: Parameters<(NotificationMap & BuiltinNotificationMap)[K]>[0],
+    method: K,
+    params: Parameters<(NotificationMap & BuiltinNotificationMap)[K]>[0],
   ): void {
-    this.port.postMessage({
-      name,
-      args,
-    } as Notification);
+    const notification: Notification = { jsonrpc: JSONRPC_VERSION, method };
+    if (params !== undefined) {
+      notification.params = params;
+    }
+    this.port.postMessage(notification);
   }
 
   getListenerCount() {

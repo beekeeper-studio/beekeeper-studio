@@ -9,7 +9,8 @@ import {
   type RequestAccessResult,
   type OpenConnection,
   type RevokeTokenParams,
-  type Reply,
+  type Response,
+  successResponse,
 } from "@beekeeperstudio/rpc";
 import { getConnectedStates, state } from "@/handlers/handlerState";
 import _ from "lodash";
@@ -34,7 +35,7 @@ import { updateSavedQuery } from "./methods/updateSavedQuery";
 import { CHANGE_ACCESS_HINT, confirm } from "./helpers";
 import { buildEndedEntry, buildStartedEntry, hashToken } from "./auditLog";
 import { redactMessage } from "@/lib/log/redact";
-import { RpcServer } from "@beekeeperstudio/rpc/internal";
+import { RpcServer, errorResponse } from "@beekeeperstudio/rpc/internal";
 import type { LogFunctions } from "electron-log";
 import type { CliServerOptions, PendingClient } from "./types";
 
@@ -111,7 +112,7 @@ export class CliServer extends RpcServer {
     this.onRequest("revokeToken", this.revokeToken);
   }
 
-  private async validateRequest(args: unknown, context: CliRequestContext) {
+  private async validateRequest(params: unknown, context: CliRequestContext) {
     if (this.bksConfig.cliSystem.disabled) {
       throw new CliError(
         "CLI_DISABLED",
@@ -124,8 +125,8 @@ export class CliServer extends RpcServer {
       );
     }
 
-    const method = context.request.name;
-    const token = args?.["token"];
+    const method = context.request.method;
+    const token = params?.["token"];
 
     if (token == null && TOKENLESS_METHODS.includes(method)) {
       return;
@@ -154,26 +155,17 @@ export class CliServer extends RpcServer {
   }
 
   private async logRequest(
-    _args: unknown,
+    _params: unknown,
     context: CliRequestContext,
     next: () => Promise<unknown>,
   ): Promise<unknown> {
     this.onActivityStarted(context);
     try {
       const data = await next();
-      this.onActivityEnded(context, {
-        id: context.request.id,
-        type: "reply",
-        data,
-      });
+      this.onActivityEnded(context, successResponse(context.request.id, data));
       return data;
     } catch (e) {
-      this.onActivityEnded(context, {
-        id: context.request.id,
-        type: "error",
-        error: e?.message ?? String(e),
-        errorCode: e?.code,
-      });
+      this.onActivityEnded(context, errorResponse(context.request.id, e));
       throw e;
     }
   }
@@ -186,20 +178,20 @@ export class CliServer extends RpcServer {
     this.log?.info(entry);
   }
 
-  private onActivityEnded(context: CliRequestContext, reply: Reply): void {
+  private onActivityEnded(context: CliRequestContext, response: Response): void {
     const [entry] = redactMessage({
-      data: [buildEndedEntry(context, reply)],
+      data: [buildEndedEntry(context, response)],
     } as any).data;
     context.state?.rendererClient.notify("cli/activityEnded", entry);
     this.log?.info(entry);
   }
 
   private async requirePermission(
-    _args: unknown,
+    _params: unknown,
     context: CliRequestContext,
     next: () => Promise<unknown>,
   ): Promise<unknown> {
-    const method = context.request.name;
+    const method = context.request.method;
 
     if (TOKENLESS_METHODS.includes(method)) {
       return next();

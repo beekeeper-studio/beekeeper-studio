@@ -3,21 +3,30 @@ import fs from "fs";
 import net from "net";
 import { isWindowsPipePath } from "./socketPath";
 import {
-  type Disposable,
-  type Notification,
-  type Reply,
-  type Request,
+  JSONRPC_VERSION,
+  RpcErrorCode,
+  isErrorResponse,
+  isMessage,
   isRequest,
+  isResponse,
+  type CancelNotification,
+  type Disposable,
+  type ErrorResponse,
+  type Notification,
+  type Request,
+  type RequestId,
+  type Response,
 } from "./protocol";
 
 const DEFAULT_MAX_REQUEST_BYTES = 16 * 1024 * 1024;
 
 /** What the port reports after answering one request. */
 export interface RequestHandledEvent {
-  /** Null when the request line was not valid JSON. */
+  /** Null when the message was not a valid request. */
   request: Request | null;
-  response: Reply;
+  response: Response;
   durationMs: number;
+  /** The size of this response, without the brackets and commas of a batch. */
   responseBytes: number;
 }
 
@@ -37,19 +46,65 @@ function serializeBigInt(_key: string, value: unknown): unknown {
 }
 
 /**
- * Takes over a connection that opened with a JSON-RPC 2.0 message, such as an
- * MCP client piped through `bks mcp`. `received` is everything read so far,
- * first line included, as utf8 text. The socket is paused: pipe() or
+ * Takes over a connection whose first message a StreamMatcher picked, such as
+ * an MCP client piped through `bks mcp`. `received` is everything read so
+ * far, first line included, as utf8 text. The socket is paused: pipe() or
  * resume() it to read the rest.
  */
 export type StreamHandler = (socket: net.Socket, received: string) => void;
 
-/** Whether `line` is a JSON-RPC 2.0 message. bks requests never carry "jsonrpc". */
-function isJsonRpc(line: string): boolean {
+/** Picks the connections a StreamHandler takes over, by their first message. */
+export type StreamMatcher = (message: Request | Notification) => boolean;
+
+function errorResponse(
+  id: RequestId,
+  code: number,
+  message: string,
+): ErrorResponse {
+  return { jsonrpc: JSONRPC_VERSION, id, error: { code, message } };
+}
+
+/** Why `message` is not a valid JSON-RPC 2.0 request or notification, or null when it is. */
+function invalidReason(message: unknown): string | null {
+  if (!message || typeof message !== "object" || Array.isArray(message)) {
+    return "Invalid request: expected a request object.";
+  }
+  const object = message as Record<string, unknown>;
+  if (object.jsonrpc !== JSONRPC_VERSION) {
+    return 'Invalid request: "jsonrpc" must be "2.0".';
+  }
+  if (typeof object.method !== "string") {
+    return 'Invalid request: "method" must be a string.';
+  }
+  if ("id" in object && !isValidId(object.id)) {
+    return 'Invalid request: "id" must be a string, a number or null.';
+  }
+  if (
+    "params" in object &&
+    (object.params === null || typeof object.params !== "object")
+  ) {
+    return 'Invalid request: "params" must be an object or an array.';
+  }
+  return null;
+}
+
+function isValidId(id: unknown): id is RequestId {
+  return id === null || typeof id === "string" || typeof id === "number";
+}
+
+/** The id to answer an invalid message with: its own when it can be read, null otherwise. */
+function idOf(message: unknown): RequestId {
+  const id = (message as { id?: unknown } | null)?.id;
+  return isValidId(id) ? id : null;
+}
+
+type Parsed = { ok: true; value: unknown } | { ok: false };
+
+function parseLine(line: string): Parsed {
   try {
-    return JSON.parse(line)?.jsonrpc === "2.0";
+    return { ok: true, value: JSON.parse(line) };
   } catch {
-    return false;
+    return { ok: false };
   }
 }
 
@@ -73,18 +128,25 @@ export class SocketServerPortError extends Error {
   }
 }
 
-interface Response {
+/**
+ * What one request line asked: a single message, or a batch. It is answered
+ * once, when every request in it has its response.
+ */
+interface Exchange {
   socket: net.Socket;
-  reply: Reply;
-  request: Request | null;
-  started: number;
+  batch: boolean;
+  /** Serialized responses, in the order they were ready. */
+  responses: string[];
+  /** Requests still running. */
+  waiting: Set<PendingRequest>;
+  finished: boolean;
+  hangUp: () => void;
 }
 
 interface PendingRequest {
-  socket: net.Socket;
+  exchange: Exchange;
   request: Request;
   started: number;
-  hangUp: () => void;
 }
 
 /** Resolves true when something is listening at the path, false when nothing answers. */
@@ -114,8 +176,9 @@ export class SocketServerPort extends EventEmitter<{
   private server: net.Server | null = null;
   private started = false;
   private readonly sockets = new Set<net.Socket>();
-  private readonly pending = new Map<string, PendingRequest>();
-  private streamHandler: StreamHandler | null = null;
+  private readonly pending = new Map<RequestId, PendingRequest>();
+  private stream: { match: StreamMatcher; handler: StreamHandler } | null =
+    null;
   private readonly maxRequestBytes: number;
   private readonly log: Logger;
 
@@ -217,17 +280,17 @@ export class SocketServerPort extends EventEmitter<{
   }
 
   /**
-   * Hands connections that open with a JSON-RPC 2.0 message to `handler`
-   * instead of answering them as bks requests. The handler owns the socket
-   * from then on, and stop() still closes it. Without a handler such a line
-   * gets the usual usage error.
+   * Hands connections whose first message `match` picks to `handler`, instead
+   * of answering them here. The handler owns the socket from then on, and
+   * stop() still closes it. A batch is never handed over.
    */
-  onStream(handler: StreamHandler): Disposable {
-    this.streamHandler = handler;
+  onStream(match: StreamMatcher, handler: StreamHandler): Disposable {
+    const stream = { match, handler };
+    this.stream = stream;
     return {
       dispose: () => {
-        if (this.streamHandler === handler) {
-          this.streamHandler = null;
+        if (this.stream === stream) {
+          this.stream = null;
         }
       },
     };
@@ -235,33 +298,24 @@ export class SocketServerPort extends EventEmitter<{
 
   /** Called by RpcServer with each response. */
   postMessage(message: unknown): void {
-    const response = message as Reply;
-    const pending = this.pending.get(response.id);
+    if (!isResponse(message)) {
+      return;
+    }
+    const pending = this.pending.get(message.id);
     if (!pending) {
       return;
     }
-    this.pending.delete(response.id);
-    pending.socket.off("end", pending.hangUp);
-    pending.socket.off("close", pending.hangUp);
+    this.pending.delete(message.id);
+    pending.exchange.waiting.delete(pending);
 
-    const reply: Reply = { ...response };
-    if (reply.type === "error") {
-      if (reply.errorName === "UnknownMethodError") {
-        reply.errorCode = "USAGE";
-      } else if (
-        reply.errorName !== "CliError" &&
-        reply.errorName !== "CancelError"
-      ) {
-        this.log.error("CLI request failed", reply.error);
-        reply.errorCode = "INTERNAL";
-      }
+    if (
+      isErrorResponse(message) &&
+      message.error.code === RpcErrorCode.InternalError
+    ) {
+      this.log.error("CLI request failed", message.error.message);
     }
-    this.respond({
-      socket: pending.socket,
-      reply,
-      request: pending.request,
-      started: pending.started,
-    });
+    this.addResponse(pending.exchange, pending.request, message, pending.started);
+    this.finishIfDone(pending.exchange);
   }
 
   private async listen(server: net.Server): Promise<void> {
@@ -338,8 +392,11 @@ export class SocketServerPort extends EventEmitter<{
       buffer += chunk;
       if (buffer.length > this.maxRequestBytes) {
         handled = true;
-        const error = `Request is larger than ${this.maxRequestBytes} bytes.`;
-        this.respondUsageError(socket, error);
+        this.respondError(
+          socket,
+          RpcErrorCode.InvalidRequest,
+          `Request is larger than ${this.maxRequestBytes} bytes.`,
+        );
         return;
       }
       const newline = buffer.indexOf("\n");
@@ -347,17 +404,22 @@ export class SocketServerPort extends EventEmitter<{
         return;
       }
       handled = true;
-      const line = buffer.slice(0, newline);
-      const streamHandler = this.streamHandler;
-      if (streamHandler && isJsonRpc(line)) {
+      const parsed = parseLine(buffer.slice(0, newline));
+      const stream = this.stream;
+      if (
+        stream &&
+        parsed.ok &&
+        isMessage(parsed.value) &&
+        stream.match(parsed.value)
+      ) {
         socket.off("data", onData);
         socket.off("end", onEnd);
         // Paused until the handler reads: pipe() resumes it.
         socket.pause();
-        streamHandler(socket, buffer);
+        stream.handler(socket, buffer);
         return;
       }
-      this.handleLine(socket, line);
+      this.handleParsed(socket, parsed);
     };
 
     // A client that half-closes without a trailing newline still gets an answer.
@@ -367,7 +429,7 @@ export class SocketServerPort extends EventEmitter<{
       }
       handled = true;
       if (buffer.trim()) {
-        this.handleLine(socket, buffer);
+        this.handleParsed(socket, parseLine(buffer));
       } else {
         socket.end();
       }
@@ -377,105 +439,164 @@ export class SocketServerPort extends EventEmitter<{
     socket.on("end", onEnd);
   }
 
-  private handleLine(socket: net.Socket, line: string): void {
-    let message: Request | Notification;
-
-    try {
-      message = JSON.parse(line);
-    } catch {
-      this.respondUsageError(
+  private handleParsed(socket: net.Socket, parsed: Parsed): void {
+    if (!parsed.ok) {
+      this.respondError(
         socket,
-        "Malformed CLI request: expected one JSON object per line.",
+        RpcErrorCode.ParseError,
+        "Parse error: expected one JSON-RPC message per line.",
       );
       return;
     }
-
-    if (typeof message?.name !== "string") {
-      this.respondUsageError(
-        socket,
-        "Malformed CLI request: expected a request message.",
-      );
-      return;
-    }
-
-    if (isRequest(message)) {
-      if (this.pending.has(message.id)) {
-        this.respondUsageError(
+    const value = parsed.value;
+    if (Array.isArray(value)) {
+      if (value.length === 0) {
+        this.respondError(
           socket,
-          `A request with id ${message.id} is already running.`,
+          RpcErrorCode.InvalidRequest,
+          "Invalid request: the batch is empty.",
         );
         return;
       }
+      this.handleMessages(socket, value, true);
+    } else {
+      this.handleMessages(socket, [value], false);
+    }
+  }
 
-      const pending = {
-        socket,
-        request: message,
-        started: Date.now(),
-        hangUp: () => {
-          this.emit("message", {
-            data: { name: "$/cancel", args: { id: message.id } },
-          });
-        },
-      };
+  private handleMessages(
+    socket: net.Socket,
+    messages: unknown[],
+    batch: boolean,
+  ): void {
+    const exchange = this.createExchange(socket, batch);
+    const accepted: (Request | Notification)[] = [];
 
+    for (const message of messages) {
+      const problem = invalidReason(message);
+      if (problem) {
+        const response = errorResponse(
+          idOf(message),
+          RpcErrorCode.InvalidRequest,
+          problem,
+        );
+        this.addResponse(exchange, null, response, Date.now());
+        continue;
+      }
+      const valid = message as Request | Notification;
+      if (isRequest(valid)) {
+        if (this.pending.has(valid.id)) {
+          const response = errorResponse(
+            valid.id,
+            RpcErrorCode.InvalidRequest,
+            `A request with id ${JSON.stringify(valid.id)} is already running.`,
+          );
+          this.addResponse(exchange, valid, response, Date.now());
+          continue;
+        }
+        const pending = { exchange, request: valid, started: Date.now() };
+        exchange.waiting.add(pending);
+        this.pending.set(valid.id, pending);
+      }
+      accepted.push(valid);
+    }
+
+    if (exchange.waiting.size > 0) {
       // A client that half-closed to mark the end of its request is still listening.
       if (!socket.readableEnded) {
-        socket.once("end", pending.hangUp);
+        socket.once("end", exchange.hangUp);
       }
-      socket.once("close", pending.hangUp);
+      socket.once("close", exchange.hangUp);
+    }
 
-      this.pending.set(message.id, pending);
-      this.emit("message", { data: message });
-    } else {
-      // end here cause this is notification
-      socket.end();
+    // Answers what needs no waiting, such as a batch of notifications, before
+    // the requests run, so their responses can't arrive first.
+    this.finishIfDone(exchange);
+
+    for (const message of accepted) {
       this.emit("message", { data: message });
     }
   }
 
-  private respondUsageError(socket: net.Socket, error: string): void {
-    const reply: Reply = {
-      id: null,
-      type: "error",
-      error,
-      errorCode: "USAGE",
-    };
-    this.respond({
+  private createExchange(socket: net.Socket, batch: boolean): Exchange {
+    const exchange: Exchange = {
       socket,
-      reply,
-      request: null,
-      started: Date.now(),
-    });
+      batch,
+      responses: [],
+      waiting: new Set(),
+      finished: false,
+      hangUp: () => {
+        for (const pending of [...exchange.waiting]) {
+          const cancel: CancelNotification = {
+            jsonrpc: JSONRPC_VERSION,
+            method: "$/cancelRequest",
+            params: { id: pending.request.id },
+          };
+          this.emit("message", { data: cancel });
+        }
+      },
+    };
+    return exchange;
   }
 
-  private respond(outgoing: Response): void {
-    const reply = outgoing.reply;
-    let response = reply;
+  private respondError(socket: net.Socket, code: number, message: string): void {
+    const exchange = this.createExchange(socket, false);
+    this.addResponse(exchange, null, errorResponse(null, code, message), Date.now());
+    this.finishIfDone(exchange);
+  }
+
+  /** Serializes `response` into the exchange, and reports it. */
+  private addResponse(
+    exchange: Exchange,
+    request: Request | null,
+    response: Response,
+    started: number,
+  ): void {
+    let sent = response;
     let payload: string;
     try {
       payload = JSON.stringify(response, serializeBigInt);
     } catch (error) {
-      response = {
-        id: reply.id,
-        type: "error",
-        error: `Could not serialize the response: ${error?.message ?? error}`,
-        errorCode: "INTERNAL",
-      };
-      payload = JSON.stringify(response);
+      sent = errorResponse(
+        response.id,
+        RpcErrorCode.InternalError,
+        `Could not serialize the response: ${error?.message ?? error}`,
+      );
+      payload = JSON.stringify(sent);
     }
-    if (!outgoing.socket.destroyed) {
-      outgoing.socket.end(payload + "\n");
-    }
+    exchange.responses.push(payload);
     const event: RequestHandledEvent = {
-      request: outgoing.request,
-      response,
-      durationMs: Date.now() - outgoing.started,
+      request,
+      response: sent,
+      durationMs: Date.now() - started,
       responseBytes: Buffer.byteLength(payload),
     };
     try {
       this.emit("requestHandled", event);
     } catch (error) {
       this.log.warn("CLI request observer failed", error);
+    }
+  }
+
+  /** Sends the exchange's responses once no request in it is running. */
+  private finishIfDone(exchange: Exchange): void {
+    if (exchange.finished || exchange.waiting.size > 0) {
+      return;
+    }
+    exchange.finished = true;
+    const socket = exchange.socket;
+    socket.off("end", exchange.hangUp);
+    socket.off("close", exchange.hangUp);
+    if (socket.destroyed) {
+      return;
+    }
+    if (exchange.responses.length === 0) {
+      // Only notifications: JSON-RPC sends nothing back.
+      socket.end();
+    } else if (exchange.batch) {
+      socket.end(`[${exchange.responses.join(",")}]\n`);
+    } else {
+      socket.end(exchange.responses[0] + "\n");
     }
   }
 }

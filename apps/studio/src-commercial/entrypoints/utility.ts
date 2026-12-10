@@ -45,7 +45,7 @@ import {
   LicenseModule,
 } from '@/services/plugin/modules';
 import { ExtensionRegistryErrorCode, ExtensionRepositoryErrorCode, PluginErrorCode, PluginSystemErrorCode, ThemeSystemErrorCode } from '@/lib/errors';
-import { type Request, Reply as RpcReply } from '@beekeeperstudio/rpc';
+import { isMessage, isResponse } from '@beekeeperstudio/rpc';
 import {
   SocketServerPort,
   SocketServerPortError,
@@ -81,8 +81,15 @@ const driverDepManager = new DriverDepManager({
   arch: (process.arch === 'x64' ? 'x64' : 'arm64') as DepArch,
 });
 
-// errorCode is omitted because these codes are not CliErrorCodes
-interface Reply extends Omit<RpcReply, 'errorCode'> {
+/** A reply to a utility handler request: the utility process's own protocol, not JSON-RPC. */
+interface Reply {
+  id: string;
+  type: 'reply' | 'error';
+  data?: unknown;
+  error?: string;
+  stack?: string;
+  errorDetail?: unknown;
+  errorHint?: string;
   errorName?: "PluginSystemError" | "PluginError" | "ExtensionRegistryError" | "ExtensionRepositoryError" | "ThemeSystemError" | "CancelError" | "Error"
   errorCode?: PluginSystemErrorCode | PluginErrorCode | ExtensionRegistryErrorCode | ExtensionRepositoryErrorCode | ThemeSystemErrorCode
 }
@@ -209,9 +216,9 @@ async function initState(sId: string, port: MessagePortMain) {
   state(sId).port = port;
   state(sId).rendererClient = new CliRendererClient(port, state(sId));
 
-  state(sId).port.on('message', ({ data }: { data: Request }) => {
-    // RpcClient handles these itself
-    if ((data as { type?: string }).type) {
+  state(sId).port.on('message', ({ data }: { data: { id: string, name: string, args: any } }) => {
+    // JSON-RPC traffic on this port is the renderer's answers to CliRendererClient, which handles it itself
+    if (isMessage(data) || isResponse(data)) {
       return;
     }
     const { id, name, args } = data;

@@ -10,7 +10,7 @@ import {
   SocketServerPortOptions,
 } from "../src/SocketServerPort";
 import { RpcServer } from "../src/RpcServer";
-import { CliError } from "../src/protocol";
+import { CliError, RpcErrorCode } from "../src/protocol";
 import type { RequestContext } from "../src/protocol";
 
 const quiet = { info() {}, warn() {}, error() {} };
@@ -55,7 +55,7 @@ function sendRawString(text: string, { end = false } = {}): Promise<string> {
   });
 }
 
-async function send(request: object): Promise<object> {
+async function send(request: object): Promise<unknown> {
   const line = await sendRawString(JSON.stringify(request) + "\n");
   return JSON.parse(line);
 }
@@ -75,9 +75,21 @@ afterEach(async () => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+/** A JSON-RPC request object. */
+function req(id: string | number | null, method: string, params?: object) {
+  return params === undefined
+    ? { jsonrpc: "2.0", id, method }
+    : { jsonrpc: "2.0", id, method, params };
+}
+
+function error(id: string | number | null, code: number, message: string, data?: object) {
+  return { jsonrpc: "2.0", id, error: data ? { code, message, data } : { code, message } };
+}
+
 describe("SocketServerPort", () => {
-  it("answers each registered method and turns errors into error replies", async () => {
-    const port = new SocketServerPort({ socketPath });
+  it("answers each registered method and turns errors into error responses", async () => {
+    const port = new SocketServerPort({ socketPath, logger: quiet });
+    adapters.push(port);
     const server = new RpcServer(port);
     server.initialize();
     server.onRequest("method1", () => ({ big: BigInt("9007199254740993")}) );
@@ -90,78 +102,77 @@ describe("SocketServerPort", () => {
     await port.start();
 
     await expect(
-      sendRawString(
-        '{"id":"1","name":"method1","args":{}}\n',
-      ),
+      sendRawString('{"jsonrpc":"2.0","id":"1","method":"method1","params":{}}\n'),
     ).resolves.toBe(
-      '{"id":"1","type":"reply","data":{"big":"9007199254740993"}}\n',
+      '{"jsonrpc":"2.0","id":"1","result":{"big":"9007199254740993"}}\n',
     );
     await expect(
-      sendRawString(
-        '{"id":"2","name":"method2"}\n',
-      ),
+      sendRawString('{"jsonrpc":"2.0","id":2,"method":"method2"}\n'),
     ).resolves.toBe(
-      '{"id":"2","type":"error","error":"nope","errorName":"CliError",' +
-      '"errorCode":"NOT_FOUND","errorHint":"look elsewhere"}\n',
+      '{"jsonrpc":"2.0","id":2,"error":{"code":-32000,"message":"nope",' +
+      '"data":{"name":"CliError","code":"NOT_FOUND","hint":"look elsewhere"}}}\n',
     );
     await expect(
-      sendRawString(
-        '{"id":"3","name":"method3","args":{}}\n',
-      ),
+      sendRawString('{"jsonrpc":"2.0","id":"3","method":"method3","params":{}}\n'),
     ).resolves.toBe(
-      '{"id":"3","type":"error","error":"boom","errorName":"Error",' +
-      '"errorCode":"INTERNAL"}\n',
+      '{"jsonrpc":"2.0","id":"3","error":{"code":-32603,"message":"boom",' +
+      '"data":{"name":"Error"}}}\n',
     );
   });
 
-  it("rejects a method that is not registered", async () => {
+  it("answers a method that is not registered with method not found", async () => {
     const server = createApp();
     server.server.onRequest("method1", async () => ({}));
     await server.adapter.start();
 
     for (const method of ["missing", "toString", "__proto__"]) {
-      await expect(send({ id: "1", name: method, args: {} })).resolves.toEqual({
-        id: "1",
-        type: "error",
-        error: `Unknown method "${method}".`,
-        errorName: "UnknownMethodError",
-        errorCode: "USAGE",
-      });
+      await expect(send(req("1", method, {}))).resolves.toEqual(
+        error("1", RpcErrorCode.MethodNotFound, `Unknown method "${method}".`, {
+          name: "UnknownMethodError",
+        }),
+      );
     }
   });
 
-  it("answers a malformed line and reports it with no request", async () => {
+  it("answers text that is not JSON with a parse error and no request", async () => {
     const server = createApp();
     const events: RequestHandledEvent[] = [];
     server.adapter.on("requestHandled", (event) => events.push(event));
     await server.adapter.start();
 
     await expect(sendRawString("not json\n")).resolves.toBe(
-      JSON.stringify({
-        id: null,
-        type: "error",
-        error: "Malformed CLI request: expected one JSON object per line.",
-        errorCode: "USAGE",
-      }) + "\n",
+      JSON.stringify(
+        error(null, RpcErrorCode.ParseError, "Parse error: expected one JSON-RPC message per line."),
+      ) + "\n",
     );
     expect(events).toHaveLength(1);
     expect(events[0].request).toBeNull();
   });
 
-  it("answers a line that is not a request message", async () => {
+  it.each([
+    [{ id: "1", method: "method1" }, "1", '"jsonrpc" must be "2.0"'],
+    [{ jsonrpc: "1.0", id: "1", method: "method1" }, "1", '"jsonrpc" must be "2.0"'],
+    [{ jsonrpc: "2.0", id: "1" }, "1", '"method" must be a string'],
+    [{ jsonrpc: "2.0", id: { x: 1 }, method: "method1" }, null, '"id" must be a string, a number or null'],
+    [{ jsonrpc: "2.0", id: 7, method: "method1", params: "x" }, 7, '"params" must be an object or an array'],
+    [42, null, "expected a request object"],
+  ])("answers an invalid request %j", async (message, id, reason) => {
     const server = createApp();
     server.server.onRequest("method1", async () => ({}));
     await server.adapter.start();
 
-    const line = JSON.stringify({ id: "1" }) + "\n";
-    await expect(sendRawString(line)).resolves.toBe(
-      JSON.stringify({
-        id: null,
-        type: "error",
-        error: "Malformed CLI request: expected a request message.",
-        errorCode: "USAGE",
-      }) + "\n",
+    await expect(send(message as object)).resolves.toEqual(
+      error(id, RpcErrorCode.InvalidRequest, `Invalid request: ${reason}.`),
     );
+  });
+
+  it("answers a request with a numeric or null id", async () => {
+    const server = createApp();
+    server.server.onRequest("method1", async () => "ok");
+    await server.adapter.start();
+
+    await expect(send(req(7, "method1"))).resolves.toEqual({ jsonrpc: "2.0", id: 7, result: "ok" });
+    await expect(send(req(null, "method1"))).resolves.toEqual({ jsonrpc: "2.0", id: null, result: "ok" });
   });
 
   it("answers a client that half-closes without a trailing newline", async () => {
@@ -170,12 +181,9 @@ describe("SocketServerPort", () => {
     await server.adapter.start();
 
     await expect(
-      sendRawString(
-        JSON.stringify({ id: "1", name: "method1" }),
-        { end: true },
-      ),
+      sendRawString(JSON.stringify(req("1", "method1")), { end: true }),
     ).resolves.toBe(
-      JSON.stringify({ id: "1", type: "reply", data: { pong: true } }) + "\n",
+      JSON.stringify({ jsonrpc: "2.0", id: "1", result: { pong: true } }) + "\n",
     );
   });
 
@@ -189,13 +197,10 @@ describe("SocketServerPort", () => {
     await server.adapter.start();
 
     await expect(
-      send({ name: "method1", args: { sql: "x".repeat(200) } }),
-    ).resolves.toEqual({
-      id: null,
-      type: "error",
-      error: "Request is larger than 64 bytes.",
-      errorCode: "USAGE",
-    });
+      send(req("1", "method1", { sql: "x".repeat(200) })),
+    ).resolves.toEqual(
+      error(null, RpcErrorCode.InvalidRequest, "Request is larger than 64 bytes."),
+    );
     expect(called).toBe(false);
   });
 
@@ -207,16 +212,9 @@ describe("SocketServerPort", () => {
     });
     await server.adapter.start();
 
-    await expect(send({ id: "1", name: "method1" })).resolves.toEqual({
-      id: "1",
-      type: "reply",
-      data: {},
-    });
-    await expect(send({ id: "1", name: "method1" })).resolves.toEqual({
-      id: "1",
-      type: "reply",
-      data: {},
-    });
+    const ok = { jsonrpc: "2.0", id: "1", result: {} };
+    await expect(send(req("1", "method1"))).resolves.toEqual(ok);
+    await expect(send(req("1", "method1"))).resolves.toEqual(ok);
   });
 
   it("tells a running method when its caller hangs up", async () => {
@@ -234,29 +232,32 @@ describe("SocketServerPort", () => {
 
     const socket = net.createConnection(socketPath);
     socket.on("connect", () => {
-      const message = { id: "1", name: "method1" };
-      socket.write(JSON.stringify(message) + "\n");
+      socket.write(JSON.stringify(req("1", "method1")) + "\n");
       setTimeout(() => socket.destroy(), 20);
     });
     await hungUp;
   });
 
-  it("cancels a running request on a $/cancel notification", async () => {
+  it("cancels a running request on a $/cancelRequest notification", async () => {
     const server = createApp();
     server.server.onRequest("method1", () => new Promise(() => { }));
     await server.adapter.start();
 
-    const reply = send({ id: "id-123", name: "method1" });
+    const response = send(req("id-123", "method1"));
     await new Promise((resolve) => setTimeout(resolve, 20));
-    const notification = { name: "$/cancel", args: { id: "id-123" } };
-    await sendRawString(JSON.stringify(notification) + "\n");
+    const notification = {
+      jsonrpc: "2.0",
+      method: "$/cancelRequest",
+      params: { id: "id-123" },
+    };
+    // A notification gets nothing back.
+    await expect(sendRawString(JSON.stringify(notification) + "\n")).resolves.toBe("");
 
-    await expect(reply).resolves.toEqual({
-      id: "id-123",
-      type: "error",
-      error: "The request was cancelled.",
-      errorName: "CancelError",
-    });
+    await expect(response).resolves.toEqual(
+      error("id-123", RpcErrorCode.RequestCancelled, "The request was cancelled.", {
+        name: "CancelError",
+      }),
+    );
   });
 
   it("rejects a request whose id is already running", async () => {
@@ -266,26 +267,95 @@ describe("SocketServerPort", () => {
 
     // Raw, because this request never gets a reply: parsing the empty text
     // left when the server stops would be an unhandled rejection
-    sendRawString(JSON.stringify({ id: "id-123", name: "method1" }) + "\n");
+    sendRawString(JSON.stringify(req("id-123", "method1")) + "\n");
     await new Promise((resolve) => setTimeout(resolve, 20));
-    await expect(send({ id: "id-123", name: "method1" })).resolves.toEqual({
-      id: null,
-      type: "error",
-      error: "A request with id id-123 is already running.",
-      errorCode: "USAGE",
+    await expect(send(req("id-123", "method1"))).resolves.toEqual(
+      error("id-123", RpcErrorCode.InvalidRequest, 'A request with id "id-123" is already running.'),
+    );
+  });
+
+  describe("batches", () => {
+    it("answers every request in a batch with one array, and nothing for notifications", async () => {
+      const app = createApp();
+      const notified: unknown[] = [];
+      app.server.onRequest("slow", async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        return "slow";
+      });
+      app.server.onRequest("fast", async () => "fast");
+      app.server.onNotification("note", (params) => notified.push(params));
+      await app.adapter.start();
+
+      const batch = [
+        req(1, "slow"),
+        { jsonrpc: "2.0", method: "note", params: { n: 1 } },
+        req(2, "fast"),
+        { foo: "bar" },
+        req(3, "missing"),
+      ];
+      const responses = (await send(batch)) as { id: unknown }[];
+
+      // Responses come in any order; JSON-RPC matches them by id.
+      expect(responses).toHaveLength(4);
+      expect(responses).toEqual(
+        expect.arrayContaining([
+          { jsonrpc: "2.0", id: 1, result: "slow" },
+          { jsonrpc: "2.0", id: 2, result: "fast" },
+          error(null, RpcErrorCode.InvalidRequest, 'Invalid request: "jsonrpc" must be "2.0".'),
+          error(3, RpcErrorCode.MethodNotFound, 'Unknown method "missing".', {
+            name: "UnknownMethodError",
+          }),
+        ]),
+      );
+      expect(notified).toEqual([{ n: 1 }]);
+    });
+
+    it("sends nothing back for a batch of notifications", async () => {
+      const app = createApp();
+      const notified = Promise.withResolvers<unknown>();
+      app.server.onNotification("note", (params) => notified.resolve(params));
+      await app.adapter.start();
+
+      const batch = [{ jsonrpc: "2.0", method: "note", params: { n: 1 } }];
+      await expect(sendRawString(JSON.stringify(batch) + "\n")).resolves.toBe("");
+      await expect(notified.promise).resolves.toEqual({ n: 1 });
+    });
+
+    it("answers an empty batch with one invalid request error", async () => {
+      const app = createApp();
+      await app.adapter.start();
+
+      await expect(send([])).resolves.toEqual(
+        error(null, RpcErrorCode.InvalidRequest, "Invalid request: the batch is empty."),
+      );
+    });
+
+    it("rejects a repeated id within a batch", async () => {
+      const app = createApp();
+      app.server.onRequest("method1", async () => "ok");
+      await app.adapter.start();
+
+      await expect(send([req("a", "method1"), req("a", "method1")])).resolves.toEqual(
+        expect.arrayContaining([
+          { jsonrpc: "2.0", id: "a", result: "ok" },
+          error("a", RpcErrorCode.InvalidRequest, 'A request with id "a" is already running.'),
+        ]),
+      );
     });
   });
 
-  describe("JSON-RPC streams", () => {
+  describe("streams", () => {
     const opening =
       '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}\n' +
       '{"jsonrpc":"2.0","method":"notifications/initialized"}\n';
+    const isInitialize = (message: { method: string }) =>
+      message.method === "initialize";
 
     it("hands the connection to the stream handler with what was read", async () => {
       const server = createApp();
       server.server.onRequest("method1", async () => ({ ok: true }));
       const streams: string[] = [];
-      server.adapter.onStream((socket, received) => {
+      server.adapter.onStream(isInitialize, (socket, received) => {
         streams.push(received);
         socket.on("data", (chunk) => socket.end(`echo ${chunk}`));
         socket.resume();
@@ -308,35 +378,32 @@ describe("SocketServerPort", () => {
 
       expect(streams).toEqual([opening]);
       expect(received).toBe("hello\necho more\n");
-      // bks requests on the same server are still answered.
-      await expect(send({ id: "1", name: "method1", args: {} })).resolves.toEqual({
+      // Other requests on the same server are still answered here.
+      await expect(send(req("1", "method1", {}))).resolves.toEqual({
+        jsonrpc: "2.0",
         id: "1",
-        type: "reply",
-        data: { ok: true },
+        result: { ok: true },
       });
     });
 
-    it("answers a JSON-RPC line as a bad request without a stream handler", async () => {
+    it("answers the first message itself when no stream handler takes it", async () => {
       const server = createApp();
-      server.adapter.onStream(() => {
+      server.adapter.onStream(isInitialize, () => {
         throw new Error("not called");
       }).dispose();
       await server.adapter.start();
 
-      await expect(sendRawString(opening)).resolves.toBe(
-        JSON.stringify({
-          id: null,
-          type: "error",
-          error: "Malformed CLI request: expected a request message.",
-          errorCode: "USAGE",
-        }) + "\n",
+      await expect(send(req(1, "initialize", {}))).resolves.toEqual(
+        error(1, RpcErrorCode.MethodNotFound, 'Unknown method "initialize".', {
+          name: "UnknownMethodError",
+        }),
       );
     });
 
     it("closes handed-off connections on stop", async () => {
       const server = createApp();
       const handedOff = Promise.withResolvers<void>();
-      server.adapter.onStream((socket) => {
+      server.adapter.onStream(isInitialize, (socket) => {
         socket.resume();
         handedOff.resolve();
       });
@@ -376,10 +443,10 @@ describe("SocketServerPort", () => {
       const server = createApp();
       server.server.onRequest("method1", async () => ({}));
       await server.adapter.start();
-      await expect(send({ id: "1", name: "method1" })).resolves.toEqual({
+      await expect(send(req("1", "method1"))).resolves.toEqual({
+        jsonrpc: "2.0",
         id: "1",
-        type: "reply",
-        data: {},
+        result: {},
       });
     },
   );
@@ -398,10 +465,10 @@ describe("SocketServerPort", () => {
       );
       expect(error?.code).toBe("EADDRINUSE");
       await second.adapter.stop();
-      await expect(send({ id: "1", name: "method1" })).resolves.toEqual({
+      await expect(send(req("1", "method1"))).resolves.toEqual({
+        jsonrpc: "2.0",
         id: "1",
-        type: "reply",
-        data: { from: "first" },
+        result: { from: "first" },
       });
     },
   );

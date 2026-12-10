@@ -1,12 +1,23 @@
-import { CancelError, isRequest } from "./protocol";
+import {
+  CancelError,
+  JSONRPC_VERSION,
+  RpcErrorCode,
+  isCliError,
+  isMessage,
+  isRequest,
+  successResponse,
+} from "./protocol";
 import type {
   Disposable,
   CancelNotification,
+  ErrorData,
+  ErrorObject,
+  ErrorResponse,
   RequestContext,
+  RequestId,
   Method,
   Notification,
   Port,
-  Reply,
   Request,
 } from "./protocol";
 
@@ -28,26 +39,49 @@ function rejectWithReason(
   reject(signal.reason);
 }
 
-function errorReply(id: string, e: any): Reply {
-  return {
-    id,
-    type: "error",
-    error: e?.message ?? String(e),
-    errorName: e?.name,
-    errorCode: e?.code,
-    errorHint: e?.hint,
-    errorDetail: e?.details,
+function rpcCodeOf(e: any): number {
+  if (e instanceof UnknownMethodError || e?.name === "UnknownMethodError") {
+    return RpcErrorCode.MethodNotFound;
+  }
+  if (e instanceof CancelError || e?.name === "CancelError") {
+    return RpcErrorCode.RequestCancelled;
+  }
+  if (isCliError(e)) {
+    return RpcErrorCode.CliError;
+  }
+  return RpcErrorCode.InternalError;
+}
+
+/** The JSON-RPC error object for an error a method threw. */
+export function toErrorObject(e: any): ErrorObject {
+  const data: ErrorData = {};
+  if (typeof e?.name === "string") data.name = e.name;
+  if (typeof e?.code === "string" || typeof e?.code === "number") {
+    data.code = String(e.code);
+  }
+  if (typeof e?.hint === "string") data.hint = e.hint;
+  if (e?.details !== undefined) data.details = e.details;
+  const error: ErrorObject = {
+    code: rpcCodeOf(e),
+    message: e?.message ?? String(e),
   };
+  if (Object.keys(data).length > 0) error.data = data;
+  return error;
+}
+
+/** The error response for a request whose method threw `e`. */
+export function errorResponse(id: RequestId, e: any): ErrorResponse {
+  return { jsonrpc: JSONRPC_VERSION, id, error: toErrorObject(e) };
 }
 
 export interface RpcServerHooks {
   beforeRequest: (
-    args: unknown,
+    params: unknown,
     context: RequestContext,
   ) => Promise<void> | void;
   /** Wraps the handler. Call `next` to run it (and any inner hooks); return what it should resolve to. */
   aroundRequest: (
-    args: unknown,
+    params: unknown,
     context: RequestContext,
     next: () => Promise<unknown>,
   ) => Promise<unknown> | unknown;
@@ -69,7 +103,7 @@ export class RpcServer<
     keyof NotificationMap,
     NotificationMap[keyof NotificationMap]
   >();
-  private readonly runningRequests = new Map<string, AbortController>();
+  private readonly runningRequests = new Map<RequestId, AbortController>();
   private readonly hooks: {
     [K in keyof RpcServerHooks]: RpcServerHooks[K][];
   } = {
@@ -128,7 +162,7 @@ export class RpcServer<
     this.notificationHandlers.clear();
   }
 
-  cancel(id: string): void {
+  cancel(id: RequestId): void {
     this.runningRequests.get(id)?.abort(new CancelError(id));
   }
 
@@ -139,6 +173,10 @@ export class RpcServer<
   }
 
   private handleMessage(event: { data: any }): void {
+    // A port can carry other traffic too, responses included: only requests and notifications are ours.
+    if (!isMessage(event.data)) {
+      return;
+    }
     if (isRequest(event.data)) {
       this.handleRequest(event.data);
     } else {
@@ -170,7 +208,7 @@ export class RpcServer<
     }
     try {
       for (const hook of this.hooks.beforeRequest) {
-        await hook(request.args, context);
+        await hook(request.params, context);
       }
       controller.signal.throwIfAborted();
       this.runningRequests.set(request.id, controller);
@@ -181,15 +219,15 @@ export class RpcServer<
         rejectWithReason.bind(null, cancelled.reject, controller.signal),
         { once: true },
       );
-      const handler = this.handlers.get(request.name as keyof MethodMap);
+      const handler = this.handlers.get(request.method as keyof MethodMap);
       if (!handler) {
         const methods = [...this.handlers.keys()].map(String);
-        throw new UnknownMethodError(request.name, methods);
+        throw new UnknownMethodError(request.method, methods);
       }
       // The first hook registered is the outermost.
       const run = this.hooks.aroundRequest.reduceRight<() => Promise<unknown>>(
-        (next, hook) => async () => hook(request.args, context, next),
-        async () => handler(request.args, context),
+        (next, hook) => async () => hook(request.params, context, next),
+        async () => handler(request.params, context),
       );
       return await Promise.race([run(), cancelled.promise]);
     } finally {
@@ -203,23 +241,22 @@ export class RpcServer<
   /** Runs a request that arrived on the port and posts its result or error back. */
   private async handleRequest(request: Request): Promise<void> {
     try {
-      const data = await this.invoke(request);
-      const reply: Reply = { id: request.id, type: "reply", data };
-      this.port.postMessage(reply);
+      const result = await this.invoke(request);
+      this.port.postMessage(successResponse(request.id, result));
     } catch (e) {
-      this.port.postMessage(errorReply(request.id, e));
+      this.port.postMessage(errorResponse(request.id, e));
     }
   }
 
   private handleNotify(notification: Notification): void {
-    if (notification.name === "$/cancel") {
+    if (notification.method === "$/cancelRequest") {
       const cancel = notification as CancelNotification;
-      this.cancel(cancel.args.id);
+      this.cancel(cancel.params?.id);
       return;
     }
     const handler = this.notificationHandlers.get(
-      notification.name as keyof NotificationMap,
+      notification.method as keyof NotificationMap,
     );
-    handler?.(notification.args);
+    handler?.(notification.params);
   }
 }

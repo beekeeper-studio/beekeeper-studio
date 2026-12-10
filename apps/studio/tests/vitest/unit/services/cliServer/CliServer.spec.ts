@@ -67,7 +67,7 @@ function openConnection(id: string, name: string): State {
 
 const context: CliRequestContext = {
   signal: new AbortController().signal,
-  request: { id: "1", name: "requestAccess", args: {} },
+  request: { jsonrpc: "2.0", id: "1", method: "requestAccess", params: {} },
   startedAt: 0,
 };
 
