@@ -55,7 +55,6 @@ import * as sms from 'source-map-support'
 import { WorkspaceHandlers } from '@/handlers/workspaceHandlers';
 import { ConfigHandlers } from '@/handlers/configHandlers';
 import { redactMessage } from '@/lib/log/redact';
-import type { FileTransport } from 'electron-log';
 import type { CliActivityEnded, CliActivityStarted } from '@/services/cliServer/auditLog';
 import ExtensionRegistry from '@/services/extension/ExtensionRegistry';
 import globals from '@/common/globals';
@@ -265,7 +264,14 @@ async function init() {
       transport.level = false;
     }
   }
-  const cliLogFile = cliLog.transports.file as FileTransport;
+  // @bksLogger's common Logger type has no file transport; these are the settings used here.
+  const cliLogFile = cliLog.transports.file as unknown as {
+    level: string | false;
+    fileName: string;
+    format: string;
+    maxSize: number;
+    getFile(): { path: string };
+  };
   cliLogFile.level = "info";
   cliLogFile.fileName = "cli.log";
   cliLogFile.format = "{text}";

@@ -1,4 +1,4 @@
-import type { LogFunctions } from "electron-log";
+import type rawLog from "@bksLogger";
 import type { State } from "@/handlers/handlerState";
 import type {
   Access,
@@ -32,5 +32,5 @@ export interface PendingClient {
 export interface CliServerOptions {
   bksConfig: { cliSystem: { disabled: boolean } };
   port: Port;
-  log?: LogFunctions;
+  log?: ReturnType<typeof rawLog.scope>;
 }

@@ -35,7 +35,7 @@ import { CHANGE_ACCESS_HINT, confirm } from "./helpers";
 import { buildEndedEntry, buildStartedEntry, hashToken } from "./auditLog";
 import { redactMessage } from "@/lib/log/redact";
 import { RpcServer } from "@beekeeperstudio/rpc/internal";
-import type { LogFunctions } from "electron-log";
+import type rawLog from "@bksLogger";
 import type { CliServerOptions, PendingClient } from "./types";
 
 const PERMISSION_LABELS: Record<AccessKey, string> = {
@@ -69,7 +69,7 @@ function normalizeClientName(raw: unknown): string {
 /** The socket server for bks. Refuses every call while the CLI is switched off, so bks can say so instead of finding nothing to talk to. */
 export class CliServer extends RpcServer {
   private readonly bksConfig: CliServerOptions["bksConfig"];
-  private readonly log?: LogFunctions;
+  private readonly log?: ReturnType<typeof rawLog.scope>;
   readonly pendingClients = new Map<string, PendingClient>();
 
   constructor(options: CliServerOptions) {
