@@ -48,18 +48,20 @@ describe("Client communication", () => {
         readOnlyMode: false,
       },
     ];
-    app.register("getConnections", () => ({ connections }));
-    await expect(new Client().getConnections()).resolves.toEqual({
+    app.onRequest("listOpenConnections", () => ({ connections }));
+    await expect(
+      new Client().request("listOpenConnections", {}),
+    ).resolves.toEqual({
       connections,
     });
   });
 
   it("rejects with the error the app threw", async () => {
-    app.register("getConnections", () => {
+    app.onRequest("listOpenConnections", () => {
       throw new CliError("NOT_APPROVED", "Not approved.");
     });
-    await expect(new Client().getConnections()).rejects.toBeInstanceOf(
-      CliError,
-    );
+    await expect(
+      new Client().request("listOpenConnections", {}),
+    ).rejects.toBeInstanceOf(CliError);
   });
 });

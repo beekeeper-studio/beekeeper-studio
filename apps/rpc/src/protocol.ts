@@ -1,17 +1,23 @@
 import type { ExecutionType } from "sql-query-identifier";
 
-/** Hard cap on the number of rows a single `runQuery` result returns. */
+/** Hard cap on the number of rows a single `executeQuery` result returns. */
 export const MAX_QUERY_ROWS = 20000;
 
 export const METHODS = [
-  "getConnections",
-  "getSchemas",
-  "getEntities",
-  "getTableStructure",
-  "runQuery",
+  "listOpenConnections",
+  "listSchemas",
+  "listTables",
+  "listViews",
+  "listMaterializedViews",
+  "listRoutines",
+  "listTableColumns",
+  "getTableKeys",
+  "listTableIndexes",
+  "listTableTriggers",
+  "executeQuery",
   "openTab",
   "switchTab",
-  "getSavedQueries",
+  "listSavedQueries",
   "getSavedQuery",
   "createSavedQuery",
   "updateSavedQuery",
@@ -57,36 +63,45 @@ export type Permission = "allow" | "always-ask" | "deny";
 
 /** The Access keys that hold one permission per query execution type. */
 export type QueryAccessKey =
-  | "listingQueriesRun"
-  | "informationQueriesRun"
-  | "modificationQueriesRun"
-  | "anonBlockQueriesRun"
-  | "unknownQueriesRun";
+  | "executeQueryListing"
+  | "executeQueryInformation"
+  | "executeQueryModification"
+  | "executeQueryAnonBlock"
+  | "executeQueryUnknown";
 
 export const QUERY_ACCESS_EXECUTION_TYPES: Record<
   QueryAccessKey,
   ExecutionType
 > = {
-  listingQueriesRun: "LISTING",
-  informationQueriesRun: "INFORMATION",
-  modificationQueriesRun: "MODIFICATION",
-  anonBlockQueriesRun: "ANON_BLOCK",
-  unknownQueriesRun: "UNKNOWN",
+  executeQueryListing: "LISTING",
+  executeQueryInformation: "INFORMATION",
+  executeQueryModification: "MODIFICATION",
+  executeQueryAnonBlock: "ANON_BLOCK",
+  executeQueryUnknown: "UNKNOWN",
 };
 
 /** What the user approved a client to do on one connection. */
 export interface Access {
-  entitiesRead: Permission;
-  columnsRead: Permission;
-  relationsRead: Permission;
-  listingQueriesRun: Permission;
-  informationQueriesRun: Permission;
-  modificationQueriesRun: Permission;
-  anonBlockQueriesRun: Permission;
-  unknownQueriesRun: Permission;
-  savedQueriesRead: Permission;
-  savedQueriesWrite: Permission;
-  openTabs: Permission;
+  listSchemas: Permission;
+  listTables: Permission;
+  listViews: Permission;
+  listMaterializedViews: Permission;
+  listRoutines: Permission;
+  listTableColumns: Permission;
+  getTableKeys: Permission;
+  listTableIndexes: Permission;
+  listTableTriggers: Permission;
+  executeQueryListing: Permission;
+  executeQueryInformation: Permission;
+  executeQueryModification: Permission;
+  executeQueryAnonBlock: Permission;
+  executeQueryUnknown: Permission;
+  listSavedQueries: Permission;
+  getSavedQuery: Permission;
+  createSavedQuery: Permission;
+  updateSavedQuery: Permission;
+  openTab: Permission;
+  switchTab: Permission;
 }
 
 /** What the notice for an "always-ask" permission shows. */
@@ -114,7 +129,7 @@ export interface ApprovalRequester {
   readOnlyMode: boolean;
 }
 
-export interface ConnectionsParams { }
+export interface ConnectionsParams {}
 
 export interface ConnectionsResult {
   connections: OpenConnection[];
@@ -128,43 +143,74 @@ export interface SchemasResult {
   schemas: string[];
 }
 
-export interface EntitiesParams {
+export interface TablesParams {
   token: string;
   schema?: string;
-  /** Defaults to every type. */
-  entityTypes?: EntityType[];
 }
 
-export interface EntitiesResult {
+export interface TablesResult {
+  tables: Entity[];
+}
+
+export interface ViewsParams {
+  token: string;
   schema?: string;
-  entities: Entity[];
-  warnings: string[];
 }
 
-export interface StructureParams {
+export interface ViewsResult {
+  views: Entity[];
+}
+
+export interface MaterializedViewsParams {
+  token: string;
+  schema?: string;
+}
+
+export interface MaterializedViewsResult {
+  materializedViews: Entity[];
+}
+
+export interface RoutinesParams {
+  token: string;
+  schema?: string;
+}
+
+export interface RoutinesResult {
+  routines: Routine[];
+}
+
+export interface TableParams {
   token: string;
   /** Table or view name. */
   name: string;
   schema?: string;
 }
 
-export interface StructureResult {
+/** The table or view a table method was answered for. */
+export interface TableResult {
   schema?: string;
   name: string;
   entityType: EntityType;
-  description: string | null;
+}
+
+export interface ColumnsResult extends TableResult {
   columns: Column[];
+}
+
+/** Empty for views. */
+export interface KeysResult extends TableResult {
   primaryKeys: string[];
+  foreignKeys: ForeignKey[];
+}
+
+/** Empty for views. */
+export interface IndexesResult extends TableResult {
   indexes: Index[];
-  relations: ForeignKey[];
+}
+
+/** Empty for views. */
+export interface TriggersResult extends TableResult {
   triggers: Trigger[];
-  partitions: Partition[];
-  size: number | null;
-  indexSize: number | null;
-  owner: string | null;
-  createdAt: string | null;
-  createScript: string | null;
-  warnings: string[];
 }
 
 export interface OpenTabParams {
@@ -251,14 +297,22 @@ export interface UpdateSavedQueryParams {
 
 /** The app's CLI methods, by name: what each takes and returns. */
 export interface Methods {
-  getConnections: (params: ConnectionsParams) => ConnectionsResult;
-  getSchemas: (params: SchemasParams) => SchemasResult;
-  getEntities: (params: EntitiesParams) => EntitiesResult;
-  getTableStructure: (params: StructureParams) => StructureResult;
-  runQuery: (params: QueryParams) => QueryResult;
+  listOpenConnections: (params: ConnectionsParams) => ConnectionsResult;
+  listSchemas: (params: SchemasParams) => SchemasResult;
+  listTables: (params: TablesParams) => TablesResult;
+  listViews: (params: ViewsParams) => ViewsResult;
+  listMaterializedViews: (
+    params: MaterializedViewsParams,
+  ) => MaterializedViewsResult;
+  listRoutines: (params: RoutinesParams) => RoutinesResult;
+  listTableColumns: (params: TableParams) => ColumnsResult;
+  getTableKeys: (params: TableParams) => KeysResult;
+  listTableIndexes: (params: TableParams) => IndexesResult;
+  listTableTriggers: (params: TableParams) => TriggersResult;
+  executeQuery: (params: QueryParams) => QueryResult;
   openTab: (params: OpenTabParams) => OpenTabResult;
   switchTab: (params: SwitchTabParams) => void;
-  getSavedQueries: (params: SavedQueriesParams) => SavedQueriesResult;
+  listSavedQueries: (params: SavedQueriesParams) => SavedQueriesResult;
   getSavedQuery: (params: SavedQueryParams) => SavedQueryResult;
   createSavedQuery: (params: CreateSavedQueryParams) => SavedQueryResult;
   updateSavedQuery: (params: UpdateSavedQueryParams) => void;
@@ -280,9 +334,15 @@ export interface RequestOptions {
 
 export type Method = (...args: unknown[]) => unknown;
 
+export interface Disposable {
+  dispose(): void;
+}
+
 export interface RequestContext {
   signal: AbortSignal;
   request: Request;
+  /** When the server received the request, in ms since the epoch. */
+  startedAt: number;
 }
 
 export interface NodeMessagePort {
@@ -298,9 +358,7 @@ export interface Notification {
   args: unknown;
 }
 
-export function isRequest(
-  message: Request | Notification,
-): message is Request {
+export function isRequest(message: Request | Notification): message is Request {
   return "id" in message;
 }
 
@@ -410,7 +468,10 @@ export interface Entity {
   schema?: string;
   name: string;
   entityType: EntityType;
-  /** Routines only: function, procedure, ... */
+}
+
+export interface Routine extends Entity {
+  /** function, procedure, ... */
   routineType?: string;
   returnType?: string;
 }
@@ -420,7 +481,6 @@ export interface Column {
   dataType: string;
   nullable?: boolean;
   defaultValue?: string | null;
-  primaryKey?: boolean;
   comment?: string;
   ordinalPosition?: number;
   generated?: boolean;
@@ -485,11 +545,4 @@ export interface Trigger {
   condition: string | null;
   table: string;
   schema?: string;
-}
-
-export interface Partition {
-  name: string;
-  schema: string;
-  expression: string;
-  num: number;
 }

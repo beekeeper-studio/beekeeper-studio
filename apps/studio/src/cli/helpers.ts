@@ -10,46 +10,9 @@ import {
 } from "@commander-js/extra-typings";
 import {
   CancelError,
-  EntityType,
   ErrorPayload,
   isCliError,
 } from "@beekeeperstudio/rpc";
-
-export const ENTITY_TYPE_ALIASES = {
-  table: "table",
-  tables: "table",
-  view: "view",
-  views: "view",
-  "materialized-view": "materialized-view",
-  "materialized-views": "materialized-view",
-  materialized_view: "materialized-view",
-  matview: "materialized-view",
-  matviews: "materialized-view",
-  routine: "routine",
-  routines: "routine",
-  function: "routine",
-  functions: "routine",
-  procedure: "routine",
-  procedures: "routine",
-} as const satisfies Record<string, EntityType>;
-
-export type EntityTypeAlias = keyof typeof ENTITY_TYPE_ALIASES;
-
-export function entityType(
-  value: string,
-  previous: EntityType[] | undefined,
-): EntityType[] {
-  if (!Object.hasOwn(ENTITY_TYPE_ALIASES, value)) {
-    const choices = Object.keys(ENTITY_TYPE_ALIASES).join(", ");
-    throw new InvalidArgumentError(`Allowed choices are ${choices}.`);
-  }
-  const type = ENTITY_TYPE_ALIASES[value as EntityTypeAlias];
-  const types = previous ?? [];
-  if (types.includes(type)) {
-    return types;
-  }
-  return [...types, type];
-}
 
 export function savedQueryId(value: string): number {
   const id = Number(value);

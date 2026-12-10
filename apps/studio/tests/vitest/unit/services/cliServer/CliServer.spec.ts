@@ -1,26 +1,21 @@
 // @vitest-environment node
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { RpcClient, RpcServer } from "@beekeeperstudio/rpc/internal";
+import type { RendererMethods } from "@/lib/utility/RendererMethods";
 import {
-  describe,
-  it,
-  expect,
-  vi,
-  beforeEach,
-  afterEach,
-  type MockInstance,
-} from "vitest";
-import { RpcClient } from "@beekeeperstudio/rpc/internal";
-import {
-  CliError,
   type Access,
   type ApprovalRequester,
   type Methods,
 } from "@beekeeperstudio/rpc";
 import { CliServer } from "@/services/cliServer/CliServer";
+import { CliRendererClient } from "@/services/cliServer/CliRendererClient";
+import { listSchemas } from "@/services/cliServer/methods/listSchemas";
 import type { CliRequestContext } from "@/services/cliServer/types";
 import { newState, state, State } from "@/handlers/handlerState";
 
 let asked: ApprovalRequester[];
 let hold: Promise<void> | null;
+const renderers = new Map<string, RpcServer<RendererMethods>>();
 
 function openConnection(id: string, name: string): State {
   newState(id);
@@ -31,42 +26,49 @@ function openConnection(id: string, name: string): State {
   } as any;
   connectionState.usedConfig = { name, readOnlyMode: false } as any;
   connectionState.port = { postMessage: vi.fn() } as any;
-  connectionState.rendererClient = {
-    request: async (
-      _name: string,
-      request: ApprovalRequester,
-      options?: { signal?: AbortSignal },
-    ) => {
-      asked.push(request);
-      if (hold) {
-        await new Promise<void>((resolve, reject) => {
-          hold.then(resolve);
-          options?.signal?.addEventListener("abort", () =>
-            reject(new Error("aborted")),
-          );
-        });
-      }
-      return {
-        entitiesRead: "allow",
-        columnsRead: "allow",
-        relationsRead: "allow",
-        listingQueriesRun: "allow",
-        informationQueriesRun: "deny",
-        modificationQueriesRun: "deny",
-        anonBlockQueriesRun: "deny",
-        unknownQueriesRun: "deny",
-        savedQueriesRead: "deny",
-        savedQueriesWrite: "deny",
-        openTabs: "deny",
-      } as Access;
-    },
-  } as any;
+  const channel = new MessageChannel();
+  const renderer = new RpcServer<RendererMethods>(channel.port1);
+  renderer.initialize();
+  renderer.onRequest("cli/requestAccess", async (request) => {
+    asked.push(request);
+    if (hold) {
+      await hold;
+    }
+    return {
+      listSchemas: "allow",
+      listTables: "allow",
+      listViews: "allow",
+      listMaterializedViews: "allow",
+      listRoutines: "allow",
+      listTableColumns: "allow",
+      getTableKeys: "allow",
+      listTableIndexes: "allow",
+      listTableTriggers: "allow",
+      executeQueryListing: "allow",
+      executeQueryInformation: "deny",
+      executeQueryModification: "deny",
+      executeQueryAnonBlock: "deny",
+      executeQueryUnknown: "deny",
+      listSavedQueries: "deny",
+      getSavedQuery: "deny",
+      createSavedQuery: "deny",
+      updateSavedQuery: "deny",
+      openTab: "deny",
+      switchTab: "deny",
+    } as Access;
+  });
+  renderers.set(id, renderer);
+  connectionState.rendererClient = new CliRendererClient(
+    channel.port2,
+    connectionState,
+  );
   return connectionState;
 }
 
 const context: CliRequestContext = {
   signal: new AbortController().signal,
   request: { id: "1", name: "requestAccess", args: {} },
+  startedAt: 0,
 };
 
 describe("CliServer", () => {
@@ -101,7 +103,7 @@ describe("CliServer", () => {
 
     it("refuses calls without running them", async () => {
       const mockFunc = vi.fn();
-      server.register("test", mockFunc);
+      server.onRequest("test", mockFunc);
 
       const testClient = new RpcClient(clientPort);
       await expect(testClient.request("test")).rejects.toMatchObject({
@@ -113,22 +115,26 @@ describe("CliServer", () => {
 
   describe("tokens", () => {
     let server: CliServer;
-    let approveToken: MockInstance;
+    let connection: State;
 
     beforeEach(() => {
+      asked = [];
+      hold = null;
+      connection = openConnection("sid-test", "Test");
       server = new CliServer({
         bksConfig: { cliSystem: { disabled: false } },
         port: serverPort,
       });
       server.initialize();
-      server.register(
+      server.onRequest(
         "whoami",
-        (_args: unknown, context: CliRequestContext) =>
-          context.tokenInfo?.clientName,
+        (_args: unknown, context: CliRequestContext) => context.client?.name,
       );
-      approveToken = vi
-        .spyOn(server as any, "approveToken")
-        .mockResolvedValue("sid-test");
+    });
+
+    afterEach(() => {
+      connection.connection = null;
+      connection.cliClients = [];
     });
 
     it("makes a token once approved and passes its client name along", async () => {
@@ -150,19 +156,18 @@ describe("CliServer", () => {
     });
 
     it("keeps no token when approval is denied", async () => {
-      const tokens: string[] = [];
-      approveToken.mockImplementation(
-        async (_params: unknown, context: CliRequestContext) => {
-          tokens.push(context.tokenInfo.token);
-          throw new CliError("APPROVAL_DENIED", "Denied.");
-        },
-      );
+      renderers
+        .get("sid-test")
+        .onRequest("cli/requestAccess", async (request) => {
+          asked.push(request);
+          throw Object.assign(new Error("Denied"), { code: "APPROVAL_DENIED" });
+        });
 
       await expect(clientA.request("requestAccess", {})).rejects.toMatchObject({
         code: "APPROVAL_DENIED",
       });
       await expect(
-        clientB.request("whoami", { token: tokens[0] }),
+        clientB.request("whoami", { token: asked[0].token }),
       ).rejects.toMatchObject({
         code: "INVALID_TOKEN",
       });
@@ -209,43 +214,40 @@ describe("CliServer", () => {
 
     describe("requestAccess", () => {
       it("grants the token on the approved connection only", async () => {
-        const { token } = await server.requestAccess(
+        const { token } = await server["requestAccess"](
           { connection: "Dev" },
           context,
         );
 
-        const { schemas } = await server.getSchemas(
+        const { schemas } = await listSchemas(
           { token },
           {
             ...context,
-            tokenInfo: {
-              token,
-              clientName: "",
-              connectionId: "sid-dev",
-            },
+            client: dev.cliClients[0],
+            state: dev,
           },
         );
 
         expect(schemas).toEqual(["main"]);
-        expect(prod.approvedCliClients).toEqual([]);
+        expect(prod.cliClients).toEqual([]);
         expect(asked).toHaveLength(1);
       });
 
       it("keeps two tokens apart", async () => {
-        const a = await server.requestAccess({ connection: "Dev" }, context);
-        const b = await server.requestAccess({ connection: "Dev" }, context);
+        const a = await server["requestAccess"]({ connection: "Dev" }, context);
+        const b = await server["requestAccess"]({ connection: "Dev" }, context);
         expect(a.token).not.toBe(b.token);
-        expect(dev.approvedCliClients).toHaveLength(2);
+        expect(dev.cliClients).toHaveLength(2);
       });
 
       it("turns away other tokens while a dialog is open", async () => {
         const released = Promise.withResolvers<void>();
         hold = released.promise;
 
-        const first = server.requestAccess({ connection: "Dev" }, context);
+        const first = server["requestAccess"]({ connection: "Dev" }, context);
         await vi.waitFor(() => expect(asked).toHaveLength(1));
         await expect(
-          server.requestAccess({ connection: "Dev" }, context),
+          server["requestAccess"]({ connection: "Dev" }, context),
         ).rejects.toMatchObject({ code: "APPROVAL_PENDING" });
         released.resolve();
         await first;
@@ -256,7 +258,7 @@ describe("CliServer", () => {
       it("ends a waiting request when its connection closes", async () => {
         hold = new Promise(() => undefined);
 
-        const waiting = server.requestAccess({ connection: "Dev" }, context);
+        const waiting = server["requestAccess"]({ connection: "Dev" }, context);
         await vi.waitFor(() => expect(asked).toHaveLength(1));
         dev.cliRequestsAbort.abort();
 
@@ -267,26 +269,26 @@ describe("CliServer", () => {
       });
 
       it("uses the client name sent with the request", async () => {
-        await server.requestAccess(
+        await server["requestAccess"](
           { connection: "Dev", clientName: "Nightly report" },
           context,
         );
 
         expect(asked[0].clientName).toBe("Nightly report");
-        expect(dev.approvedCliClients[0].name).toBe("Nightly report");
+        expect(dev.cliClients[0].name).toBe("Nightly report");
       });
     });
 
     describe("revokeClient", () => {
       it("removes its approval and tells the connection's window", async () => {
-        const result = await server.requestAccess(
+        const result = await server["requestAccess"](
           { connection: "Dev" },
           context,
         );
 
         server.revokeClient(result.token);
 
-        expect(dev.approvedCliClients).toEqual([]);
+        expect(dev.cliClients).toEqual([]);
         expect(dev.port.postMessage).toHaveBeenLastCalledWith({
           type: "cli/grantsChanged",
           input: {},

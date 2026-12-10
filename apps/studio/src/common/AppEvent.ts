@@ -75,6 +75,7 @@ export enum AppEvent {
   openConfig = 'openConfig',
   openCliConfig = 'openCliConfig',
   openCliApproval = 'openCliApproval',
+  openCliActivity = 'openCliActivity',
   openCliAgentSetup = 'openCliAgentSetup',
   cliSavedQueryChanged = "cliSavedQueryChanged",
   themeFileChanged = 'themeFileChanged',

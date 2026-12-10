@@ -6,6 +6,7 @@ declare interface IBksConfig {
     };
     cliSystem: {
         disabled: boolean;
+        notifyRejected: boolean;
     };
     db: {
         bedrock: {

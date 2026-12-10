@@ -115,6 +115,26 @@
       &.approved {
         color: var(--primary-text);
       }
+      .cli-running-badge {
+        $badge-size: 14px;
+
+        position: absolute;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        // Same corner as the account icon's badge, which sits inside the 34px avatar.
+        top: 5px;
+        right: 5px;
+        min-width: $badge-size;
+        height: $badge-size;
+        padding: 0 3px;
+        border-radius: $badge-size;
+        font-size: 10px;
+        font-weight: bold;
+        line-height: 1;
+        margin: 0;
+        pointer-events: none;
+      }
       .cli-pending-badge {
         position: absolute;
         top: 8px;

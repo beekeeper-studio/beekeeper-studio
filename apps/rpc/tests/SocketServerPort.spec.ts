@@ -80,11 +80,11 @@ describe("SocketServerPort", () => {
     const port = new SocketServerPort({ socketPath });
     const server = new RpcServer(port);
     server.initialize();
-    server.register("method1", () => ({ big: BigInt("9007199254740993")}) );
-    server.register("method2", () => {
+    server.onRequest("method1", () => ({ big: BigInt("9007199254740993")}) );
+    server.onRequest("method2", () => {
       throw new CliError("NOT_FOUND", "nope", { hint: "look elsewhere" });
     });
-    server.register("method3", () => {
+    server.onRequest("method3", () => {
       throw new Error("boom");
     });
     await port.start();
@@ -116,7 +116,7 @@ describe("SocketServerPort", () => {
 
   it("rejects a method that is not registered", async () => {
     const server = createApp();
-    server.server.register("method1", async () => ({}));
+    server.server.onRequest("method1", async () => ({}));
     await server.adapter.start();
 
     for (const method of ["missing", "toString", "__proto__"]) {
@@ -150,7 +150,7 @@ describe("SocketServerPort", () => {
 
   it("answers a line that is not a request message", async () => {
     const server = createApp();
-    server.server.register("method1", async () => ({}));
+    server.server.onRequest("method1", async () => ({}));
     await server.adapter.start();
 
     const line = JSON.stringify({ id: "1" }) + "\n";
@@ -166,7 +166,7 @@ describe("SocketServerPort", () => {
 
   it("answers a client that half-closes without a trailing newline", async () => {
     const server = createApp();
-    server.server.register("method1", async () => ({ pong: true }));
+    server.server.onRequest("method1", async () => ({ pong: true }));
     await server.adapter.start();
 
     await expect(
@@ -182,7 +182,7 @@ describe("SocketServerPort", () => {
   it("rejects an oversized request before its line ends", async () => {
     const server = createApp({ maxRequestBytes: 64 });
     let called = false;
-    server.server.register("method1", async () => {
+    server.server.onRequest("method1", async () => {
       called = true;
       return {};
     });
@@ -201,7 +201,7 @@ describe("SocketServerPort", () => {
 
   it("keeps answering after an observer throws", async () => {
     const server = createApp();
-    server.server.register("method1", async () => ({}));
+    server.server.onRequest("method1", async () => ({}));
     server.adapter.on("requestHandled", () => {
       throw new Error("audit log broke");
     });
@@ -222,7 +222,7 @@ describe("SocketServerPort", () => {
   it("tells a running method when its caller hangs up", async () => {
     const server = createApp();
     const hungUp = new Promise<void>((resolve) => {
-      server.server.register("method1", async (_params: unknown, context: RequestContext) => {
+      server.server.onRequest("method1", async (_params: unknown, context: RequestContext) => {
         await new Promise((done) =>
           context.signal.addEventListener("abort", done),
         );
@@ -243,7 +243,7 @@ describe("SocketServerPort", () => {
 
   it("cancels a running request on a $/cancel notification", async () => {
     const server = createApp();
-    server.server.register("method1", () => new Promise(() => { }));
+    server.server.onRequest("method1", () => new Promise(() => { }));
     await server.adapter.start();
 
     const reply = send({ id: "id-123", name: "method1" });
@@ -261,7 +261,7 @@ describe("SocketServerPort", () => {
 
   it("rejects a request whose id is already running", async () => {
     const app = createApp();
-    app.server.register("method1", () => new Promise(() => {}));
+    app.server.onRequest("method1", () => new Promise(() => {}));
     await app.adapter.start();
 
     // Raw, because this request never gets a reply: parsing the empty text
@@ -300,7 +300,7 @@ describe("SocketServerPort", () => {
       }
 
       const server = createApp();
-      server.server.register("method1", async () => ({}));
+      server.server.onRequest("method1", async () => ({}));
       await server.adapter.start();
       await expect(send({ id: "1", name: "method1" })).resolves.toEqual({
         id: "1",
@@ -314,7 +314,7 @@ describe("SocketServerPort", () => {
     "leaves a live instance alone and fails to start",
     async () => {
       const first = createApp();
-      first.server.register("method1", async () => ({ from: "first" }));
+      first.server.onRequest("method1", async () => ({ from: "first" }));
       await first.adapter.start();
 
       const second = createApp();

@@ -81,6 +81,10 @@
     ApprovalRequester,
   } from "@beekeeperstudio/rpc";
   import type { RequestContext } from "@beekeeperstudio/rpc";
+  import type {
+    CliActivityEnded,
+    CliActivityStarted,
+  } from "@/services/cliServer/auditLog";
   import Noty from "noty";
   import { escapeHtml } from "@shared/lib/tabulator";
   import terminalIcon from "@coolicons/svg/line/regular/terminal.svg?raw";
@@ -142,10 +146,16 @@
           this.$refs.secondarySidebar.$el
         ]
       },
-      rpcMethods() {
+      rendererMethods() {
         return [
           { "cli/requestAccess": this.requestCliAccess },
           { "cli/confirmAction": this.confirmCliAction },
+        ];
+      },
+      rendererNotifications() {
+        return [
+          { "cli/activityStarted": this.onCliActivityStarted },
+          { "cli/activityEnded": this.onCliActivityEnded },
         ];
       },
       rootBindings() {
@@ -270,7 +280,13 @@
         setGlobalSidebarActiveItem: "sidebar/setGlobalSidebarActiveItem",
         readjustWidths: "sidebar/readjustWidths",
       }),
-      ...mapMutations("cli", ["setPendingApproval", "setReviewingAction"]),
+      ...mapMutations("cli", [
+        "setPendingApproval",
+        "setReviewingAction",
+        "activityStarted",
+        "activityEnded",
+        "focusActivity",
+      ]),
       showQuickSearch() {
         this.quickSearchShown = true
       },
@@ -493,6 +509,51 @@
         );
         notice.show();
         return resolvers.promise;
+      },
+      onCliActivityStarted(entry: CliActivityStarted): void {
+        this.activityStarted(entry);
+      },
+      onCliActivityEnded(entry: CliActivityEnded): void {
+        this.activityEnded(entry);
+        if (!this.$bksConfig.cliSystem.notifyRejected) {
+          return;
+        }
+        if (!["NOT_PERMITTED", "READ_ONLY"].includes(entry.error?.code)) {
+          return;
+        }
+        const clientName = escapeHtml(entry.clientName ?? "A CLI client");
+        const message = escapeHtml(entry.error.message);
+        this.$noty.warning(
+          `<strong>${clientName}</strong>: ${message}`,
+          {
+            queue: "cli-rejected",
+            allowRawHtml: true,
+            buttons: [
+              Noty.button(
+                "Don't show again",
+                "btn btn-flat",
+                (noty: Noty) => {
+                  noty.close();
+                  this.$util.send("config/writeUserValue", {
+                    path: "cliSystem.notifyRejected",
+                    value: false,
+                  });
+                },
+              ),
+              Noty.button("Review", "btn btn-primary", (noty: Noty) => {
+                noty.close();
+                this.focusActivity({
+                  clientId: entry.clientId,
+                  requestId: entry.requestId,
+                });
+                this.trigger(AppEvent.openCliActivity, {
+                  clientId: entry.clientId,
+                  clientName: entry.clientName,
+                });
+              }),
+            ],
+          },
+        );
       },
       reviewCliAction(
         params: ActionRequest,

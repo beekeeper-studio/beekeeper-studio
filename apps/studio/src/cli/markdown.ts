@@ -1,12 +1,30 @@
 import { markdownTable } from "markdown-table";
 import type {
   ConnectionsResult,
-  EntitiesResult,
+  TablesResult,
+  ViewsResult,
+  MaterializedViewsResult,
+  RoutinesResult,
+  Entity,
   QueryResult,
   SavedQueriesResult,
   SchemasResult,
-  StructureResult,
+  ColumnsResult,
+  KeysResult,
+  IndexesResult,
+  TriggersResult,
+  TableResult,
 } from "@beekeeperstudio/rpc";
+
+function entityList(entities: Entity[] = [], empty: string): string {
+  if (entities.length === 0) {
+    return empty;
+  }
+  return table(
+    ["Schema", "Name"],
+    entities.map((e) => [e.schema ?? "", e.name]),
+  );
+}
 
 function cell(value: unknown): string {
   if (value === null || value === undefined) {
@@ -26,19 +44,23 @@ function cell(value: unknown): string {
     .replace(/\r\n|\r|\n/g, "<br>");
 }
 
+function tableSection(result: TableResult, ...body: string[]): string {
+  const fullName = result.schema
+    ? `${result.schema}.${result.name}`
+    : result.name;
+  return [
+    `# ${fullName} (${result.entityType})`,
+    "",
+    ...body,
+  ].join("\n");
+}
+
 function yesNo(value: unknown): string {
   return value ? "yes" : "no";
 }
 
 function table(headers: string[], rows: unknown[][]): string {
   return markdownTable([headers, ...rows.map((row) => row.map(cell))]);
-}
-
-function warningsBlock(warnings?: string[]): string[] {
-  if (!warnings || warnings.length === 0) {
-    return [];
-  }
-  return ["", "**Warnings**", ...warnings.map((w) => `- ${cell(w)}`)];
 }
 
 const markdownFormatters = {
@@ -67,142 +89,109 @@ const markdownFormatters = {
     return schemas.map((s) => `- ${s}`).join("\n");
   },
 
-  entities(result: EntitiesResult): string {
-    const lines: string[] = [];
-    const entities = result.entities || [];
-    if (entities.length === 0) {
-      lines.push("No entities found.");
-    } else {
-      const hasRoutines = entities.some((e) => e.entityType === "routine");
-      const headers = [
-        "Schema",
-        "Name",
-        "Type",
-        ...(hasRoutines ? ["Routine type", "Returns"] : []),
-      ];
-      lines.push(
-        table(
-          headers,
-          entities.map((e) => [
-            e.schema ?? "",
-            e.name,
-            e.entityType,
-            ...(hasRoutines ? [e.routineType ?? "", e.returnType ?? ""] : []),
-          ]),
-        ),
-      );
-    }
-    lines.push(...warningsBlock(result.warnings));
-    return lines.join("\n");
+  tables(result: TablesResult): string {
+    return entityList(result.tables, "No tables found.");
   },
 
-  structure(result: StructureResult): string {
-    const fullName = result.schema
-      ? `${result.schema}.${result.name}`
-      : result.name;
-    const lines: string[] = [];
-    lines.push(`# ${fullName} (${result.entityType})`);
-    if (result.description) {
-      lines.push("", String(result.description));
-    }
+  views(result: ViewsResult): string {
+    return entityList(result.views, "No views found.");
+  },
 
-    lines.push("", "## Columns");
+  materializedViews(result: MaterializedViewsResult): string {
+    return entityList(result.materializedViews, "No materialized views found.");
+  },
+
+  routines(result: RoutinesResult): string {
+    const routines = result.routines || [];
+    if (routines.length === 0) {
+      return "No routines found.";
+    }
+    return table(
+      ["Schema", "Name", "Routine type", "Returns"],
+      routines.map((r) => [
+        r.schema ?? "",
+        r.name,
+        r.routineType ?? "",
+        r.returnType ?? "",
+      ]),
+    );
+  },
+
+
+  columns(result: ColumnsResult): string {
     const columns = result.columns || [];
-    if (columns.length === 0) {
-      lines.push("No columns.");
-    } else {
-      lines.push(
-        table(
-          ["Name", "Type", "Nullable", "Default", "Primary key"],
-          columns.map((c) => [
-            c.name,
-            c.dataType,
-            c.nullable === undefined ? "" : yesNo(c.nullable),
-            c.defaultValue ?? "",
-            c.primaryKey ? "yes" : "",
-          ]),
-        ),
-      );
-    }
+    return tableSection(
+      result,
+      columns.length === 0
+        ? "No columns."
+        : table(
+            ["Name", "Type", "Nullable", "Default"],
+            columns.map((c) => [
+              c.name,
+              c.dataType,
+              c.nullable === undefined ? "" : yesNo(c.nullable),
+              c.defaultValue ?? "",
+            ]),
+          ),
+    );
+  },
 
-    if (result.entityType === "table") {
-      lines.push(
-        "",
-        "## Primary key",
-        (result.primaryKeys || []).length
-          ? result.primaryKeys.join(", ")
-          : "None",
-      );
+  keys(result: KeysResult): string {
+    const primaryKeys = result.primaryKeys || [];
+    const foreignKeys = result.foreignKeys || [];
+    return tableSection(
+      result,
+      "## Primary key",
+      primaryKeys.length ? primaryKeys.join(", ") : "None",
+      "",
+      "## Foreign keys",
+      foreignKeys.length === 0
+        ? "None"
+        : table(
+            ["Name", "From column", "To table", "To column", "On update", "On delete"],
+            foreignKeys.map((r) => [
+              r.constraintName ?? "",
+              Array.isArray(r.fromColumn) ? r.fromColumn.join(", ") : r.fromColumn,
+              r.toSchema ? `${r.toSchema}.${r.toTable}` : r.toTable,
+              Array.isArray(r.toColumn) ? r.toColumn.join(", ") : r.toColumn,
+              r.onUpdate ?? "",
+              r.onDelete ?? "",
+            ]),
+          ),
+    );
+  },
 
-      const indexes = result.indexes || [];
-      lines.push("", "## Indexes");
-      lines.push(
-        indexes.length === 0
-          ? "None"
-          : table(
-              ["Name", "Columns", "Unique", "Primary"],
-              indexes.map((i) => [
-                i.name,
-                (i.columns || [])
-                  .map((c) => (c.order ? `${c.name} ${c.order}` : c.name))
-                  .join(", "),
-                yesNo(i.unique),
-                yesNo(i.primary),
-              ]),
-            ),
-      );
+  indexes(result: IndexesResult): string {
+    const indexes = result.indexes || [];
+    return tableSection(
+      result,
+      indexes.length === 0
+        ? "None"
+        : table(
+            ["Name", "Columns", "Unique", "Primary"],
+            indexes.map((i) => [
+              i.name,
+              (i.columns || [])
+                .map((c) => (c.order ? `${c.name} ${c.order}` : c.name))
+                .join(", "),
+              yesNo(i.unique),
+              yesNo(i.primary),
+            ]),
+          ),
+    );
+  },
 
-      const relations = result.relations || [];
-      lines.push("", "## Foreign keys");
-      lines.push(
-        relations.length === 0
-          ? "None"
-          : table(
-              [
-                "Name",
-                "From column",
-                "To table",
-                "To column",
-                "On update",
-                "On delete",
-              ],
-              relations.map((r) => [
-                r.constraintName ?? "",
-                Array.isArray(r.fromColumn)
-                  ? r.fromColumn.join(", ")
-                  : r.fromColumn,
-                r.toSchema ? `${r.toSchema}.${r.toTable}` : r.toTable,
-                Array.isArray(r.toColumn) ? r.toColumn.join(", ") : r.toColumn,
-                r.onUpdate ?? "",
-                r.onDelete ?? "",
-              ]),
-            ),
-      );
-
-      const triggers = result.triggers || [];
-      lines.push("", "## Triggers");
-      lines.push(
-        triggers.length === 0
-          ? "None"
-          : table(
-              ["Name", "Timing", "Event", "Action"],
-              triggers.map((t) => [t.name, t.timing, t.manipulation, t.action]),
-            ),
-      );
-    }
-
-    if (result.createScript) {
-      lines.push(
-        "",
-        "## Create script",
-        "```sql",
-        String(result.createScript).trimEnd(),
-        "```",
-      );
-    }
-
-    lines.push(...warningsBlock(result.warnings));
-    return lines.join("\n");
+  triggers(result: TriggersResult): string {
+    const triggers = result.triggers || [];
+    return tableSection(
+      result,
+      triggers.length === 0
+        ? "None"
+        : table(
+            ["Name", "Timing", "Event", "Action"],
+            triggers.map((t) => [t.name, t.timing, t.manipulation, t.action]),
+          ),
+    );
   },
 
   query(result: QueryResult): string {

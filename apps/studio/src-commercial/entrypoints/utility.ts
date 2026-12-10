@@ -4,6 +4,7 @@ rawLog.info("initializing utility");
 const log = rawLog.scope('UtilityProcess');
 
 import { MessagePortMain } from 'electron';
+import { CliRendererClient } from '@/services/cliServer/CliRendererClient';
 import ORMConnection from '@/common/appdb/Connection'
 import platformInfo from '@/common/platform_info';
 import { AppDbHandlers } from '@/handlers/appDbHandlers';
@@ -46,7 +47,6 @@ import {
 import { ExtensionRegistryErrorCode, ExtensionRepositoryErrorCode, PluginErrorCode, PluginSystemErrorCode, ThemeSystemErrorCode } from '@/lib/errors';
 import { type Request, Reply as RpcReply } from '@beekeeperstudio/rpc';
 import {
-  RpcClient,
   SocketServerPort,
   SocketServerPortError,
 } from '@beekeeperstudio/rpc/internal';
@@ -54,7 +54,9 @@ import {
 import * as sms from 'source-map-support'
 import { WorkspaceHandlers } from '@/handlers/workspaceHandlers';
 import { ConfigHandlers } from '@/handlers/configHandlers';
-import { CliAuditLog, createElectronLogSink } from '@/services/cliServer/auditLog';
+import { redactMessage } from '@/lib/log/redact';
+import type { FileTransport } from 'electron-log';
+import type { CliActivityEnded, CliActivityStarted } from '@/services/cliServer/auditLog';
 import ExtensionRegistry from '@/services/extension/ExtensionRegistry';
 import globals from '@/common/globals';
 import { ThemeManager } from '@/services/theme/ThemeManager';
@@ -205,7 +207,7 @@ async function initState(sId: string, port: MessagePortMain) {
   newState(sId);
 
   state(sId).port = port;
-  state(sId).rendererClient = new RpcClient(port);
+  state(sId).rendererClient = new CliRendererClient(port, state(sId));
 
   state(sId).port.on('message', ({ data }: { data: Request }) => {
     // RpcClient handles these itself
@@ -249,15 +251,35 @@ async function init() {
     ThemeFileChangedModule,
   ]);
 
-  const auditSink = createElectronLogSink(rawLog);
-  const auditLog = new CliAuditLog(auditSink, (e) => log.warn('Could not write the CLI audit log', e));
+  const cliLog = rawLog.create({ logId: "bks-cli" });
+  // CliServer hands over the already-redacted entry the windows got; the file stores it as one JSON line.
+  cliLog.hooks.push((message) => {
+    const [entry] = message.data as [CliActivityStarted | CliActivityEnded];
+    if (entry?.event !== "started" && entry?.event !== "ended") {
+      return redactMessage(message);
+    }
+    return { ...message, data: [JSON.stringify(entry)] };
+  });
+  for (const [name, transport] of Object.entries<any>(cliLog.transports)) {
+    if (name !== "file") {
+      transport.level = false;
+    }
+  }
+  const cliLogFile = cliLog.transports.file as FileTransport;
+  cliLogFile.level = "info";
+  cliLogFile.fileName = "cli.log";
+  cliLogFile.format = "{text}";
+  cliLogFile.maxSize = 10 * 1024 * 1024;
   const cliSocket = new SocketServerPort({
     socketPath: platformInfo.cliSocketPath,
     logger: rawLog.scope("SocketServerPort"),
   });
-  const cliServer = new CliServer({ bksConfig: BksConfig, port: cliSocket });
+  const cliServer = new CliServer({
+    bksConfig: BksConfig,
+    port: cliSocket,
+    log: cliLog,
+  });
   cliServer.initialize();
-  cliSocket.on("requestHandled", (event) => auditLog.record(event));
 
   context.pluginManager = pluginManager;
   context.themeManager = themeManager;
@@ -279,7 +301,7 @@ async function init() {
   cliSocket
     .start()
     .then(() => {
-      log.info(`CLI calls are recorded in ${auditSink.filePath() ?? 'cli.log'}`);
+      log.info(`CLI calls are recorded in ${cliLogFile.getFile().path}`);
     })
     .catch((e) => {
       if (e instanceof SocketServerPortError) {

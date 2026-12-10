@@ -1,3 +1,7 @@
+import type {
+  CliActivityEnded,
+  CliActivityStarted,
+} from "@/services/cliServer/auditLog";
 import type { Access, RequestContext, TabType } from "@beekeeperstudio/rpc";
 import type {
   ActionAnswer,
@@ -17,11 +21,11 @@ export interface SwitchTabParams {
 
 /** Methods a renderer registers on UtilityConnection, for the utility process to call. */
 export interface RendererMethods {
-  "cli/openTab": (
+  "coreTabs/openTab": (
     params: OpenTabParams,
     context: RequestContext,
   ) => Promise<number>;
-  "cli/switchTab": (
+  "coreTabs/switchTab": (
     params: SwitchTabParams,
     context: RequestContext,
   ) => Promise<void>;
@@ -33,4 +37,10 @@ export interface RendererMethods {
     params: ActionRequest,
     context: RequestContext,
   ) => Promise<ActionAnswer>;
+}
+
+/** Notifications a renderer handles, for the utility process to send without waiting for an answer. */
+export interface RendererNotifications {
+  "cli/activityStarted": (entry: CliActivityStarted) => void;
+  "cli/activityEnded": (entry: CliActivityEnded) => void;
 }

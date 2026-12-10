@@ -21,12 +21,13 @@
 import { Client } from "@beekeeperstudio/rpc";
 
 const client = new Client({ clientName: "My Script" });
-await client.requestAccess();
+await client.request("requestAccess", {});
 
-const connectionsResult = await client.getConnections();
+const connectionsResult = await client.request("listOpenConnections", {});
 console.log(connectionsResult.connections);
 
-const queryResult = await client.runQuery(
+const queryResult = await client.request(
+  "executeQuery",
   { sql: "select id, email from users limit 5" },
   { signal: AbortSignal.timeout(10_000) },
 );

@@ -27,11 +27,15 @@ Options:
 Commands:
   connections [options]       List the connections currently open in the app
   schemas [options]           List the schemas in the connected database
-  tables [options]            List tables (same as entities --type table)
-  entities [options]          List tables, views, materialized views and
-                              routines
-  structure [options] <name>  Columns, keys, indexes, relations, triggers and
-                              DDL of a table or view
+  tables [options]            List the tables
+  views [options]             List the views
+  materialized-views [options]
+                              List the materialized views
+  routines [options]          List the functions and procedures
+  columns [options] <name>    Columns of a table or view
+  keys [options] <name>       Primary key and foreign keys of a table
+  indexes [options] <name>    Indexes of a table
+  triggers [options] <name>   Triggers of a table
   query [options] [sql...]    Run SQL and print the results, at most 20,000 rows
                               per result. Runs only the statement types the
                               client was approved for
@@ -111,17 +115,26 @@ In **Custom**, each option can be **Allow**, **Always ask** or **Deny**:
 
 | Option | Covers |
 |---|---|
-| Read entity names | Names of schemas, tables, views and routines |
+| List schemas | Schema names |
+| List tables | Table names |
+| List views | View names |
+| List materialized views | Materialized view names |
+| List routines | Function and procedure names |
 | Read columns | Column names and types |
-| Read table relations | Foreign keys between tables |
+| Read keys | Primary key and foreign keys |
+| Read indexes | |
+| Read triggers | |
 | Queries: Listing | `SELECT`, `SHOW` |
 | Queries: Information | `EXPLAIN` (not `EXPLAIN ANALYZE`), `DESCRIBE` |
 | Queries: Modification | `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `DROP` |
 | Queries: Anonymous blocks | Procedural code, e.g. `DO` or `BEGIN ... END` |
 | Queries: Unknown | Statements not covered above |
-| Read saved queries | |
-| Create and edit saved queries | |
-| Open and switch tabs | |
+| List saved queries | Titles and excerpts |
+| Read saved queries | Full SQL of one saved query |
+| Create saved queries | |
+| Edit saved queries | |
+| Open tabs | |
+| Switch tabs | |
 
 !!! tip "Always ask"
     With **Always ask**, the app prompts you for each command that uses the option.
@@ -175,7 +188,7 @@ bks schemas [options]
 
 ### `tables`
 
-Lists the tables in the connected database. Same as `entities --type table`.
+Lists the tables in the connected database.
 
 ```bash
 bks tables [options]
@@ -186,26 +199,90 @@ bks tables [options]
 | `-s, --schema <schema>` | Limit to one schema |
 | `-f, --format <format>` | `json` (default; the result as one line of JSON) or `md` (markdown) |
 
-### `entities`
+### `views`
 
-Lists tables, views, materialized views and routines. Use `--type` to list only some of them.
+Lists the views.
 
 ```bash
-bks entities [options]
+bks views [options]
 ```
 
 | Option | Description |
 | ------ | ----------- |
 | `-s, --schema <schema>` | Limit to one schema |
-| `-T, --type <types...>` | One or more of `table`, `view`, `materialized-view` and `routine` |
 | `-f, --format <format>` | `json` (default; the result as one line of JSON) or `md` (markdown) |
 
-### `structure`
+### `materialized-views`
 
-Describes a table or view: its columns, primary key, indexes, foreign keys, triggers and create script. Views only include columns and the create script.
+Lists the materialized views.
 
 ```bash
-bks structure <name> [options]
+bks materialized-views [options]
+```
+
+| Option | Description |
+| ------ | ----------- |
+| `-s, --schema <schema>` | Limit to one schema |
+| `-f, --format <format>` | `json` (default; the result as one line of JSON) or `md` (markdown) |
+
+### `routines`
+
+Lists the functions and procedures, with their routine type and return type.
+
+```bash
+bks routines [options]
+```
+
+| Option | Description |
+| ------ | ----------- |
+| `-s, --schema <schema>` | Limit to one schema |
+| `-f, --format <format>` | `json` (default; the result as one line of JSON) or `md` (markdown) |
+
+### `columns`
+
+Lists the columns of a table, view or materialized view.
+
+```bash
+bks columns <name> [options]
+```
+
+| Option | Description |
+| ------ | ----------- |
+| `-s, --schema <schema>` | Limit to one schema. `<name>` also accepts `schema.table` |
+| `-f, --format <format>` | `json` (default; the result as one line of JSON) or `md` (markdown) |
+
+### `keys`
+
+Lists the primary key and foreign keys of a table. Empty for views.
+
+```bash
+bks keys <name> [options]
+```
+
+| Option | Description |
+| ------ | ----------- |
+| `-s, --schema <schema>` | Limit to one schema. `<name>` also accepts `schema.table` |
+| `-f, --format <format>` | `json` (default; the result as one line of JSON) or `md` (markdown) |
+
+### `indexes`
+
+Lists the indexes of a table. Empty for views.
+
+```bash
+bks indexes <name> [options]
+```
+
+| Option | Description |
+| ------ | ----------- |
+| `-s, --schema <schema>` | Limit to one schema. `<name>` also accepts `schema.table` |
+| `-f, --format <format>` | `json` (default; the result as one line of JSON) or `md` (markdown) |
+
+### `triggers`
+
+Lists the triggers of a table. Empty for views.
+
+```bash
+bks triggers <name> [options]
 ```
 
 | Option | Description |
@@ -230,7 +307,7 @@ bks query <sql> [options]
 
 ### `create-tab query`
 
-Opens a query tab, prefilled with the SQL if given. The SQL is not run. Needs the **Open and switch tabs** permission.
+Opens a query tab, prefilled with the SQL if given. The SQL is not run. Needs the **Open tabs** permission.
 
 ```bash
 bks create-tab query [sql] [options]
@@ -242,7 +319,7 @@ bks create-tab query [sql] [options]
 
 ### `switch-tab`
 
-Switches the app to an open tab. Use the id `create-tab` printed. Needs the **Open and switch tabs** permission.
+Switches the app to an open tab. Use the id `create-tab` printed. Needs the **Switch tabs** permission.
 
 ```bash
 bks switch-tab <id> [options]
@@ -272,7 +349,7 @@ bks revoke <token>
 
 ### `saved-queries`
 
-Reads and writes the queries saved in the app. `list` and `get` need the saved queries **Read** permission; `create` and `update` need **Create and edit**. Saved queries can't be deleted from the CLI.
+Reads and writes the queries saved in the app. `list` needs **List saved queries**, `get` needs **Read saved queries**, `create` needs **Create saved queries** and `update` needs **Edit saved queries**. Saved queries can't be deleted from the CLI.
 
 ```bash
 bks saved-queries list [options]
@@ -315,7 +392,7 @@ bks request-access --connection "Local Postgres"
 
 ## Audit log
 
-Every CLI call is logged as one line of JSON in `cli.log`, next to the app's other logs. It rotates at 10 MB to `cli.old.log`.
+Every CLI call is logged as two lines of JSON in `cli.log`, one when it starts and one when it ends, next to the app's other logs. It rotates at 10 MB to `cli.old.log`.
 
 | Platform | Location |
 | -------- | -------- |
@@ -323,11 +400,14 @@ Every CLI call is logged as one line of JSON in `cli.log`, next to the app's oth
 | macOS | `~/Library/Logs/beekeeper-studio/cli.log` |
 | Windows | `%APPDATA%\beekeeper-studio\logs\cli.log` |
 
-Each line records the request and a summary of the result, never the data:
+Both lines record the request. The `ended` line adds a summary of the result, never the data:
 
 ```json
-{"time":"2026-10-30T13:12:40.512Z","method":"getTableStructure","tokenHash":"9f2c41ab07de","clientName":"claude","params":{"name":"users","schema":"public"},"ok":true,"durationMs":14,"responseBytes":412,"result":{"schema":"public","name":"users","entityType":"table","columns":4,"warnings":0}}
+{"event":"started","time":"2026-10-30T13:12:40.498Z","requestId":"5f0c2a1e","method":"listTableColumns","clientId":"9f2c41ab07de","clientName":"claude","params":{"name":"users","schema":"public"}}
+{"event":"ended","time":"2026-10-30T13:12:40.512Z","requestId":"5f0c2a1e","method":"listTableColumns","clientId":"9f2c41ab07de","clientName":"claude","params":{"name":"users","schema":"public"},"ok":true,"durationMs":14,"result":{"schema":"public","name":"users","entityType":"table","columns":4}}
 ```
+
+A call refused before it reaches a connection, for example with an invalid token, has only an `ended` line.
 
 !!! note "SQL longer than 10,000 characters is cut in the log."
 
@@ -389,8 +469,8 @@ bks request-access --connection "Local Postgres"
 # List tables in the public schema
 bks tables --schema public -t bks_3f9a...
 
-# Describe a table
-bks structure public.users -t bks_3f9a...
+# List a table's columns
+bks columns public.users -t bks_3f9a...
 
 # Run a query
 bks query "select id, email from users limit 10" -t bks_3f9a...

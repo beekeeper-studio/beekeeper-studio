@@ -73,8 +73,7 @@ export default Vue.extend({
   },
   methods: {
     onClosed() {
-      this.$refs.config.openTab("themes");
-      this.$refs.config.clearHistory();
+      this.activeId = "themes";
     },
     openAppearance() {
       this.activeId = "themes";
@@ -93,7 +92,11 @@ export default Vue.extend({
     },
     openCliApproval() {
       // Clears the history, so Approve closes the modal instead of going back
-      this.$refs.config.openTab("cli-approval");
+      if (this.$refs.config) {
+        this.$refs.config.openTab("cli-approval");
+      } else {
+        this.activeId = "cli-approval";
+      }
       this.$modal.show(this.modalName);
     },
     openCliAgentSetup() {

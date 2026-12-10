@@ -18,5 +18,7 @@ export function cliLaunchArgs(
 ): string[] | null {
   const appArgs = argv.slice(defaultApp ? 2 : 1);
   const index = appArgs.findIndex((arg) => !arg.startsWith("-"));
-  return index >= 0 && appArgs[index] === "bks" ? appArgs.slice(index + 1) : null;
+  return index >= 0 && appArgs[index] === "bks"
+    ? appArgs.slice(index + 1)
+    : null;
 }

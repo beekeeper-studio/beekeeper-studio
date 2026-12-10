@@ -182,6 +182,9 @@ export class OpenTab extends ApplicationEntity {
         return this.queryId === other.queryId
       case 'backup':
         return this.tabType === 'backup';
+      case 'cli-activity':
+        return this.tabType === 'cli-activity' &&
+          this.context?.clientId === other.context?.clientId;
       case 'restore':
         return this.tabType === 'restore';
       case 'import-table':

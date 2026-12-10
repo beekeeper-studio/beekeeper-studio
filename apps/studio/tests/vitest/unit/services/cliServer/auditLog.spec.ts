@@ -1,66 +1,52 @@
-import { describe, it, expect, vi } from 'vitest'
-import { CLI_AUDIT_SQL_MAX_CHARS, CliAuditLog, buildAuditEntry, createElectronLogSink, hashToken, summarizeResult } from '@/services/cliServer/auditLog'
-import { Request, Reply } from '@beekeeperstudio/rpc'
-import { getConnectedStates } from '@/handlers/handlerState'
-
-vi.mock('@/handlers/handlerState', () => ({ getConnectedStates: vi.fn(() => []) }))
-
-
-function request(name: Request['name'], args: Request['args'] = {}): Request {
-  return { id: '1', name, args }
-}
+import { describe, it, expect } from 'vitest'
+import { CLI_AUDIT_SQL_MAX_CHARS, buildEndedEntry, buildStartedEntry, hashToken, summarizeResult } from '@/services/cliServer/auditLog'
+import type { Request } from '@beekeeperstudio/rpc'
+import type { CliRequestContext } from '@/services/cliServer/types'
 
 const now = new Date('2026-10-30T12:00:00.000Z')
 
-describe('buildAuditEntry', () => {
+function call(name: Request['name'], args: Request['args'] = {}, durationMs = 1): CliRequestContext {
+  return { request: { id: '1', name, args }, startedAt: now.getTime() - durationMs, signal: new AbortController().signal }
+}
+
+describe('buildEndedEntry', () => {
   it('records a successful query with a summary instead of the rows', () => {
-    const response: Reply = {
-      id: null,
-      type: 'reply',
-      data: {
+    const result = {
         results: [
           { command: 'SELECT', columns: ['id'], rows: [{ id: 1 }, { id: 2 }], rowCount: 2, totalRowCount: 20005, truncated: true, maxRows: 20000, affectedRows: 0 },
           { command: 'SELECT', columns: ['n'], rows: [{ n: 1 }], rowCount: 1, totalRowCount: 1, truncated: false, maxRows: 20000, affectedRows: 0 },
         ],
-      },
     }
-    const entry = buildAuditEntry(
-      { request: request('runQuery', { sql: 'select id from users; select 1 as n', connection: 'Local Dev', token: '17366' }), response, durationMs: 12.6, responseBytes: 345 },
+    const entry = buildEndedEntry(
+      call('executeQuery', { sql: 'select id from users; select 1 as n', connection: 'Local Dev', token: '17366' }, 13),
+      { id: '1', type: 'reply', data: result },
       now
     )
     expect(entry).toEqual({
+      event: 'ended',
       time: '2026-10-30T12:00:00.000Z',
-      method: 'runQuery',
-      tokenHash: hashToken('17366'),
+      requestId: '1',
+      method: 'executeQuery',
+      clientId: hashToken('17366'),
       clientName: null,
       params: { sql: 'select id from users; select 1 as n', connection: 'Local Dev' },
       ok: true,
       durationMs: 13,
-      responseBytes: 345,
       result: { statements: 2, commands: ['SELECT', 'SELECT'], rows: 3, totalRows: 20006, truncated: true, affectedRows: 0 },
     })
     expect(JSON.stringify(entry)).not.toContain('"rows":[')
   })
 
-  it('records a successful entities with a summary instead of the entities', () => {
-    const response: Reply = {
-      id: null,
-      type: 'reply',
-      data: {
-        schema: 'public',
-        entities: [
+  it('records a successful table list with a summary instead of the tables', () => {
+    const result = {
+        tables: [
           { schema: 'public', name: 'customers', entityType: 'table' },
           { schema: 'public', name: 'invoices', entityType: 'table' },
           { schema: 'public', name: 'payroll', entityType: 'table' },
         ],
-        warnings: [],
-      },
     }
-    const entry = buildAuditEntry(
-      { request: request('getEntities', { schema: 'public', entityTypes: ['table'], token: '17366' }), response, durationMs: 4, responseBytes: 300 },
-      now
-    )
-    expect(entry.result).toEqual({ schema: 'public', entities: 3, warnings: 0 })
+    const entry = buildEndedEntry(call('listTables', { schema: 'public', token: '17366' }), { id: '1', type: 'reply', data: result }, now)
+    expect(entry.result).toEqual({ tables: 3 })
     const line = JSON.stringify(entry)
     for (const name of ['customers', 'invoices', 'payroll']) {
       expect(line).not.toContain(name)
@@ -68,121 +54,68 @@ describe('buildAuditEntry', () => {
   })
 
   it('records errors with their code', () => {
-    const response: Reply = {
-      id: null,
-      type: 'error',
-      error: 'Approval for "Prod" was denied for Claude Code.',
-      errorCode: 'APPROVAL_DENIED',
-      errorHint: 'Run the command again to ask again.',
-    }
-    const entry = buildAuditEntry({ request: request('getEntities', { schema: 'public', token: '17366' }), response, durationMs: 3, responseBytes: 200 }, now)
+    const entry = buildEndedEntry(
+      call('listTables', { schema: 'public', token: '17366' }),
+      { id: '1', type: 'error', error: 'Approval for "Prod" was denied for Claude Code.', errorCode: 'APPROVAL_DENIED' },
+      now
+    )
     expect(entry.ok).toBe(false)
     expect(entry.error).toEqual({ code: 'APPROVAL_DENIED', message: 'Approval for "Prod" was denied for Claude Code.' })
     expect(entry.result).toBeUndefined()
     expect(entry.params).toEqual({ schema: 'public' })
   })
 
-  it('handles requests that could not be parsed', () => {
-    const response: Reply = { id: null, type: 'error', error: 'Malformed CLI request: expected one JSON object per line.', errorCode: 'USAGE' }
-    const entry = buildAuditEntry({ request: null, response, durationMs: 0, responseBytes: 90 }, now)
-    expect(entry.method).toBeNull()
-    expect(entry.params).toBeNull()
-    expect(entry.error.code).toBe('USAGE')
+  it('names the client from request-access, which sends the name itself', () => {
+    const entry = buildEndedEntry(call('requestAccess', { clientName: 'claude' }), { id: '1', type: 'reply', data: { token: 'bks_1' } }, now)
+    expect(entry.clientName).toBe('claude')
+  })
+
+  it('names later calls by their approved client', () => {
+    const entry = buildEndedEntry(
+      { ...call('listSchemas', { token: '17366' }), client: { name: 'claude' } as any },
+      { id: '1', type: 'reply', data: { schemas: [] } },
+      now
+    )
+    expect(entry.clientName).toBe('claude')
   })
 
   it('cuts very long sql but keeps its length', () => {
     const sql = 'select ' + 'x'.repeat(CLI_AUDIT_SQL_MAX_CHARS * 2)
-    const entry = buildAuditEntry(
-      { request: request('runQuery', { sql, token: '17366' }), response: { id: null, type: 'reply', data: { connection: { id: 's', name: 'n' }, results: [] } }, durationMs: 1, responseBytes: 10 },
-      now
-    )
+    const entry = buildEndedEntry(call('executeQuery', { sql, token: '17366' }), { id: '1', type: 'reply', data: { results: [] } }, now)
     expect((entry.params.sql as string).length).toBe(CLI_AUDIT_SQL_MAX_CHARS)
     expect(entry.params.sqlLength).toBe(sql.length)
     expect(entry.params.sqlTruncated).toBe(true)
   })
 })
 
+describe('buildStartedEntry', () => {
+  it('records the call without an outcome', () => {
+    const entry = buildStartedEntry(call('executeQuery', { sql: 'select 1', token: '17366' }), now)
+    expect(entry).toEqual({
+      event: 'started',
+      time: '2026-10-30T12:00:00.000Z',
+      requestId: '1',
+      method: 'executeQuery',
+      clientId: hashToken('17366'),
+      clientName: null,
+      params: { sql: 'select 1' },
+    })
+  })
+})
+
 describe('summarizeResult', () => {
   it('summarizes each method', () => {
-    expect(summarizeResult('getConnections', { connections: [{}, {}] })).toEqual({ connections: 2 })
-    expect(summarizeResult('getSchemas', { schemas: ['a', 'b'] })).toEqual({ schemas: 2 })
-    expect(summarizeResult('getEntities', { schema: 'public', entities: [{}, {}, {}], warnings: ['w'] })).toEqual({
-      schema: 'public',
-      entities: 3,
-      warnings: 1,
-    })
-    expect(summarizeResult('getTableStructure', { schema: null, name: 'users', entityType: 'table', columns: [{}, {}], warnings: [] })).toEqual({
+    expect(summarizeResult('listOpenConnections', { connections: [{}, {}] })).toEqual({ connections: 2 })
+    expect(summarizeResult('listSchemas', { schemas: ['a', 'b'] })).toEqual({ schemas: 2 })
+    expect(summarizeResult('listTables', { tables: [{}, {}, {}] })).toEqual({ tables: 3 })
+    expect(summarizeResult('listTableColumns', { schema: null, name: 'users', entityType: 'table', columns: [{}, {}] })).toEqual({
       schema: null,
       name: 'users',
       entityType: 'table',
       columns: 2,
-      warnings: 0,
     })
-    expect(summarizeResult('runQuery', { results: [] })).toEqual({ statements: 0, commands: [], rows: 0, totalRows: 0, truncated: false, affectedRows: null })
+    expect(summarizeResult('executeQuery', { results: [] })).toEqual({ statements: 0, commands: [], rows: 0, totalRows: 0, truncated: false, affectedRows: null })
     expect(summarizeResult('nope', { anything: true })).toEqual({})
-    expect(summarizeResult('runQuery', null)).toEqual({})
-  })
-})
-
-describe('CliAuditLog', () => {
-  it('writes one json line per request and redacts sensitive keys', () => {
-    const lines: string[] = []
-    const log = new CliAuditLog({ write: (line) => lines.push(line) })
-    const entry = log.record({
-      request: request('runQuery', { sql: 'select 1', password: 'hunter2', token: '17366' } as any),
-      response: { id: null, type: 'reply', data: { connection: { id: 's', name: 'Dev' }, results: [] } },
-      durationMs: 2,
-      responseBytes: 50,
-    })
-    expect(entry.method).toBe('runQuery')
-    expect(lines).toHaveLength(1)
-    const parsed = JSON.parse(lines[0])
-    expect(parsed.method).toBe('runQuery')
-    expect(parsed.params.sql).toBe('select 1')
-    expect(parsed.params.password).toBe('[REDACTED]')
-    expect(parsed.params).not.toHaveProperty('token')
-    expect(lines[0]).not.toContain('\n')
-  })
-
-  it('names the client from request-access, which sends the name itself', () => {
-    const log = new CliAuditLog({ write: () => undefined })
-    const entry = log.record({ request: request('requestAccess', { clientName: 'claude' }), response: { id: null, type: 'reply', data: { access: {} } }, durationMs: 1, responseBytes: 10 })
-    expect(entry.clientName).toBe('claude')
-  })
-
-  it('names later calls by looking up the approved client', () => {
-    vi.mocked(getConnectedStates).mockReturnValue([{ approvedCliClients: [{ token: '17366', name: 'claude' }] }] as any)
-    const log = new CliAuditLog({ write: () => undefined })
-    const entry = log.record({ request: request('getSchemas', { token: '17366' }), response: { id: null, type: 'reply', data: { schemas: [] } }, durationMs: 1, responseBytes: 10 })
-    expect(entry.clientName).toBe('claude')
-  })
-
-  it('reports sink failures without throwing', () => {
-    const onError = vi.fn()
-    const log = new CliAuditLog({ write: () => { throw new Error('disk full') } }, onError)
-    const entry = log.record({ request: request('getConnections'), response: { id: null, type: 'reply', data: { connections: [] } }, durationMs: 1, responseBytes: 20 })
-    expect(entry).toBeNull()
-    expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: 'disk full' }))
-  })
-})
-
-describe('createElectronLogSink', () => {
-  it('configures a dedicated file transport and routes writes to it', () => {
-    const info = vi.fn()
-    const file: any = { level: 'silly', fileName: 'main.log', format: '{h} {text}', maxSize: 1, getFile: () => ({ path: '/logs/cli.log' }) }
-    const console: any = { level: 'silly' }
-    const create = vi.fn(() => ({ transports: { console, file }, info }))
-    const sink = createElectronLogSink({ create })
-
-    expect(create).toHaveBeenCalledWith({ logId: 'bks-cli' })
-    expect(console.level).toBe(false)
-    expect(file.level).toBe('info')
-    expect(file.fileName).toBe('cli.log')
-    expect(file.format).toBe('{text}')
-    expect(file.maxSize).toBeGreaterThan(1024 * 1024)
-    expect(sink.filePath()).toBe('/logs/cli.log')
-
-    sink.write('{"ok":true}')
-    expect(info).toHaveBeenCalledWith('{"ok":true}')
+    expect(summarizeResult('executeQuery', null)).toEqual({})
   })
 })

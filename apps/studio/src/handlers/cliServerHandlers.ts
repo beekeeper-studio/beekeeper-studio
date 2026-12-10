@@ -9,10 +9,10 @@ export interface ICliServerHandlers {
 
 export const CliServerHandlers: ICliServerHandlers = {
   "cliServer/approvedClients": async function ({ sId }) {
-    return state(sId).approvedCliClients;
+    return state(sId).cliClients;
   },
   "cliServer/revokeClient": async function ({ token }) {
-    await context.cliServer.revokeToken({ token });
+    context.cliServer.revokeClient(token);
   },
 };
 
