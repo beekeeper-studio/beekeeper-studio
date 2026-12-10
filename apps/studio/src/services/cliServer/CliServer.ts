@@ -87,6 +87,7 @@ export class CliServer extends RpcServer {
   initialize(): void {
     super.initialize();
 
+    this.on("beforeReceive", this.identifyClient);
     this.on("beforeReceive", this.logActivityStarted);
     this.on("afterReceive", this.logActivityEnded);
     this.on("beforeInvocation", this.validateRequest);
@@ -141,14 +142,25 @@ export class CliServer extends RpcServer {
       });
     }
 
+    if (!context.client) {
+      throw new CliError("INVALID_TOKEN", "The token is not valid.", {
+        hint: "Run `bks request-access` to get a new token.",
+      });
+    }
+  }
+
+  private identifyClient(context: CliRequestContext): void {
+    const token = context.request.params?.["token"];
+    if (token == null) {
+      return;
+    }
+
     const client = getConnectedStates()
       .flatMap((connectionState) => connectionState.cliClients)
       .find((client) => client.token === token);
 
     if (!client) {
-      throw new CliError("INVALID_TOKEN", "The token is not valid.", {
-        hint: "Run `bks request-access` to get a new token.",
-      });
+      return;
     }
 
     context.client = client;

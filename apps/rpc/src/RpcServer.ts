@@ -205,11 +205,7 @@ export class RpcServer<
     }
   }
 
-  /**
-   * Runs `request` in this process as if it had arrived on the port, hooks
-   * included, and resolves with the handler's result or rejects with its
-   * error. `signal` cancels it, as `cancel(request.id)` does.
-   */
+  /** WARNING: Do not call this directly. Exposed for testing. */
   async invoke(
     request: JSONRPCRequest,
     options: { signal?: AbortSignal; context?: ReceiveContext } = {},

@@ -1,6 +1,7 @@
 import { uuidv4 } from "../uuid";
 import rawLog from '@bksLogger';
 import _ from 'lodash';
+import { isMessage, isResponse } from '@beekeeperstudio/rpc';
 import { ExtensionRegistryError, ExtensionRepositoryError, PluginError, PluginSystemError, ThemeSystemError } from "../errors";
 
 const log = rawLog.scope('renderer/utilityconnection');
@@ -42,6 +43,11 @@ export class UtilityConnection {
     log.info('RECEIVED PORT IN UtilityConnection: ', port);
     this.port.onmessage = (msg) => {
       const { data: msgData } = msg;
+
+      // JSON-RPC traffic on this port belongs to the renderer's RpcServer
+      if (isMessage(msgData) || isResponse(msgData)) {
+        return;
+      }
 
       if (msgData.type === 'error') {
         // handle errors
