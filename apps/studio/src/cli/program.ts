@@ -14,9 +14,6 @@ import {
   tokenOption,
   send,
   tableTarget,
-  ENTITY_TYPE_ALIASES,
-  EntityTypeAlias,
-  entityType,
   savedQueryId,
   singleValue,
   formatErrorPayload,
@@ -24,7 +21,7 @@ import {
   notRunningMessage,
   parentProcessName,
 } from "./helpers";
-import { Client, isCliError, isConnectError } from "@beekeeperstudio/rpc";
+import { Client } from "@beekeeperstudio/rpc";
 import { toMarkdown } from "./markdown";
 import { pipeMcp } from "./mcp";
 
@@ -61,14 +58,11 @@ export function createProgram(options: {
   const requestOptions = { signal: options.signal };
 
   program.hook("preAction", () => {
-    client = new Client({ socketPath: program.opts().socket });
-    client.on("error", (error) => {
-      if (isConnectError(error)) {
+    client = new Client({
+      socketPath: program.opts().socket,
+      onConnectError: () => {
         failRuntime(program, notRunningMessage(client.socketPath));
-      }
-      if (isCliError(error)) {
-        failRuntime(program, formatErrorPayload(error.toPayload()));
-      }
+      },
     });
   });
 
@@ -87,7 +81,11 @@ export function createProgram(options: {
     .addOption(formatOption)
     .action(async (opts, command) => {
       await send(command, async () => {
-        const result = await client.getConnections(requestOptions);
+        const result = await client.request(
+          "listOpenConnections",
+          {},
+          requestOptions,
+        );
         if (opts.format === "md") {
           return toMarkdown("connections", result);
         }
@@ -102,7 +100,8 @@ export function createProgram(options: {
     .addOption(tokenOption)
     .action(async (opts, command) => {
       await send(command, async () => {
-        const result = await client.getSchemas(
+        const result = await client.request(
+          "listSchemas",
           { token: opts.token },
           requestOptions,
         );
@@ -115,52 +114,87 @@ export function createProgram(options: {
 
   program
     .command("tables")
-    .description("List tables (same as entities --type table)")
+    .description("List the tables")
     .addOption(schemaOption)
     .addOption(formatOption)
     .addOption(tokenOption)
     .action(async (opts, command) => {
       await send(command, async () => {
-        const result = await client.getEntities(
-          { token: opts.token, schema: opts.schema, entityTypes: ["table"] },
+        const result = await client.request(
+          "listTables",
+          { token: opts.token, schema: opts.schema },
           requestOptions,
         );
         if (opts.format === "md") {
-          return toMarkdown("entities", result);
+          return toMarkdown("tables", result);
         }
         return result;
       });
     });
 
   program
-    .command("entities")
-    .description("List tables, views, materialized views and routines")
+    .command("views")
+    .description("List the views")
     .addOption(schemaOption)
-    .addOption(
-      new Option("-T, --type <types...>", "Only these types")
-        .choices(Object.keys(ENTITY_TYPE_ALIASES) as EntityTypeAlias[])
-        .argParser(entityType),
-    )
     .addOption(formatOption)
     .addOption(tokenOption)
     .action(async (opts, command) => {
       await send(command, async () => {
-        const result = await client.getEntities(
-          { token: opts.token, schema: opts.schema, entityTypes: opts.type },
+        const result = await client.request(
+          "listViews",
+          { token: opts.token, schema: opts.schema },
           requestOptions,
         );
         if (opts.format === "md") {
-          return toMarkdown("entities", result);
+          return toMarkdown("views", result);
         }
         return result;
       });
     });
 
   program
-    .command("structure")
-    .description(
-      "Columns, keys, indexes, relations, triggers and DDL of a table or view",
-    )
+    .command("materialized-views")
+    .description("List the materialized views")
+    .addOption(schemaOption)
+    .addOption(formatOption)
+    .addOption(tokenOption)
+    .action(async (opts, command) => {
+      await send(command, async () => {
+        const result = await client.request(
+          "listMaterializedViews",
+          { token: opts.token, schema: opts.schema },
+          requestOptions,
+        );
+        if (opts.format === "md") {
+          return toMarkdown("materializedViews", result);
+        }
+        return result;
+      });
+    });
+
+  program
+    .command("routines")
+    .description("List the functions and procedures")
+    .addOption(schemaOption)
+    .addOption(formatOption)
+    .addOption(tokenOption)
+    .action(async (opts, command) => {
+      await send(command, async () => {
+        const result = await client.request(
+          "listRoutines",
+          { token: opts.token, schema: opts.schema },
+          requestOptions,
+        );
+        if (opts.format === "md") {
+          return toMarkdown("routines", result);
+        }
+        return result;
+      });
+    });
+
+  program
+    .command("columns")
+    .description("Columns of a table or view")
     .addArgument(
       new Argument(
         "<name>",
@@ -172,12 +206,91 @@ export function createProgram(options: {
     .addOption(tokenOption)
     .action(async (name, opts, command) => {
       await send(command, async () => {
-        const result = await client.getTableStructure(
+        const result = await client.request(
+          "listTableColumns",
           { token: opts.token, ...tableTarget(name, opts.schema) },
           requestOptions,
         );
         if (opts.format === "md") {
-          return toMarkdown("structure", result);
+          return toMarkdown("columns", result);
+        }
+        return result;
+      });
+    });
+
+  program
+    .command("keys")
+    .description("Primary key and foreign keys of a table")
+    .addArgument(
+      new Argument(
+        "<name>",
+        "Table or view, optionally as schema.name",
+      ).argParser(parseTableName),
+    )
+    .addOption(schemaOption)
+    .addOption(formatOption)
+    .addOption(tokenOption)
+    .action(async (name, opts, command) => {
+      await send(command, async () => {
+        const result = await client.request(
+          "getTableKeys",
+          { token: opts.token, ...tableTarget(name, opts.schema) },
+          requestOptions,
+        );
+        if (opts.format === "md") {
+          return toMarkdown("keys", result);
+        }
+        return result;
+      });
+    });
+
+  program
+    .command("indexes")
+    .description("Indexes of a table")
+    .addArgument(
+      new Argument(
+        "<name>",
+        "Table or view, optionally as schema.name",
+      ).argParser(parseTableName),
+    )
+    .addOption(schemaOption)
+    .addOption(formatOption)
+    .addOption(tokenOption)
+    .action(async (name, opts, command) => {
+      await send(command, async () => {
+        const result = await client.request(
+          "listTableIndexes",
+          { token: opts.token, ...tableTarget(name, opts.schema) },
+          requestOptions,
+        );
+        if (opts.format === "md") {
+          return toMarkdown("indexes", result);
+        }
+        return result;
+      });
+    });
+
+  program
+    .command("triggers")
+    .description("Triggers of a table")
+    .addArgument(
+      new Argument(
+        "<name>",
+        "Table or view, optionally as schema.name",
+      ).argParser(parseTableName),
+    )
+    .addOption(schemaOption)
+    .addOption(formatOption)
+    .addOption(tokenOption)
+    .action(async (name, opts, command) => {
+      await send(command, async () => {
+        const result = await client.request(
+          "listTableTriggers",
+          { token: opts.token, ...tableTarget(name, opts.schema) },
+          requestOptions,
+        );
+        if (opts.format === "md") {
+          return toMarkdown("triggers", result);
         }
         return result;
       });
@@ -199,7 +312,8 @@ export function createProgram(options: {
         required: true,
       });
       await send(command, async () => {
-        const result = await client.runQuery(
+        const result = await client.request(
+          "executeQuery",
           { token: opts.token, sql: sql as string },
           requestOptions,
         );
@@ -232,7 +346,8 @@ export function createProgram(options: {
         required: false,
       });
       await send(command, () =>
-        client.openTab(
+        client.request(
+          "openTab",
           { token: opts.token, tab: "query", sql },
           requestOptions,
         ),
@@ -246,7 +361,8 @@ export function createProgram(options: {
     .addOption(tokenOption)
     .action(async (id, opts, command) => {
       await send(command, () =>
-        client.switchTab(
+        client.request(
+          "switchTab",
           { token: opts.token, tabId: Number(id) },
           requestOptions,
         ),
@@ -268,7 +384,8 @@ export function createProgram(options: {
     )
     .action(async (opts, command) => {
       await send(command, () =>
-        client.requestAccess(
+        client.request(
+          "requestAccess",
           {
             connection: opts.connection,
             clientName: opts.clientName ?? parentProcessName(),
@@ -284,7 +401,7 @@ export function createProgram(options: {
     .argument("<token>", "The token to revoke")
     .action(async (token, _opts, command) => {
       await send(command, async () => {
-        await client.revoke({ token }, requestOptions);
+        await client.request("revokeToken", { token }, requestOptions);
       });
     });
 
@@ -299,7 +416,8 @@ export function createProgram(options: {
     .addOption(tokenOption)
     .action(async (opts, command) => {
       await send(command, async () => {
-        const result = await client.getSavedQueries(
+        const result = await client.request(
+          "listSavedQueries",
           { token: opts.token },
           requestOptions,
         );
@@ -319,7 +437,11 @@ export function createProgram(options: {
     .addOption(tokenOption)
     .action(async (id, opts, command) => {
       await send(command, () =>
-        client.getSavedQuery({ token: opts.token, id }, requestOptions),
+        client.request(
+          "getSavedQuery",
+          { token: opts.token, id },
+          requestOptions,
+        ),
       );
     });
 
@@ -335,7 +457,8 @@ export function createProgram(options: {
     .action(async (title, words, opts, command) => {
       const sql = await readSql(command, words, opts.file, { required: true });
       await send(command, () =>
-        client.createSavedQuery(
+        client.request(
+          "createSavedQuery",
           { token: opts.token, title, text: sql as string },
           requestOptions,
         ),
@@ -362,7 +485,8 @@ export function createProgram(options: {
         command.error("error: pass a new --title, new SQL, or both.");
       }
       await send(command, () =>
-        client.updateSavedQuery(
+        client.request(
+          "updateSavedQuery",
           { token: opts.token, id, title: opts.title, text: sql },
           requestOptions,
         ),
@@ -378,11 +502,7 @@ export function createProgram(options: {
       const end = await pipeMcp({
         socketPath: client.socketPath,
         signal: options.signal,
-      }).catch((error) => {
-        if (isConnectError(error)) {
-          failRuntime(command, notRunningMessage(client.socketPath));
-        }
-        throw error;
+        onConnectError: client.options.onConnectError,
       });
       if (end === "app") {
         failRuntime(

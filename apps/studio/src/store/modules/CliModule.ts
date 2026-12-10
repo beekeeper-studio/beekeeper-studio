@@ -2,6 +2,10 @@ import Vue from "vue";
 import { Module } from "vuex";
 import { State as RootState } from "../index";
 import type { ApprovedClientSnapshot } from "@/services/cliServer/types";
+import type {
+  CliActivityEnded,
+  CliActivityStarted,
+} from "@/services/cliServer/auditLog";
 import { CliError } from "@beekeeperstudio/rpc";
 import type { Access } from "@beekeeperstudio/rpc";
 import type {
@@ -9,6 +13,16 @@ import type {
   ActionRequest,
   ApprovalRequester,
 } from "@beekeeperstudio/rpc";
+
+/** One CLI call, as seen through its activity entries. */
+export interface CliActivity {
+  requestId: string;
+  started: CliActivityStarted | null;
+  ended: CliActivityEnded | null;
+}
+
+/** Older activity is dropped past this, so a busy client cannot grow the store forever. */
+const MAX_ACTIVITIES = 1000;
 
 interface ReviewingAction {
   request: ActionRequest;
@@ -20,6 +34,9 @@ interface State {
   pendingApproval: ApprovalRequester | null;
   approvalResolvers: PromiseWithResolvers<Access> | null;
   reviewingAction: ReviewingAction | null;
+  activities: CliActivity[];
+  /** The call an activity tab should select when it next shows. */
+  focusedActivity: { clientId: string; requestId: string } | null;
 }
 
 export const CliModule: Module<State, RootState> = {
@@ -29,10 +46,15 @@ export const CliModule: Module<State, RootState> = {
     pendingApproval: null,
     approvalResolvers: null,
     reviewingAction: null,
+    activities: [],
+    focusedActivity: null,
   }),
   getters: {
     approved(state) {
       return state.clients.length > 0;
+    },
+    runningCount(state) {
+      return state.activities.filter((activity) => !activity.ended).length;
     },
   },
   mutations: {
@@ -52,11 +74,52 @@ export const CliModule: Module<State, RootState> = {
     setReviewingAction(state, action: ReviewingAction | null) {
       state.reviewingAction = action;
     },
+    activityStarted(state, entry: CliActivityStarted) {
+      state.activities.push({
+        requestId: entry.requestId,
+        started: entry,
+        ended: null,
+      });
+      if (state.activities.length > MAX_ACTIVITIES) {
+        state.activities.shift();
+      }
+    },
+    // Running calls stay so the running badge doesn't lose track of them.
+    focusActivity(
+      state,
+      focus: { clientId: string; requestId: string } | null,
+    ) {
+      state.focusedActivity = focus;
+    },
+    clearActivities(state, clientId: string) {
+      state.activities = state.activities.filter((activity) => {
+        const entry = activity.ended ?? activity.started;
+        return !activity.ended || entry.clientId !== clientId;
+      });
+    },
+    activityEnded(state, entry: CliActivityEnded) {
+      const activity = state.activities.find(
+        (a) => a.requestId === entry.requestId,
+      );
+      if (activity) {
+        activity.ended = entry;
+        return;
+      }
+      // Calls refused before they reach a connection only have an end.
+      state.activities.push({
+        requestId: entry.requestId,
+        started: null,
+        ended: entry,
+      });
+      if (state.activities.length > MAX_ACTIVITIES) {
+        state.activities.shift();
+      }
+    },
   },
   actions: {
     async loadClients(context) {
       const clients: ApprovedClientSnapshot[] = await Vue.prototype.$util.send(
-        "cliServer/approvedClients"
+        "cliServer/approvedClients",
       );
       context.commit("setClients", clients);
     },

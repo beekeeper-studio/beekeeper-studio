@@ -36,8 +36,8 @@ import { HeaderSortTabulatorModule } from '@/plugins/HeaderSortTabulatorModule'
 import { KeyListenerTabulatorModule } from '@/plugins/KeyListenerTabulatorModule'
 import { UtilityConnection } from '@/lib/utility/UtilityConnection'
 import { RpcServer } from '@beekeeperstudio/rpc/internal'
-import { RpcMixin } from '@/mixins/RpcMixin'
-import type { RendererMethods } from '@/lib/utility/RendererMethods'
+import { RendererMethodsMixin } from '@/mixins/RendererMethodsMixin'
+import type { RendererMethods, RendererNotifications } from '@/lib/utility/RendererMethods'
 import { VueKeyboardTrapDirectivePlugin } from '@pdanpdan/vue-keyboard-trap';
 import App from '@/App.vue'
 import { ForeignCacheTabulatorModule } from '@/plugins/ForeignCacheTabulatorModule'
@@ -142,7 +142,7 @@ import ClipboardRangeModule from '@/plugins/ClipboardRangeModule'
     // @ts-ignore
     // window.platformInfo = window.main.platformInfo
     Vue.mixin(AppEventMixin)
-    Vue.mixin(RpcMixin)
+    Vue.mixin(RendererMethodsMixin)
     Vue.mixin({
       methods: {
         ctrlOrCmd(key) {
@@ -227,13 +227,13 @@ import ClipboardRangeModule from '@/plugins/ClipboardRangeModule'
         log.log('Received port in renderer with sId: ', sId);
 
         Vue.prototype.$util.setPort(port, sId);
-        const server = new RpcServer<RendererMethods>(port);
-        server.initialize();
+        const rendererServer = new RpcServer<RendererMethods, RendererNotifications>(port);
+        rendererServer.initialize();
         // A closing window must not leave a bks command waiting forever
         window.addEventListener("beforeunload", () => {
-          server.cancelAll("The Beekeeper Studio window was closed or reloaded before the request was answered.");
+          rendererServer.cancelAll("The Beekeeper Studio window was closed or reloaded before the request was answered.");
         });
-        Vue.prototype.$server = server;
+        Vue.prototype.$rendererServer = rendererServer;
         app.$store.dispatch('settings/initializeSettings');
       }
     }

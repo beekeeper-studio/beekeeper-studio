@@ -27,12 +27,12 @@ describe("Basic RPC Tests", () => {
   });
 
   it("successfully replies to requests", async () => {
-    server.register("ping", () => "pong");
+    server.onRequest("ping", () => "pong");
     await expect(client.request("ping")).resolves.toBe("pong");
   });
 
   it("cancels a request by id", async () => {
-    server.register("ping", () => {
+    server.onRequest("ping", () => {
       return new Promise((resolve) => {
         setTimeout(() => resolve("pong"), 10_000);
       });
@@ -48,7 +48,7 @@ describe("Basic RPC Tests", () => {
   it("cancels all requests", async () => {
     const resolvers = Promise.withResolvers<void>();
     let started = 0;
-    server.register("ping", () => {
+    server.onRequest("ping", () => {
       started++;
       return resolvers.promise;
     });
@@ -64,7 +64,7 @@ describe("Basic RPC Tests", () => {
   });
 
   it("accepts a payload", async () => {
-    server.register(
+    server.onRequest(
       "greet",
       (payload: { name: string }) => `hello ${payload.name}`,
     );
@@ -75,8 +75,7 @@ describe("Basic RPC Tests", () => {
 
   it("throws an error when a request is unknown", async () => {
     const pong = () => "pong";
-    server.register("ping", pong);
-    server.unregister("ping", pong);
+    server.onRequest("ping", pong).dispose();
 
     await expect(client.request("ping")).rejects.toThrow(
       'Unknown method "ping".',
@@ -84,7 +83,7 @@ describe("Basic RPC Tests", () => {
   });
 
   it("throws an error when a request fails", async () => {
-    server.register("ping", () => {
+    server.onRequest("ping", () => {
       throw "something broke";
     });
     const promise = client.request("ping");
@@ -96,7 +95,7 @@ describe("Basic RPC Tests", () => {
       code = "PING_FAILED";
     }
 
-    server.register("ping", () => {
+    server.onRequest("ping", () => {
       throw new PingError("ping failed");
     });
 
@@ -106,7 +105,7 @@ describe("Basic RPC Tests", () => {
   });
 
   it("passes the request and a signal to the handler", async () => {
-    server.register("echo", (_args: unknown, context: RequestContext) => ({
+    server.onRequest("echo", (_args: unknown, context: RequestContext) => ({
       name: context.request?.name,
       aborted: context.signal.aborted,
     }));
@@ -118,7 +117,7 @@ describe("Basic RPC Tests", () => {
 
   it("can reply to multiple clients at once", async () => {
     const released = Promise.withResolvers<void>();
-    server.register("ping", async () => {
+    server.onRequest("ping", async () => {
       await released.promise;
       return "pong";
     });
@@ -130,17 +129,17 @@ describe("Basic RPC Tests", () => {
     await expect(Promise.all(replies)).resolves.toEqual(["pong", "pong"]);
   });
 
-  it("runs beforeCall hooks in order before the handler", async () => {
+  it("runs beforeRequest hooks in order before the handler", async () => {
     const calls: string[] = [];
     const seen: { args: unknown; name: string }[] = [];
-    server.on("beforeCall", (args, context) => {
+    server.on("beforeRequest", (args, context) => {
       seen.push({ args, name: context.request.name });
       calls.push("first");
     });
-    server.on("beforeCall", () => {
+    server.on("beforeRequest", () => {
       calls.push("second");
     });
-    server.register("ping", () => {
+    server.onRequest("ping", () => {
       calls.push("handler");
       return "pong";
     });
@@ -150,24 +149,57 @@ describe("Basic RPC Tests", () => {
     expect(seen).toEqual([{ args: { n: 1 }, name: "ping" }]);
   });
 
-  it("refuses the call when a beforeCall hook throws", async () => {
-    let called = false;
-    server.on("beforeCall", () => {
+  it("refuses the call when a beforeRequest hook throws, skipping everything after", async () => {
+    const ran: string[] = [];
+    server.on("beforeRequest", () => {
       throw new CliError("NOT_PERMITTED", "No.");
     });
-    server.register("ping", () => {
-      called = true;
+    server.on("aroundRequest", (_args, _context, next) => {
+      ran.push("around");
+      return next();
+    });
+    server.onRequest("ping", () => {
+      ran.push("handler");
       return "pong";
     });
 
     await expect(client.request("ping")).rejects.toMatchObject({
       code: "NOT_PERMITTED",
     });
-    expect(called).toBe(false);
+    expect(ran).toEqual([]);
+  });
+
+  it("nests aroundRequest hooks with the first one outermost", async () => {
+    const order: string[] = [];
+    server.on("aroundRequest", async (_args, _context, next) => {
+      order.push("outer in");
+      const result = await next();
+      order.push("outer out");
+      return { wrapped: result };
+    });
+    server.on("aroundRequest", async (_args, _context, next) => {
+      order.push("inner in");
+      const result = await next();
+      order.push("inner out");
+      return result;
+    });
+    server.onRequest("ping", () => {
+      order.push("handler");
+      return "pong";
+    });
+
+    await expect(client.request("ping")).resolves.toEqual({ wrapped: "pong" });
+    expect(order).toEqual([
+      "outer in",
+      "inner in",
+      "handler",
+      "inner out",
+      "outer out",
+    ]);
   });
 
   it("replies with the hint and details of an error", async () => {
-    server.register("ping", () => {
+    server.onRequest("ping", () => {
       throw new CliError("NOT_FOUND", "nope", {
         hint: "look elsewhere",
         details: { tried: 1 },
@@ -201,7 +233,7 @@ describe("Basic RPC Tests", () => {
 
   it("runs the handler registered for a notification", async () => {
     const received = Promise.withResolvers<unknown>();
-    server.onNotify("refresh", (args) => received.resolve(args));
+    server.onNotification("refresh", (args) => received.resolve(args));
 
     client.notify("refresh", { table: "users" });
 
@@ -209,7 +241,7 @@ describe("Basic RPC Tests", () => {
   });
 
   it("rejects with a CliError that keeps its code, hint and details", async () => {
-    server.register("ping", () => {
+    server.onRequest("ping", () => {
       throw new CliError("NOT_FOUND", "nope", {
         hint: "look elsewhere",
         details: { tried: 1 },
@@ -228,7 +260,7 @@ describe("Basic RPC Tests", () => {
 
   it("internally add listener only when needed", async () => {
     const { resolve: pong, promise } = Promise.withResolvers<void>();
-    server.register("ping", () => promise);
+    server.onRequest("ping", () => promise);
 
     expect(client.getListenerCount()).toBe(0);
     const requests = [

@@ -14,6 +14,7 @@ import path from "path";
 import { Readable } from "stream";
 import { SqliteClient } from "@/lib/db/clients/sqlite";
 import { CliServer } from "@/services/cliServer/CliServer";
+import { CliRendererClient } from "@/services/cliServer/CliRendererClient";
 import {
   RendererMethods,
   type OpenTabParams as RendererOpenTabParams,
@@ -30,7 +31,6 @@ import { ActionAnswer, CliError } from "@beekeeperstudio/rpc";
 import {
   SocketServerPort,
   RpcServer,
-  RpcClient,
 } from "@beekeeperstudio/rpc/internal";
 import { getDialectData } from "@shared/lib/dialects";
 
@@ -38,12 +38,6 @@ const socketPath =
   process.platform === "win32"
     ? `\\\\.\\pipe\\bks-cli-it-${process.pid}`
     : path.join(os.tmpdir(), `bks-cli-it-${process.pid}.sock`);
-
-class TestCliServer extends CliServer {
-  getSavedQueries(_params: unknown): Promise<never> {
-    return new Promise<never>(() => { });
-  }
-}
 
 let requests = 0;
 
@@ -81,7 +75,6 @@ async function shell(command: string, signal?: AbortSignal) {
 describe("bks", () => {
   const channel = new MessageChannel();
   const rendererServer = new RpcServer<RendererMethods>(channel.port1);
-  const rendererClient = new RpcClient<RendererMethods>(channel.port2);
 
   let token: string | undefined;
   let sqlite: SqliteClient;
@@ -96,7 +89,7 @@ describe("bks", () => {
     });
     await socket.start();
 
-    utilityServer = new TestCliServer({
+    utilityServer = new CliServer({
       bksConfig: { cliSystem: { disabled: false } },
       port: socket,
     });
@@ -128,7 +121,10 @@ describe("bks", () => {
     } as any;
     state("test-state").database = ":memory:";
     state("test-state").dialectData = getDialectData("sqlite");
-    state("test-state").rendererClient = rendererClient;
+    state("test-state").rendererClient = new CliRendererClient(
+      channel.port2,
+      state("test-state"),
+    );
   });
 
   afterAll(async () => {
@@ -138,7 +134,7 @@ describe("bks", () => {
 
   beforeEach(() => {
     rendererServer.unregisterAll();
-    state("test-state").approvedCliClients = [];
+    state("test-state").cliClients = [];
     token = undefined;
   });
 
@@ -148,30 +144,39 @@ describe("bks", () => {
 
   describe("approval", () => {
     it("works with approval", async () => {
-      rendererServer.register("cli/requestAccess", async () => ({
-        entitiesRead: "allow",
-        columnsRead: "allow",
-        relationsRead: "allow",
-        listingQueriesRun: "allow",
-        informationQueriesRun: "deny",
-        modificationQueriesRun: "deny",
-        anonBlockQueriesRun: "deny",
-        unknownQueriesRun: "deny",
-        openTabs: "deny",
-        savedQueriesRead: "deny",
-        savedQueriesWrite: "deny",
+      rendererServer.onRequest("cli/requestAccess", async () => ({
+        listSchemas: "allow",
+        listTables: "allow",
+        listViews: "allow",
+        listMaterializedViews: "allow",
+        listRoutines: "allow",
+        listTableColumns: "allow",
+        getTableKeys: "allow",
+        listTableIndexes: "allow",
+        listTableTriggers: "allow",
+        executeQueryListing: "allow",
+        executeQueryInformation: "deny",
+        executeQueryModification: "deny",
+        executeQueryAnonBlock: "deny",
+        executeQueryUnknown: "deny",
+        openTab: "deny",
+        switchTab: "deny",
+        listSavedQueries: "deny",
+        getSavedQuery: "deny",
+        createSavedQuery: "deny",
+        updateSavedQuery: "deny",
       }));
 
       token = (await shell("bks r")).json().token;
       const result = await shell(`bks schemas -t ${token}`);
       expect(result.err).toBeFalsy();
       expect(result.json()).toStrictEqual({ schemas: [] });
-      expect(state("test-state").approvedCliClients.length).toBe(1);
+      expect(state("test-state").cliClients.length).toBe(1);
     });
 
     it("prints the token and stops working once revoked", async () => {
       // @ts-expect-error only the token matters here
-      rendererServer.register("cli/requestAccess", async () => ({}));
+      rendererServer.onRequest("cli/requestAccess", async () => ({}));
 
       const approved = await shell("bks r");
       token = approved.json().token;
@@ -179,7 +184,7 @@ describe("bks", () => {
 
       const revoked = await shell(`bks revoke ${token}`);
       expect(revoked.err).toBe("");
-      expect(state("test-state").approvedCliClients.length).toBe(0);
+      expect(state("test-state").cliClients.length).toBe(0);
 
       const result = await shell(`bks schemas -t ${token}`);
       expect(result.err).toContain("INVALID_TOKEN");
@@ -194,11 +199,11 @@ describe("bks", () => {
     it("does not work without approval", async () => {
       const result = await shell("bks schemas");
       expect(result.err).toContain("NOT_APPROVED");
-      expect(state("test-state").approvedCliClients.length).toBe(0);
+      expect(state("test-state").cliClients.length).toBe(0);
     });
 
     it("fails when the user denies", async () => {
-      rendererServer.register("cli/requestAccess", async () => {
+      rendererServer.onRequest("cli/requestAccess", async () => {
         throw new CliError("APPROVAL_DENIED", "Denied.");
       });
       const result = await shell("bks request-access");
@@ -219,6 +224,10 @@ describe("bks", () => {
       listenersBefore = process.listeners("SIGINT");
       vi.spyOn(process.stderr, "write").mockImplementation(() => true);
       vi.spyOn(process, "exit").mockImplementation(() => undefined as never);
+      rendererServer.onRequest(
+        "cli/requestAccess",
+        () => new Promise<never>(() => undefined),
+      );
     });
 
     afterEach(() => {
@@ -230,7 +239,7 @@ describe("bks", () => {
     });
 
     it("cancels the request on the first interruption and waits for the app's reply", async () => {
-      const promise = shell("bks saved-queries list", abortOnInterrupt());
+      const promise = shell("bks request-access", abortOnInterrupt());
 
       process.emit("SIGINT");
       const result = await promise;
@@ -242,7 +251,7 @@ describe("bks", () => {
 
     it("exits on the second interruption without waiting for the app", async () => {
       let settled = false;
-      const result = shell("bks saved-queries list", abortOnInterrupt());
+      const result = shell("bks request-access", abortOnInterrupt());
       result.finally(() => (settled = true));
 
       process.emit("SIGINT");
@@ -260,24 +269,33 @@ describe("bks", () => {
     const created: RendererOpenTabParams[] = [];
 
     beforeEach(async () => {
-      rendererServer.register("cli/requestAccess", async () => ({
-        entitiesRead: "allow",
-        columnsRead: "allow",
-        relationsRead: "allow",
-        listingQueriesRun: "allow",
-        informationQueriesRun: "deny",
-        modificationQueriesRun: "deny",
-        anonBlockQueriesRun: "deny",
-        unknownQueriesRun: "deny",
-        openTabs: "allow",
-        savedQueriesRead: "deny",
-        savedQueriesWrite: "deny",
+      rendererServer.onRequest("cli/requestAccess", async () => ({
+        listSchemas: "allow",
+        listTables: "allow",
+        listViews: "allow",
+        listMaterializedViews: "allow",
+        listRoutines: "allow",
+        listTableColumns: "allow",
+        getTableKeys: "allow",
+        listTableIndexes: "allow",
+        listTableTriggers: "allow",
+        executeQueryListing: "allow",
+        executeQueryInformation: "deny",
+        executeQueryModification: "deny",
+        executeQueryAnonBlock: "deny",
+        executeQueryUnknown: "deny",
+        openTab: "allow",
+        switchTab: "allow",
+        listSavedQueries: "deny",
+        getSavedQuery: "deny",
+        createSavedQuery: "deny",
+        updateSavedQuery: "deny",
       }));
-      rendererServer.register("cli/openTab", async (params) => {
+      rendererServer.onRequest("coreTabs/openTab", async (params) => {
         created.push(params);
         return created.length;
       });
-      rendererServer.register("cli/switchTab", async ({ tabId }) => {
+      rendererServer.onRequest("coreTabs/switchTab", async ({ tabId }) => {
         if (tabId > created.length) {
           throw new CliError("NOT_FOUND", `No open tab with id ${tabId}.`);
         }
@@ -301,70 +319,34 @@ describe("bks", () => {
 
     it("lists tables", async () => {
       const result = await shell(`bks tables -t ${token}`);
-      const names = result.json().entities.map((e) => e.name);
+      const names = result.json().tables.map((e) => e.name);
       expect(names).toEqual(["orders", "users"]);
     });
 
-    it.each([
-      ["entities -T table views", ["orders", "recent_users", "users"]],
-      [
-        "entities --type view --type table",
-        ["orders", "recent_users", "users"],
-      ],
-      ["entities -T view", ["recent_users"]],
-      ["entities", ["orders", "recent_users", "users"]],
-    ])("lists entities of the given types: %s", async (command, expected) => {
-      const result = await shell(`bks ${command} -t ${token}`);
-      const names = result.json().entities.map((e) => e.name);
-      expect(names.sort()).toEqual(expected);
-    });
-
-    it("rejects unknown entity types without contacting the app", async () => {
-      const result = await shell(`bks entities -T sequence -t ${token}`);
-      expect(result.error?.code).toBe("commander.invalidArgument");
-      expect(result.sent).toBe(false);
-    });
-
-    it.each([
-      ["structure users", "users"],
-      ["structure main.users", "users"],
-    ])("describes a table: %s", async (command, name) => {
-      const result = (await shell(`bks ${command} -t ${token}`)).json();
-      expect(result.name).toBe(name);
-      expect(result.columns.map((c) => c.name)).toEqual([
-        "id",
-        "email",
-        "name",
-      ]);
-    });
-
-    it("warns that --schema is ignored on a database without schemas", async () => {
-      const result = (
-        await shell(`bks structure users --schema nope -t ${token}`)
-      ).json();
-      expect(result.warnings).toContain(
-        "This connection has no schemas, so --schema was ignored.",
-      );
+    it("lists views", async () => {
+      const result = await shell(`bks views -t ${token}`);
+      const names = result.json().views.map((e) => e.name);
+      expect(names).toEqual(["recent_users"]);
     });
 
     it("keeps a dotted name whole when --schema is given", async () => {
       const result = await shell(
-        `bks structure main.users --schema main -t ${token}`,
+        `bks columns main.users --schema main -t ${token}`,
       );
       expect(result.err).toContain("main.users");
     });
 
     it.each([
-      ["structure", "commander.missingArgument"],
-      ["structure a b", "commander.excessArguments"],
-    ])("needs exactly one name for structure: %s", async (command, code) => {
+      ["columns", "commander.missingArgument"],
+      ["columns a b", "commander.excessArguments"],
+    ])("needs exactly one table name: %s", async (command, code) => {
       const result = await shell(`bks ${command} -t ${token}`);
       expect(result.error?.code).toBe(code);
       expect(result.sent).toBe(false);
     });
 
     it("keeps numeric looking names as text", async () => {
-      const result = await shell(`bks structure 2024 -t ${token}`);
+      const result = await shell(`bks columns 2024 -t ${token}`);
       expect(result.err).toContain('"2024"');
     });
 
@@ -468,7 +450,7 @@ describe("bks", () => {
       const result = await shell(`bks schemas -t ${token}`);
       expect(result.out.trimEnd()).not.toContain("\n");
       expect(JSON.parse(result.out)).toMatchObject({ schemas: [] });
-      const missing = await shell(`bks structure nothing -t ${token}`);
+      const missing = await shell(`bks columns nothing -t ${token}`);
       expect(missing.out).toBe("");
       expect(missing.err).toContain("NOT_FOUND");
     });
@@ -514,13 +496,11 @@ describe("bks", () => {
       expect((await shell("bks connections -f md")).out).toMatch(
         /\| Local Dev +\|/,
       );
-      const entities = await shell(`bks entities -f md -t ${token}`);
-      expect(entities.out).toMatch(/\| recent_users +\| view +\|/);
-      const structure = await shell(`bks structure users -f md -t ${token}`);
-      expect(structure.out).toContain("# users (table)");
-      expect(structure.out).toContain("## Columns");
-      expect(structure.out).toContain("## Primary key");
-      expect(structure.out).toContain("```sql");
+      const entities = await shell(`bks views -f md -t ${token}`);
+      expect(entities.out).toMatch(/\| recent_users +\|/);
+      const keys = await shell(`bks keys users -f md -t ${token}`);
+      expect(keys.out).toContain("# users (table)");
+      expect(keys.out).toContain("## Primary key\nid");
     });
 
     it("rejects an unknown format", async () => {
@@ -570,12 +550,12 @@ describe("bks", () => {
 
     beforeEach(async () => {
       // @ts-expect-error we just need a few permissions
-      rendererServer.register("cli/requestAccess", async () => ({
-        listingQueriesRun: "allow",
-        informationQueriesRun: "always-ask",
-        modificationQueriesRun: "deny",
+      rendererServer.onRequest("cli/requestAccess", async () => ({
+        executeQueryListing: "allow",
+        executeQueryInformation: "always-ask",
+        executeQueryModification: "deny",
       }));
-      rendererServer.register("cli/confirmAction", async () => {
+      rendererServer.onRequest("cli/confirmAction", async () => {
         resolvers = Promise.withResolvers();
         return await resolvers.promise;
       });

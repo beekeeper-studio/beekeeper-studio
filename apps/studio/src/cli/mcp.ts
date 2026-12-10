@@ -9,6 +9,8 @@ export interface McpPipeOptions {
   stdout?: Writable;
   /** Closes the connection, as closing stdin does. */
   signal?: AbortSignal;
+  /** Called when the socket can't be reached, before the promise rejects, as in ClientOptions. */
+  onConnectError?: (error: unknown) => void;
 }
 
 /** Which side ended the session: the MCP client, or the app. */
@@ -33,12 +35,15 @@ function connect(socketPath: string): Promise<net.Socket> {
  * client stops a server by closing stdin: the socket is then ended, and the
  * app's last replies still reach stdout before it closes.
  *
- * @throws the connect error when nothing listens at the socket
+ * @throws the connect error when the socket can't be reached
  */
 export async function pipeMcp(options: McpPipeOptions): Promise<McpPipeEnd> {
   const stdin = options.stdin ?? process.stdin;
   const stdout = options.stdout ?? process.stdout;
-  const socket = await connect(options.socketPath);
+  const socket = await connect(options.socketPath).catch((error) => {
+    options.onConnectError?.(error);
+    throw error;
+  });
 
   let hungUp = false;
   const hangUp = () => {

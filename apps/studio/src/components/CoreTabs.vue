@@ -178,6 +178,11 @@
           :tab="tab"
           @close="close"
         />
+        <CliActivity
+          v-if="tab.tabType === 'cli-activity'"
+          :tab="tab"
+          :active="activeTab?.id === tab.id"
+        />
         <ImportTable
           v-if="tab.tabType === 'import-table'"
           :tab="tab"
@@ -357,6 +362,7 @@ import TableBuilder from './TabTableBuilder.vue'
 import ImportExportDatabase from './importexportdatabase/ImportExportDatabase.vue'
 import ImportTable from './TabImportTable.vue'
 import DatabaseBackup from './TabDatabaseBackup.vue'
+import CliActivity from './TabCliActivity.vue'
 import PluginShell from './TabPluginShell.vue'
 import PluginBase from './TabPluginBase.vue'
 import { AppEvent } from '../common/AppEvent'
@@ -405,6 +411,7 @@ export default Vue.extend({
     TabWithTable,
     TabIcon,
     DatabaseBackup,
+    CliActivity,
     PendingChangesButton,
     ConfirmationModal,
     BaseModal,
@@ -519,10 +526,10 @@ export default Vue.extend({
         this.$store.dispatch('tabs/reorder', newTabs)
       }
     },
-    rpcMethods() {
+    rendererMethods() {
       return [
-        { "cli/openTab": this.createTabFromCli },
-        { "cli/switchTab": this.switchTabFromCli },
+        { "coreTabs/openTab": this.createTabFromCli },
+        { "coreTabs/switchTab": this.switchTabFromCli },
       ];
     },
     rootBindings() {
@@ -531,6 +538,7 @@ export default Vue.extend({
         { event: AppEvent.closeAllTabs, handler: this.closeAll },
         { event: AppEvent.newTab, handler: this.createQuery },
         { event: AppEvent.newCustomTab, handler: this.addTab },
+        { event: AppEvent.openCliActivity, handler: this.openCliActivity },
         { event: AppEvent.createTable, handler: this.openTableBuilder },
         { event: AppEvent.createTableFromFile, handler: this.beginImport },
         { event: 'historyClick', handler: this.createQueryFromItem },
@@ -918,6 +926,19 @@ export default Vue.extend({
       t.unsavedChanges = false
       const existing = this.tabItems.find((tab) => matches(tab, t))
       if (existing) return this.$store.dispatch('tabs/setActive', existing)
+      this.addTab(t)
+    },
+    openCliActivity({ clientId, clientName }: { clientId: string; clientName: string }) {
+      const t = {
+        tabType: 'cli-activity',
+        title: `${clientName} Activity`,
+        unsavedChanges: false,
+        context: { clientId, clientName },
+      }
+      const existing = this.tabItems.find((tab) => matches(tab, t))
+      if (existing) {
+        return this.setActiveTab(existing)
+      }
       this.addTab(t)
     },
     backupDatabase() {

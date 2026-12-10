@@ -1,3 +1,5 @@
+import type { LogFunctions } from "electron-log";
+import type { State } from "@/handlers/handlerState";
 import type {
   Access,
   Port,
@@ -8,10 +10,14 @@ import type {
 export type AccessKey = Exclude<keyof Access, QueryAccessKey>;
 
 export interface CliRequestContext extends RequestContext {
-  tokenInfo?: TokenInfo;
+  client?: ApprovedClientSnapshot;
+  /** The connection the client was approved on. */
+  state?: State;
 }
 
 export interface ApprovedClientSnapshot {
+  /** A hash of the token, the same one the audit log uses as clientId. */
+  id: string;
   token: string;
   name: string;
   connectionId: string;
@@ -20,18 +26,11 @@ export interface ApprovedClientSnapshot {
 }
 
 export interface PendingClient {
-  token: string;
   name: string;
-  answer: Promise<Access | null>;
-}
-
-export interface TokenInfo {
-  token: string;
-  clientName: string;
-  connectionId: string;
 }
 
 export interface CliServerOptions {
   bksConfig: { cliSystem: { disabled: boolean } };
   port: Port;
+  log?: LogFunctions;
 }

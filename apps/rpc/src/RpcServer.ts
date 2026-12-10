@@ -1,5 +1,6 @@
 import { CancelError, isRequest } from "./protocol";
 import type {
+  Disposable,
   CancelNotification,
   RequestContext,
   Method,
@@ -27,8 +28,29 @@ function rejectWithReason(
   reject(signal.reason);
 }
 
+function errorReply(id: string, e: any): Reply {
+  return {
+    id,
+    type: "error",
+    error: e?.message ?? String(e),
+    errorName: e?.name,
+    errorCode: e?.code,
+    errorHint: e?.hint,
+    errorDetail: e?.details,
+  };
+}
+
 export interface RpcServerHooks {
-  beforeCall: (args: unknown, context: RequestContext) => Promise<void> | void;
+  beforeRequest: (
+    args: unknown,
+    context: RequestContext,
+  ) => Promise<void> | void;
+  /** Wraps the handler. Call `next` to run it (and any inner hooks); return what it should resolve to. */
+  aroundRequest: (
+    args: unknown,
+    context: RequestContext,
+    next: () => Promise<unknown>,
+  ) => Promise<unknown> | unknown;
 }
 
 /** Handles requests from RpcClient over a message port. */
@@ -51,8 +73,9 @@ export class RpcServer<
   private readonly hooks: {
     [K in keyof RpcServerHooks]: RpcServerHooks[K][];
   } = {
-      beforeCall: [],
-    };
+    beforeRequest: [],
+    aroundRequest: [],
+  };
 
   constructor(private readonly port: Port) {
     this.handleMessage = this.handleMessage.bind(this);
@@ -70,25 +93,39 @@ export class RpcServer<
     this.hooks[name].push(hook);
   }
 
-  register<K extends keyof MethodMap>(name: K, handler: MethodMap[K]): void {
+  /** Handles requests for `name`. Call `dispose` on the result to stop. */
+  onRequest<K extends keyof MethodMap>(
+    name: K,
+    handler: MethodMap[K],
+  ): Disposable {
     this.handlers.set(name, handler);
+    return {
+      dispose: () => {
+        if (this.handlers.get(name) === handler) {
+          this.handlers.delete(name);
+        }
+      },
+    };
   }
 
-  onNotify<K extends keyof NotificationMap>(
+  /** Handles notifications for `name`. Call `dispose` on the result to stop. */
+  onNotification<K extends keyof NotificationMap>(
     name: K,
     handler: NotificationMap[K],
-  ): void {
+  ): Disposable {
     this.notificationHandlers.set(name, handler);
+    return {
+      dispose: () => {
+        if (this.notificationHandlers.get(name) === handler) {
+          this.notificationHandlers.delete(name);
+        }
+      },
+    };
   }
 
   unregisterAll(): void {
     this.handlers.clear();
-  }
-
-  unregister<K extends keyof MethodMap>(name: K, handler: MethodMap[K]): void {
-    if (this.handlers.get(name) === handler) {
-      this.handlers.delete(name);
-    }
+    this.notificationHandlers.clear();
   }
 
   cancel(id: string): void {
@@ -115,43 +152,44 @@ export class RpcServer<
    */
   private async handleRequest(request: Request): Promise<void> {
     const controller = new AbortController();
+    const context: RequestContext = {
+      signal: controller.signal,
+      request,
+      startedAt: Date.now(),
+    };
+    try {
+      for (const hook of this.hooks.beforeRequest) {
+        await hook(request.args, context);
+      }
+    } catch (e) {
+      this.port.postMessage(errorReply(request.id, e));
+      return;
+    }
+    this.runningRequests.set(request.id, controller);
+    // The handler may ignore the signal, so stop waiting on it once aborted
+    const cancelled = Promise.withResolvers<never>();
+    controller.signal.addEventListener(
+      "abort",
+      rejectWithReason.bind(null, cancelled.reject, controller.signal),
+      { once: true },
+    );
+    let reply: Reply;
     try {
       const handler = this.handlers.get(request.name as keyof MethodMap);
       if (!handler) {
         const methods = [...this.handlers.keys()].map(String);
         throw new UnknownMethodError(request.name, methods);
       }
-      this.runningRequests.set(request.id, controller);
-      // The handler may ignore the signal, so stop waiting on it once aborted
-      const cancelled = Promise.withResolvers<never>();
-      controller.signal.addEventListener(
-        "abort",
-        rejectWithReason.bind(null, cancelled.reject, controller.signal),
-        { once: true },
+      // The first hook registered is the outermost.
+      const run = this.hooks.aroundRequest.reduceRight<() => Promise<unknown>>(
+        (next, hook) => async () => hook(request.args, context, next),
+        async () => handler(request.args, context),
       );
-      const context: RequestContext = {
-        signal: controller.signal,
-        request,
-      };
-      for (const hook of this.hooks.beforeCall) {
-        await Promise.race([hook(request.args, context), cancelled.promise]);
-      }
-      const data = await Promise.race([
-        handler(request.args, context),
-        cancelled.promise,
-      ]);
-      const reply: Reply = { id: request.id, type: "reply", data };
+      const data = await Promise.race([run(), cancelled.promise]);
+      reply = { id: request.id, type: "reply", data };
       this.port.postMessage(reply);
     } catch (e) {
-      const reply: Reply = {
-        id: request.id,
-        type: "error",
-        error: e?.message ?? String(e),
-        errorName: e?.name,
-        errorCode: e?.code,
-        errorHint: e?.hint,
-        errorDetail: e?.details,
-      };
+      reply = errorReply(request.id, e);
       this.port.postMessage(reply);
     } finally {
       if (this.runningRequests.get(request.id) === controller) {

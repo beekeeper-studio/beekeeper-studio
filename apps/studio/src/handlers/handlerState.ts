@@ -14,8 +14,7 @@ import { FSWatcher } from "fs";
 import fs from "fs";
 import tmp from 'tmp';
 import rawLog from "@bksLogger";
-import { RpcClient } from "@beekeeperstudio/rpc/internal";
-import type { RendererMethods } from "@/lib/utility/RendererMethods";
+import type { CliRendererClient } from "@/services/cliServer/CliRendererClient";
 
 const log = rawLog.scope("handlerState");
 
@@ -28,7 +27,7 @@ export class State {
   constructor(readonly id: string) {}
 
   port: MessagePortMain = null
-  rendererClient: RpcClient<RendererMethods> = null;
+  rendererClient!: CliRendererClient;
   server: IDbConnectionPublicServer = null;
   usedConfig: IConnection = null;
   connection: BasicDatabaseClient<any, any> = null;
@@ -49,7 +48,7 @@ export class State {
   /** Set when connected. */
   dialectData: DialectData = null;
 
-  approvedCliClients: ApprovedClientSnapshot[] = [];
+  cliClients: ApprovedClientSnapshot[] = [];
   /** Aborted when the connection closes, so CLI requests waiting on its window end with it. */
   cliRequestsAbort: AbortController = new AbortController();
 

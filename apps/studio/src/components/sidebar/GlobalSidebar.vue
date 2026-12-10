@@ -35,8 +35,14 @@
       @click="openCliConfig"
     >
       <cli-icon />
+      <div
+        v-if="runningCount"
+        class="badge badge-primary badge-info cli-running-badge"
+      >
+        {{ runningCount }}
+      </div>
       <span
-        v-if="pendingApproval"
+        v-else-if="pendingApproval"
         class="cli-pending-badge"
       />
     </x-button>
@@ -59,7 +65,7 @@
     },
     computed: {
       ...mapState("cli", ["pendingApproval", "clients"]),
-      ...mapGetters("cli", ["approved"]),
+      ...mapGetters("cli", ["approved", "runningCount"]),
       cliTooltip() {
         const count = this.clients.length;
         let tooltip;

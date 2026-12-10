@@ -4,6 +4,7 @@ import { ApplicationEntity  } from './application_entity'
 import { QueryLike } from './base'
 import { QueryFolder } from './QueryFolder'
 import { QueryAudit } from './QueryAudit';
+import type { SavedQuerySummary } from '@beekeeperstudio/rpc';
 
 @Entity({ name: 'favorite_query' })
 export class FavoriteQuery extends ApplicationEntity implements QueryLike {
@@ -12,6 +13,16 @@ export class FavoriteQuery extends ApplicationEntity implements QueryLike {
   withProps(props?: any): FavoriteQuery {
     if (props) FavoriteQuery.merge(this, props);
     return this;
+  }
+
+  toSummary(): SavedQuerySummary {
+    return {
+      id: this.id,
+      title: this.title,
+      excerpt: this.excerpt ?? '',
+      folderId: this.queryFolderId ?? null,
+      updatedAt: this.updatedAt ? new Date(this.updatedAt).toISOString() : null,
+    };
   }
 
   @Column({type: "varchar", nullable: false})

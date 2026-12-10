@@ -11,6 +11,15 @@
       <x-switch :toggled="enabled" @click.prevent="enabled = !enabled" />
     </control-row>
     <control-row
+      title="Notify rejected requests"
+      description="Show a notification when a client runs something it is not allowed to."
+    >
+      <x-switch
+        :toggled="notifyRejected"
+        @click.prevent="notifyRejected = !notifyRejected"
+      />
+    </control-row>
+    <control-row
       title="Connect Claude Code"
       description="Give your AI agent access to your database without sharing your credentials."
     >
@@ -46,6 +55,13 @@
       <button
         type="button"
         class="btn btn-flat"
+        @click.prevent="openActivity(client)"
+      >
+        Activity
+      </button>
+      <button
+        type="button"
+        class="btn btn-flat"
         @click.prevent="revokeClient(client.token)"
       >
         Revoke
@@ -63,6 +79,8 @@
 import Vue from "vue";
 import { mapActions, mapState } from "vuex";
 import ControlRow from "@/components/common/ControlRow.vue";
+import { AppEvent } from "@/common/AppEvent";
+import type { ApprovedClientSnapshot } from "@/services/cliServer/types";
 import ApprovalPage from "@/components/common/modals/config/pages/cli/ApprovalPage.vue";
 import AgentSetupPage from "@/components/common/modals/config/pages/cli/AgentSetupPage.vue";
 
@@ -86,9 +104,27 @@ export default Vue.extend({
         });
       },
     },
+    notifyRejected: {
+      get() {
+        return this.$bksConfig.cliSystem.notifyRejected;
+      },
+      async set(value) {
+        await this.$util.send("config/writeUserValue", {
+          path: "cliSystem.notifyRejected",
+          value,
+        });
+      },
+    },
   },
   methods: {
     ...mapActions("cli", ["revokeClient"]),
+    openActivity(client: ApprovedClientSnapshot) {
+      this.$modal.hide("config-modal");
+      this.trigger(AppEvent.openCliActivity, {
+        clientId: client.id,
+        clientName: client.name,
+      });
+    },
   },
 });
 </script>

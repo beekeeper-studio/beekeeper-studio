@@ -1,9 +1,8 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import net from "net";
 import os from "os";
 import path from "path";
 import { PassThrough } from "stream";
-import { isConnectError } from "@beekeeperstudio/rpc";
 import { pipeMcp } from "@/cli/mcp";
 import { createProgram } from "@/cli/program";
 
@@ -148,15 +147,18 @@ describe("bks mcp", () => {
     expect(await done).toBe("client");
   });
 
-  it("fails with a connect error when nothing listens", async () => {
+  it("fails with the connect error when nothing listens", async () => {
     const { stdin, stdout } = stdio();
+    const onConnectError = vi.fn();
     const error = await pipeMcp({
       socketPath: nextSocketPath(),
       stdin,
       stdout,
+      onConnectError,
     }).catch((e) => e);
 
-    expect(isConnectError(error)).toBe(true);
+    expect(error?.code).toBe("ENOENT");
+    expect(onConnectError).toHaveBeenCalledWith(error);
   });
 
   it("says the app is not running", async () => {

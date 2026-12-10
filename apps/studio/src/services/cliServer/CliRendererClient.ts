@@ -1,0 +1,55 @@
+import { CliError, type Port, type RequestOptions } from "@beekeeperstudio/rpc";
+import { RpcClient } from "@beekeeperstudio/rpc/internal";
+import type { State } from "@/handlers/handlerState";
+import type {
+  RendererMethods,
+  RendererNotifications,
+} from "@/lib/utility/RendererMethods";
+import { connectionDisplayName } from "./helpers";
+
+/** Asks a connection's window on behalf of a CLI request. Fails with a CliError the CLI can show. */
+export class CliRendererClient extends RpcClient<
+  RendererMethods,
+  RendererNotifications
+> {
+  constructor(
+    port: Port,
+    private readonly state: State,
+  ) {
+    super(port);
+  }
+
+  async request<K extends keyof RendererMethods & string>(
+    name: K,
+    args?: Parameters<RendererMethods[K]>[0],
+    options: RequestOptions = {},
+  ): Promise<Awaited<ReturnType<RendererMethods[K]>>> {
+    const closed = this.state.cliRequestsAbort.signal;
+    const signal = options.signal;
+
+    try {
+      return await super.request(name, args, {
+        ...options,
+        signal: signal ? AbortSignal.any([signal, closed]) : closed,
+      });
+    } catch (error) {
+      if (closed.aborted) {
+        throw new CliError(
+          "CONNECTION_CLOSED",
+          `The connection "${connectionDisplayName(this.state)}" was closed ` +
+            "in Beekeeper Studio before the request was answered.",
+          {
+            hint: "Connect again in Beekeeper Studio, then run the command again.",
+          },
+        );
+      }
+      // The window cancels what it was asked when it closes, which is not the client giving up.
+      if (error.name === "CancelError" && !signal?.aborted) {
+        throw new CliError("APP_CLOSED", error.message, {
+          hint: "Run the command again once Beekeeper Studio is open and connected.",
+        });
+      }
+      throw new CliError(error.code ?? "INTERNAL", error.message);
+    }
+  }
+}
