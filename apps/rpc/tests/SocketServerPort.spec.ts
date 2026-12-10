@@ -276,6 +276,80 @@ describe("SocketServerPort", () => {
     });
   });
 
+  describe("JSON-RPC streams", () => {
+    const opening =
+      '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}\n' +
+      '{"jsonrpc":"2.0","method":"notifications/initialized"}\n';
+
+    it("hands the connection to the stream handler with what was read", async () => {
+      const server = createApp();
+      server.server.onRequest("method1", async () => ({ ok: true }));
+      const streams: string[] = [];
+      server.adapter.onStream((socket, received) => {
+        streams.push(received);
+        socket.on("data", (chunk) => socket.end(`echo ${chunk}`));
+        socket.resume();
+        socket.write("hello\n");
+      });
+      await server.adapter.start();
+
+      const received = await new Promise<string>((resolve, reject) => {
+        const socket = net.createConnection(socketPath);
+        let text = "";
+        socket.setEncoding("utf8");
+        socket.on("data", (chunk: string) => {
+          text += chunk;
+          if (text === "hello\n") socket.write("more\n");
+        });
+        socket.on("connect", () => socket.write(opening));
+        socket.on("close", () => resolve(text));
+        socket.on("error", reject);
+      });
+
+      expect(streams).toEqual([opening]);
+      expect(received).toBe("hello\necho more\n");
+      // bks requests on the same server are still answered.
+      await expect(send({ id: "1", name: "method1", args: {} })).resolves.toEqual({
+        id: "1",
+        type: "reply",
+        data: { ok: true },
+      });
+    });
+
+    it("answers a JSON-RPC line as a bad request without a stream handler", async () => {
+      const server = createApp();
+      server.adapter.onStream(() => {
+        throw new Error("not called");
+      }).dispose();
+      await server.adapter.start();
+
+      await expect(sendRawString(opening)).resolves.toBe(
+        JSON.stringify({
+          id: null,
+          type: "error",
+          error: "Malformed CLI request: expected a request message.",
+          errorCode: "USAGE",
+        }) + "\n",
+      );
+    });
+
+    it("closes handed-off connections on stop", async () => {
+      const server = createApp();
+      const handedOff = Promise.withResolvers<void>();
+      server.adapter.onStream((socket) => {
+        socket.resume();
+        handedOff.resolve();
+      });
+      await server.adapter.start();
+
+      const closed = sendRawString(opening);
+      await handedOff.promise;
+      await server.adapter.stop();
+
+      await expect(closed).resolves.toBe("");
+    });
+  });
+
   it("refuses to start without a socket path", async () => {
     const adapter = new SocketServerPort({ socketPath: "" });
     const error = await adapter.start().then(
