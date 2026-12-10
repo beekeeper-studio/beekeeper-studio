@@ -1,30 +1,16 @@
 import { EventEmitter } from "./EventEmitter";
 import net from "net";
+import { createJSONRPCErrorResponse } from "json-rpc-2.0";
 import {
-  JSONRPC_VERSION,
   RpcErrorCode,
   isResponse,
   type ErrorData,
   type Notification,
   type Request,
-  type RequestId,
   type Response,
 } from "./protocol";
 
 function ignoreError(): void { }
-
-/**
- * An error response made here, not by the server, for a request whose
- * response never arrived or could not be read.
- */
-function transportErrorResponse(
-  id: RequestId,
-  message: string,
-  data?: ErrorData,
-): Response {
-  const error = { code: RpcErrorCode.TransportError, message };
-  return { jsonrpc: JSONRPC_VERSION, id, error: data ? { ...error, data } : error };
-}
 
 /** One request over its own connection. Always ends in exactly one reply. */
 class SocketExchange {
@@ -66,14 +52,25 @@ class SocketExchange {
       return;
     }
     const error = "Beekeeper Studio closed the connection without replying.";
-    this.finish(transportErrorResponse(this.message.id, error));
+    const transportError = createJSONRPCErrorResponse(
+      this.message.id,
+      RpcErrorCode.TransportError,
+      error,
+    );
+    this.finish(transportError);
   }
 
   private handleError(error: NodeJS.ErrnoException): void {
     // The socket's code (ENOENT, ECONNREFUSED, ...) tells "app not running" apart
     const data: ErrorData = { name: error.name };
     if (error.code) data.code = error.code;
-    this.finish(transportErrorResponse(this.message.id, error.message, data));
+    const transportError = createJSONRPCErrorResponse(
+      this.message.id,
+      RpcErrorCode.TransportError,
+      error.message,
+      data,
+    );
+    this.finish(transportError);
   }
 
   private handleLine(line: string): void {
@@ -83,13 +80,23 @@ class SocketExchange {
       response = JSON.parse(line);
     } catch {
       const error = "Beekeeper Studio sent a reply that is not valid JSON.";
-      this.finish(transportErrorResponse(this.message.id, error));
+      const transportError = createJSONRPCErrorResponse(
+        this.message.id,
+        RpcErrorCode.TransportError,
+        error,
+      );
+      this.finish(transportError);
       return;
     }
 
     if (!isResponse(response)) {
       const error = "Beekeeper Studio sent an unexpected reply.";
-      this.finish(transportErrorResponse(this.message.id, error));
+      const transportError = createJSONRPCErrorResponse(
+        this.message.id,
+        RpcErrorCode.TransportError,
+        error,
+      );
+      this.finish(transportError);
       return;
     }
 
@@ -100,7 +107,12 @@ class SocketExchange {
         return;
       }
       const error = "Beekeeper Studio sent a reply to another request.";
-      this.finish(transportErrorResponse(this.message.id, error));
+      const transportError = createJSONRPCErrorResponse(
+        this.message.id,
+        RpcErrorCode.TransportError,
+        error,
+      );
+      this.finish(transportError);
       return;
     }
 

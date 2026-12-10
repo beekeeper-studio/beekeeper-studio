@@ -1,3 +1,4 @@
+import { JSONRPCErrorCode } from "json-rpc-2.0";
 import { RpcClient } from "../src/RpcClient";
 import { CancelError, CliError, RpcError, RpcErrorCode } from "../src/protocol";
 import type { RequestContext } from "../src/protocol";
@@ -80,7 +81,7 @@ describe("Basic RPC Tests", () => {
     const promise = client.request("ping");
     await expect(promise).rejects.toThrow('Unknown method "ping".');
     await expect(promise).rejects.toMatchObject({
-      code: RpcErrorCode.MethodNotFound,
+      code: JSONRPCErrorCode.MethodNotFound,
     });
   });
 
@@ -105,7 +106,7 @@ describe("Basic RPC Tests", () => {
     await expect(promise).rejects.toBeInstanceOf(RpcError);
     await expect(promise).rejects.toMatchObject({
       message: "ping failed",
-      code: RpcErrorCode.InternalError,
+      code: JSONRPCErrorCode.InternalError,
       data: { name: "Error", code: "PING_FAILED" },
     });
   });

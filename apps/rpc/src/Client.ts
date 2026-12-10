@@ -1,3 +1,4 @@
+import { JSONRPCErrorCode } from "json-rpc-2.0";
 import { CliError, RpcError, RpcErrorCode } from "./protocol";
 import type { Methods, RequestOptions } from "./protocol";
 import { RpcClient } from "./RpcClient";
@@ -13,10 +14,10 @@ const CONNECT_ERROR_CODE =
 
 /** JSON-RPC errors that mean the request itself was wrong, which the CLI reports as usage errors. */
 const USAGE_RPC_CODES: readonly number[] = [
-  RpcErrorCode.ParseError,
-  RpcErrorCode.InvalidRequest,
-  RpcErrorCode.MethodNotFound,
-  RpcErrorCode.InvalidParams,
+  JSONRPCErrorCode.ParseError,
+  JSONRPCErrorCode.InvalidRequest,
+  JSONRPCErrorCode.MethodNotFound,
+  JSONRPCErrorCode.InvalidParams,
 ];
 
 /** Whether `error` is a failure to reach the app's socket at all. */

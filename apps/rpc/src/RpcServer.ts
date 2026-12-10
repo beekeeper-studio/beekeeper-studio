@@ -1,7 +1,11 @@
-import { JSONRPCServer, type JSONRPCResponse } from "json-rpc-2.0";
+import {
+  JSONRPC,
+  JSONRPCErrorCode,
+  JSONRPCServer,
+  type JSONRPCResponse,
+} from "json-rpc-2.0";
 import {
   CancelError,
-  JSONRPC_VERSION,
   RpcErrorCode,
   isCliError,
   isMessage,
@@ -44,7 +48,7 @@ function ignoreError(): void { }
 
 function rpcCodeOf(e: any): number {
   if (e instanceof UnknownMethodError || e?.name === "UnknownMethodError") {
-    return RpcErrorCode.MethodNotFound;
+    return JSONRPCErrorCode.MethodNotFound;
   }
   if (e instanceof CancelError || e?.name === "CancelError") {
     return RpcErrorCode.RequestCancelled;
@@ -52,7 +56,7 @@ function rpcCodeOf(e: any): number {
   if (isCliError(e)) {
     return RpcErrorCode.CliError;
   }
-  return RpcErrorCode.InternalError;
+  return JSONRPCErrorCode.InternalError;
 }
 
 /** The JSON-RPC error object for an error a method threw. */
@@ -74,7 +78,7 @@ export function toErrorObject(e: any): ErrorObject {
 
 /** The error response for a request whose method threw `e`. */
 export function errorResponse(id: RequestId, e: any): ErrorResponse {
-  return { jsonrpc: JSONRPC_VERSION, id, error: toErrorObject(e) };
+  return { jsonrpc: JSONRPC, id, error: toErrorObject(e) };
 }
 
 export interface RpcServerHooks {

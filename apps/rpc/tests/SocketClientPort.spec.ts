@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach } from "vitest";
+import { JSONRPCErrorCode } from "json-rpc-2.0";
 import fs from "fs";
 import net from "net";
 import os from "os";
@@ -131,13 +132,13 @@ describe("SocketClientPort", () => {
       respond(socket, {
         jsonrpc: "2.0",
         id: null,
-        error: { code: RpcErrorCode.ParseError, message: "Parse error" },
+        error: { code: JSONRPCErrorCode.ParseError, message: "Parse error" },
       });
     });
     const client = new RpcClient(new SocketClientPort(socketPath));
 
     await expect(client.request("ping")).rejects.toMatchObject({
-      code: RpcErrorCode.ParseError,
+      code: JSONRPCErrorCode.ParseError,
       message: "Parse error",
     });
   });

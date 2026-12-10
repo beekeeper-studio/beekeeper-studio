@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { JSONRPCErrorCode } from "json-rpc-2.0";
 import fs from "fs";
 import net from "net";
 import os from "os";
@@ -127,7 +128,7 @@ describe("SocketServerPort", () => {
 
     for (const method of ["missing", "toString", "__proto__"]) {
       await expect(send(req("1", method, {}))).resolves.toEqual(
-        error("1", RpcErrorCode.MethodNotFound, `Unknown method "${method}".`, {
+        error("1", JSONRPCErrorCode.MethodNotFound, `Unknown method "${method}".`, {
           name: "UnknownMethodError",
         }),
       );
@@ -142,7 +143,7 @@ describe("SocketServerPort", () => {
 
     await expect(sendRawString("not json\n")).resolves.toBe(
       JSON.stringify(
-        error(null, RpcErrorCode.ParseError, "Parse error: expected one JSON-RPC message per line."),
+        error(null, JSONRPCErrorCode.ParseError, "Parse error: expected one JSON-RPC message per line."),
       ) + "\n",
     );
     expect(events).toHaveLength(1);
@@ -162,7 +163,7 @@ describe("SocketServerPort", () => {
     await server.adapter.start();
 
     await expect(send(message as object)).resolves.toEqual(
-      error(id, RpcErrorCode.InvalidRequest, `Invalid request: ${reason}.`),
+      error(id, JSONRPCErrorCode.InvalidRequest, `Invalid request: ${reason}.`),
     );
   });
 
@@ -199,7 +200,7 @@ describe("SocketServerPort", () => {
     await expect(
       send(req("1", "method1", { sql: "x".repeat(200) })),
     ).resolves.toEqual(
-      error(null, RpcErrorCode.InvalidRequest, "Request is larger than 64 bytes."),
+      error(null, JSONRPCErrorCode.InvalidRequest, "Request is larger than 64 bytes."),
     );
     expect(called).toBe(false);
   });
@@ -270,7 +271,7 @@ describe("SocketServerPort", () => {
     sendRawString(JSON.stringify(req("id-123", "method1")) + "\n");
     await new Promise((resolve) => setTimeout(resolve, 20));
     await expect(send(req("id-123", "method1"))).resolves.toEqual(
-      error("id-123", RpcErrorCode.InvalidRequest, 'A request with id "id-123" is already running.'),
+      error("id-123", JSONRPCErrorCode.InvalidRequest, 'A request with id "id-123" is already running.'),
     );
   });
 
@@ -301,8 +302,8 @@ describe("SocketServerPort", () => {
         expect.arrayContaining([
           { jsonrpc: "2.0", id: 1, result: "slow" },
           { jsonrpc: "2.0", id: 2, result: "fast" },
-          error(null, RpcErrorCode.InvalidRequest, 'Invalid request: "jsonrpc" must be "2.0".'),
-          error(3, RpcErrorCode.MethodNotFound, 'Unknown method "missing".', {
+          error(null, JSONRPCErrorCode.InvalidRequest, 'Invalid request: "jsonrpc" must be "2.0".'),
+          error(3, JSONRPCErrorCode.MethodNotFound, 'Unknown method "missing".', {
             name: "UnknownMethodError",
           }),
         ]),
@@ -326,7 +327,7 @@ describe("SocketServerPort", () => {
       await app.adapter.start();
 
       await expect(send([])).resolves.toEqual(
-        error(null, RpcErrorCode.InvalidRequest, "Invalid request: the batch is empty."),
+        error(null, JSONRPCErrorCode.InvalidRequest, "Invalid request: the batch is empty."),
       );
     });
 
@@ -338,7 +339,7 @@ describe("SocketServerPort", () => {
       await expect(send([req("a", "method1"), req("a", "method1")])).resolves.toEqual(
         expect.arrayContaining([
           { jsonrpc: "2.0", id: "a", result: "ok" },
-          error("a", RpcErrorCode.InvalidRequest, 'A request with id "a" is already running.'),
+          error("a", JSONRPCErrorCode.InvalidRequest, 'A request with id "a" is already running.'),
         ]),
       );
     });
@@ -394,7 +395,7 @@ describe("SocketServerPort", () => {
       await server.adapter.start();
 
       await expect(send(req(1, "initialize", {}))).resolves.toEqual(
-        error(1, RpcErrorCode.MethodNotFound, 'Unknown method "initialize".', {
+        error(1, JSONRPCErrorCode.MethodNotFound, 'Unknown method "initialize".', {
           name: "UnknownMethodError",
         }),
       );

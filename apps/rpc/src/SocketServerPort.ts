@@ -3,15 +3,17 @@ import fs from "fs";
 import net from "net";
 import { isWindowsPipePath } from "./socketPath";
 import {
-  JSONRPC_VERSION,
-  RpcErrorCode,
+  JSONRPC,
+  JSONRPCErrorCode,
+  createJSONRPCErrorResponse,
+} from "json-rpc-2.0";
+import {
   isErrorResponse,
   isMessage,
   isRequest,
   isResponse,
   type CancelNotification,
   type Disposable,
-  type ErrorResponse,
   type Notification,
   type Request,
   type RequestId,
@@ -56,21 +58,13 @@ export type StreamHandler = (socket: net.Socket, received: string) => void;
 /** Picks the connections a StreamHandler takes over, by their first message. */
 export type StreamMatcher = (message: Request | Notification) => boolean;
 
-function errorResponse(
-  id: RequestId,
-  code: number,
-  message: string,
-): ErrorResponse {
-  return { jsonrpc: JSONRPC_VERSION, id, error: { code, message } };
-}
-
 /** Why `message` is not a valid JSON-RPC 2.0 request or notification, or null when it is. */
 function invalidReason(message: unknown): string | null {
   if (!message || typeof message !== "object" || Array.isArray(message)) {
     return "Invalid request: expected a request object.";
   }
   const object = message as Record<string, unknown>;
-  if (object.jsonrpc !== JSONRPC_VERSION) {
+  if (object.jsonrpc !== JSONRPC) {
     return 'Invalid request: "jsonrpc" must be "2.0".';
   }
   if (typeof object.method !== "string") {
@@ -310,7 +304,7 @@ export class SocketServerPort extends EventEmitter<{
 
     if (
       isErrorResponse(message) &&
-      message.error.code === RpcErrorCode.InternalError
+      message.error.code === JSONRPCErrorCode.InternalError
     ) {
       this.log.error("CLI request failed", message.error.message);
     }
@@ -394,7 +388,7 @@ export class SocketServerPort extends EventEmitter<{
         handled = true;
         this.respondError(
           socket,
-          RpcErrorCode.InvalidRequest,
+          JSONRPCErrorCode.InvalidRequest,
           `Request is larger than ${this.maxRequestBytes} bytes.`,
         );
         return;
@@ -443,7 +437,7 @@ export class SocketServerPort extends EventEmitter<{
     if (!parsed.ok) {
       this.respondError(
         socket,
-        RpcErrorCode.ParseError,
+        JSONRPCErrorCode.ParseError,
         "Parse error: expected one JSON-RPC message per line.",
       );
       return;
@@ -453,7 +447,7 @@ export class SocketServerPort extends EventEmitter<{
       if (value.length === 0) {
         this.respondError(
           socket,
-          RpcErrorCode.InvalidRequest,
+          JSONRPCErrorCode.InvalidRequest,
           "Invalid request: the batch is empty.",
         );
         return;
@@ -475,9 +469,9 @@ export class SocketServerPort extends EventEmitter<{
     for (const message of messages) {
       const problem = invalidReason(message);
       if (problem) {
-        const response = errorResponse(
+        const response = createJSONRPCErrorResponse(
           idOf(message),
-          RpcErrorCode.InvalidRequest,
+          JSONRPCErrorCode.InvalidRequest,
           problem,
         );
         this.addResponse(exchange, null, response, Date.now());
@@ -486,9 +480,9 @@ export class SocketServerPort extends EventEmitter<{
       const valid = message as Request | Notification;
       if (isRequest(valid)) {
         if (this.pending.has(valid.id)) {
-          const response = errorResponse(
+          const response = createJSONRPCErrorResponse(
             valid.id,
-            RpcErrorCode.InvalidRequest,
+            JSONRPCErrorCode.InvalidRequest,
             `A request with id ${JSON.stringify(valid.id)} is already running.`,
           );
           this.addResponse(exchange, valid, response, Date.now());
@@ -528,7 +522,7 @@ export class SocketServerPort extends EventEmitter<{
       hangUp: () => {
         for (const pending of [...exchange.waiting]) {
           const cancel: CancelNotification = {
-            jsonrpc: JSONRPC_VERSION,
+            jsonrpc: JSONRPC,
             method: "$/cancelRequest",
             params: { id: pending.request.id },
           };
@@ -541,7 +535,8 @@ export class SocketServerPort extends EventEmitter<{
 
   private respondError(socket: net.Socket, code: number, message: string): void {
     const exchange = this.createExchange(socket, false);
-    this.addResponse(exchange, null, errorResponse(null, code, message), Date.now());
+    const response = createJSONRPCErrorResponse(null, code, message);
+    this.addResponse(exchange, null, response, Date.now());
     this.finishIfDone(exchange);
   }
 
@@ -557,9 +552,9 @@ export class SocketServerPort extends EventEmitter<{
     try {
       payload = JSON.stringify(response, serializeBigInt);
     } catch (error) {
-      sent = errorResponse(
+      sent = createJSONRPCErrorResponse(
         response.id,
-        RpcErrorCode.InternalError,
+        JSONRPCErrorCode.InternalError,
         `Could not serialize the response: ${error?.message ?? error}`,
       );
       payload = JSON.stringify(sent);
