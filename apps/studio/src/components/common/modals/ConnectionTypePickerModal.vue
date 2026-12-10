@@ -51,14 +51,6 @@
       <div class="empty-state" v-else>
         No connection types match "{{ filter }}"
       </div>
-      <slideover
-        ref="upgrade_slideover"
-      >
-        <upgrade-panel
-          :feature-name="selectedType?.name"
-          connection
-        />
-      </slideover>
     </template>
 
     <template #footer="{ close }">
@@ -71,7 +63,7 @@
             class="btn btn-primary"
             type="submit"
             data-testid="connection-type-picker-next"
-            :disabled="!value || selectedType?.lockedByLicense"
+            :disabled="!value"
           >
             Next
           </button>
@@ -97,12 +89,9 @@
 import Vue from "vue";
 import BaseModal from "@/components/common/modals/BaseModal.vue";
 import DatabaseIcon from "@/components/common/DatabaseIcon.vue";
-import Slideover from "@/components/common/Slideover.vue";
-import UpgradePanel from "@/components/upsell/UpgradePanel.vue";
 import { AppEvent, RootBinding } from "@/common/AppEvent";
 import { ConnectionType, ConnectionTypes } from "@/lib/db/types";
 import { isUltimateType } from "@/common/interfaces/IConnection";
-import UpgradeAlert from "@/components/upsell/UpgradeAlert.vue";
 import { mapGetters } from "vuex";
 
 type Type = (typeof ConnectionTypes)[number] & {
@@ -116,7 +105,7 @@ type OpenOptions = {
 };
 
 export default Vue.extend({
-  components: { BaseModal, DatabaseIcon, UpgradeAlert, Slideover, UpgradePanel },
+  components: { BaseModal, DatabaseIcon },
   data() {
     return {
       modalName: "connection-type-picker-modal",
@@ -152,13 +141,6 @@ export default Vue.extend({
       return this.types.find((option) => option.value === this.value);
     },
   },
-  watch: {
-    value() {
-      if (this.selectedType.lockedByLicense) {
-        this.$refs.upgrade_slideover.show()
-      }
-    }
-  },
   methods: {
     open(options: OpenOptions) {
       this.filter = "";
@@ -167,10 +149,9 @@ export default Vue.extend({
       this.$modal.show(this.modalName);
     },
     handleSubmit(_event: Event, close: Function) {
+      // Paid types on Community are picked like any other: the connection
+      // screen shows the upgrade panel in place of the form.
       if (!this.selectedType) {
-        return;
-      }
-      if (this.selectedType.lockedByLicense) {
         return;
       }
       this.confirmedValue = this.value;
