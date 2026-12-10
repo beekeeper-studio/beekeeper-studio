@@ -931,7 +931,7 @@ export default Vue.extend({
     openCliActivity({ clientId, clientName }: { clientId: string; clientName: string }) {
       const t = {
         tabType: 'cli-activity',
-        title: `${clientName} Activity`,
+        title: "CLI/MCP Activity",
         unsavedChanges: false,
         context: { clientId, clientName },
       }
