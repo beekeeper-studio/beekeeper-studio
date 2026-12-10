@@ -68,7 +68,7 @@
   import { markdownTable } from 'markdown-table'
   import intervalParse from 'postgres-interval'
   import * as td from 'tinyduration'
-  import { copyActionsMenu, commonColumnMenu, resizeAllColumnsToFitContent, resizeAllColumnsToFixedWidth, createMenuItem, pasteRange } from '@/lib/menu/tableMenu';
+  import { copyActionsMenu, commonColumnMenu, freezeColumnMenuItems, resizeAllColumnsToFitContent, resizeAllColumnsToFixedWidth, createMenuItem, pasteRange } from '@/lib/menu/tableMenu';
   import { tabulatorForTableData } from '@/common/tabulator';
   import EditorModal from '../tableview/EditorModal.vue'
   import { AppEvent } from "@/common/AppEvent";
@@ -487,6 +487,8 @@
             { separator: true },
             ...commonColumnMenu,
             { separator: true },
+            ...freezeColumnMenuItems(column),
+            { separator: true },
             filterMenuItem,
             ...this.getExtraPopupMenu('results.columnHeader', { transform: "tabulator" }),
           ]
@@ -564,6 +566,7 @@
           resizable: 'header',
           cssClass,
           editable: this.cellEditCheck,
+          frozen: false,
           editor: editorType,
           cellEditCancelled: (cell: CellComponent) => cell.getRow().normalizeHeight(),
           formatter: this.cellFormatter,

@@ -1,6 +1,17 @@
 import { describe, it, expect, vi } from 'vitest'
 import { TabulatorFull } from 'tabulator-tables'
-import { onSelectedCellsChange, selectedCells, selectedRange, visibleCells } from '@/common/tabulator'
+import {
+  freezeColumn,
+  frozenDataColumns,
+  isColumnFrozen,
+  lastLeftFrozenColumn,
+  onSelectedCellsChange,
+  selectedCells,
+  selectedRange,
+  unfreezeAllColumns,
+  unfreezeColumn,
+  visibleCells,
+} from '@/common/tabulator'
 
 type Row = Record<string, unknown>
 
@@ -142,5 +153,131 @@ describe('Tabulator internals', () => {
     table.destroy()
     el.remove()
     expect(selecting).toBe('cell')
+  })
+})
+
+async function createTestTable(columns: Array<{ field: string; title: string; frozen?: boolean }>) {
+  const el = document.createElement('div')
+  document.body.appendChild(el)
+  const persistenceWrites: Array<{ id: string; type: string; data: unknown }> = []
+  const table = new TabulatorFull(el, {
+    data: [{ a: 1, b: 2, c: 3, d: 4 }],
+    columns,
+    persistence: { columns: ['width', 'visible', 'frozen'] },
+    persistenceMode: 'local',
+    persistenceReaderFunc: () => false,
+    persistenceWriterFunc: (id: string, type: string, data: unknown) => {
+      persistenceWrites.push({ id, type, data })
+    },
+    rowHeader: { field: '--row-header--bks', frozen: true },
+  })
+  await new Promise((resolve) => table.on('tableBuilt', resolve))
+  const cleanup = () => {
+    table.destroy()
+    el.remove()
+  }
+  return { table, persistenceWrites, cleanup }
+}
+
+describe('column freezing helpers', () => {
+  it('identifies frozen columns, frozen data columns, and the last left-frozen column', async () => {
+    const { table, cleanup } = await createTestTable([
+      { field: 'a', title: 'a', frozen: true },
+      { field: 'b', title: 'b', frozen: false },
+      { field: 'c', title: 'c', frozen: true },
+    ])
+    try {
+      expect(isColumnFrozen(table.getColumn('--row-header--bks') as any)).toBe(true)
+      expect(isColumnFrozen(table.getColumn('a') as any)).toBe(true)
+      expect(isColumnFrozen(table.getColumn('b') as any)).toBe(false)
+      expect(frozenDataColumns(table).map((c) => c.getField())).toEqual(['a', 'c'])
+      // 'c' comes after unfrozen 'b', so contiguous left block ends at 'a'
+      expect(lastLeftFrozenColumn(table)?.getField()).toBe('a')
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('freezes a middle column right after rowHeader and persists even without moving', async () => {
+    const { table, persistenceWrites, cleanup } = await createTestTable([
+      { field: 'a', title: 'a', frozen: false },
+      { field: 'b', title: 'b', frozen: false },
+      { field: 'c', title: 'c', frozen: false },
+    ])
+    try {
+      const colC = table.getColumn('c') as any
+      await freezeColumn(colC)
+
+      expect(table.getColumns().map((c) => c.getField())).toEqual([
+        '--row-header--bks',
+        'c',
+        'a',
+        'b',
+      ])
+      expect(isColumnFrozen(table.getColumn('c') as any)).toBe(true)
+      expect(persistenceWrites.length).toBeGreaterThan(0)
+
+      // Freeze column 'a' (now immediately after frozen 'c', so no move needed)
+      persistenceWrites.length = 0
+      await freezeColumn(table.getColumn('a') as any)
+      expect(table.getColumns().map((c) => c.getField())).toEqual([
+        '--row-header--bks',
+        'c',
+        'a',
+        'b',
+      ])
+      expect(isColumnFrozen(table.getColumn('a') as any)).toBe(true)
+      expect(persistenceWrites.length).toBeGreaterThan(0)
+
+      // Internal row header cannot be frozen/unfrozen
+      await unfreezeColumn(table.getColumn('--row-header--bks') as any)
+      expect(isColumnFrozen(table.getColumn('--row-header--bks') as any)).toBe(true)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('keeps remaining frozen columns left-frozen when unfreezing the leftmost one', async () => {
+    const { table, cleanup } = await createTestTable([
+      { field: 'a', title: 'a', frozen: true },
+      { field: 'b', title: 'b', frozen: true },
+      { field: 'c', title: 'c', frozen: false },
+    ])
+    try {
+      await unfreezeColumn(table.getColumn('a') as any)
+
+      expect(table.getColumns().map((c) => c.getField())).toEqual([
+        '--row-header--bks',
+        'b',
+        'a',
+        'c',
+      ])
+      expect(isColumnFrozen(table.getColumn('a') as any)).toBe(false)
+      expect(isColumnFrozen(table.getColumn('b') as any)).toBe(true)
+      const colB = table.getColumn('b') as any
+      expect(colB._column.modules.frozen?.position).toBe('left')
+      expect(colB._column.modules.frozen?.edge).toBe(true)
+      expect(colB.getElement().classList.contains('tabulator-frozen-left')).toBe(true)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('unfreezes all frozen data columns while preserving rowHeader frozen', async () => {
+    const { table, persistenceWrites, cleanup } = await createTestTable([
+      { field: 'a', title: 'a', frozen: true },
+      { field: 'b', title: 'b', frozen: true },
+      { field: 'c', title: 'c', frozen: false },
+    ])
+    try {
+      persistenceWrites.length = 0
+      await unfreezeAllColumns(table)
+
+      expect(frozenDataColumns(table)).toEqual([])
+      expect(isColumnFrozen(table.getColumn('--row-header--bks') as any)).toBe(true)
+      expect(persistenceWrites.length).toBeGreaterThan(0)
+    } finally {
+      cleanup()
+    }
   })
 })

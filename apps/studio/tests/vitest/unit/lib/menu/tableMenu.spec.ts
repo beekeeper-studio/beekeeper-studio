@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Mock } from "vitest";
-import { buildCopyText, buildTiledPasteData, extractRanges } from "@/lib/menu/tableMenu";
+import { buildCopyText, buildTiledPasteData, extractRanges, freezeColumnMenuItems } from "@/lib/menu/tableMenu";
 import { PostgresData } from "@/shared/lib/dialects/postgresql";
 import { MysqlData } from "@/shared/lib/dialects/mysql";
 import { SqlServerData } from "@/shared/lib/dialects/sqlserver";
@@ -280,5 +280,53 @@ describe("copying a selection with duplicate column titles", () => {
     expect(markdown[0].match(/num/g)).toHaveLength(3);
     expect(markdown[0]).not.toMatch(/num_/);
     expect(markdown[2]).toMatch(/1 .*2 .*3/);
+  });
+});
+
+describe("freezeColumnMenuItems", () => {
+  const makeColumn = (field: string, frozen: boolean, allColumns: any[]) => ({
+    getField: () => field,
+    getDefinition: () => ({ frozen }),
+    getTable: () => ({
+      getColumns: () => allColumns,
+    }),
+  });
+
+  it("returns no items for internal columns such as the row header", () => {
+    const rowHeader = makeColumn("--row-header--bks", true, []);
+    expect(freezeColumnMenuItems(rowHeader as any)).toEqual([]);
+  });
+
+  it("shows only Freeze column when no data columns are frozen", () => {
+    const allCols: any[] = [];
+    const colA = makeColumn("a", false, allCols);
+    allCols.push(makeColumn("--row-header--bks", true, allCols), colA);
+
+    const items = freezeColumnMenuItems(colA as any);
+    expect(items).toHaveLength(1);
+    expect(items[0].label).toContain("Freeze column");
+  });
+
+  it("shows Unfreeze column and Unfreeze all columns when the column is frozen", () => {
+    const allCols: any[] = [];
+    const colA = makeColumn("a", true, allCols);
+    allCols.push(makeColumn("--row-header--bks", true, allCols), colA);
+
+    const items = freezeColumnMenuItems(colA as any);
+    expect(items).toHaveLength(2);
+    expect(items[0].label).toContain("Unfreeze column");
+    expect(items[1].label).toContain("Unfreeze all columns");
+  });
+
+  it("shows Freeze column and Unfreeze all columns when another data column is frozen", () => {
+    const allCols: any[] = [];
+    const colA = makeColumn("a", true, allCols);
+    const colB = makeColumn("b", false, allCols);
+    allCols.push(makeColumn("--row-header--bks", true, allCols), colA, colB);
+
+    const items = freezeColumnMenuItems(colB as any);
+    expect(items).toHaveLength(2);
+    expect(items[0].label).toContain("Freeze column");
+    expect(items[1].label).toContain("Unfreeze all columns");
   });
 });

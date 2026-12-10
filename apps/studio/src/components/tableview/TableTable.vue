@@ -345,8 +345,8 @@ import { normalizeFilters, safeSqlFormat, createTableFilter, isNumericDataType, 
 import { TableFilter } from '@/lib/db/models';
 import { LanguageData } from '../../lib/editor/languageData'
 import { escapeHtml, FormatterParams } from '@shared/lib/tabulator';
-import { pasteRange, readClipboardRows, copyActionsMenu, pasteActionsMenu, commonColumnMenu, createMenuItem, resizeAllColumnsToFixedWidth, resizeAllColumnsToFitContent, resizeAllColumnsToFitContentAction } from '@/lib/menu/tableMenu';
-import { selectedCells, tabulatorForTableData } from "@/common/tabulator";
+import { pasteRange, readClipboardRows, copyActionsMenu, pasteActionsMenu, commonColumnMenu, freezeColumnMenuItems, createMenuItem, resizeAllColumnsToFixedWidth, resizeAllColumnsToFitContent, resizeAllColumnsToFitContentAction } from '@/lib/menu/tableMenu';
+import { selectedCells, tabulatorForTableData, saveColumnPersistence } from "@/common/tabulator";
 import { TransportTabulatorPersistence } from "@/common/transport/TransportTabulatorPersistence";
 import { getFilters, setFilters } from "@/common/transport/TransportOpenTab"
 import { ExpandablePath, parseRowDataForJsonViewer } from '@/lib/data/jsonViewer'
@@ -943,13 +943,19 @@ export default Vue.extend({
           { separator: true },
           ...commonColumnMenu,
           { separator: true },
+          ...freezeColumnMenuItems(column),
+          { separator: true },
           {
             label: createMenuItem(hideColumnLabel),
             action: () => this.hideColumnByField(column.getField()),
           },
           {
             label: createMenuItem(`Reset layout`),
-            action: () => column.getTable().setColumnLayout(this.tableColumns),
+            action: () => {
+              const table = column.getTable();
+              table.setColumnLayout(this.tableColumns);
+              saveColumnPersistence(table);
+            },
           },
           this.openColumnFilterMenuItem,
           ...this.getExtraPopupMenu('tableTable.columnHeader', { transform: "tabulator" }),
@@ -1046,6 +1052,7 @@ export default Vue.extend({
         resizable: 'header',
         cssClass,
         editable: this.cellEditCheck,
+        frozen: false,
         headerSort: !this.dialectData.disabledFeatures.headerSort && !disallowedSortColumns.includes(column.dataType?.toLowerCase()),
         editor: editorType,
         tooltip: this.cellTooltip,

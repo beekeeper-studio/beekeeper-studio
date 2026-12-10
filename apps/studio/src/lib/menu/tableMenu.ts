@@ -8,7 +8,14 @@ import {
 import { markdownTable } from "markdown-table";
 import { ElectronPlugin } from "@/lib/NativeWrapper";
 import Papa from "papaparse";
-import { stringifyRangeData, rowHeaderField, isNumericDataType } from "@/common/utils";
+import { stringifyRangeData, rowHeaderField, isNumericDataType, isBksInternalColumn } from "@/common/utils";
+import {
+  freezeColumn,
+  frozenDataColumns,
+  isColumnFrozen,
+  unfreezeAllColumns,
+  unfreezeColumn,
+} from "@/common/tabulator";
 import { defaultEscapeString } from "@shared/lib/dialects/models";
 import { escapeHtml } from "@shared/lib/tabulator";
 import { uniqueColumnNames } from "@shared/lib/uniqueColumnNames";
@@ -107,6 +114,28 @@ export const commonColumnMenu = [
   resizeAllColumnsToFitContent,
   resizeAllColumnsToFixedWidth,
 ];
+
+/** Menu items to freeze or unfreeze a data column and clear all frozen data columns. */
+export function freezeColumnMenuItems(column: ColumnComponent): ColumnMenuItem[] {
+  if (isBksInternalColumn(column.getField() ?? "")) {
+    return [];
+  }
+  const frozen = isColumnFrozen(column);
+  const table = column.getTable();
+  const items: ColumnMenuItem[] = [
+    {
+      label: createMenuItem(frozen ? "Unfreeze column" : "Freeze column"),
+      action: () => (frozen ? unfreezeColumn(column) : freezeColumn(column)),
+    },
+  ];
+  if (frozenDataColumns(table).length > 0) {
+    items.push({
+      label: createMenuItem("Unfreeze all columns"),
+      action: () => unfreezeAllColumns(table),
+    });
+  }
+  return items;
+}
 
 export interface MenuItemOptions {
   /** Show the paid-feature star on the trailing edge. */

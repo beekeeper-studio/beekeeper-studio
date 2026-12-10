@@ -36,7 +36,7 @@ export function tabulatorForTableData(
   const { table, schema, onSelectedCellsChange: onCellsChange, ...tabulatorOptions } = options;
   const defaultOptions: Options = {
     persistence: {
-      columns: ["width", "visible"],
+      columns: ["width", "visible", "frozen"],
     },
     persistenceMode: "local",
     persistenceWriterFunc: (id: string, type: string, data: unknown) => {
@@ -197,4 +197,122 @@ export function onSelectedCellsChange(tabulator: Tabulator, callback: (cells: nu
   for (const event of ["rangeAdded", "rangeChanged", "rangeRemoved", "dataProcessed"]) {
     tabulator.on(event, report);
   }
+}
+
+export function isColumnFrozen(column: ColumnComponent): boolean {
+  return Boolean(column.getDefinition()?.frozen);
+}
+
+/** Data columns that are currently frozen. */
+export function frozenDataColumns(table: Tabulator): ColumnComponent[] {
+  return dataColumns(table.getColumns()).filter((column) => isColumnFrozen(column));
+}
+
+/**
+ * Last contiguous frozen column from the left edge (typically at least the
+ * row header column). Tabulator treats any frozen column after an unfrozen
+ * column as right-frozen, so freezing and unfreezing must keep left-frozen
+ * columns contiguous.
+ */
+export function lastLeftFrozenColumn(table: Tabulator): ColumnComponent | null {
+  let last: ColumnComponent | null = null;
+  for (const column of table.getColumns()) {
+    if (!isColumnFrozen(column)) {
+      break;
+    }
+    last = column;
+  }
+  return last;
+}
+
+export function saveColumnPersistence(table: Tabulator): void {
+  const persistence = table.modules?.persistence;
+  if (table.modExists?.("persistence") && persistence?.config?.columns) {
+    persistence.save("columns");
+  }
+}
+
+function snapshotColumnDefinitions(table: Tabulator): Array<Record<string, any>> {
+  return table
+    .getColumns()
+    .filter((col) => col.getField() !== rowHeaderField)
+    .map((col) => {
+      const visible = col.isVisible();
+      return {
+        ...col.getDefinition(),
+        visible,
+        ...(visible ? { width: col.getWidth() } : {}),
+      };
+    });
+}
+
+function firstUnfrozenIndex(defs: Array<{ frozen?: boolean }>): number {
+  const index = defs.findIndex((def) => !def.frozen);
+  return index === -1 ? defs.length : index;
+}
+
+function applyFrozenLayout(table: Tabulator, defs: Array<Record<string, any>>): void {
+  const holder = table.element?.querySelector?.(".tabulator-tableholder") as HTMLElement | null;
+  const scrollTop = holder?.scrollTop ?? 0;
+  const scrollLeft = holder?.scrollLeft ?? 0;
+
+  table.setColumns(defs as any);
+
+  if (holder) {
+    holder.scrollTop = scrollTop;
+    holder.scrollLeft = scrollLeft;
+  }
+  saveColumnPersistence(table);
+}
+
+/** Freeze a data column at the end of the contiguous left-frozen block. */
+export async function freezeColumn(column: ColumnComponent): Promise<ColumnComponent> {
+  const field = column.getField() ?? "";
+  if (isBksInternalColumn(field) || isColumnFrozen(column)) {
+    return column;
+  }
+  const table = column.getTable();
+  const defs = snapshotColumnDefinitions(table);
+  const currentIndex = defs.findIndex((def) => def.field === field);
+  if (currentIndex === -1) {
+    return column;
+  }
+  const [target] = defs.splice(currentIndex, 1);
+  target.frozen = true;
+  defs.splice(firstUnfrozenIndex(defs), 0, target);
+  applyFrozenLayout(table, defs);
+  return (table.getColumn(field) as ColumnComponent) || column;
+}
+
+/**
+ * Unfreeze a data column, moving it right after any remaining left-frozen
+ * columns so they stay left-frozen instead of flipping to the right edge.
+ */
+export async function unfreezeColumn(column: ColumnComponent): Promise<ColumnComponent> {
+  const field = column.getField() ?? "";
+  if (isBksInternalColumn(field) || !isColumnFrozen(column)) {
+    return column;
+  }
+  const table = column.getTable();
+  const defs = snapshotColumnDefinitions(table);
+  const currentIndex = defs.findIndex((def) => def.field === field);
+  if (currentIndex === -1) {
+    return column;
+  }
+  const [target] = defs.splice(currentIndex, 1);
+  target.frozen = false;
+  defs.splice(firstUnfrozenIndex(defs), 0, target);
+  applyFrozenLayout(table, defs);
+  return (table.getColumn(field) as ColumnComponent) || column;
+}
+
+/** Unfreeze every frozen data column while keeping internal columns untouched. */
+export async function unfreezeAllColumns(table: Tabulator): Promise<void> {
+  if (!frozenDataColumns(table).length) {
+    return;
+  }
+  const defs = snapshotColumnDefinitions(table).map((def) =>
+    isBksInternalColumn(def.field ?? "") ? def : { ...def, frozen: false }
+  );
+  applyFrozenLayout(table, defs);
 }

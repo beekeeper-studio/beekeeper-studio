@@ -106,12 +106,16 @@ $cell-padding:           $gutter-w;
         inset: 0;
       }
     }
+
+    :where(&) .tabulator-cell.tabulator-frozen:not(.tabulator-range-row-header) {
+      background: linear-gradient(var(--table-row-odd-bg), var(--table-row-odd-bg)), var(--table-bg);
+    }
   }
   &.tabulator-range-selected.tabulator-row-even:hover {
     background-color: transparent;
   }
   &.tabulator-range-highlight .tabulator-cell.tabulator-frozen.tabulator-range-row-header {
-    background: var(--table-header-highlight-bg) !important;
+    background: linear-gradient(var(--table-header-highlight-bg), var(--table-header-highlight-bg)), var(--table-bg) !important;
     color: var(--table-header-highlight-fg);
   }
   &.tabulator-range-selected .tabulator-cell.tabulator-frozen.tabulator-range-row-header {
@@ -261,6 +265,13 @@ $cell-padding:           $gutter-w;
     &.tabulator-frozen {
       border: 0 !important;
       background-color: transparent;
+      &:not(.tabulator-range-row-header) {
+        background-color: var(--table-bg);
+        z-index: 10;
+      }
+      &.tabulator-frozen-left:not(.tabulator-range-row-header) {
+        box-shadow: var(--table-row-header-shadow);
+      }
     }
 
     .null-value {
@@ -321,6 +332,9 @@ $cell-padding:           $gutter-w;
     // Needs the extra :not() to outweigh tabulator_midnight's black default.
     &.tabulator-range-selected:not(.tabulator-range-only-cell-selected):not(.tabulator-range-row-header) {
       background: var(--table-cell-selected-bg);
+      &.tabulator-frozen {
+        background: linear-gradient(var(--table-cell-selected-bg), var(--table-cell-selected-bg)), var(--table-bg);
+      }
     }
 
     &.tabulator-range-selected:not(.tabulator-range-only-cell-selected) {
@@ -341,6 +355,24 @@ $cell-padding:           $gutter-w;
         &:hover {
           background: var(--table-row-added-bg);
         }
+      }
+    }
+
+    &.tabulator-frozen:not(.tabulator-range-row-header) {
+      &:hover {
+        background: linear-gradient(var(--table-cell-bg-hover), var(--table-cell-bg-hover)), var(--table-bg);
+      }
+      &.edited, &.edited:hover {
+        background: linear-gradient(var(--table-cell-edited-bg), var(--table-cell-edited-bg)), var(--table-bg);
+      }
+      &.edit-error, &.edit-error:hover {
+        background: linear-gradient(var(--table-row-error-bg), var(--table-row-error-bg)), var(--table-bg);
+      }
+      &.edit-success, &.edit-success:hover {
+        background: linear-gradient(var(--table-row-added-bg), var(--table-row-added-bg)), var(--table-bg);
+      }
+      &.tabulator-editing {
+        background: linear-gradient(var(--table-cell-editing-bg), var(--table-cell-editing-bg)), var(--table-bg);
       }
     }
   }
@@ -590,6 +622,22 @@ $cell-padding:           $gutter-w;
         inset: 0;
         background: var(--table-bg);
         z-index: -1;
+      }
+      &.tabulator-frozen-left:not(.tabulator-range-row-header) {
+        box-shadow: var(--table-row-header-shadow);
+      }
+      &:not(.tabulator-range-row-header) .tabulator-col-title .title::after {
+        content: 'push_pin';
+        font-family: 'Material Icons';
+        font-size: 12px;
+        line-height: 1;
+        vertical-align: middle;
+        color: var(--text-muted);
+        margin-left: 4px;
+        opacity: 0.85;
+      }
+      &.tabulator-range-selected:not(.tabulator-range-row-header) .tabulator-col-title .title::after {
+        color: inherit;
       }
     }
   }
