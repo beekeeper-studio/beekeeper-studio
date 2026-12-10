@@ -17,6 +17,7 @@
             type="text"
             placeholder="Search connection types"
             v-model="filter"
+            v-hotkey="keymap"
           >
           <x-buttons class="filter-actions">
             <x-button v-if="filter" @click="filter = ''">
@@ -26,7 +27,7 @@
         </div>
       </div>
 
-      <div class="connection-types" v-if="filteredTypes.length">
+      <div class="connection-types" ref="list" v-if="filteredTypes.length">
         <label
           class="connection-type"
           :class="{ selected: value === type.value }"
@@ -40,9 +41,11 @@
             name="connection-type"
             :value="type.value"
             v-model="value"
+            @click="type.lockedByLicense && showUpgrade()"
           >
           <database-icon :type="type.value" />
-          <span class="name">{{ type.name }}</span>
+          <span class="name" v-if="type.highlight" v-html="type.highlight" />
+          <span class="name" v-else>{{ type.name }}</span>
           <i v-if="type.lockedByLicense" class="material-icons ultimate-icon">
             stars
           </i>
@@ -104,10 +107,13 @@ import { ConnectionType, ConnectionTypes } from "@/lib/db/types";
 import { isUltimateType } from "@/common/interfaces/IConnection";
 import UpgradeAlert from "@/components/upsell/UpgradeAlert.vue";
 import { mapGetters } from "vuex";
+import { searchItems } from "@/store/modules/SearchModule";
 
 type Type = (typeof ConnectionTypes)[number] & {
   isCommunity: boolean;
   lockedByLicense: boolean;
+  /** HTML with the characters that matched the filter in bold */
+  highlight?: string;
 };
 
 type OpenOptions = {
@@ -143,21 +149,49 @@ export default Vue.extend({
         .sort((a, b) => Number(b.isCommunity) - Number(a.isCommunity));
     },
     filteredTypes(): Type[] {
-      const filter = this.filter.trim().toLowerCase();
-      return !filter
-        ? this.types
-        : this.types.filter((type) => type.name.toLowerCase().includes(filter));
+      if (!this.filter.trim()) {
+        return this.types;
+      }
+      // Same fuzzy matching as quick search. Names with a word that starts
+      // with the term come first ("sql" puts SQLite above MySQL, "red" puts
+      // Amazon Redshift near the top), then community types before Ultimate
+      // ones, as in the unfiltered list. Array sort is stable, so the fuzzy
+      // order holds within each group.
+      const term = this.filter.trim().toLowerCase();
+      const startsWord = (type: Type) =>
+        type.name
+          .toLowerCase()
+          .split(/\s+/)
+          .some((word) => word.startsWith(term));
+      const rank = (type: Type) =>
+        (startsWord(type) ? 0 : 2) + (type.isCommunity ? 0 : 1);
+      return searchItems(
+        this.types.map((type) => ({ ...type, title: type.name })),
+        this.filter,
+        Infinity
+      ).sort((a, b) => rank(a) - rank(b));
     },
     selectedType(): Type | undefined {
       return this.types.find((option) => option.value === this.value);
     },
+    keymap() {
+      // Reuses quick search's bindings (up/down, ctrl+p/ctrl+n, enter) so
+      // both lists behave the same. Enter on an unlocked type submits the form.
+      return this.$vHotkeyKeymap({
+        "quickSearch.selectUp": this.selectUp,
+        "quickSearch.selectDown": this.selectDown,
+        "quickSearch.open": this.enter,
+      });
+    },
   },
   watch: {
-    value() {
-      if (this.selectedType.lockedByLicense) {
-        this.$refs.upgrade_slideover.show()
-      }
-    }
+    filter() {
+      // Keep the best match selected so Enter picks it.
+      this.value = this.filter.trim()
+        ? this.filteredTypes[0]?.value ?? null
+        : null;
+      this.scrollToSelected();
+    },
   },
   methods: {
     open(options: OpenOptions) {
@@ -166,11 +200,52 @@ export default Vue.extend({
       this.openOptions = options;
       this.$modal.show(this.modalName);
     },
+    selectUp(event: KeyboardEvent) {
+      this.moveSelection(event, -1);
+    },
+    selectDown(event: KeyboardEvent) {
+      this.moveSelection(event, 1);
+    },
+    moveSelection(event: KeyboardEvent, delta: number) {
+      event.preventDefault();
+      event.stopPropagation();
+      const types = this.filteredTypes;
+      if (!types.length) return;
+      const current = types.findIndex((type) => type.value === this.value);
+      let next: number;
+      if (current === -1) {
+        next = delta > 0 ? 0 : types.length - 1;
+      } else {
+        next = (current + delta + types.length) % types.length;
+      }
+      this.value = types[next].value;
+      this.scrollToSelected();
+    },
+    scrollToSelected() {
+      this.$nextTick(() => {
+        const el = (this.$refs.list as HTMLElement | undefined)?.querySelector(
+          ".connection-type.selected"
+        );
+        el?.scrollIntoView({ block: "nearest" });
+      });
+    },
+    enter(event: KeyboardEvent) {
+      // A locked type disables Next, which stops Enter from submitting the
+      // form, so show the upgrade panel here instead.
+      if (this.selectedType?.lockedByLicense) {
+        event.preventDefault();
+        this.showUpgrade();
+      }
+    },
+    showUpgrade() {
+      this.$refs.upgrade_slideover.show();
+    },
     handleSubmit(_event: Event, close: Function) {
       if (!this.selectedType) {
         return;
       }
       if (this.selectedType.lockedByLicense) {
+        this.showUpgrade();
         return;
       }
       this.confirmedValue = this.value;
