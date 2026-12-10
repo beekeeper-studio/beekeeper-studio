@@ -48,6 +48,30 @@
       </div>
     </div>
     <div
+      class="row alert-row"
+      v-if="socketOverSsh"
+    >
+      <div class="alert alert-info">
+        <i class="material-icons-outlined">info</i>
+        <div>
+          The socket path is on the SSH server, and the SSH user needs access to the socket.
+          The database sees the SSH user as the local user.
+          <external-link href="https://docs.beekeeperstudio.io/user_guide/connecting/connecting/#socket-connections-over-ssh">
+            Read More
+          </external-link>
+        </div>
+      </div>
+    </div>
+    <div
+      class="row alert-row"
+      v-if="sslIgnoredBySocket"
+    >
+      <div class="alert alert-warning">
+        <i class="material-icons-outlined">warning</i>
+        <div>SSL is enabled, but socket connections do not use SSL. The SSL settings are ignored.</div>
+      </div>
+    </div>
+    <div
       class="row gutter"
       v-show="!config.socketPathEnabled"
     >
@@ -117,6 +141,7 @@ import { findClient } from '@/lib/db/clients'
 import MaskedInput from '@/components/MaskedInput.vue'
 import PasswordInput from '@/components/common/form/PasswordInput.vue'
 import CommonSsl from './CommonSsl.vue'
+import ExternalLink from '@/components/common/ExternalLink.vue'
 
 export default {
   props: {
@@ -153,7 +178,8 @@ export default {
   components: {
     MaskedInput,
     PasswordInput,
-    CommonSsl
+    CommonSsl,
+    ExternalLink
   },
   computed: {
     supportsSocketPath() {
@@ -161,6 +187,15 @@ export default {
     },
     supportsSocketPathWithCustomPort() {
       return findClient(this.config.connectionType).supportsSocketPathWithCustomPort
+    },
+    socketMode() {
+      return !!this.config.socketPathEnabled && this.supportsSocketPath
+    },
+    socketOverSsh() {
+      return this.socketMode && !!this.config.sshEnabled
+    },
+    sslIgnoredBySocket() {
+      return this.socketMode && !!this.config.ssl && !this.hideSsl
     },
     topLevelEntityName() {
       return findClient(this.config.connectionType).topLevelEntity || 'Database'

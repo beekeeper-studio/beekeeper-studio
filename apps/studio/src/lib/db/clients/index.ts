@@ -192,6 +192,8 @@ export const CLIENTS: ClientConfig[] = [
     disabledFeatures: [
       'server:schema',
       'server:domain',
+      // StarRocks only listens on TCP
+      'server:socketPath',
       'server:socketPathWithCustomPort',
     ],
   },

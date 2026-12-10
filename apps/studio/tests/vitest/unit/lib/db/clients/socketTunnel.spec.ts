@@ -3,6 +3,8 @@ import { PsqlConnector } from '@/lib/db/clients/postgresql/PsqlConnector'
 import { MySqlConnector } from '@/lib/db/clients/mysql/MySqlConnector'
 import { NoopConnector } from '@/lib/db/clients/DatabaseConnector'
 import { findClient } from '@/lib/db/clients'
+import ConnectionProvider from '@commercial/backend/lib/connection-provider'
+import { SavedConnection } from '@/common/appdb/models/saved_connection'
 import { IDbConnectionDatabase, IDbConnectionServerConfig } from '@/lib/db/types'
 import { IDbConnectionServer } from '@/lib/db/backendTypes'
 
@@ -202,6 +204,40 @@ describe('connectors without socket support', () => {
   it('include Bedrock', () => {
     expect(findClient('bedrock').supportsSocketPath).toBe(false)
     expect(findClient('mysql').supportsSocketPath).toBe(true)
+  })
+
+  // StarRocks only listens on TCP.
+  it('include StarRocks', () => {
+    expect(findClient('starrocks').supportsSocketPath).toBe(false)
+  })
+
+  // A saved connection can keep the flag from before, with no way to turn it
+  // off in the form. It connects by host and port.
+  it('ignore a socket flag left on a saved connection', () => {
+    const convert = (connectionType: string) =>
+      ConnectionProvider.convertConfig(
+        { connectionType, host: 'db.example.com', port: 9030, socketPathEnabled: true } as any,
+        'user',
+        {} as any
+      )
+    expect(convert('starrocks').socketPathEnabled).toBe(false)
+    expect(convert('bedrock').socketPathEnabled).toBe(false)
+    expect(convert('mysql').socketPathEnabled).toBe(true)
+  })
+})
+
+describe('default socket paths', () => {
+  const defaultFor = (connectionType: string) => {
+    const connection = new SavedConnection()
+    connection.connectionType = connectionType as any
+    return connection.socketPath
+  }
+
+  it('match where each database puts its socket', () => {
+    expect(defaultFor('postgresql')).toBe('/var/run/postgresql')
+    expect(defaultFor('greengage')).toBe('/tmp')
+    expect(defaultFor('mysql')).toBe('/var/run/mysqld/mysqld.sock')
+    expect(defaultFor('tidb')).toBe('/tmp/tidb-4000.sock')
   })
 
   it('give the tunnel no socket', () => {

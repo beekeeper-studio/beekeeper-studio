@@ -152,10 +152,14 @@ export class DbConnectionBase extends ApplicationEntity {
   public get defaultSocketPath(): Nullable<string> {
     if (['mysql', 'mariadb'].includes(this.connectionType || '')) {
       return '/var/run/mysqld/mysqld.sock'
-    } else if (['postgresql', 'greengage'].includes(this.connectionType || '')) {
+    } else if (this.connectionType === 'postgresql') {
       return '/var/run/postgresql'
+    } else if (this.connectionType === 'greengage') {
+      // Greengage keeps its sockets in /tmp, as Greenplum does
+      return '/tmp'
     } else if (this.connectionType === 'tidb') {
-      return '/tmp/tidb.sock'
+      // TiDB names its socket after its port
+      return `/tmp/tidb-${this.port || 4000}.sock`
     }
     return null
   }

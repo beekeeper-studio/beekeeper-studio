@@ -3,6 +3,7 @@ import { IConnection } from '@/common/interfaces/IConnection'
 import { IDbConnectionPublicServer } from '@/lib/db/serverTypes'
 import { IDbConnectionServerConfig, IDbConnectionServerSSHConfig } from '@/lib/db/types'
 import { createServer } from './db/server'
+import { findClient } from '@/lib/db/clients'
 import { readSshConfig } from '@/lib/ssh/sshConfigReader'
 import fs from 'fs'
 
@@ -114,7 +115,9 @@ export default {
       serviceName: config.serviceName || null,
       domain: config.domain || null,
       socketPath: config.socketPath,
-      socketPathEnabled: config.socketPathEnabled,
+      // A connection can keep the flag from a database that has a socket mode.
+      // A database without one connects by host and port.
+      socketPathEnabled: !!config.socketPathEnabled && !!findClient(config.connectionType ?? config._connectionType)?.supportsSocketPath,
       user: config.username ? config.username.trim() : null,
       osUser: osUsername,
       password: config.password,

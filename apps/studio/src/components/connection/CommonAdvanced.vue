@@ -24,7 +24,12 @@
       <div class="row alert-row">
         <div class="alert alert-info">
           <i class="material-icons-outlined">info</i>
-          <div>For the SSH tunnel to work, AllowTcpForwarding must be set to "yes" in your ssh server config.</div>
+          <div v-if="socketMode">
+            For the SSH tunnel to reach a socket, AllowStreamLocalForwarding must be set to "yes" in your ssh server config. It is the default.
+          </div>
+          <div v-else>
+            For the SSH tunnel to work, AllowTcpForwarding must be set to "yes" in your ssh server config.
+          </div>
         </div>
       </div>
 
@@ -367,6 +372,7 @@ import ToggleFormArea from '../common/ToggleFormArea.vue'
 import MaskedInput from '@/components/MaskedInput.vue'
 import PlatformWarning from './PlatformWarning.vue'
 import AutoModeStatus from './AutoModeStatus.vue'
+import { findClient } from '@/lib/db/clients'
 
 export default {
   props: {
@@ -396,6 +402,11 @@ export default {
     }
   },
   computed: {
+    // A socket connection is forwarded as a socket, which the ssh server
+    // allows with a different setting than a host and port.
+    socketMode() {
+      return !!this.config.socketPathEnabled && !!findClient(this.config.connectionType)?.supportsSocketPath
+    },
     sshDetailsFilledButDisabled() {
       const c = this.config
       const hasDetails = !!(
