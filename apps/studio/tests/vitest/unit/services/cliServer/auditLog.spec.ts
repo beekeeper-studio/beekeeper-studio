@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import { CLI_AUDIT_SQL_MAX_CHARS, buildEndedEntry, buildStartedEntry, hashToken, summarizeResult } from '@/services/cliServer/auditLog'
-import type { Request } from '@beekeeperstudio/rpc'
+import type { JSONRPCRequest } from 'json-rpc-2.0'
 import type { CliRequestContext } from '@/services/cliServer/types'
 
 const now = new Date('2026-10-30T12:00:00.000Z')
 
-function call(method: Request['method'], params: Request['params'] = {}, durationMs = 1): CliRequestContext {
+function call(method: JSONRPCRequest['method'], params: JSONRPCRequest['params'] = {}, durationMs = 1): CliRequestContext {
   return { request: { jsonrpc: '2.0', id: '1', method, params }, startedAt: now.getTime() - durationMs, signal: new AbortController().signal }
 }
 

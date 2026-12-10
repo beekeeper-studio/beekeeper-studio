@@ -1,4 +1,11 @@
-import { JSONRPC } from "json-rpc-2.0";
+import {
+  JSONRPC,
+  type JSONRPCErrorResponse,
+  type JSONRPCID,
+  type JSONRPCRequest,
+  type JSONRPCResponse,
+  type JSONRPCSuccessResponse,
+} from "json-rpc-2.0";
 import type { ExecutionType } from "sql-query-identifier";
 
 /** Hard cap on the number of rows a single `executeQuery` result returns. */
@@ -321,28 +328,6 @@ export interface Methods {
   revokeToken: (params: RevokeTokenParams) => void;
 }
 
-/**
- * A request id. RpcClient sends strings; a server answers numbers and null as
- * well, as JSON-RPC allows.
- */
-export type RequestId = string | number | null;
-
-/** A JSON-RPC 2.0 request: a call that gets exactly one response. */
-export interface Request<P = unknown> {
-  jsonrpc: typeof JSONRPC;
-  id: RequestId;
-  method: string;
-  /** By-name params. Left out when the method takes none. */
-  params?: P;
-}
-
-/** A JSON-RPC 2.0 notification: a request without an id, which gets no response. */
-export interface Notification<P = unknown> {
-  jsonrpc: typeof JSONRPC;
-  method: string;
-  params?: P;
-}
-
 export interface RequestOptions {
   /** Id for this request, so it can be cancelled with cancel(). Generated when left out. */
   id?: string;
@@ -357,7 +342,7 @@ export interface Disposable {
 
 export interface RequestContext {
   signal: AbortSignal;
-  request: Request;
+  request: JSONRPCRequest;
   /** When the server received the request, in ms since the epoch. */
   startedAt: number;
 }
@@ -371,48 +356,44 @@ export interface NodeMessagePort {
 export type Port = MessagePort | NodeMessagePort;
 
 /** Whether `message` is a request or a notification, as opposed to a response or anything else. */
-export function isMessage(message: unknown): message is Request | Notification {
+export function isMessage(message: unknown): message is JSONRPCRequest {
   return (
-    (message as Request)?.jsonrpc === JSONRPC &&
-    typeof (message as Request).method === "string"
+    (message as JSONRPCRequest)?.jsonrpc === JSONRPC &&
+    typeof (message as JSONRPCRequest).method === "string"
   );
 }
 
 /** Whether `message` is a request, which needs a response, rather than a notification. */
-export function isRequest(message: Request | Notification): message is Request {
+export function isRequest(message: JSONRPCRequest): boolean {
   return "id" in message;
 }
 
 /** Whether `message` is a response: it carries `result` or `error`. */
-export function isResponse(message: unknown): message is Response {
+export function isResponse(message: unknown): message is JSONRPCResponse {
   return (
-    (message as Response)?.jsonrpc === JSONRPC &&
-    "id" in (message as Response) &&
-    ("result" in (message as Response) || "error" in (message as Response))
+    (message as JSONRPCResponse)?.jsonrpc === JSONRPC &&
+    "id" in (message as JSONRPCResponse) &&
+    ("result" in (message as JSONRPCResponse) || "error" in (message as JSONRPCResponse))
   );
 }
 
 export interface CancelParams {
-  id: RequestId;
+  id: JSONRPCID;
 }
 
 export interface BuiltinNotificationMap {
   "$/cancelRequest": (params: CancelParams) => void;
 }
 
-export interface CancelNotification extends Notification<CancelParams> {
+export interface CancelNotification extends JSONRPCRequest {
   method: "$/cancelRequest";
   params: CancelParams;
 }
 
-/**
- * The `code` of a JSON-RPC error object. -32700 to -32603 are the
- * specification's; the rest are in the range it leaves to implementations.
- */
 export const RpcErrorCode = {
-  /** The method failed with a CliError. `data.code` says which. */
+  /** The method failed with a CliError. */
   CliError: -32000,
-  /** The client could not reach the server or read its response. Never sent over the wire. */
+  /** The client could not reach the server or read its response. */
   TransportError: -32001,
   /** The request was cancelled before it finished. */
   RequestCancelled: -32800,
@@ -457,55 +438,21 @@ export interface ErrorData {
   details?: unknown;
 }
 
-/** A JSON-RPC 2.0 error object. */
-export interface ErrorObject {
-  code: number;
-  message: string;
-  data?: ErrorData;
-}
-
-export interface SuccessResponse<R = unknown> {
-  jsonrpc: typeof JSONRPC;
-  id: RequestId;
-  result: R;
-}
-
-export interface ErrorResponse {
-  jsonrpc: typeof JSONRPC;
-  /** Null when the request's id could not be read. */
-  id: RequestId;
-  error: ErrorObject;
-}
-
-/** A JSON-RPC 2.0 response: exactly one of `result` and `error`. */
-export type Response<R = unknown> = SuccessResponse<R> | ErrorResponse;
-
-export function isErrorResponse(response: Response): response is ErrorResponse {
+export function isErrorResponse(
+  response: JSONRPCResponse,
+): response is JSONRPCErrorResponse {
   return "error" in response;
 }
 
 /** A response object that is a success. JSON-RPC requires `result`, so undefined becomes null. */
-export function successResponse(id: RequestId, result: unknown): SuccessResponse {
+export function successResponse(id: JSONRPCID, result: unknown): JSONRPCSuccessResponse {
   return { jsonrpc: JSONRPC, id, result: result === undefined ? null : result };
-}
-
-/** Rejected by RpcClient when the response is an error that is not a CliError or CancelError. */
-export class RpcError extends Error {
-  constructor(
-    /** The JSON-RPC error code, see RpcErrorCode. */
-    readonly code: number,
-    message: string,
-    readonly data?: ErrorData,
-  ) {
-    super(message);
-    this.name = "RpcError";
-  }
 }
 
 /** Thrown when a request was cancelled before it finished. */
 export class CancelError extends Error {
   constructor(
-    readonly requestId: RequestId,
+    readonly requestId: JSONRPCID,
     message = "The request was cancelled.",
   ) {
     super(message);

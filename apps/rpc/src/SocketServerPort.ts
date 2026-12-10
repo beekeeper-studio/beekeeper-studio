@@ -6,18 +6,18 @@ import {
   JSONRPC,
   JSONRPCErrorCode,
   createJSONRPCErrorResponse,
+  createJSONRPCNotification,
+  isJSONRPCID,
+  type JSONRPCID,
+  type JSONRPCRequest,
+  type JSONRPCResponse,
 } from "json-rpc-2.0";
 import {
   isErrorResponse,
   isMessage,
   isRequest,
   isResponse,
-  type CancelNotification,
   type Disposable,
-  type Notification,
-  type Request,
-  type RequestId,
-  type Response,
 } from "./protocol";
 
 const DEFAULT_MAX_REQUEST_BYTES = 16 * 1024 * 1024;
@@ -25,8 +25,8 @@ const DEFAULT_MAX_REQUEST_BYTES = 16 * 1024 * 1024;
 /** What the port reports after answering one request. */
 export interface RequestHandledEvent {
   /** Null when the message was not a valid request. */
-  request: Request | null;
-  response: Response;
+  request: JSONRPCRequest | null;
+  response: JSONRPCResponse;
   durationMs: number;
   /** The size of this response, without the brackets and commas of a batch. */
   responseBytes: number;
@@ -56,7 +56,7 @@ function serializeBigInt(_key: string, value: unknown): unknown {
 export type StreamHandler = (socket: net.Socket, received: string) => void;
 
 /** Picks the connections a StreamHandler takes over, by their first message. */
-export type StreamMatcher = (message: Request | Notification) => boolean;
+export type StreamMatcher = (message: JSONRPCRequest) => boolean;
 
 /** Why `message` is not a valid JSON-RPC 2.0 request or notification, or null when it is. */
 function invalidReason(message: unknown): string | null {
@@ -70,7 +70,7 @@ function invalidReason(message: unknown): string | null {
   if (typeof object.method !== "string") {
     return 'Invalid request: "method" must be a string.';
   }
-  if ("id" in object && !isValidId(object.id)) {
+  if ("id" in object && !isJSONRPCID(object.id)) {
     return 'Invalid request: "id" must be a string, a number or null.';
   }
   if (
@@ -82,14 +82,10 @@ function invalidReason(message: unknown): string | null {
   return null;
 }
 
-function isValidId(id: unknown): id is RequestId {
-  return id === null || typeof id === "string" || typeof id === "number";
-}
-
 /** The id to answer an invalid message with: its own when it can be read, null otherwise. */
-function idOf(message: unknown): RequestId {
+function idOf(message: unknown): JSONRPCID {
   const id = (message as { id?: unknown } | null)?.id;
-  return isValidId(id) ? id : null;
+  return isJSONRPCID(id) ? id : null;
 }
 
 type Parsed = { ok: true; value: unknown } | { ok: false };
@@ -139,7 +135,7 @@ interface Exchange {
 
 interface PendingRequest {
   exchange: Exchange;
-  request: Request;
+  request: JSONRPCRequest;
   started: number;
 }
 
@@ -164,13 +160,13 @@ export function probeSocket(
 
 /** A port adapter that lets RpcServer serve requests over a local socket. */
 export class SocketServerPort extends EventEmitter<{
-  message: (event: { data: Request | Notification }) => void;
+  message: (event: { data: JSONRPCRequest }) => void;
   requestHandled: (event: RequestHandledEvent) => void;
 }> {
   private server: net.Server | null = null;
   private started = false;
   private readonly sockets = new Set<net.Socket>();
-  private readonly pending = new Map<RequestId, PendingRequest>();
+  private readonly pending = new Map<JSONRPCID, PendingRequest>();
   private stream: { match: StreamMatcher; handler: StreamHandler } | null =
     null;
   private readonly maxRequestBytes: number;
@@ -464,7 +460,7 @@ export class SocketServerPort extends EventEmitter<{
     batch: boolean,
   ): void {
     const exchange = this.createExchange(socket, batch);
-    const accepted: (Request | Notification)[] = [];
+    const accepted: JSONRPCRequest[] = [];
 
     for (const message of messages) {
       const problem = invalidReason(message);
@@ -477,7 +473,7 @@ export class SocketServerPort extends EventEmitter<{
         this.addResponse(exchange, null, response, Date.now());
         continue;
       }
-      const valid = message as Request | Notification;
+      const valid = message as JSONRPCRequest;
       if (isRequest(valid)) {
         if (this.pending.has(valid.id)) {
           const response = createJSONRPCErrorResponse(
@@ -521,11 +517,9 @@ export class SocketServerPort extends EventEmitter<{
       finished: false,
       hangUp: () => {
         for (const pending of [...exchange.waiting]) {
-          const cancel: CancelNotification = {
-            jsonrpc: JSONRPC,
-            method: "$/cancelRequest",
-            params: { id: pending.request.id },
-          };
+          const cancel = createJSONRPCNotification("$/cancelRequest", {
+            id: pending.request.id,
+          });
           this.emit("message", { data: cancel });
         }
       },
@@ -543,8 +537,8 @@ export class SocketServerPort extends EventEmitter<{
   /** Serializes `response` into the exchange, and reports it. */
   private addResponse(
     exchange: Exchange,
-    request: Request | null,
-    response: Response,
+    request: JSONRPCRequest | null,
+    response: JSONRPCResponse,
     started: number,
   ): void {
     let sent = response;

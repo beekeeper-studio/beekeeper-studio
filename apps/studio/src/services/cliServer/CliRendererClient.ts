@@ -1,10 +1,10 @@
 import {
   CliError,
-  RpcError,
   type Port,
   type RequestOptions,
 } from "@beekeeperstudio/rpc";
 import { RpcClient } from "@beekeeperstudio/rpc/internal";
+import { JSONRPCErrorException } from "json-rpc-2.0";
 import type { State } from "@/handlers/handlerState";
 import type {
   RendererMethods,
@@ -55,7 +55,7 @@ export class CliRendererClient extends RpcClient<
         });
       }
       // A JSON-RPC error keeps the thrown error's own code in data.code.
-      const code = error instanceof RpcError ? error.data?.code : error.code;
+      const code = error instanceof JSONRPCErrorException ? error.data?.code : error.code;
       throw new CliError(code ?? "INTERNAL", error.message);
     }
   }

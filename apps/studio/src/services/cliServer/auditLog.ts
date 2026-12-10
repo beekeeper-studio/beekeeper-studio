@@ -1,13 +1,13 @@
 import crypto from "crypto";
 import _ from "lodash";
-import type { Request, RequestId, Response } from "@beekeeperstudio/rpc";
+import type { JSONRPCID, JSONRPCRequest, JSONRPCResponse } from "json-rpc-2.0";
 import type { CliRequestContext } from "./types";
 
 /** Written when a call starts. */
 export interface CliActivityStarted {
   event: "started";
   time: string;
-  requestId: RequestId;
+  requestId: JSONRPCID;
   method: string;
   /** A hash of the client's token, so the token itself never reaches the log. Null without a token. */
   clientId: string | null;
@@ -77,7 +77,7 @@ export function summarizeResult(
   }
 }
 
-function auditParams(request: Request): Record<string, unknown> | null {
+function auditParams(request: JSONRPCRequest): Record<string, unknown> | null {
   if (!request?.params || typeof request.params !== "object") return null;
   const params: Record<string, unknown> = _.omit(request.params, "token");
   if (
@@ -98,7 +98,7 @@ export function hashToken(token: string | null): string | null {
   return crypto.createHash("sha256").update(token).digest("hex").slice(0, 12);
 }
 
-function tokenOf(request: Request): string | null {
+function tokenOf(request: JSONRPCRequest): string | null {
   const token = (request?.params as { token?: unknown } | null | undefined)
     ?.token;
   return typeof token === "string" ? token : null;
@@ -128,7 +128,7 @@ export function buildStartedEntry(
 
 export function buildEndedEntry(
   call: AuditedCall,
-  response: Response,
+  response: JSONRPCResponse,
   now: Date = new Date(),
 ): CliActivityEnded {
   const entry: CliActivityEnded = {

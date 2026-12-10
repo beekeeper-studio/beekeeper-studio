@@ -78,7 +78,7 @@ import type {
   RowComponent,
   TabulatorFull,
 } from "tabulator-tables";
-import type { RequestId } from "@beekeeperstudio/rpc";
+import type { JSONRPCID } from "json-rpc-2.0";
 import Statusbar from "@/components/common/StatusBar.vue";
 import ColumnFilterModal from "@/components/tableview/ColumnFilterModal.vue";
 import { AppEvent } from "@/common/AppEvent";
@@ -94,7 +94,7 @@ import {
 import type { CliActivity } from "@/store/modules/CliModule";
 
 interface Row {
-  requestId: RequestId;
+  requestId: JSONRPCID;
   time: string;
   method: string;
   status: string;

@@ -2,6 +2,10 @@ import {
   JSONRPC,
   JSONRPCErrorCode,
   JSONRPCServer,
+  type JSONRPCError,
+  type JSONRPCErrorResponse,
+  type JSONRPCID,
+  type JSONRPCRequest,
   type JSONRPCResponse,
 } from "json-rpc-2.0";
 import {
@@ -16,14 +20,9 @@ import type {
   Disposable,
   CancelNotification,
   ErrorData,
-  ErrorObject,
-  ErrorResponse,
   RequestContext,
-  RequestId,
   Method,
-  Notification,
   Port,
-  Request,
 } from "./protocol";
 
 /** Thrown by RpcServer.invoke when nothing is registered under the name. */
@@ -44,8 +43,6 @@ function rejectWithReason(
   reject(signal.reason);
 }
 
-function ignoreError(): void { }
-
 function rpcCodeOf(e: any): number {
   if (e instanceof UnknownMethodError || e?.name === "UnknownMethodError") {
     return JSONRPCErrorCode.MethodNotFound;
@@ -60,7 +57,7 @@ function rpcCodeOf(e: any): number {
 }
 
 /** The JSON-RPC error object for an error a method threw. */
-export function toErrorObject(e: any): ErrorObject {
+function toErrorObject(e: any): JSONRPCError {
   const data: ErrorData = {};
   if (typeof e?.name === "string") data.name = e.name;
   if (typeof e?.code === "string" || typeof e?.code === "number") {
@@ -68,7 +65,7 @@ export function toErrorObject(e: any): ErrorObject {
   }
   if (typeof e?.hint === "string") data.hint = e.hint;
   if (e?.details !== undefined) data.details = e.details;
-  const error: ErrorObject = {
+  const error: JSONRPCError = {
     code: rpcCodeOf(e),
     message: e?.message ?? String(e),
   };
@@ -77,22 +74,23 @@ export function toErrorObject(e: any): ErrorObject {
 }
 
 /** The error response for a request whose method threw `e`. */
-export function errorResponse(id: RequestId, e: any): ErrorResponse {
+export function errorResponse(id: JSONRPCID, e: any): JSONRPCErrorResponse {
   return { jsonrpc: JSONRPC, id, error: toErrorObject(e) };
 }
 
 export interface RpcServerHooks {
-  beforeRequest: (
+  beforeInvocation: (
     params: unknown,
     context: RequestContext,
   ) => Promise<void> | void;
-  /** Wraps the handler. Call `next` to run it (and any inner hooks); return what it should resolve to. */
-  aroundRequest: (
-    params: unknown,
-    context: RequestContext,
-    next: () => Promise<unknown>,
-  ) => Promise<unknown> | unknown;
+  beforeReceive: (context: ReceiveContext) => Promise<void> | void;
+  afterReceive: (
+    context: ReceiveContext,
+    response: JSONRPCResponse,
+  ) => Promise<void> | void;
 }
+
+export type ReceiveContext = Omit<RequestContext, "signal">;
 
 /** Handles requests from RpcClient over a message port. */
 export class RpcServer<
@@ -110,21 +108,27 @@ export class RpcServer<
     keyof NotificationMap,
     NotificationMap[keyof NotificationMap]
   >();
-  private readonly runningRequests = new Map<RequestId, AbortController>();
+  private readonly runningRequests = new Map<JSONRPCID, AbortController>();
   private readonly hooks: {
     [K in keyof RpcServerHooks]: RpcServerHooks[K][];
   } = {
-    beforeRequest: [],
-    aroundRequest: [],
+    beforeInvocation: [],
+    beforeReceive: [],
+    afterReceive: [],
   };
 
-  private readonly server = new JSONRPCServer({ errorListener: ignoreError });
+  private readonly server = new JSONRPCServer<ReceiveContext>({
+    errorListener() {
+      // ignore
+    },
+  });
 
   constructor(private readonly port: Port) {
     this.handleMessage = this.handleMessage.bind(this);
     this.respond = this.respond.bind(this);
     this.server.mapErrorToJSONRPCErrorResponse = errorResponse;
-    this.server.handleMethodNotFound = this.respond;
+    // The library types this hook with its own generic, not the server's ServerParams
+    this.server.handleMethodNotFound = this.respond as any;
   }
 
   initialize(): void {
@@ -179,7 +183,7 @@ export class RpcServer<
     this.notificationHandlers.clear();
   }
 
-  cancel(id: RequestId): void {
+  cancel(id: JSONRPCID): void {
     this.runningRequests.get(id)?.abort(new CancelError(id));
   }
 
@@ -207,15 +211,15 @@ export class RpcServer<
    * error. `signal` cancels it, as `cancel(request.id)` does.
    */
   async invoke(
-    request: Request,
-    options: { signal?: AbortSignal } = {},
+    request: JSONRPCRequest,
+    options: { signal?: AbortSignal; context?: ReceiveContext } = {},
   ): Promise<unknown> {
     const controller = new AbortController();
-    const context: RequestContext = {
+    const received = options.context ?? { request, startedAt: Date.now() };
+    // The receive hooks hold the same object, so afterReceive sees what beforeInvocation set
+    const context: RequestContext = Object.assign(received, {
       signal: controller.signal,
-      request,
-      startedAt: Date.now(),
-    };
+    });
     const caller = options.signal;
     const onCallerAbort = () => controller.abort(new CancelError(request.id));
     if (caller?.aborted) {
@@ -224,7 +228,7 @@ export class RpcServer<
       caller?.addEventListener("abort", onCallerAbort, { once: true });
     }
     try {
-      for (const hook of this.hooks.beforeRequest) {
+      for (const hook of this.hooks.beforeInvocation) {
         await hook(request.params, context);
       }
       controller.signal.throwIfAborted();
@@ -241,12 +245,10 @@ export class RpcServer<
         const methods = [...this.handlers.keys()].map(String);
         throw new UnknownMethodError(request.method, methods);
       }
-      // The first hook registered is the outermost.
-      const run = this.hooks.aroundRequest.reduceRight<() => Promise<unknown>>(
-        (next, hook) => async () => hook(request.params, context, next),
-        async () => handler(request.params, context),
-      );
-      return await Promise.race([run(), cancelled.promise]);
+      return await Promise.race([
+        handler(request.params, context),
+        cancelled.promise,
+      ]);
     } finally {
       caller?.removeEventListener("abort", onCallerAbort);
       if (this.runningRequests.get(request.id) === controller) {
@@ -255,18 +257,28 @@ export class RpcServer<
     }
   }
 
-  private async respond(request: Request): Promise<JSONRPCResponse> {
-    const result = await this.invoke(request);
+  private async respond(
+    request: JSONRPCRequest,
+    context: ReceiveContext,
+  ): Promise<JSONRPCResponse> {
+    const result = await this.invoke(request, { context });
     return successResponse(request.id, result);
   }
 
-  /** Runs a request that arrived on the port and posts its result or error back. */
-  private async handleRequest(request: Request): Promise<void> {
-    const response = await this.server.receive(request);
+  /** Answers a request that arrived on the port through JSONRPCServer. */
+  private async handleRequest(request: JSONRPCRequest): Promise<void> {
+    const context: ReceiveContext = { request, startedAt: Date.now() };
+    for (const hook of this.hooks.beforeReceive) {
+      await hook(context);
+    }
+    const response = await this.server.receive(request, context);
+    for (const hook of this.hooks.afterReceive) {
+      await hook(context, response);
+    }
     this.port.postMessage(response);
   }
 
-  private handleNotify(notification: Notification): void {
+  private handleNotify(notification: JSONRPCRequest): void {
     if (notification.method === "$/cancelRequest") {
       const cancel = notification as CancelNotification;
       this.cancel(cancel.params?.id);

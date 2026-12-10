@@ -1,13 +1,14 @@
 import { EventEmitter } from "./EventEmitter";
 import net from "net";
-import { createJSONRPCErrorResponse } from "json-rpc-2.0";
+import {
+  createJSONRPCErrorResponse,
+  type JSONRPCRequest,
+  type JSONRPCResponse,
+} from "json-rpc-2.0";
 import {
   RpcErrorCode,
   isResponse,
   type ErrorData,
-  type Notification,
-  type Request,
-  type Response,
 } from "./protocol";
 
 function ignoreError(): void { }
@@ -21,7 +22,7 @@ class SocketExchange {
   constructor(
     private readonly port: SocketClientPort,
     socketPath: string,
-    private readonly message: Request,
+    private readonly message: JSONRPCRequest,
   ) {
     this.socket = net.createConnection(socketPath);
   }
@@ -119,7 +120,7 @@ class SocketExchange {
     this.finish(response);
   }
 
-  private finish(response: Response): void {
+  private finish(response: JSONRPCResponse): void {
     if (this.finished) {
       return;
     }
@@ -131,14 +132,14 @@ class SocketExchange {
 
 /** A port adapter that lets RpcClient send requests over a local socket. */
 export class SocketClientPort extends EventEmitter<{
-  message: (event: { data: Response }) => void;
+  message: (event: { data: JSONRPCResponse }) => void;
 }> {
   constructor(private readonly socketPath: string) {
     super();
   }
 
   postMessage(message: unknown): void {
-    const outgoing = message as Request | Notification;
+    const outgoing = message as JSONRPCRequest;
     if (!("id" in outgoing)) {
       // A notification gets no response: send it and hang up.
       const socket = net.createConnection(this.socketPath);
@@ -150,13 +151,13 @@ export class SocketClientPort extends EventEmitter<{
     const exchange = new SocketExchange(
       this,
       this.socketPath,
-      outgoing as Request,
+      outgoing as JSONRPCRequest,
     );
     exchange.start();
   }
 
   /** Hands a response to RpcClient, as if it came in over a port. */
-  receive(response: Response): void {
+  receive(response: JSONRPCResponse): void {
     this.emit("message", { data: response });
   }
 }

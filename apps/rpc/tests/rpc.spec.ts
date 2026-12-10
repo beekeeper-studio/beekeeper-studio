@@ -1,6 +1,6 @@
-import { JSONRPCErrorCode } from "json-rpc-2.0";
+import { JSONRPCErrorCode, JSONRPCErrorException } from "json-rpc-2.0";
 import { RpcClient } from "../src/RpcClient";
-import { CancelError, CliError, RpcError, RpcErrorCode } from "../src/protocol";
+import { CancelError, CliError, RpcErrorCode } from "../src/protocol";
 import type { RequestContext } from "../src/protocol";
 import { RpcServer } from "../src/RpcServer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -103,7 +103,7 @@ describe("Basic RPC Tests", () => {
     });
 
     const promise = client.request("ping");
-    await expect(promise).rejects.toBeInstanceOf(RpcError);
+    await expect(promise).rejects.toBeInstanceOf(JSONRPCErrorException);
     await expect(promise).rejects.toMatchObject({
       message: "ping failed",
       code: JSONRPCErrorCode.InternalError,
@@ -136,14 +136,14 @@ describe("Basic RPC Tests", () => {
     await expect(Promise.all(replies)).resolves.toEqual(["pong", "pong"]);
   });
 
-  it("runs beforeRequest hooks in order before the handler", async () => {
+  it("runs beforeInvocation hooks in order before the handler", async () => {
     const calls: string[] = [];
     const seen: { params: unknown; method: string }[] = [];
-    server.on("beforeRequest", (params, context) => {
+    server.on("beforeInvocation", (params, context) => {
       seen.push({ params, method: context.request.method });
       calls.push("first");
     });
-    server.on("beforeRequest", () => {
+    server.on("beforeInvocation", () => {
       calls.push("second");
     });
     server.onRequest("ping", () => {
@@ -156,14 +156,10 @@ describe("Basic RPC Tests", () => {
     expect(seen).toEqual([{ params: { n: 1 }, method: "ping" }]);
   });
 
-  it("refuses the call when a beforeRequest hook throws, skipping everything after", async () => {
+  it("refuses the call when a beforeInvocation hook throws, skipping everything after", async () => {
     const ran: string[] = [];
-    server.on("beforeRequest", () => {
+    server.on("beforeInvocation", () => {
       throw new CliError("NOT_PERMITTED", "No.");
-    });
-    server.on("aroundRequest", (_args, _context, next) => {
-      ran.push("around");
-      return next();
     });
     server.onRequest("ping", () => {
       ran.push("handler");
@@ -174,35 +170,6 @@ describe("Basic RPC Tests", () => {
       code: "NOT_PERMITTED",
     });
     expect(ran).toEqual([]);
-  });
-
-  it("nests aroundRequest hooks with the first one outermost", async () => {
-    const order: string[] = [];
-    server.on("aroundRequest", async (_args, _context, next) => {
-      order.push("outer in");
-      const result = await next();
-      order.push("outer out");
-      return { wrapped: result };
-    });
-    server.on("aroundRequest", async (_args, _context, next) => {
-      order.push("inner in");
-      const result = await next();
-      order.push("inner out");
-      return result;
-    });
-    server.onRequest("ping", () => {
-      order.push("handler");
-      return "pong";
-    });
-
-    await expect(client.request("ping")).resolves.toEqual({ wrapped: "pong" });
-    expect(order).toEqual([
-      "outer in",
-      "inner in",
-      "handler",
-      "inner out",
-      "outer out",
-    ]);
   });
 
   it("replies with the hint and details of an error", async () => {
@@ -319,13 +286,9 @@ describe("Basic RPC Tests", () => {
       const posted = vi.fn();
       clientPort.addEventListener("message", posted);
       const order: string[] = [];
-      server.on("beforeRequest", (_args, context: RequestContext & { who?: string }) => {
+      server.on("beforeInvocation", (_args, context: RequestContext & { who?: string }) => {
         order.push("before");
         context.who = "agent";
-      });
-      server.on("aroundRequest", async (_args, _context, next) => {
-        order.push("around");
-        return { wrapped: await next() };
       });
       server.onRequest("ping", (args: { n: number }, context: RequestContext & { who?: string }) => {
         order.push("handler");
@@ -334,14 +297,14 @@ describe("Basic RPC Tests", () => {
 
       await expect(
         server.invoke({ jsonrpc: "2.0", id: "in-1", method: "ping", params: { n: 1 } }),
-      ).resolves.toEqual({ wrapped: "pong 1 for agent" });
-      expect(order).toEqual(["before", "around", "handler"]);
+      ).resolves.toBe("pong 1 for agent");
+      expect(order).toEqual(["before", "handler"]);
       await new Promise((resolve) => setTimeout(resolve, 10));
       expect(posted).not.toHaveBeenCalled();
     });
 
     it("rejects with the error a hook or the handler throws", async () => {
-      server.on("beforeRequest", (args: { token?: string }) => {
+      server.on("beforeInvocation", (args: { token?: string }) => {
         if (!args?.token) {
           throw new CliError("NOT_APPROVED", "Needs a token.");
         }

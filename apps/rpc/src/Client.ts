@@ -1,5 +1,5 @@
-import { JSONRPCErrorCode } from "json-rpc-2.0";
-import { CliError, RpcError, RpcErrorCode } from "./protocol";
+import { JSONRPCErrorCode, JSONRPCErrorException } from "json-rpc-2.0";
+import { CliError, RpcErrorCode } from "./protocol";
 import type { Methods, RequestOptions } from "./protocol";
 import { RpcClient } from "./RpcClient";
 import { SocketClientPort } from "./SocketClientPort";
@@ -23,14 +23,14 @@ const USAGE_RPC_CODES: readonly number[] = [
 /** Whether `error` is a failure to reach the app's socket at all. */
 export function isConnectError(error: unknown): boolean {
   return (
-    error instanceof RpcError &&
+    error instanceof JSONRPCErrorException &&
     error.code === RpcErrorCode.TransportError &&
     CONNECT_ERROR_CODE.test(error.data?.code ?? "")
   );
 }
 
 /** A CliError for any other JSON-RPC error, so the CLI has one kind of error to report. */
-function toCliError(error: RpcError): CliError {
+function toCliError(error: JSONRPCErrorException): CliError {
   if (USAGE_RPC_CODES.includes(error.code)) {
     return new CliError("USAGE", error.message);
   }
@@ -70,7 +70,7 @@ export class Client extends RpcClient<Methods> {
     try {
       return await super.request(method, params, options);
     } catch (error) {
-      if (!(error instanceof RpcError)) {
+      if (!(error instanceof JSONRPCErrorException)) {
         throw error;
       }
       if (isConnectError(error)) {

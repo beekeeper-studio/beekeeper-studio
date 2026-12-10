@@ -1,24 +1,27 @@
-import { JSONRPCClient, createJSONRPCRequest } from "json-rpc-2.0";
+import {
+  JSONRPCClient,
+  JSONRPCErrorException,
+  createJSONRPCRequest,
+  type JSONRPCError,
+  type JSONRPCID,
+  type JSONRPCResponse,
+} from "json-rpc-2.0";
 import {
   CancelError,
   CliError,
-  RpcError,
   RpcErrorCode,
   isErrorResponse,
   isResponse,
 } from "./protocol";
 import type {
   BuiltinNotificationMap,
-  ErrorObject,
   Method,
   Port,
-  RequestId,
   RequestOptions,
-  Response,
 } from "./protocol";
 
 /** The error a request rejects with for a JSON-RPC error object. */
-export function fromErrorObject(id: RequestId, error: ErrorObject): Error {
+function fromErrorObject(id: JSONRPCID, error: JSONRPCError): Error {
   if (error.code === RpcErrorCode.RequestCancelled) {
     return new CancelError(id, error.message);
   }
@@ -28,7 +31,7 @@ export function fromErrorObject(id: RequestId, error: ErrorObject): Error {
       details: error.data.details,
     });
   }
-  return new RpcError(error.code, error.message, error.data);
+  return new JSONRPCErrorException(error.message, error.code, error.data);
 }
 
 /**
@@ -46,7 +49,9 @@ export class RpcClient<
   private readonly client: JSONRPCClient;
 
   constructor(private readonly port: Port) {
-    this.client = new JSONRPCClient(port.postMessage.bind(port));
+    this.client = new JSONRPCClient((payload) =>
+      this.port.postMessage(payload),
+    );
   }
 
   async request<K extends keyof MethodMap & string>(
@@ -56,7 +61,7 @@ export class RpcClient<
   ): Promise<Awaited<ReturnType<MethodMap[K]>>> {
     const id = options.id ?? crypto.randomUUID();
     const onAbort = () => this.notify("$/cancelRequest", { id });
-    const onMessage = (event: { data: Response }) => {
+    const onMessage = (event: { data: JSONRPCResponse }) => {
       const response = event.data;
 
       if (!isResponse(response) || response.id !== id) {

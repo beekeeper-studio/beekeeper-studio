@@ -1,24 +1,23 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { JSONRPCErrorCode } from "json-rpc-2.0";
+import {
+  JSONRPCErrorCode,
+  JSONRPCErrorException,
+  type JSONRPCRequest,
+} from "json-rpc-2.0";
 import fs from "fs";
 import net from "net";
 import os from "os";
 import path from "path";
 import { RpcClient } from "../src/RpcClient";
 import { SocketClientPort } from "../src/SocketClientPort";
-import {
-  type Notification,
-  type Request,
-  RpcError,
-  RpcErrorCode,
-} from "../src/protocol";
+import { RpcErrorCode } from "../src/protocol";
 
 let server: net.Server | null = null;
 let dir: string | null = null;
 
 /** Starts a socket server that answers each line with `answer(message)`. */
 async function startApp(
-  answer: (message: Request | Notification, socket: net.Socket) => void,
+  answer: (message: JSONRPCRequest, socket: net.Socket) => void,
 ): Promise<string> {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "bks-rpc-port-"));
   const socketPath = path.join(dir, "rpc.sock");
@@ -48,7 +47,7 @@ afterEach(async () => {
 
 describe("SocketClientPort", () => {
   it("sends a request and receives a reply", async () => {
-    const received: (Request | Notification)[] = [];
+    const received: JSONRPCRequest[] = [];
     const socketPath = await startApp((message, socket) => {
       received.push(message);
       const id = (message as { id: string }).id;
@@ -66,7 +65,7 @@ describe("SocketClientPort", () => {
   });
 
   it("sends a notification on its own connection", async () => {
-    const received = Promise.withResolvers<Request | Notification>();
+    const received = Promise.withResolvers<JSONRPCRequest>();
     const socketPath = await startApp((message, socket) => {
       received.resolve(message);
       socket.end();
@@ -97,7 +96,7 @@ describe("SocketClientPort", () => {
     const client = new RpcClient(new SocketClientPort(socketPath));
 
     const promise = client.request("ping");
-    await expect(promise).rejects.toBeInstanceOf(RpcError);
+    await expect(promise).rejects.toBeInstanceOf(JSONRPCErrorException);
     await expect(promise).rejects.toMatchObject({
       code: RpcErrorCode.TransportError,
       message: "Beekeeper Studio closed the connection without replying.",

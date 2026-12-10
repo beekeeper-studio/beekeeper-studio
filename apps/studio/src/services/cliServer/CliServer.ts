@@ -9,9 +9,8 @@ import {
   type RequestAccessResult,
   type OpenConnection,
   type RevokeTokenParams,
-  type Response,
-  successResponse,
 } from "@beekeeperstudio/rpc";
+import type { JSONRPCResponse } from "json-rpc-2.0";
 import { getConnectedStates, state } from "@/handlers/handlerState";
 import _ from "lodash";
 import type { AccessKey, CliRequestContext } from "./types";
@@ -35,7 +34,7 @@ import { updateSavedQuery } from "./methods/updateSavedQuery";
 import { CHANGE_ACCESS_HINT, confirm } from "./helpers";
 import { buildEndedEntry, buildStartedEntry, hashToken } from "./auditLog";
 import { redactMessage } from "@/lib/log/redact";
-import { RpcServer, errorResponse } from "@beekeeperstudio/rpc/internal";
+import { RpcServer } from "@beekeeperstudio/rpc/internal";
 import type { LogFunctions } from "electron-log";
 import type { CliServerOptions, PendingClient } from "./types";
 
@@ -78,7 +77,8 @@ export class CliServer extends RpcServer {
 
     this.bksConfig = options.bksConfig;
     this.log = options.log;
-    this.logRequest = this.logRequest.bind(this);
+    this.logActivityStarted = this.logActivityStarted.bind(this);
+    this.logActivityEnded = this.logActivityEnded.bind(this);
     this.validateRequest = this.validateRequest.bind(this);
     this.requestAccess = this.requestAccess.bind(this);
     this.revokeToken = this.revokeToken.bind(this);
@@ -87,9 +87,10 @@ export class CliServer extends RpcServer {
   initialize(): void {
     super.initialize();
 
-    this.on("beforeRequest", this.validateRequest);
-    this.on("aroundRequest", this.logRequest);
-    this.on("aroundRequest", this.requirePermission);
+    this.on("beforeReceive", this.logActivityStarted);
+    this.on("afterReceive", this.logActivityEnded);
+    this.on("beforeInvocation", this.validateRequest);
+    this.on("beforeInvocation", this.requirePermission);
 
     this.onRequest("listOpenConnections", listOpenConnections);
     this.onRequest("listSchemas", listSchemas);
@@ -154,23 +155,7 @@ export class CliServer extends RpcServer {
     context.state = state(client.connectionId);
   }
 
-  private async logRequest(
-    _params: unknown,
-    context: CliRequestContext,
-    next: () => Promise<unknown>,
-  ): Promise<unknown> {
-    this.onActivityStarted(context);
-    try {
-      const data = await next();
-      this.onActivityEnded(context, successResponse(context.request.id, data));
-      return data;
-    } catch (e) {
-      this.onActivityEnded(context, errorResponse(context.request.id, e));
-      throw e;
-    }
-  }
-
-  private onActivityStarted(context: CliRequestContext): void {
+  private logActivityStarted(context: CliRequestContext): void {
     const [entry] = redactMessage({
       data: [buildStartedEntry(context)],
     } as any).data;
@@ -178,7 +163,10 @@ export class CliServer extends RpcServer {
     this.log?.info(entry);
   }
 
-  private onActivityEnded(context: CliRequestContext, response: Response): void {
+  private logActivityEnded(
+    context: CliRequestContext,
+    response: JSONRPCResponse,
+  ): void {
     const [entry] = redactMessage({
       data: [buildEndedEntry(context, response)],
     } as any).data;
@@ -189,12 +177,11 @@ export class CliServer extends RpcServer {
   private async requirePermission(
     _params: unknown,
     context: CliRequestContext,
-    next: () => Promise<unknown>,
-  ): Promise<unknown> {
+  ): Promise<void> {
     const method = context.request.method;
 
     if (TOKENLESS_METHODS.includes(method)) {
-      return next();
+      return;
     }
 
     const permission = context.client.access[method];
@@ -210,8 +197,6 @@ export class CliServer extends RpcServer {
     if (permission === "always-ask") {
       await confirm(context, PERMISSION_LABELS[method]);
     }
-
-    return next();
   }
 
   /** Makes a token for the client once the user approves it on a connection. */
