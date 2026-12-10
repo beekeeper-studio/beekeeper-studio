@@ -90,6 +90,7 @@ describe('azure token cache', () => {
     ssoSignOut.mockClear()
     newState(SID)
     state(SID).port = { postMessage: vi.fn() } as any
+    state(SID).rendererClient = { notify: vi.fn() } as any
   })
 
   afterEach(async () => {

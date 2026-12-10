@@ -11,6 +11,12 @@ import {
   EXCERPT_LENGTH,
 } from "../helpers";
 
+import {
+  type McpTool,
+  connectionProperty,
+  sqlProperty,
+} from "../mcp/toolShared";
+
 export async function createSavedQuery(
   params: CreateSavedQueryParams,
   context: CliRequestContext,
@@ -33,3 +39,39 @@ export async function createSavedQuery(
   notifySavedQueryChanged(state, query.id);
   return { savedQuery: await loadSavedQuery(query.id) };
 }
+
+export const createSavedQueryTool: McpTool = {
+  name: "create_saved_query",
+  title: "Save a query",
+  description: "Save a new query in Beekeeper Studio.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      connection: connectionProperty,
+      title: {
+        type: "string",
+        minLength: 1,
+        description: "Title of the query.",
+      },
+      sql: { ...sqlProperty, description: "SQL to save." },
+    },
+    required: ["title", "sql"],
+    additionalProperties: false,
+  },
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: false,
+    openWorldHint: false,
+    title: "Save a query",
+  },
+  async run(session, args, context) {
+    const { value } = await session.run(
+      args.connection,
+      context,
+      "createSavedQuery",
+      { title: args.title, text: args.sql },
+    );
+    return `Saved query ${value.savedQuery.id} "${value.savedQuery.title}" was created.`;
+  },
+};

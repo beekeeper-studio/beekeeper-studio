@@ -22,6 +22,12 @@ import {
   QueryPermissionError,
 } from "@/lib/db/sql_tools";
 import { CHANGE_ACCESS_HINT, confirm } from "../helpers";
+import {
+  type McpTool,
+  connectionProperty,
+  sqlProperty,
+} from "../mcp/toolShared";
+import { DEFAULT_MAX_ROWS, formatQuery } from "../mcp/format";
 
 const READ_ONLY_HINT =
   "The connection is in read only mode, so only statements that read data run. " +
@@ -101,6 +107,7 @@ function formatQueryResult(result: NgQueryResult): StatementResult {
     affectedRows: result.affectedRows ?? null,
   };
 }
+
 
 export async function executeQuery(
   params: QueryParams,
@@ -200,3 +207,47 @@ export async function executeQuery(
     editedSql,
   };
 }
+
+export const executeQueryTool: McpTool = {
+  name: "execute_query",
+  title: "Execute a query",
+  description: [
+    `Run SQL and return the results, at most \`max_rows\` rows per statement (${DEFAULT_MAX_ROWS} when left out).`,
+    "Runs only the statement types the user approved for this client; anything else fails with NOT_PERMITTED and nothing runs.",
+    "Some statements first wait for the user to confirm them in Beekeeper Studio, where the user can also edit the SQL. The result then shows the SQL that ran.",
+  ].join(" "),
+  inputSchema: {
+    type: "object",
+    properties: {
+      connection: connectionProperty,
+      sql: {
+        ...sqlProperty,
+        description: "SQL to run. May hold several statements.",
+      },
+      max_rows: {
+        type: "integer",
+        minimum: 1,
+        maximum: MAX_QUERY_ROWS,
+        description: `Rows to return per statement. ${DEFAULT_MAX_ROWS} when left out.`,
+      },
+    },
+    required: ["sql"],
+    additionalProperties: false,
+  },
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: false,
+    openWorldHint: false,
+    title: "Execute a query",
+  },
+  async run(session, args, context) {
+    const { value } = await session.run(
+      args.connection,
+      context,
+      "executeQuery",
+      { sql: args.sql },
+    );
+    return formatQuery(value, args.max_rows ?? DEFAULT_MAX_ROWS);
+  },
+};

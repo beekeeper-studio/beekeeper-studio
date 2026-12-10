@@ -4,6 +4,14 @@ import type { ExtendedTableColumn } from "@/lib/db/models";
 import type { CliRequestContext } from "../types";
 import { findTable } from "../helpers";
 
+import {
+  type McpTool,
+  READ_ONLY,
+  tableProperties,
+  tableTarget,
+} from "../mcp/toolShared";
+import { toMarkdown } from "@/cli/markdown";
+
 export async function listTableColumns(
   params: TableParams,
   context: CliRequestContext,
@@ -33,3 +41,25 @@ export async function listTableColumns(
   });
   return { ...table, columns: mapped };
 }
+
+export const listTableColumnsTool: McpTool = {
+  name: "list_table_columns",
+  title: "List table columns",
+  description: "List the columns of a table or view, with their types.",
+  inputSchema: {
+    type: "object",
+    properties: tableProperties,
+    required: ["name"],
+    additionalProperties: false,
+  },
+  annotations: { ...READ_ONLY, title: "List table columns" },
+  async run(session, args, context) {
+    const { value } = await session.run(
+      args.connection,
+      context,
+      "listTableColumns",
+      tableTarget(args),
+    );
+    return toMarkdown("columns", value);
+  },
+};
