@@ -174,6 +174,7 @@
     display: flex;
     flex-direction: column;
     gap: 0.625rem;
+    box-sizing: border-box;
     padding: 0.875rem 1rem 1rem;
     background: var(--bg-base);
     border-left: 1px solid var(--border-subtle);
@@ -214,12 +215,22 @@
   .upgrade-video-icon--editable-results { color: var(--upgrade-icon-editable-results); }
   .upgrade-video-icon--json { color: var(--upgrade-icon-json); }
 
+  // Takes whatever height is left under the header. The clip scales to fit
+  // inside it whole (never cropped), so nothing at its edges is lost.
+  .upgrade-video-frame {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+  }
+
   .upgrade-video {
     display: block;
-    flex: 1 1 auto;
-    min-height: 0;
-    width: 100%;
-    object-fit: cover;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 100%;
     border-radius: 6px;
     background: var(--background);
     box-shadow: 0 0 0 1px var(--border-subtle);

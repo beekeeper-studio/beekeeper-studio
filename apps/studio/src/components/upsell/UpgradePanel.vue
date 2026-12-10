@@ -105,16 +105,18 @@
             <i class="material-icons">clear</i>
           </button>
         </div>
-        <video
-          :key="videoFeature.id"
-          class="upgrade-video"
-          :src="videoFeature.video"
-          :aria-label="`${videoFeature.title} demo`"
-          autoplay
-          muted
-          loop
-          playsinline
-        />
+        <div class="upgrade-video-frame">
+          <video
+            :key="videoFeature.id"
+            class="upgrade-video"
+            :src="videoFeature.video"
+            :aria-label="`${videoFeature.title} demo`"
+            autoplay
+            muted
+            loop
+            playsinline
+          />
+        </div>
       </aside>
     </transition>
   </div>
