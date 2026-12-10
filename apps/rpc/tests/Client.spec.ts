@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { Client } from "../src";
+import { Client, isConnectError } from "../src";
 import { CliError } from "../src";
 import { RpcServer, SocketServerPort } from "../src/internal";
 
@@ -63,5 +63,33 @@ describe("Client communication", () => {
     await expect(
       new Client().request("listOpenConnections", {}),
     ).rejects.toBeInstanceOf(CliError);
+  });
+
+  it("reports an unknown method as a usage error", async () => {
+    const error = await new Client()
+      .request("listSchemas" as any, { token: "t" })
+      .catch((e) => e);
+    expect(error).toBeInstanceOf(CliError);
+    expect(error).toMatchObject({ code: "USAGE", message: 'Unknown method "listSchemas".' });
+  });
+
+  it("reports any other error as an internal CliError", async () => {
+    app.onRequest("listOpenConnections", () => {
+      throw new Error("boom");
+    });
+    await expect(
+      new Client().request("listOpenConnections", {}),
+    ).rejects.toMatchObject({ name: "CliError", code: "INTERNAL", message: "boom" });
+  });
+
+  it("calls onConnectError when nothing listens on the socket", async () => {
+    const onConnectError = vi.fn();
+    const client = new Client({
+      socketPath: path.join(tmpDir, "missing.sock"),
+      onConnectError,
+    });
+    const error = await client.request("listOpenConnections", {}).catch((e) => e);
+    expect(isConnectError(error)).toBe(true);
+    expect(onConnectError).toHaveBeenCalledWith(error);
   });
 });

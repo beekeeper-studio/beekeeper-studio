@@ -18,7 +18,11 @@ import type {
   CliActivityEnded,
   CliActivityStarted,
 } from "@/services/cliServer/auditLog";
-import { McpHost, type McpHostOptions } from "@/services/cliServer/mcp/McpHost";
+import {
+  McpHost,
+  isMcpRequest,
+  type McpHostOptions,
+} from "@/services/cliServer/mcp/McpHost";
 import type { RendererMethods } from "@/lib/utility/RendererMethods";
 import { newState, state } from "@/handlers/handlerState";
 import { getDialectData } from "@shared/lib/dialects";
@@ -149,7 +153,7 @@ describe("MCP in the app", () => {
       approvalWaitMs: 5_000,
       ...options,
     });
-    socket.onStream(host.serve);
+    socket.onStream(isMcpRequest, host.serve);
 
     const stdin = new PassThrough();
     const stdout = new PassThrough();

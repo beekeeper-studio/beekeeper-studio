@@ -1,24 +1,17 @@
 import { EventEmitter } from "./EventEmitter";
 import net from "net";
-import type {
-  ErrorCode,
-  Notification,
-  Reply,
-  Request,
+import {
+  createJSONRPCErrorResponse,
+  type JSONRPCRequest,
+  type JSONRPCResponse,
+} from "json-rpc-2.0";
+import {
+  RpcErrorCode,
+  isResponse,
+  type ErrorData,
 } from "./protocol";
 
 function ignoreError(): void { }
-
-/** A CliError reply, so RpcClient rejects with a CliError like the app's own. */
-function cliErrorReply(id: string, error: string): Reply {
-  return {
-    id,
-    type: "error",
-    error,
-    errorName: "CliError",
-    errorCode: "INTERNAL",
-  };
-}
 
 /** One request over its own connection. Always ends in exactly one reply. */
 class SocketExchange {
@@ -29,7 +22,7 @@ class SocketExchange {
   constructor(
     private readonly port: SocketClientPort,
     socketPath: string,
-    private readonly message: Request,
+    private readonly message: JSONRPCRequest,
   ) {
     this.socket = net.createConnection(socketPath);
   }
@@ -60,66 +53,95 @@ class SocketExchange {
       return;
     }
     const error = "Beekeeper Studio closed the connection without replying.";
-    this.finish(cliErrorReply(this.message.id, error));
+    const transportError = createJSONRPCErrorResponse(
+      this.message.id,
+      RpcErrorCode.TransportError,
+      error,
+    );
+    this.finish(transportError);
   }
 
   private handleError(error: NodeJS.ErrnoException): void {
     // The socket's code (ENOENT, ECONNREFUSED, ...) tells "app not running" apart
-    const errorCode = error.code as ErrorCode;
-    const reply: Reply = {
-      id: this.message.id,
-      type: "error",
-      error: error.message,
-      errorName: error.name,
-      errorCode,
-    };
-    this.finish(reply);
+    const data: ErrorData = { name: error.name };
+    if (error.code) data.code = error.code;
+    const transportError = createJSONRPCErrorResponse(
+      this.message.id,
+      RpcErrorCode.TransportError,
+      error.message,
+      data,
+    );
+    this.finish(transportError);
   }
 
   private handleLine(line: string): void {
-    let reply: Reply;
+    let response: unknown;
 
     try {
-      reply = JSON.parse(line);
+      response = JSON.parse(line);
     } catch {
       const error = "Beekeeper Studio sent a reply that is not valid JSON.";
-      this.finish(cliErrorReply(this.message.id, error));
+      const transportError = createJSONRPCErrorResponse(
+        this.message.id,
+        RpcErrorCode.TransportError,
+        error,
+      );
+      this.finish(transportError);
       return;
     }
 
-    if (
-      (reply?.type !== "reply" && reply?.type !== "error") ||
-      reply.id !== this.message.id
-    ) {
+    if (!isResponse(response)) {
       const error = "Beekeeper Studio sent an unexpected reply.";
-      this.finish(cliErrorReply(this.message.id, error));
+      const transportError = createJSONRPCErrorResponse(
+        this.message.id,
+        RpcErrorCode.TransportError,
+        error,
+      );
+      this.finish(transportError);
       return;
     }
 
-    this.finish(reply);
+    // An error the server could not tie to a request (a parse error, say) has a null id; it is still the answer to this one.
+    if (response.id !== this.message.id) {
+      if (response.id === null && "error" in response) {
+        this.finish({ ...response, id: this.message.id });
+        return;
+      }
+      const error = "Beekeeper Studio sent a reply to another request.";
+      const transportError = createJSONRPCErrorResponse(
+        this.message.id,
+        RpcErrorCode.TransportError,
+        error,
+      );
+      this.finish(transportError);
+      return;
+    }
+
+    this.finish(response);
   }
 
-  private finish(reply: Reply): void {
+  private finish(response: JSONRPCResponse): void {
     if (this.finished) {
       return;
     }
     this.finished = true;
     this.socket.destroy();
-    this.port.receive(reply);
+    this.port.receive(response);
   }
 }
 
 /** A port adapter that lets RpcClient send requests over a local socket. */
 export class SocketClientPort extends EventEmitter<{
-  message: (event: { data: Reply }) => void;
+  message: (event: { data: JSONRPCResponse }) => void;
 }> {
   constructor(private readonly socketPath: string) {
     super();
   }
 
   postMessage(message: unknown): void {
-    const outgoing = message as Request | Notification;
+    const outgoing = message as JSONRPCRequest;
     if (!("id" in outgoing)) {
+      // A notification gets no response: send it and hang up.
       const socket = net.createConnection(this.socketPath);
       // A lost notification has nobody to report to
       socket.on("error", ignoreError);
@@ -129,13 +151,13 @@ export class SocketClientPort extends EventEmitter<{
     const exchange = new SocketExchange(
       this,
       this.socketPath,
-      outgoing as Request,
+      outgoing as JSONRPCRequest,
     );
     exchange.start();
   }
 
-  /** Hands a reply to RpcClient, as if it came in over a port. */
-  receive(reply: Reply): void {
-    this.emit("message", { data: reply });
+  /** Hands a response to RpcClient, as if it came in over a port. */
+  receive(response: JSONRPCResponse): void {
+    this.emit("message", { data: response });
   }
 }

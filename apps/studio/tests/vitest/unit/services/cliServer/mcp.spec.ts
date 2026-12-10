@@ -10,6 +10,7 @@ import {
   rewriteForMcp,
 } from "@/services/cliServer/mcp/errors";
 import { formatQuery } from "@/services/cliServer/mcp/format";
+import { isMcpRequest } from "@/services/cliServer/mcp/McpHost";
 
 describe("rewriteForMcp", () => {
   it.each([
@@ -152,5 +153,23 @@ describe("formatQuery", () => {
     expect(text).toContain("… (2000 hex digits)");
     expect(text).not.toContain("x".repeat(1001));
     expect(text).toContain("Values longer than 1000 characters are cut.");
+  });
+});
+
+describe("isMcpRequest", () => {
+  const request = (method: string) => ({ jsonrpc: "2.0" as const, id: 1, method });
+
+  it("picks a request for anything bks has no method for", () => {
+    expect(isMcpRequest(request("initialize"))).toBe(true);
+    expect(isMcpRequest(request("server/discover"))).toBe(true);
+    expect(isMcpRequest(request("tools/list"))).toBe(true);
+  });
+
+  it("leaves bks requests and notifications to the CLI server", () => {
+    expect(isMcpRequest(request("listOpenConnections"))).toBe(false);
+    expect(isMcpRequest(request("executeQuery"))).toBe(false);
+    expect(
+      isMcpRequest({ jsonrpc: "2.0", method: "$/cancelRequest", params: { id: 1 } }),
+    ).toBe(false);
   });
 });

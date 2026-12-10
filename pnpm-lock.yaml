@@ -194,6 +194,9 @@ importers:
 
   apps/rpc:
     dependencies:
+      json-rpc-2.0:
+        specifier: ^1.8.1
+        version: 1.8.1
       sql-query-identifier:
         specifier: ^3.2.0
         version: 3.3.0
@@ -450,6 +453,9 @@ importers:
       json-pointer:
         specifier: ^0.6.2
         version: 0.6.2
+      json-rpc-2.0:
+        specifier: ^1.8.1
+        version: 1.8.1
       json-source-map:
         specifier: ^0.6.1
         version: 0.6.1
@@ -5078,6 +5084,9 @@ packages:
 
   json-pointer@0.6.2:
     resolution: {integrity: sha512-vLWcKbOaXlO+jvRy4qNd+TI1QUPZzfJj1tpJ3vAXDych5XJf93ftpUKe5pKCrzyIIwgBJcOcCVRUfqQP25afBw==}
+
+  json-rpc-2.0@1.8.1:
+    resolution: {integrity: sha512-BmN42JKn6FI36pcMMzHCXQhpKNEfbeqgSIcUYHKnifq0/4Ey6PDinovwUOgajT7NsgUtpWdDXaCWlpI4LHXN3g==}
 
   json-schema-traverse@0.4.1:
     resolution: {integrity: sha512-xbbCH5dCYU5T8LcEhhuh7HJ88HXuW3qsI3Y0zOZFKfZEHcpWiHU/Jxzk629Brsab/mMiHQti9wMP+845RPe3Vg==}
@@ -12713,6 +12722,8 @@ snapshots:
   json-pointer@0.6.2:
     dependencies:
       foreach: 2.0.6
+
+  json-rpc-2.0@1.8.1: {}
 
   json-schema-traverse@0.4.1: {}
 

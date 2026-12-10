@@ -1,13 +1,19 @@
 import crypto from "crypto";
 import {
+  JSONRPC,
+  type JSONRPCRequest,
+  type JSONRPCResponse,
+} from "json-rpc-2.0";
+import {
   CancelError,
   CliError,
   isCliError,
+  isErrorResponse,
   type MethodName,
   type Methods,
   type OpenConnection,
-  type Request,
 } from "@beekeeperstudio/rpc";
+import { fromErrorObject } from "@beekeeperstudio/rpc/internal";
 import { mcpError } from "./errors";
 
 /**
@@ -26,11 +32,14 @@ const ENDED_CODES: ReadonlySet<string> = new Set([
 
 /** What the session needs from the app. CliServer is one. */
 export interface McpMethodRunner {
-  /** Runs a CLI method as if it had arrived on the socket, hooks included. */
-  invoke(
-    request: Request,
+  /**
+   * Answers a request as if it had arrived on the socket: the receive hooks,
+   * the token and permission checks, the audit log, then the method.
+   */
+  handleRequest(
+    request: JSONRPCRequest,
     options?: { signal?: AbortSignal },
-  ): Promise<unknown>;
+  ): Promise<JSONRPCResponse>;
   /** Removes the client's approval on every connection. */
   revokeClient(token: string): void;
 }
@@ -225,17 +234,22 @@ export class McpSession {
     this.grants.clear();
   }
 
-  private call<K extends MethodName>(
+  private async call<K extends MethodName>(
     method: K,
     params: Params<K>,
     signal?: AbortSignal,
   ): Promise<Result<K>> {
-    const request: Request = {
+    const request: JSONRPCRequest = {
+      jsonrpc: JSONRPC,
       id: `mcp_${crypto.randomUUID()}`,
-      name: method,
-      args: params,
+      method,
+      params,
     };
-    return this.runner.invoke(request, { signal }) as Promise<Result<K>>;
+    const response = await this.runner.handleRequest(request, { signal });
+    if (isErrorResponse(response)) {
+      throw fromErrorObject(response.id, response.error);
+    }
+    return response.result as Result<K>;
   }
 
   private accessState(connectionId: string): AccessState {

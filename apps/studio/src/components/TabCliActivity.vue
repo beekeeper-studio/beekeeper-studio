@@ -2,16 +2,29 @@
   <div class="cli-activity-wrapper">
     <div class="tabletable tabcontent flex-col view-only cli-activity">
       <div class="cli-activity-header">
-        <h3>{{ tab.context.clientName }}</h3>
-        <span class="expand" />
-        <button
-          type="button"
-          class="btn btn-flat"
-          :disabled="!clearableCount"
-          @click.prevent="clear"
+        <select
+          v-if="clients.length"
+          class="client-select auto-width"
+          :value="tab.context.clientId"
+          @change="openClientActivity($event.target.value)"
         >
-          Clear
-        </button>
+          <option
+            v-if="!currentClientApproved"
+            :value="tab.context.clientId"
+          >
+            {{ tab.context.clientName }}
+          </option>
+          <option
+            v-for="client in clients"
+            :key="client.id"
+            :value="client.id"
+          >
+            {{ client.name }}
+          </option>
+        </select>
+        <select v-else class="client-select auto-width" disabled>
+          <option>No clients</option>
+        </select>
       </div>
       <div v-show="!rows.length" class="empty-placeholder">
         No activity since the app started
@@ -19,6 +32,10 @@
       <div class="table-view-wrapper">
         <div ref="table" class="spreadsheet-table" />
       </div>
+      <EditorModal
+        ref="editorModal"
+        :binary-encoding="$bksConfig.ui.general.binaryEncoding"
+      />
       <ColumnFilterModal
         :modal-name="columnFilterModalName"
         :columns-with-filter-and-order="columnsWithFilterAndOrder"
@@ -41,6 +58,14 @@
         </div>
 
         <div class="col x4 statusbar-actions flex-right">
+          <button
+            type="button"
+            class="btn btn-flat"
+            :disabled="!clearableCount"
+            @click.prevent="clear"
+          >
+            Clear
+          </button>
           <span
             v-if="hiddenColumnCount"
             class="btn hidden-column-count statusbar-item"
@@ -58,6 +83,9 @@
             <x-menu>
               <x-menuitem @click="showColumnFilterModal">
                 <x-label>Hide columns ({{ hiddenColumnCount }})</x-label>
+              </x-menuitem>
+              <x-menuitem @click="showFullLog">
+                <x-label>Show cli.log in folder</x-label>
               </x-menuitem>
             </x-menu>
           </x-button>
@@ -78,8 +106,10 @@ import type {
   RowComponent,
   TabulatorFull,
 } from "tabulator-tables";
+import type { JSONRPCID } from "json-rpc-2.0";
 import Statusbar from "@/components/common/StatusBar.vue";
 import ColumnFilterModal from "@/components/tableview/ColumnFilterModal.vue";
+import EditorModal from "@/components/tableview/EditorModal.vue";
 import { AppEvent } from "@/common/AppEvent";
 import { tabulatorForTableData } from "@/common/tabulator";
 import { escapeHtml } from "@shared/lib/tabulator";
@@ -91,9 +121,10 @@ import {
   resizeAllColumnsToFixedWidth,
 } from "@/lib/menu/tableMenu";
 import type { CliActivity } from "@/store/modules/CliModule";
+import type { ApprovedClientSnapshot } from "@/services/cliServer/types";
 
 interface Row {
-  requestId: string;
+  requestId: JSONRPCID;
   time: string;
   method: string;
   status: string;
@@ -131,7 +162,7 @@ function statusFormatter(cell: CellComponent) {
 }
 
 export default Vue.extend({
-  components: { Statusbar, ColumnFilterModal },
+  components: { Statusbar, ColumnFilterModal, EditorModal },
   props: {
     tab: {
       type: Object,
@@ -153,7 +184,14 @@ export default Vue.extend({
     ...mapState("cli", {
       allActivities: "activities",
       focusedActivity: "focusedActivity",
+      clients: "clients",
     }),
+    currentClientApproved(): boolean {
+      return this.clients.some(
+        (client: ApprovedClientSnapshot) =>
+          client.id === this.tab.context.clientId,
+      );
+    },
     activities(): CliActivity[] {
       return this.allActivities.filter(
         (activity: CliActivity) =>
@@ -173,8 +211,19 @@ export default Vue.extend({
     columns() {
       const cellMenu = (_e: MouseEvent, cell: CellComponent) => {
         const ranges = cell.getTable().getRanges();
-        return [
+        const items = [
           this.viewAsJsonMenuItem(ranges),
+          { separator: true },
+          {
+            label: createMenuItem("View in modal"),
+            action: () => this.openCellEditorModal(cell),
+          },
+        ];
+        if (cell.getRow().getData().method === "executeQuery") {
+          items.push(this.openInQueryTabMenuItem(cell.getRow()));
+        }
+        return [
+          ...items,
           { separator: true },
           ...copyActionsMenu({ tabulator: cell.getTable() }),
         ];
@@ -356,6 +405,19 @@ export default Vue.extend({
       this.tabulator.scrollToRow(row, "center", false);
       this.updateJsonViewer(row);
     },
+    openClientActivity(clientId: string) {
+      const client = this.clients.find(
+        (client: ApprovedClientSnapshot) => client.id === clientId,
+      );
+      this.trigger(AppEvent.openCliActivity, {
+        clientId: client.id,
+        clientName: client.name,
+      });
+    },
+    async showFullLog() {
+      const logFilePath = await this.$util.send("cliServer/logFilePath");
+      this.$native.files.showItemInFolder(logFilePath);
+    },
     clear() {
       this.clearActivities(this.tab.context.clientId);
     },
@@ -385,6 +447,26 @@ export default Vue.extend({
         expandablePaths: [],
         signs: {},
         editablePaths: [],
+      });
+    },
+    openInQueryTabMenuItem(row: RowComponent) {
+      const requestId = row.getData().requestId;
+      const activity = this.activities.find((a) => a.requestId === requestId);
+      const params = (activity.ended ?? activity.started).params;
+      let label = "Open in new query tab";
+      if (params?.sqlTruncated) {
+        label = "Open in new query tab (SQL was cut short in the log)";
+      }
+      return {
+        label: createMenuItem(label),
+        action: () => this.trigger(AppEvent.newTab, params?.sql),
+        disabled: params?.sqlTruncated === true,
+      };
+    },
+    openCellEditorModal(cell: CellComponent) {
+      this.$refs.editorModal.openModal(cell.getValue(), undefined, {
+        cell,
+        isReadOnly: true,
       });
     },
     showColumnFilterModal() {
@@ -419,12 +501,14 @@ export default Vue.extend({
 .cli-activity-header {
   display: flex;
   align-items: center;
+  gap: 0.75rem;
   padding: 0.5rem 1rem;
-
-  h3 {
-    margin: 0;
-  }
 }
+
+.client-select {
+  margin: 0;
+}
+
 
 .cli-activity-wrapper {
   display: flex;

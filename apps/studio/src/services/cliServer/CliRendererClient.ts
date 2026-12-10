@@ -1,5 +1,10 @@
-import { CliError, type Port, type RequestOptions } from "@beekeeperstudio/rpc";
+import {
+  CliError,
+  type Port,
+  type RequestOptions,
+} from "@beekeeperstudio/rpc";
 import { RpcClient } from "@beekeeperstudio/rpc/internal";
+import { JSONRPCErrorException } from "json-rpc-2.0";
 import type { State } from "@/handlers/handlerState";
 import type {
   RendererMethods,
@@ -20,15 +25,15 @@ export class CliRendererClient extends RpcClient<
   }
 
   async request<K extends keyof RendererMethods & string>(
-    name: K,
-    args?: Parameters<RendererMethods[K]>[0],
+    method: K,
+    params?: Parameters<RendererMethods[K]>[0],
     options: RequestOptions = {},
   ): Promise<Awaited<ReturnType<RendererMethods[K]>>> {
     const closed = this.state.cliRequestsAbort.signal;
     const signal = options.signal;
 
     try {
-      return await super.request(name, args, {
+      return await super.request(method, params, {
         ...options,
         signal: signal ? AbortSignal.any([signal, closed]) : closed,
       });
@@ -49,7 +54,9 @@ export class CliRendererClient extends RpcClient<
           hint: "Run the command again once Beekeeper Studio is open and connected.",
         });
       }
-      throw new CliError(error.code ?? "INTERNAL", error.message);
+      // A JSON-RPC error keeps the thrown error's own code in data.code.
+      const code = error instanceof JSONRPCErrorException ? error.data?.code : error.code;
+      throw new CliError(code ?? "INTERNAL", error.message);
     }
   }
 }

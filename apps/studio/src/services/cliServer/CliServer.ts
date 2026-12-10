@@ -9,8 +9,8 @@ import {
   type RequestAccessResult,
   type OpenConnection,
   type RevokeTokenParams,
-  type Reply,
 } from "@beekeeperstudio/rpc";
+import type { JSONRPCResponse } from "json-rpc-2.0";
 import { getConnectedStates, state } from "@/handlers/handlerState";
 import _ from "lodash";
 import type { AccessKey, CliRequestContext } from "./types";
@@ -35,7 +35,7 @@ import { CHANGE_ACCESS_HINT, confirm } from "./helpers";
 import { buildEndedEntry, buildStartedEntry, hashToken } from "./auditLog";
 import { redactMessage } from "@/lib/log/redact";
 import { RpcServer } from "@beekeeperstudio/rpc/internal";
-import type rawLog from "@bksLogger";
+import type { LogFunctions } from "@bksLogger";
 import type { CliServerOptions, PendingClient } from "./types";
 
 const PERMISSION_LABELS: Record<AccessKey, string> = {
@@ -69,7 +69,7 @@ function normalizeClientName(raw: unknown): string {
 /** The socket server for bks. Refuses every call while the CLI is switched off, so bks can say so instead of finding nothing to talk to. */
 export class CliServer extends RpcServer {
   private readonly bksConfig: CliServerOptions["bksConfig"];
-  private readonly log?: ReturnType<typeof rawLog.scope>;
+  private readonly log?: LogFunctions;
   readonly pendingClients = new Map<string, PendingClient>();
 
   constructor(options: CliServerOptions) {
@@ -77,7 +77,8 @@ export class CliServer extends RpcServer {
 
     this.bksConfig = options.bksConfig;
     this.log = options.log;
-    this.logRequest = this.logRequest.bind(this);
+    this.logActivityStarted = this.logActivityStarted.bind(this);
+    this.logActivityEnded = this.logActivityEnded.bind(this);
     this.validateRequest = this.validateRequest.bind(this);
     this.requestAccess = this.requestAccess.bind(this);
     this.revokeToken = this.revokeToken.bind(this);
@@ -86,9 +87,11 @@ export class CliServer extends RpcServer {
   initialize(): void {
     super.initialize();
 
-    this.on("beforeRequest", this.validateRequest);
-    this.on("aroundRequest", this.logRequest);
-    this.on("aroundRequest", this.requirePermission);
+    this.on("beforeReceive", this.identifyClient);
+    this.on("beforeReceive", this.logActivityStarted);
+    this.on("afterReceive", this.logActivityEnded);
+    this.on("beforeInvocation", this.validateRequest);
+    this.on("beforeInvocation", this.requirePermission);
 
     this.onRequest("listOpenConnections", listOpenConnections);
     this.onRequest("listSchemas", listSchemas);
@@ -111,7 +114,7 @@ export class CliServer extends RpcServer {
     this.onRequest("revokeToken", this.revokeToken);
   }
 
-  private async validateRequest(args: unknown, context: CliRequestContext) {
+  private async validateRequest(params: unknown, context: CliRequestContext) {
     if (this.bksConfig.cliSystem.disabled) {
       throw new CliError(
         "CLI_DISABLED",
@@ -124,8 +127,8 @@ export class CliServer extends RpcServer {
       );
     }
 
-    const method = context.request.name;
-    const token = args?.["token"];
+    const method = context.request.method;
+    const token = params?.["token"];
 
     if (token == null && TOKENLESS_METHODS.includes(method)) {
       return;
@@ -139,46 +142,32 @@ export class CliServer extends RpcServer {
       });
     }
 
+    if (!context.client) {
+      throw new CliError("INVALID_TOKEN", "The token is not valid.", {
+        hint: "Run `bks request-access` to get a new token.",
+      });
+    }
+  }
+
+  private identifyClient(context: CliRequestContext): void {
+    const token = context.request.params?.["token"];
+    if (token == null) {
+      return;
+    }
+
     const client = getConnectedStates()
       .flatMap((connectionState) => connectionState.cliClients)
       .find((client) => client.token === token);
 
     if (!client) {
-      throw new CliError("INVALID_TOKEN", "The token is not valid.", {
-        hint: "Run `bks request-access` to get a new token.",
-      });
+      return;
     }
 
     context.client = client;
     context.state = state(client.connectionId);
   }
 
-  private async logRequest(
-    _args: unknown,
-    context: CliRequestContext,
-    next: () => Promise<unknown>,
-  ): Promise<unknown> {
-    this.onActivityStarted(context);
-    try {
-      const data = await next();
-      this.onActivityEnded(context, {
-        id: context.request.id,
-        type: "reply",
-        data,
-      });
-      return data;
-    } catch (e) {
-      this.onActivityEnded(context, {
-        id: context.request.id,
-        type: "error",
-        error: e?.message ?? String(e),
-        errorCode: e?.code,
-      });
-      throw e;
-    }
-  }
-
-  private onActivityStarted(context: CliRequestContext): void {
+  private logActivityStarted(context: CliRequestContext): void {
     const [entry] = redactMessage({
       data: [buildStartedEntry(context)],
     } as any).data;
@@ -186,23 +175,25 @@ export class CliServer extends RpcServer {
     this.log?.info(entry);
   }
 
-  private onActivityEnded(context: CliRequestContext, reply: Reply): void {
+  private logActivityEnded(
+    context: CliRequestContext,
+    response: JSONRPCResponse,
+  ): void {
     const [entry] = redactMessage({
-      data: [buildEndedEntry(context, reply)],
+      data: [buildEndedEntry(context, response)],
     } as any).data;
     context.state?.rendererClient.notify("cli/activityEnded", entry);
     this.log?.info(entry);
   }
 
   private async requirePermission(
-    _args: unknown,
+    _params: unknown,
     context: CliRequestContext,
-    next: () => Promise<unknown>,
-  ): Promise<unknown> {
-    const method = context.request.name;
+  ): Promise<void> {
+    const method = context.request.method;
 
     if (TOKENLESS_METHODS.includes(method)) {
-      return next();
+      return;
     }
 
     const permission = context.client.access[method];
@@ -218,8 +209,6 @@ export class CliServer extends RpcServer {
     if (permission === "always-ask") {
       await confirm(context, PERMISSION_LABELS[method]);
     }
-
-    return next();
   }
 
   /** Makes a token for the client once the user approves it on a connection. */

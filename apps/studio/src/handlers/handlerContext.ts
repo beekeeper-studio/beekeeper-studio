@@ -8,6 +8,7 @@ class Context {
   themeManager: ThemeManager;
   cliSocket: SocketServerPort;
   cliServer: CliServer;
+  cliLogFilePath: string;
 }
 
 /** State shared across all renderer sessions in the utility process */

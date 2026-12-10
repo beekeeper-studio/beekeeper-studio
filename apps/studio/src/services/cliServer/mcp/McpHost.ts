@@ -4,6 +4,8 @@ import {
   serveStdio,
   StdioServerTransport,
 } from "@modelcontextprotocol/server/stdio";
+import { METHODS, isRequest } from "@beekeeperstudio/rpc";
+import type { JSONRPCRequest } from "json-rpc-2.0";
 import { getConnectedStates } from "@/handlers/handlerState";
 import { createMcpServer, type CreateMcpServerOptions } from "./server";
 import { McpSession, type McpMethodRunner } from "./session";
@@ -19,6 +21,19 @@ export interface McpHostOptions extends CreateMcpServerOptions {
   /** How long a tool call waits for the user to answer an approval request. */
   approvalWaitMs?: number;
   log?: McpHostLogger;
+}
+
+/**
+ * Whether the first message on a CLI socket connection comes from an MCP
+ * client, for SocketServerPort.onStream. bks requests use the methods in
+ * METHODS. An MCP client opens with a request for anything else: `initialize`
+ * on the 2025 revisions, `server/discover` or any request on 2026-07-28.
+ */
+export function isMcpRequest(message: JSONRPCRequest): boolean {
+  return (
+    isRequest(message) &&
+    !(METHODS as readonly string[]).includes(message.method)
+  );
 }
 
 function isApprovedInApp(token: string): boolean {

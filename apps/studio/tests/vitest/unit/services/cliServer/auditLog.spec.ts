@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import { CLI_AUDIT_SQL_MAX_CHARS, buildEndedEntry, buildStartedEntry, hashToken, summarizeResult } from '@/services/cliServer/auditLog'
-import type { Request } from '@beekeeperstudio/rpc'
+import type { JSONRPCRequest } from 'json-rpc-2.0'
 import type { CliRequestContext } from '@/services/cliServer/types'
 
 const now = new Date('2026-10-30T12:00:00.000Z')
 
-function call(name: Request['name'], args: Request['args'] = {}, durationMs = 1): CliRequestContext {
-  return { request: { id: '1', name, args }, startedAt: now.getTime() - durationMs, signal: new AbortController().signal }
+function call(method: JSONRPCRequest['method'], params: JSONRPCRequest['params'] = {}, durationMs = 1): CliRequestContext {
+  return { request: { jsonrpc: '2.0', id: '1', method, params }, startedAt: now.getTime() - durationMs, signal: new AbortController().signal }
 }
 
 describe('buildEndedEntry', () => {
@@ -19,7 +19,7 @@ describe('buildEndedEntry', () => {
     }
     const entry = buildEndedEntry(
       call('executeQuery', { sql: 'select id from users; select 1 as n', connection: 'Local Dev', token: '17366' }, 13),
-      { id: '1', type: 'reply', data: result },
+      { jsonrpc: '2.0', id: '1', result: result },
       now
     )
     expect(entry).toEqual({
@@ -45,7 +45,7 @@ describe('buildEndedEntry', () => {
           { schema: 'public', name: 'payroll', entityType: 'table' },
         ],
     }
-    const entry = buildEndedEntry(call('listTables', { schema: 'public', token: '17366' }), { id: '1', type: 'reply', data: result }, now)
+    const entry = buildEndedEntry(call('listTables', { schema: 'public', token: '17366' }), { jsonrpc: '2.0', id: '1', result: result }, now)
     expect(entry.result).toEqual({ tables: 3 })
     const line = JSON.stringify(entry)
     for (const name of ['customers', 'invoices', 'payroll']) {
@@ -56,7 +56,7 @@ describe('buildEndedEntry', () => {
   it('records errors with their code', () => {
     const entry = buildEndedEntry(
       call('listTables', { schema: 'public', token: '17366' }),
-      { id: '1', type: 'error', error: 'Approval for "Prod" was denied for Claude Code.', errorCode: 'APPROVAL_DENIED' },
+      { jsonrpc: '2.0', id: '1', error: { code: -32000, message: 'Approval for "Prod" was denied for Claude Code.', data: { name: 'CliError', code: 'APPROVAL_DENIED' } } },
       now
     )
     expect(entry.ok).toBe(false)
@@ -66,14 +66,14 @@ describe('buildEndedEntry', () => {
   })
 
   it('names the client from request-access, which sends the name itself', () => {
-    const entry = buildEndedEntry(call('requestAccess', { clientName: 'claude' }), { id: '1', type: 'reply', data: { token: 'bks_1' } }, now)
+    const entry = buildEndedEntry(call('requestAccess', { clientName: 'claude' }), { jsonrpc: '2.0', id: '1', result: { token: 'bks_1' } }, now)
     expect(entry.clientName).toBe('claude')
   })
 
   it('names later calls by their approved client', () => {
     const entry = buildEndedEntry(
       { ...call('listSchemas', { token: '17366' }), client: { name: 'claude' } as any },
-      { id: '1', type: 'reply', data: { schemas: [] } },
+      { jsonrpc: '2.0', id: '1', result: { schemas: [] } },
       now
     )
     expect(entry.clientName).toBe('claude')
@@ -81,7 +81,7 @@ describe('buildEndedEntry', () => {
 
   it('cuts very long sql but keeps its length', () => {
     const sql = 'select ' + 'x'.repeat(CLI_AUDIT_SQL_MAX_CHARS * 2)
-    const entry = buildEndedEntry(call('executeQuery', { sql, token: '17366' }), { id: '1', type: 'reply', data: { results: [] } }, now)
+    const entry = buildEndedEntry(call('executeQuery', { sql, token: '17366' }), { jsonrpc: '2.0', id: '1', result: { results: [] } }, now)
     expect((entry.params.sql as string).length).toBe(CLI_AUDIT_SQL_MAX_CHARS)
     expect(entry.params.sqlLength).toBe(sql.length)
     expect(entry.params.sqlTruncated).toBe(true)

@@ -21,7 +21,7 @@ import { BackupHandlers } from '@commercial/backend/handlers/backupHandlers';
 import { CliHandlers } from '@commercial/backend/handlers/cliHandlers';
 import { CliServerHandlers } from '@/handlers/cliServerHandlers';
 import { CliServer } from '@/services/cliServer/CliServer';
-import { McpHost } from '@/services/cliServer/mcp/McpHost';
+import { McpHost, isMcpRequest } from '@/services/cliServer/mcp/McpHost';
 import { AwsHandlers } from '@commercial/backend/handlers/awsHandlers';
 import { ImportHandlers } from '@commercial/backend/handlers/importHandlers';
 import { EnumHandlers } from '@commercial/backend/handlers/enumHandlers';
@@ -46,7 +46,7 @@ import {
   LicenseModule,
 } from '@/services/plugin/modules';
 import { ExtensionRegistryErrorCode, ExtensionRepositoryErrorCode, PluginErrorCode, PluginSystemErrorCode, ThemeSystemErrorCode } from '@/lib/errors';
-import { type Request, Reply as RpcReply } from '@beekeeperstudio/rpc';
+import { isMessage, isResponse } from '@beekeeperstudio/rpc';
 import {
   SocketServerPort,
   SocketServerPortError,
@@ -56,6 +56,7 @@ import * as sms from 'source-map-support'
 import { WorkspaceHandlers } from '@/handlers/workspaceHandlers';
 import { ConfigHandlers } from '@/handlers/configHandlers';
 import { redactMessage } from '@/lib/log/redact';
+import type { FileTransport } from '@bksLogger';
 import type { CliActivityEnded, CliActivityStarted } from '@/services/cliServer/auditLog';
 import ExtensionRegistry from '@/services/extension/ExtensionRegistry';
 import globals from '@/common/globals';
@@ -81,8 +82,15 @@ const driverDepManager = new DriverDepManager({
   arch: (process.arch === 'x64' ? 'x64' : 'arm64') as DepArch,
 });
 
-// errorCode is omitted because these codes are not CliErrorCodes
-interface Reply extends Omit<RpcReply, 'errorCode'> {
+/** A reply to a utility handler request: the utility process's own protocol, not JSON-RPC. */
+interface Reply {
+  id: string;
+  type: 'reply' | 'error';
+  data?: unknown;
+  error?: string;
+  stack?: string;
+  errorDetail?: unknown;
+  errorHint?: string;
   errorName?: "PluginSystemError" | "PluginError" | "ExtensionRegistryError" | "ExtensionRepositoryError" | "ThemeSystemError" | "CancelError" | "Error"
   errorCode?: PluginSystemErrorCode | PluginErrorCode | ExtensionRegistryErrorCode | ExtensionRepositoryErrorCode | ThemeSystemErrorCode
 }
@@ -209,9 +217,9 @@ async function initState(sId: string, port: MessagePortMain) {
   state(sId).port = port;
   state(sId).rendererClient = new CliRendererClient(port, state(sId));
 
-  state(sId).port.on('message', ({ data }: { data: Request }) => {
-    // RpcClient handles these itself
-    if ((data as { type?: string }).type) {
+  state(sId).port.on('message', ({ data }: { data: { id: string, name: string, args: any } }) => {
+    // JSON-RPC traffic on this port is the renderer's answers to CliRendererClient, which handles it itself
+    if (isMessage(data) || isResponse(data)) {
       return;
     }
     const { id, name, args } = data;
@@ -265,14 +273,7 @@ async function init() {
       transport.level = false;
     }
   }
-  // @bksLogger's common Logger type has no file transport; these are the settings used here.
-  const cliLogFile = cliLog.transports.file as unknown as {
-    level: string | false;
-    fileName: string;
-    format: string;
-    maxSize: number;
-    getFile(): { path: string };
-  };
+  const cliLogFile = cliLog.transports.file as FileTransport;
   cliLogFile.level = "info";
   cliLogFile.fileName = "cli.log";
   cliLogFile.format = "{text}";
@@ -293,12 +294,13 @@ async function init() {
     version: platformInfo.appVersion,
     log: rawLog.scope("McpHost"),
   });
-  cliSocket.onStream(mcpHost.serve);
+  cliSocket.onStream(isMcpRequest, mcpHost.serve);
 
   context.pluginManager = pluginManager;
   context.themeManager = themeManager;
   context.cliSocket = cliSocket;
   context.cliServer = cliServer;
+  context.cliLogFilePath = cliLogFile.getFile().path;
 
   pluginManager.initialize().catch((e) => {
     log.error("Error initializing plugin manager", e);

@@ -115,6 +115,7 @@
     "javascript-time-ago": "^2.0.8",
     "jquery": "^3.5.0",
     "json-pointer": "^0.6.2",
+    "json-rpc-2.0": "^1.8.1",
     "json-source-map": "^0.6.1",
     "jsonc-parser": "^3.3.1",
     "knex": "^2.4.1",
