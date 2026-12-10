@@ -189,14 +189,14 @@ export class RpcServer<
     }
   }
 
-  private handleMessage(event: { data: any; connectionId?: string }): void {
+  private handleMessage(event: { data: any }): void {
     // A port can carry other traffic too, responses included: only requests and notifications are ours.
     if (!isMessage(event.data)) {
       return;
     }
     if (isRequest(event.data)) {
       const request = event.data;
-      this.handleRequest(request, { connectionId: event.connectionId })
+      this.handleRequest(request)
         .then((response) => this.port.postMessage(response))
         .catch(() =>
           this.port.postMessage(
@@ -251,14 +251,13 @@ export class RpcServer<
 
   async handleRequest(
     request: JSONRPCRequest,
-    options: { signal?: AbortSignal; connectionId?: string } = {},
+    options: { signal?: AbortSignal } = {},
   ): Promise<JSONRPCResponse> {
     const controller = new AbortController();
     const context: RequestContext = {
       request,
       startedAt: Date.now(),
       signal: controller.signal,
-      connectionId: options.connectionId,
     };
     const onCallerAbort = () => controller.abort(new CancelError(request.id));
 

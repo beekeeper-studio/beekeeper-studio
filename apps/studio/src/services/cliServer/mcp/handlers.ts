@@ -8,7 +8,7 @@ import type { CallContext, McpSession } from "./session";
  * Whether a connection's first message is from an MCP client, rather than a
  * `bks` command. `bks` uses the methods in METHODS; an MCP client opens with a
  * request for anything else (initialize on the 2025 revisions, server/discover
- * or any request on 2026-07-28). Used as SocketServerPort's persistent matcher.
+ * or any request on 2026-07-28). Used as SocketServerPort's stream matcher.
  */
 export function isMcpRequest(message: JSONRPCRequest): boolean {
   return (
@@ -16,18 +16,6 @@ export function isMcpRequest(message: JSONRPCRequest): boolean {
   );
 }
 
-/**
- * The JSON-RPC methods that are the MCP protocol itself, not CLI methods. The
- * CLI server skips its token, permission and audit hooks for these; the real
- * CLI call that tools/call makes carries the token and is audited on its own.
- */
-export const MCP_PROTOCOL_METHODS: ReadonlySet<string> = new Set([
-  "initialize",
-  "server/discover",
-  "tools/list",
-  "tools/call",
-  "ping",
-]);
 
 /** The MCP protocol revisions the app speaks, newest first. */
 export const SUPPORTED_PROTOCOL_VERSIONS = [

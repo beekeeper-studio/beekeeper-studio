@@ -18,6 +18,7 @@ import type {
   CliActivityStarted,
 } from "@/services/cliServer/auditLog";
 import { isMcpRequest } from "@/services/cliServer/mcp/handlers";
+import { McpServer } from "@/services/cliServer/mcp/server";
 import type { RendererMethods } from "@/lib/utility/RendererMethods";
 import { newState, state } from "@/handlers/handlerState";
 import { getDialectData } from "@shared/lib/dialects";
@@ -175,18 +176,18 @@ describe("MCP served by CliServer", () => {
     cliServer = new CliServer({
       bksConfig,
       port: socket,
-      appVersion: "1.2.3",
-      mcpApprovalWaitMs: 2_000,
       log: {
         info: (entry: CliActivityStarted | CliActivityEnded) =>
           auditLog.push(entry),
       } as any,
     });
     cliServer.initialize();
-    socket.onPersistent(isMcpRequest);
-    socket.on("connectionClosed", ({ connectionId }) =>
-      cliServer.endMcpSession(connectionId),
-    );
+    const mcpServer = new McpServer({
+      runner: cliServer,
+      appVersion: "1.2.3",
+      approvalWaitMs: 2_000,
+    });
+    socket.onStream(isMcpRequest, mcpServer.handleConnection);
     rendererServer.initialize();
 
     sqlite = new SqliteClient(

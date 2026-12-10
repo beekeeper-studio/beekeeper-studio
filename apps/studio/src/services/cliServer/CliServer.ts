@@ -37,14 +37,6 @@ import { redactMessage } from "@/lib/log/redact";
 import { RpcServer } from "@beekeeperstudio/rpc/internal";
 import type { LogFunctions } from "@bksLogger";
 import type { CliServerOptions, PendingClient } from "./types";
-import { McpSession } from "./mcp/session";
-import {
-  MCP_PROTOCOL_METHODS,
-  callToolResult,
-  discoverResult,
-  initializeResult,
-  listToolsResult,
-} from "./mcp/handlers";
 
 const PERMISSION_LABELS: Record<AccessKey, string> = {
   listSchemas: "list schemas",
@@ -78,19 +70,13 @@ function normalizeClientName(raw: unknown): string {
 export class CliServer extends RpcServer {
   private readonly bksConfig: CliServerOptions["bksConfig"];
   private readonly log?: LogFunctions;
-  private readonly appVersion: string;
-  private readonly mcpApprovalWaitMs?: number;
   readonly pendingClients = new Map<string, PendingClient>();
-  /** One MCP session per open MCP connection, by the connection id the port assigns. */
-  private readonly mcpSessions = new Map<string, McpSession>();
 
   constructor(options: CliServerOptions) {
     super(options.port);
 
     this.bksConfig = options.bksConfig;
     this.log = options.log;
-    this.appVersion = options.appVersion ?? "0.0.0";
-    this.mcpApprovalWaitMs = options.mcpApprovalWaitMs;
     this.logActivityStarted = this.logActivityStarted.bind(this);
     this.logActivityEnded = this.logActivityEnded.bind(this);
     this.validateRequest = this.validateRequest.bind(this);
@@ -126,74 +112,9 @@ export class CliServer extends RpcServer {
     this.onRequest("updateSavedQuery", updateSavedQuery);
     this.onRequest("requestAccess", this.requestAccess);
     this.onRequest("revokeToken", this.revokeToken);
-
-    // The MCP protocol, served to `bks mcp` over the same socket. These are
-    // plain JSON-RPC methods; tools/call runs a CLI method through the checks
-    // and audit log above, so the model never holds a token.
-    this.onRequest("initialize", this.mcpInitialize);
-    this.onRequest("server/discover", this.mcpDiscover);
-    this.onRequest("tools/list", this.mcpListTools);
-    this.onRequest("tools/call", this.mcpCallTool);
-    this.onRequest("ping", this.mcpPing);
-    this.onNotification("notifications/initialized", () => {});
-    // MCP cancellation. The port already cancels a connection's calls when it
-    // closes; a mid-call notifications/cancelled is a no-op for now.
-    this.onNotification("notifications/cancelled", () => {});
   }
-
-  /** The session for an MCP connection, created on its first request. */
-  private sessionFor(context: CliRequestContext): McpSession {
-    const connectionId = context.connectionId;
-    if (!connectionId) {
-      throw new CliError(
-        "INTERNAL",
-        "An MCP request arrived without a connection.",
-      );
-    }
-    let session = this.mcpSessions.get(connectionId);
-    if (!session) {
-      session = new McpSession({
-        runner: this,
-        isApproved: (token) => this.isApprovedInApp(token),
-        approvalWaitMs: this.mcpApprovalWaitMs,
-      });
-      this.mcpSessions.set(connectionId, session);
-    }
-    return session;
-  }
-
-  /** Whether the app still holds an approval for the token. */
-  private isApprovedInApp(token: string): boolean {
-    return getConnectedStates().some((connectionState) =>
-      connectionState.cliClients.some((client) => client.token === token),
-    );
-  }
-
-  /** Ends an MCP connection's session, revoking what it was approved for. Call when its socket closes. */
-  endMcpSession(connectionId: string): void {
-    const session = this.mcpSessions.get(connectionId);
-    if (session) {
-      this.mcpSessions.delete(connectionId);
-      session.dispose();
-    }
-  }
-
-  private mcpInitialize = (params: unknown, context: CliRequestContext) =>
-    initializeResult(params as never, this.sessionFor(context), this.appVersion);
-
-  private mcpDiscover = () => discoverResult();
-
-  private mcpListTools = () => listToolsResult();
-
-  private mcpPing = () => ({});
-
-  private mcpCallTool = (params: unknown, context: CliRequestContext) =>
-    callToolResult(this.sessionFor(context), params as never, context.signal);
 
   private async validateRequest(params: unknown, context: CliRequestContext) {
-    if (MCP_PROTOCOL_METHODS.has(context.request.method)) {
-      return;
-    }
     if (this.bksConfig.cliSystem.disabled) {
       throw new CliError(
         "CLI_DISABLED",
@@ -247,10 +168,6 @@ export class CliServer extends RpcServer {
   }
 
   private logActivityStarted(context: CliRequestContext): void {
-    // The MCP handshake and tools/* aren't logged; the CLI call tools/call makes is.
-    if (MCP_PROTOCOL_METHODS.has(context.request.method)) {
-      return;
-    }
     const [entry] = redactMessage({
       data: [buildStartedEntry(context)],
     } as any).data;
@@ -262,9 +179,6 @@ export class CliServer extends RpcServer {
     context: CliRequestContext,
     response: JSONRPCResponse,
   ): void {
-    if (MCP_PROTOCOL_METHODS.has(context.request.method)) {
-      return;
-    }
     const [entry] = redactMessage({
       data: [buildEndedEntry(context, response)],
     } as any).data;
@@ -278,7 +192,7 @@ export class CliServer extends RpcServer {
   ): Promise<void> {
     const method = context.request.method;
 
-    if (MCP_PROTOCOL_METHODS.has(method) || TOKENLESS_METHODS.includes(method)) {
+    if (TOKENLESS_METHODS.includes(method)) {
       return;
     }
 
