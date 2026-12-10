@@ -62,7 +62,6 @@
     "@electron/remote": "^2.0.10",
     "@google-cloud/bigquery": "^6.2.0",
     "@leeoniya/ufuzzy": "^1.0.19",
-    "@modelcontextprotocol/server": "^2.5.0",
     "@mongosh/browser-runtime-electron": "^5.3.4",
     "@mongosh/service-provider-node-driver": "^5.0.8",
     "@octokit/core": "^6.1.6",
@@ -192,7 +191,6 @@
   },
   "devDependencies": {
     "@aws-sdk/types": "^3.127.0",
-    "@modelcontextprotocol/client": "^2.5.0",
     "@playwright/test": "^1.44.0",
     "@types/better-sqlite3": "^5.4.1",
     "@types/bytes": "^3.1.0",

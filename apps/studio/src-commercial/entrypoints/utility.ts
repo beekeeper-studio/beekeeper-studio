@@ -21,7 +21,6 @@ import { BackupHandlers } from '@commercial/backend/handlers/backupHandlers';
 import { CliHandlers } from '@commercial/backend/handlers/cliHandlers';
 import { CliServerHandlers } from '@/handlers/cliServerHandlers';
 import { CliServer } from '@/services/cliServer/CliServer';
-import { McpHost, isMcpRequest } from '@/services/cliServer/mcp/McpHost';
 import { AwsHandlers } from '@commercial/backend/handlers/awsHandlers';
 import { ImportHandlers } from '@commercial/backend/handlers/importHandlers';
 import { EnumHandlers } from '@commercial/backend/handlers/enumHandlers';
@@ -288,13 +287,6 @@ async function init() {
     log: cliLog,
   });
   cliServer.initialize();
-  // `bks mcp` pipes an agent's MCP messages to the same socket; this answers them.
-  const mcpHost = new McpHost({
-    runner: cliServer,
-    version: platformInfo.appVersion,
-    log: rawLog.scope("McpHost"),
-  });
-  cliSocket.onStream(isMcpRequest, mcpHost.serve);
 
   context.pluginManager = pluginManager;
   context.themeManager = themeManager;

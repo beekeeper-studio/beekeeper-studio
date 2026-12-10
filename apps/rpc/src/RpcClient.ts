@@ -21,7 +21,7 @@ import type {
 } from "./protocol";
 
 /** The error a request rejects with for a JSON-RPC error object. */
-export function fromErrorObject(id: JSONRPCID, error: JSONRPCError): Error {
+function fromErrorObject(id: JSONRPCID, error: JSONRPCError): Error {
   if (error.code === RpcErrorCode.RequestCancelled) {
     return new CancelError(id, error.message);
   }

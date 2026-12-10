@@ -405,8 +405,6 @@ bks request-access --connection "Local Postgres"
 
 Every CLI call is logged as two lines of JSON in `cli.log`, one when it starts and one when it ends, next to the app's other logs. It rotates at 10 MB to `cli.old.log`.
 
-Tool calls from [`bks mcp`](#using-it-as-an-mcp-server) are logged the same way, with the method the tool ran and the agent's name.
-
 | Platform | Location |
 | -------- | -------- |
 | Linux | `~/.config/beekeeper-studio/logs/cli.log` |
@@ -458,36 +456,6 @@ For agents configured with JSON:
 With the Linux AppImage, the command is the AppImage and the arguments are `["bks", "mcp"]`.
 
 Beekeeper Studio has to be running when the agent starts `bks mcp`. If the app quits, `bks mcp` exits and the agent shows the server as failed. Reconnect it once the app is running again; in Claude Code, that's **Reconnect** in `/mcp`.
-
-### Tools
-
-There is a tool for each thing a client can be approved for, and each one runs with the same access checks, confirmations and audit log as the matching `bks` command.
-
-| Tool | Does |
-| ---- | ---- |
-| `list_open_connections` | Lists the open connections, and whether the agent has access to each. Needs no approval |
-| `request_access` | Asks for access to a connection ahead of time, or again after it was denied or revoked |
-| `list_schemas` | Same as `bks schemas` |
-| `list_tables`, `list_views`, `list_materialized_views`, `list_routines` | Same as `bks tables`, `bks views`, `bks materialized-views` and `bks routines` |
-| `list_table_columns`, `get_table_keys`, `list_table_indexes`, `list_table_triggers` | Same as `bks columns`, `bks keys`, `bks indexes` and `bks triggers` |
-| `execute_query` | Same as `bks query`, with at most 100 rows per result unless the call asks for more |
-| `open_tab` | Same as `bks create-tab query` |
-| `switch_tab` | Same as `bks switch-tab` |
-| `list_saved_queries`, `get_saved_query`, `create_saved_query`, `update_saved_query` | Same as `bks saved-queries` |
-
-Each tool takes an optional `connection`, a connection name or id. It can be left out when only one connection is open, or only one is approved.
-
-### Approval
-
-The first tool call for a connection shows the request in the app, the same as `bks request-access`. The request names the agent as the MCP client reports itself, and the agent is listed under that name with your other CLI clients. Approving it covers the later calls too.
-
-A call waits up to 30 seconds for the answer. If the request is still open by then, the call returns, and the agent is told to ask you to answer it in the app. The request stays open, and the next call uses the answer.
-
-Once a request is denied, later calls fail without asking again, until the agent calls `request_access`. The same goes for access you revoke in the app, or that ends because the connection closed.
-
-When the agent stops `bks mcp`, the approval requests it left open are closed and its access is revoked.
-
-Long values in query results are cut at 1,000 characters, so one large value doesn't fill the agent's context.
 
 ## How it works
 
