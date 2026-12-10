@@ -344,6 +344,12 @@ export interface RequestContext {
   request: JSONRPCRequest;
   /** When the server received the request, in ms since the epoch. */
   startedAt: number;
+  /**
+   * The connection the request arrived on, when the port keeps connections
+   * open (an MCP client over `bks mcp`). Absent for one-shot `bks` requests
+   * and for the renderer port.
+   */
+  connectionId?: string;
 }
 
 export interface NodeMessagePort {

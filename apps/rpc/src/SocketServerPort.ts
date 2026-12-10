@@ -160,8 +160,9 @@ export function probeSocket(
 
 /** A port adapter that lets RpcServer serve requests over a local socket. */
 export class SocketServerPort extends EventEmitter<{
-  message: (event: { data: JSONRPCRequest }) => void;
+  message: (event: { data: JSONRPCRequest; connectionId?: string }) => void;
   requestHandled: (event: RequestHandledEvent) => void;
+  connectionClosed: (event: { connectionId: string }) => void;
 }> {
   private server: net.Server | null = null;
   private started = false;
@@ -169,6 +170,14 @@ export class SocketServerPort extends EventEmitter<{
   private readonly pending = new Map<JSONRPCID, PendingRequest>();
   private stream: { match: StreamMatcher; handler: StreamHandler } | null =
     null;
+  /** Picks connections the port keeps open and answers message by message (MCP over `bks mcp`). */
+  private persistentMatch: StreamMatcher | null = null;
+  private nextConnectionId = 0;
+  /** Requests running on a persistent connection, by a connection-scoped id. */
+  private readonly persistentPending = new Map<
+    JSONRPCID,
+    { socket: net.Socket; connectionId: string; originalId: JSONRPCID; started: number }
+  >();
   private readonly maxRequestBytes: number;
   private readonly log: Logger;
 
@@ -286,9 +295,38 @@ export class SocketServerPort extends EventEmitter<{
     };
   }
 
+  /**
+   * Keeps open a connection whose first message `match` picks, answering each
+   * newline-delimited message instead of closing after one. Every request is
+   * tagged with a connection id, so the server can tell the connections apart,
+   * and `connectionClosed` fires when the socket closes. For MCP over `bks mcp`:
+   * an agent keeps one connection and sends many messages on it. `bks` commands,
+   * which send one message and half-close, are untouched.
+   */
+  onPersistent(match: StreamMatcher): Disposable {
+    this.persistentMatch = match;
+    return {
+      dispose: () => {
+        if (this.persistentMatch === match) {
+          this.persistentMatch = null;
+        }
+      },
+    };
+  }
+
   /** Called by RpcServer with each response. */
   postMessage(message: unknown): void {
     if (!isResponse(message)) {
+      return;
+    }
+    const persistent = this.persistentPending.get(message.id);
+    if (persistent) {
+      this.persistentPending.delete(message.id);
+      this.writeLine(
+        persistent.socket,
+        { ...message, id: persistent.originalId },
+        persistent.started,
+      );
       return;
     }
     const pending = this.pending.get(message.id);
@@ -409,6 +447,17 @@ export class SocketServerPort extends EventEmitter<{
         stream.handler(socket, buffer);
         return;
       }
+      if (
+        this.persistentMatch &&
+        parsed.ok &&
+        isMessage(parsed.value) &&
+        this.persistentMatch(parsed.value)
+      ) {
+        socket.off("data", onData);
+        socket.off("end", onEnd);
+        this.startPersistent(socket, buffer);
+        return;
+      }
       this.handleParsed(socket, parsed);
     };
 
@@ -427,6 +476,172 @@ export class SocketServerPort extends EventEmitter<{
 
     socket.on("data", onData);
     socket.on("end", onEnd);
+  }
+
+  /** Takes over a connection that `onPersistent` matched, answering each line until it closes. */
+  private startPersistent(socket: net.Socket, initial: string): void {
+    const connectionId = String(++this.nextConnectionId);
+    let buffer = this.drainPersistent(socket, connectionId, initial);
+
+    socket.on("data", (chunk: string) => {
+      buffer = this.drainPersistent(socket, connectionId, buffer + chunk);
+    });
+    // The client closed its writing side (e.g. `bks mcp` ended): close ours too.
+    socket.once("end", () => socket.end());
+    socket.once("close", () => this.closePersistent(connectionId));
+  }
+
+  /** Answers every complete line in `buffer`, and returns what is left after the last newline. */
+  private drainPersistent(
+    socket: net.Socket,
+    connectionId: string,
+    buffer: string,
+  ): string {
+    let newline = buffer.indexOf("\n");
+    while (newline !== -1) {
+      const line = buffer.slice(0, newline);
+      buffer = buffer.slice(newline + 1);
+      if (line.length > this.maxRequestBytes) {
+        this.writeLine(
+          socket,
+          createJSONRPCErrorResponse(
+            null,
+            JSONRPCErrorCode.InvalidRequest,
+            `Request is larger than ${this.maxRequestBytes} bytes.`,
+          ),
+          Date.now(),
+        );
+      } else {
+        this.handlePersistentLine(socket, connectionId, line);
+      }
+      newline = buffer.indexOf("\n");
+    }
+    if (buffer.length > this.maxRequestBytes) {
+      this.writeLine(
+        socket,
+        createJSONRPCErrorResponse(
+          null,
+          JSONRPCErrorCode.InvalidRequest,
+          `Request is larger than ${this.maxRequestBytes} bytes.`,
+        ),
+        Date.now(),
+      );
+      return "";
+    }
+    return buffer;
+  }
+
+  private handlePersistentLine(
+    socket: net.Socket,
+    connectionId: string,
+    line: string,
+  ): void {
+    if (!line.trim()) {
+      return;
+    }
+    const parsed = parseLine(line);
+    if (!parsed.ok) {
+      this.writeLine(
+        socket,
+        createJSONRPCErrorResponse(
+          null,
+          JSONRPCErrorCode.ParseError,
+          "Parse error: expected one JSON-RPC message per line.",
+        ),
+        Date.now(),
+      );
+      return;
+    }
+    const value = parsed.value;
+    if (Array.isArray(value) || !isMessage(value)) {
+      this.writeLine(
+        socket,
+        createJSONRPCErrorResponse(
+          idOf(value),
+          JSONRPCErrorCode.InvalidRequest,
+          "Invalid request: expected one JSON-RPC message per line, not a batch.",
+        ),
+        Date.now(),
+      );
+      return;
+    }
+    const message = value;
+    if (!isRequest(message)) {
+      // A notification, such as notifications/initialized or a cancellation.
+      this.emit("message", { data: message, connectionId });
+      return;
+    }
+    // MCP clients number requests per connection (0, 1, 2…), so scope the id to
+    // the connection to keep two connections' ids apart in the pending map.
+    const originalId = message.id;
+    const scopedId = `${connectionId}\u0000${JSON.stringify(originalId)}`;
+    if (this.persistentPending.has(scopedId)) {
+      this.writeLine(
+        socket,
+        createJSONRPCErrorResponse(
+          originalId,
+          JSONRPCErrorCode.InvalidRequest,
+          `A request with id ${JSON.stringify(originalId)} is already running.`,
+        ),
+        Date.now(),
+      );
+      return;
+    }
+    this.persistentPending.set(scopedId, {
+      socket,
+      connectionId,
+      originalId,
+      started: Date.now(),
+    });
+    this.emit("message", {
+      data: { ...message, id: scopedId },
+      connectionId,
+    });
+  }
+
+  /** Cancels a closed connection's running requests and reports it closed. */
+  private closePersistent(connectionId: string): void {
+    for (const [scopedId, info] of [...this.persistentPending]) {
+      if (info.connectionId === connectionId) {
+        this.persistentPending.delete(scopedId);
+        this.emit("message", {
+          data: createJSONRPCNotification("$/cancelRequest", { id: scopedId }),
+        });
+      }
+    }
+    this.emit("connectionClosed", { connectionId });
+  }
+
+  /** Writes one response as a line, restoring the client's own id, without closing the socket. */
+  private writeLine(
+    socket: net.Socket,
+    response: JSONRPCResponse,
+    started: number,
+  ): void {
+    let payload: string;
+    try {
+      payload = JSON.stringify(response, serializeBigInt);
+    } catch (error) {
+      response = createJSONRPCErrorResponse(
+        response.id,
+        JSONRPCErrorCode.InternalError,
+        `Could not serialize the response: ${(error as Error)?.message ?? error}`,
+      );
+      payload = JSON.stringify(response);
+    }
+    if (!socket.destroyed) {
+      socket.write(payload + "\n");
+    }
+    try {
+      this.emit("requestHandled", {
+        request: null,
+        response,
+        durationMs: Date.now() - started,
+        responseBytes: Buffer.byteLength(payload),
+      });
+    } catch (error) {
+      this.log.warn("CLI request observer failed", error);
+    }
   }
 
   private handleParsed(socket: net.Socket, parsed: Parsed): void {

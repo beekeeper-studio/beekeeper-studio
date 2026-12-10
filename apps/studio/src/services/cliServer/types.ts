@@ -33,4 +33,8 @@ export interface CliServerOptions {
   bksConfig: { cliSystem: { disabled: boolean } };
   port: Port;
   log?: LogFunctions;
+  /** The app's version, reported to MCP clients as the server version. */
+  appVersion?: string;
+  /** How long a tool call waits for approval before returning APPROVAL_PENDING. */
+  mcpApprovalWaitMs?: number;
 }

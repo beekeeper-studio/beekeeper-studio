@@ -21,6 +21,7 @@ import { BackupHandlers } from '@commercial/backend/handlers/backupHandlers';
 import { CliHandlers } from '@commercial/backend/handlers/cliHandlers';
 import { CliServerHandlers } from '@/handlers/cliServerHandlers';
 import { CliServer } from '@/services/cliServer/CliServer';
+import { isMcpRequest } from '@/services/cliServer/mcp/handlers';
 import { AwsHandlers } from '@commercial/backend/handlers/awsHandlers';
 import { ImportHandlers } from '@commercial/backend/handlers/importHandlers';
 import { EnumHandlers } from '@commercial/backend/handlers/enumHandlers';
@@ -285,8 +286,15 @@ async function init() {
     bksConfig: BksConfig,
     port: cliSocket,
     log: cliLog,
+    appVersion: platformInfo.appVersion,
   });
   cliServer.initialize();
+  // `bks mcp` pipes an agent's MCP messages to the same socket. The port keeps
+  // those connections open and the CLI server answers them with its MCP methods.
+  cliSocket.onPersistent(isMcpRequest);
+  cliSocket.on("connectionClosed", ({ connectionId }) =>
+    cliServer.endMcpSession(connectionId),
+  );
 
   context.pluginManager = pluginManager;
   context.themeManager = themeManager;
