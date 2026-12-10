@@ -41,7 +41,6 @@
             name="connection-type"
             :value="type.value"
             v-model="value"
-            @click="type.lockedByLicense && showUpgrade()"
           >
           <database-icon :type="type.value" />
           <span class="name" v-if="type.highlight" v-html="type.highlight" />
@@ -54,14 +53,6 @@
       <div class="empty-state" v-else>
         No connection types match "{{ filter }}"
       </div>
-      <slideover
-        ref="upgrade_slideover"
-      >
-        <upgrade-panel
-          :feature-name="selectedType?.name"
-          connection
-        />
-      </slideover>
     </template>
 
     <template #footer="{ close }">
@@ -74,7 +65,7 @@
             class="btn btn-primary"
             type="submit"
             data-testid="connection-type-picker-next"
-            :disabled="!value || selectedType?.lockedByLicense"
+            :disabled="!value"
           >
             Next
           </button>
@@ -100,12 +91,9 @@
 import Vue from "vue";
 import BaseModal from "@/components/common/modals/BaseModal.vue";
 import DatabaseIcon from "@/components/common/DatabaseIcon.vue";
-import Slideover from "@/components/common/Slideover.vue";
-import UpgradePanel from "@/components/upsell/UpgradePanel.vue";
 import { AppEvent, RootBinding } from "@/common/AppEvent";
 import { ConnectionType, ConnectionTypes } from "@/lib/db/types";
 import { isUltimateType } from "@/common/interfaces/IConnection";
-import UpgradeAlert from "@/components/upsell/UpgradeAlert.vue";
 import { mapGetters } from "vuex";
 import { searchItems } from "@/store/modules/SearchModule";
 
@@ -122,7 +110,7 @@ type OpenOptions = {
 };
 
 export default Vue.extend({
-  components: { BaseModal, DatabaseIcon, UpgradeAlert, Slideover, UpgradePanel },
+  components: { BaseModal, DatabaseIcon },
   data() {
     return {
       modalName: "connection-type-picker-modal",
@@ -175,12 +163,11 @@ export default Vue.extend({
       return this.types.find((option) => option.value === this.value);
     },
     keymap() {
-      // Reuses quick search's bindings (up/down, ctrl+p/ctrl+n, enter) so
-      // both lists behave the same. Enter on an unlocked type submits the form.
+      // Reuses quick search's up/down bindings (also ctrl+p/ctrl+n) so both
+      // lists move the same way. Enter submits the form with the selection.
       return this.$vHotkeyKeymap({
         "quickSearch.selectUp": this.selectUp,
         "quickSearch.selectDown": this.selectDown,
-        "quickSearch.open": this.enter,
       });
     },
   },
@@ -229,23 +216,10 @@ export default Vue.extend({
         el?.scrollIntoView({ block: "nearest" });
       });
     },
-    enter(event: KeyboardEvent) {
-      // A locked type disables Next, which stops Enter from submitting the
-      // form, so show the upgrade panel here instead.
-      if (this.selectedType?.lockedByLicense) {
-        event.preventDefault();
-        this.showUpgrade();
-      }
-    },
-    showUpgrade() {
-      this.$refs.upgrade_slideover.show();
-    },
     handleSubmit(_event: Event, close: Function) {
+      // Paid types on Community are picked like any other: the connection
+      // screen shows the upgrade panel in place of the form.
       if (!this.selectedType) {
-        return;
-      }
-      if (this.selectedType.lockedByLicense) {
-        this.showUpgrade();
         return;
       }
       this.confirmedValue = this.value;
