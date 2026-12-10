@@ -275,4 +275,96 @@ describe("Basic RPC Tests", () => {
 
     expect(client.getListenerCount()).toBe(0);
   });
+
+  describe("invoke", () => {
+    it("runs a request in this process through the hooks, posting nothing", async () => {
+      const posted = vi.fn();
+      clientPort.addEventListener("message", posted);
+      const order: string[] = [];
+      server.on("beforeRequest", (_args, context: RequestContext & { who?: string }) => {
+        order.push("before");
+        context.who = "agent";
+      });
+      server.on("aroundRequest", async (_args, _context, next) => {
+        order.push("around");
+        return { wrapped: await next() };
+      });
+      server.onRequest("ping", (args: { n: number }, context: RequestContext & { who?: string }) => {
+        order.push("handler");
+        return `pong ${args.n} for ${context.who}`;
+      });
+
+      await expect(
+        server.invoke({ id: "in-1", name: "ping", args: { n: 1 } }),
+      ).resolves.toEqual({ wrapped: "pong 1 for agent" });
+      expect(order).toEqual(["before", "around", "handler"]);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(posted).not.toHaveBeenCalled();
+    });
+
+    it("rejects with the error a hook or the handler throws", async () => {
+      server.on("beforeRequest", (args: { token?: string }) => {
+        if (!args?.token) {
+          throw new CliError("NOT_APPROVED", "Needs a token.");
+        }
+      });
+      server.onRequest("ping", () => {
+        throw new CliError("NOT_FOUND", "nope", { hint: "look elsewhere" });
+      });
+
+      await expect(
+        server.invoke({ id: "in-1", name: "ping", args: {} }),
+      ).rejects.toMatchObject({ code: "NOT_APPROVED" });
+      await expect(
+        server.invoke({ id: "in-2", name: "ping", args: { token: "t" } }),
+      ).rejects.toMatchObject({ code: "NOT_FOUND", hint: "look elsewhere" });
+      await expect(
+        server.invoke({ id: "in-3", name: "nope", args: { token: "t" } }),
+      ).rejects.toThrow('Unknown method "nope".');
+    });
+
+    it("stops when the caller's signal aborts, even if the handler ignores it", async () => {
+      const seen = Promise.withResolvers<AbortSignal>();
+      server.onRequest("ping", (_args, context: RequestContext) => {
+        seen.resolve(context.signal);
+        return new Promise(() => {});
+      });
+
+      const controller = new AbortController();
+      const promise = server.invoke(
+        { id: "in-1", name: "ping", args: {} },
+        { signal: controller.signal },
+      );
+      const signal = await seen.promise;
+      controller.abort();
+      await expect(promise).rejects.toBeInstanceOf(CancelError);
+      expect(signal.aborted).toBe(true);
+    });
+
+    it("can be cancelled by id, like a request from the port", async () => {
+      const started = Promise.withResolvers<void>();
+      server.onRequest("ping", () => {
+        started.resolve();
+        return new Promise(() => {});
+      });
+
+      const promise = server.invoke({ id: "in-1", name: "ping", args: {} });
+      await started.promise;
+      server.cancel("in-1");
+      await expect(promise).rejects.toBeInstanceOf(CancelError);
+    });
+
+    it("doesn't run the handler when the signal is already aborted", async () => {
+      const handler = vi.fn(() => "pong");
+      server.onRequest("ping", handler);
+
+      await expect(
+        server.invoke(
+          { id: "in-1", name: "ping", args: {} },
+          { signal: AbortSignal.abort() },
+        ),
+      ).rejects.toBeInstanceOf(CancelError);
+      expect(handler).not.toHaveBeenCalled();
+    });
+  });
 });

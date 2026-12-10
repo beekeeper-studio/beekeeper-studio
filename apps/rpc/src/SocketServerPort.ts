@@ -3,6 +3,7 @@ import fs from "fs";
 import net from "net";
 import { isWindowsPipePath } from "./socketPath";
 import {
+  type Disposable,
   type Notification,
   type Reply,
   type Request,
@@ -33,6 +34,23 @@ function serializeBigInt(_key: string, value: unknown): unknown {
     return Number.isSafeInteger(num) ? num : value.toString();
   }
   return value;
+}
+
+/**
+ * Takes over a connection that opened with a JSON-RPC 2.0 message, such as an
+ * MCP client piped through `bks mcp`. `received` is everything read so far,
+ * first line included, as utf8 text. The socket is paused: pipe() or
+ * resume() it to read the rest.
+ */
+export type StreamHandler = (socket: net.Socket, received: string) => void;
+
+/** Whether `line` is a JSON-RPC 2.0 message. bks requests never carry "jsonrpc". */
+function isJsonRpc(line: string): boolean {
+  try {
+    return JSON.parse(line)?.jsonrpc === "2.0";
+  } catch {
+    return false;
+  }
 }
 
 export interface SocketServerPortOptions {
@@ -97,6 +115,7 @@ export class SocketServerPort extends EventEmitter<{
   private started = false;
   private readonly sockets = new Set<net.Socket>();
   private readonly pending = new Map<string, PendingRequest>();
+  private streamHandler: StreamHandler | null = null;
   private readonly maxRequestBytes: number;
   private readonly log: Logger;
 
@@ -197,6 +216,23 @@ export class SocketServerPort extends EventEmitter<{
     this.removeSocketFile();
   }
 
+  /**
+   * Hands connections that open with a JSON-RPC 2.0 message to `handler`
+   * instead of answering them as bks requests. The handler owns the socket
+   * from then on, and stop() still closes it. Without a handler such a line
+   * gets the usual usage error.
+   */
+  onStream(handler: StreamHandler): Disposable {
+    this.streamHandler = handler;
+    return {
+      dispose: () => {
+        if (this.streamHandler === handler) {
+          this.streamHandler = null;
+        }
+      },
+    };
+  }
+
   /** Called by RpcServer with each response. */
   postMessage(message: unknown): void {
     const response = message as Reply;
@@ -295,7 +331,7 @@ export class SocketServerPort extends EventEmitter<{
     let buffer = "";
     let handled = false;
 
-    socket.on("data", (chunk: string) => {
+    const onData = (chunk: string) => {
       if (handled) {
         return;
       }
@@ -311,11 +347,21 @@ export class SocketServerPort extends EventEmitter<{
         return;
       }
       handled = true;
-      this.handleLine(socket, buffer.slice(0, newline));
-    });
+      const line = buffer.slice(0, newline);
+      const streamHandler = this.streamHandler;
+      if (streamHandler && isJsonRpc(line)) {
+        socket.off("data", onData);
+        socket.off("end", onEnd);
+        // Paused until the handler reads: pipe() resumes it.
+        socket.pause();
+        streamHandler(socket, buffer);
+        return;
+      }
+      this.handleLine(socket, line);
+    };
 
     // A client that half-closes without a trailing newline still gets an answer.
-    socket.on("end", () => {
+    const onEnd = () => {
       if (handled) {
         return;
       }
@@ -325,7 +371,10 @@ export class SocketServerPort extends EventEmitter<{
       } else {
         socket.end();
       }
-    });
+    };
+
+    socket.on("data", onData);
+    socket.on("end", onEnd);
   }
 
   private handleLine(socket: net.Socket, line: string): void {
