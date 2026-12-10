@@ -62,11 +62,16 @@ function mapHighlightRanges(ranges: number[], positions: number[]) {
   return mapped;
 }
 
-export function searchItems(
-  items: IndexItem[],
+/**
+ * Fuzzy-search anything with a `title`, ranked best match first. Results are
+ * the original items plus an HTML `highlight` of the matched characters.
+ * Shared by quick search and the connection type picker so both rank the same.
+ */
+export function searchItems<T extends { title: string }>(
+  items: T[],
   searchTerm: string,
   limit = 20
-): SearchResult[] {
+): (T & { highlight: string })[] {
   const searchableItems = items.map((item) => ({
     item,
     title: item.title,
@@ -89,7 +94,7 @@ export function searchItems(
     return [];
   }
 
-  const results: SearchResult[] = [];
+  const results: (T & { highlight: string })[] = [];
 
   for (let i = 0; i < order.length && results.length < limit; i++) {
     const infoIdx = order[i];
