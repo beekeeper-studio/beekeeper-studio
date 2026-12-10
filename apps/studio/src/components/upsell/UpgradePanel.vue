@@ -129,6 +129,10 @@ import UpgradeTestimonials from './UpgradeTestimonials.vue'
 import logoUrl from '@/assets/logo.svg'
 import editableResultsVideo from '@/assets/videos/editable-query-results.mp4'
 import jsonSidebarVideo from '@/assets/videos/json-sidebar.mp4'
+import aiShellVideo from '@/assets/videos/sql-ai-shell.mp4'
+import importExportVideo from '@/assets/videos/import-export.mp4'
+import cloudSyncVideo from '@/assets/videos/cloud-sync.mp4'
+import enterpriseVideo from '@/assets/videos/enterprise-connectivity.mp4'
 
 const UPGRADE_URL = 'https://www.beekeeperstudio.io/upgrade'
 
@@ -153,6 +157,7 @@ const PAID_FEATURES: Feature[] = [
     blurb: 'Agent harness with strict permissions',
     icon: 'terminal',
     matches: ['sql ai shell', 'ai shell'],
+    video: aiShellVideo,
   },
   {
     id: 'import-export',
@@ -160,6 +165,7 @@ const PAID_FEATURES: Feature[] = [
     blurb: 'Get data in & out easily. CSV, Excel, or JSON',
     icon: 'import_export',
     matches: ['import from file', 'multi-table export'],
+    video: importExportVideo,
   },
   {
     id: 'editable-results',
@@ -183,6 +189,7 @@ const PAID_FEATURES: Feature[] = [
     blurb: 'Share queries with dev and support teams',
     icon: 'cloud_sync',
     matches: ['cloud workspaces', 'cloud sync'],
+    video: cloudSyncVideo,
   },
   {
     id: 'enterprise',
@@ -190,6 +197,7 @@ const PAID_FEATURES: Feature[] = [
     blurb: 'IAM & Entra authentication & 10+ more DBs',
     icon: 'storage',
     matches: ['enterprise authentication'],
+    video: enterpriseVideo,
   },
 ]
 

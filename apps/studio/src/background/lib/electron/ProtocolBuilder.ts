@@ -25,6 +25,8 @@ function mimeTypeOf(pathName: string) {
     return 'application/wasm'
   } else if (extension === '.map') {
     return 'application/json'
+  } else if (extension === '.mp4') {
+    return 'video/mp4'
   }
 }
 

@@ -212,8 +212,12 @@
     }
   }
 
+  .upgrade-video-icon--ai { color: var(--upgrade-icon-ai); }
+  .upgrade-video-icon--import-export { color: var(--upgrade-icon-import-export); }
   .upgrade-video-icon--editable-results { color: var(--upgrade-icon-editable-results); }
   .upgrade-video-icon--json { color: var(--upgrade-icon-json); }
+  .upgrade-video-icon--cloud { color: var(--upgrade-icon-cloud); }
+  .upgrade-video-icon--enterprise { color: var(--upgrade-icon-enterprise); }
 
   // Takes whatever height is left under the header. The clip scales to fit
   // inside it whole (never cropped), so nothing at its edges is lost.
