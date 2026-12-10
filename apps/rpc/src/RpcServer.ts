@@ -76,18 +76,16 @@ export interface RpcServerHooks {
     params: unknown,
     context: RequestContext,
   ) => Promise<void> | void;
-  beforeReceive: (context: ReceiveContext) => Promise<void> | void;
+  beforeReceive: (context: RequestContext) => Promise<void> | void;
   afterReceive: (
-    context: ReceiveContext,
+    context: RequestContext,
     response: JSONRPCResponse,
   ) => Promise<void> | void;
 }
 
-export type ReceiveContext = Omit<RequestContext, "signal">;
-
-interface InvokeOptions {
-  signal?: AbortSignal;
-  context?: ReceiveContext;
+interface RespondOptions {
+  context: RequestContext;
+  controller: AbortController;
 }
 
 /** Handles requests from RpcClient over a message port. */
@@ -110,12 +108,12 @@ export class RpcServer<
   private readonly hooks: {
     [K in keyof RpcServerHooks]: RpcServerHooks[K][];
   } = {
-    beforeInvocation: [],
-    beforeReceive: [],
-    afterReceive: [],
-  };
+      beforeInvocation: [],
+      beforeReceive: [],
+      afterReceive: [],
+    };
 
-  private readonly server = new JSONRPCServer<InvokeOptions>({
+  private readonly server = new JSONRPCServer<RespondOptions>({
     errorListener() {
       // ignore
     },
@@ -216,32 +214,18 @@ export class RpcServer<
 
   private async respond(
     request: JSONRPCRequest,
-    options: InvokeOptions,
+    options: RespondOptions,
   ): Promise<JSONRPCSuccessResponse> {
-    const controller = new AbortController();
-    const received = options.context ?? { request, startedAt: Date.now() };
-    // The receive hooks hold the same object, so afterReceive sees what beforeInvocation set
-    const context: RequestContext = Object.assign(received, {
-      signal: controller.signal,
-    });
-    const caller = options.signal;
-    const onCallerAbort = () => controller.abort(new CancelError(request.id));
-    if (caller?.aborted) {
-      onCallerAbort();
-    } else {
-      caller?.addEventListener("abort", onCallerAbort, { once: true });
-    }
     try {
+      this.runningRequests.set(request.id, options.controller);
       for (const hook of this.hooks.beforeInvocation) {
-        await hook(request.params, context);
+        await hook(request.params, options.context);
       }
-      controller.signal.throwIfAborted();
-      this.runningRequests.set(request.id, controller);
-      // The handler may ignore the signal, so stop waiting on it once aborted
+      options.controller.signal.throwIfAborted();
       const cancelled = Promise.withResolvers<never>();
-      controller.signal.addEventListener(
+      options.controller.signal.addEventListener(
         "abort",
-        () => cancelled.reject(controller.signal.reason),
+        () => cancelled.reject(options.controller.signal.reason),
         { once: true },
       );
       const handler = this.handlers.get(request.method as keyof MethodMap);
@@ -250,7 +234,7 @@ export class RpcServer<
         throw new UnknownMethodError(request.method, methods);
       }
       const result = await Promise.race([
-        handler(request.params, context),
+        handler(request.params, options.context),
         cancelled.promise,
       ]);
       return {
@@ -259,8 +243,7 @@ export class RpcServer<
         result: result === undefined ? null : result,
       };
     } finally {
-      caller?.removeEventListener("abort", onCallerAbort);
-      if (this.runningRequests.get(request.id) === controller) {
+      if (this.runningRequests.get(request.id) === options.controller) {
         this.runningRequests.delete(request.id);
       }
     }
@@ -270,18 +253,35 @@ export class RpcServer<
     request: JSONRPCRequest,
     options: { signal?: AbortSignal } = {},
   ): Promise<JSONRPCResponse> {
-    const context: ReceiveContext = { request, startedAt: Date.now() };
-    for (const hook of this.hooks.beforeReceive) {
-      await hook(context);
+    const controller = new AbortController();
+    const context: RequestContext = {
+      request,
+      startedAt: Date.now(),
+      signal: controller.signal,
+    };
+    const onCallerAbort = () => controller.abort(new CancelError(request.id));
+
+    if (options.signal?.aborted) {
+      onCallerAbort();
+    } else {
+      options.signal?.addEventListener("abort", onCallerAbort, { once: true });
     }
-    const response = await this.server.receive(request, {
-      signal: options.signal,
-      context,
-    });
-    for (const hook of this.hooks.afterReceive) {
-      await hook(context, response);
+
+    try {
+      for (const hook of this.hooks.beforeReceive) {
+        await hook(context);
+      }
+      const response = await this.server.receive(request, {
+        context,
+        controller,
+      });
+      for (const hook of this.hooks.afterReceive) {
+        await hook(context, response);
+      }
+      return response;
+    } finally {
+      options.signal?.removeEventListener("abort", onCallerAbort);
     }
-    return response;
   }
 
   private async handleNotification(notification: JSONRPCRequest) {

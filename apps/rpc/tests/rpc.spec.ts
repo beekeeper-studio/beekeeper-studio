@@ -172,6 +172,28 @@ describe("Basic RPC Tests", () => {
     expect(ran).toEqual([]);
   });
 
+  it("cancels a call while a beforeInvocation hook is still waiting", async () => {
+    const waiting = Promise.withResolvers<AbortSignal>();
+    const handler = vi.fn(() => "pong");
+    server.on("beforeInvocation", (_params, context) => {
+      waiting.resolve(context.signal);
+      return new Promise<void>((_resolve, reject) => {
+        context.signal.addEventListener("abort", () => {
+          reject(context.signal.reason);
+        });
+      });
+    });
+    server.onRequest("ping", handler);
+
+    const promise = client.request("ping", {}, { id: "id-123" });
+    const signal = await waiting.promise;
+    client.notify("$/cancelRequest", { id: "id-123" });
+
+    await expect(promise).rejects.toBeInstanceOf(CancelError);
+    expect(signal.aborted).toBe(true);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
   it("replies with an internal error when a beforeReceive hook throws", async () => {
     const ran: string[] = [];
     server.on("beforeReceive", () => {
