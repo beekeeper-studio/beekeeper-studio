@@ -286,13 +286,12 @@ describe("CliServer", () => {
           context,
         );
 
+        const notify = vi.spyOn(dev.rendererClient, "notify");
+
         server.revokeClient(result.token);
 
         expect(dev.cliClients).toEqual([]);
-        expect(dev.port.postMessage).toHaveBeenLastCalledWith({
-          type: "cli/grantsChanged",
-          input: {},
-        });
+        expect(notify).toHaveBeenCalledWith("cli/clientsChanged", []);
       });
     });
   });

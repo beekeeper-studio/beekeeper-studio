@@ -2,29 +2,31 @@
   <div class="cli-activity-wrapper">
     <div class="tabletable tabcontent flex-col view-only cli-activity">
       <div class="cli-activity-header">
-        <select
-          v-if="clients.length"
-          class="client-select auto-width"
-          :value="tab.context.clientId"
-          @change="openClientActivity($event.target.value)"
-        >
-          <option
-            v-if="!currentClientApproved"
+        <div class="select-wrap client-select">
+          <select
+            v-if="clients.length"
+            class="form-control"
             :value="tab.context.clientId"
+            @change="openClientActivity($event.target.value)"
           >
-            {{ tab.context.clientName }}
-          </option>
-          <option
-            v-for="client in clients"
-            :key="client.id"
-            :value="client.id"
-          >
-            {{ client.name }}
-          </option>
-        </select>
-        <select v-else class="client-select auto-width" disabled>
-          <option>No clients</option>
-        </select>
+            <option
+              v-if="!currentClientApproved"
+              :value="tab.context.clientId"
+            >
+              {{ tab.context.clientName }}
+            </option>
+            <option
+              v-for="client in clients"
+              :key="client.id"
+              :value="client.id"
+            >
+              {{ client.name }}
+            </option>
+          </select>
+          <select v-else class="form-control" disabled>
+            <option>No clients</option>
+          </select>
+        </div>
       </div>
       <div v-show="!rows.length" class="empty-placeholder">
         No activity since the app started
@@ -506,7 +508,19 @@ export default Vue.extend({
 }
 
 .client-select {
-  margin: 0;
+  width: auto;
+  box-shadow: none;
+  background: var(--btn-flat-bg);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--btn-flat-bg-hover);
+  }
+
+  > select {
+    --input-bg: transparent;
+    min-width: 120px;
+  }
 }
 
 

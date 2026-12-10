@@ -2,6 +2,7 @@ import type {
   CliActivityEnded,
   CliActivityStarted,
 } from "@/services/cliServer/auditLog";
+import type { ApprovedClientSnapshot } from "@/services/cliServer/types";
 import type { Access, RequestContext, TabType } from "@beekeeperstudio/rpc";
 import type {
   ActionAnswer,
@@ -43,4 +44,5 @@ export interface RendererMethods {
 export interface RendererNotifications {
   "cli/activityStarted": (entry: CliActivityStarted) => void;
   "cli/activityEnded": (entry: CliActivityEnded) => void;
+  "cli/clientsChanged": (clients: ApprovedClientSnapshot[]) => void;
 }

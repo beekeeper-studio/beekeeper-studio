@@ -340,7 +340,7 @@ bks request-access [options]
 | Option | Description |
 | ------ | ----------- |
 | `-c, --connection <name>` | Connection name or id |
-| `-n, --client-name <name>` | Name shown in the approval request. Defaults to the parent process name |
+| `-n, --client-name <name>` | Name shown in the approval request. Defaults to "Unknown client" |
 
 ### `revoke`
 

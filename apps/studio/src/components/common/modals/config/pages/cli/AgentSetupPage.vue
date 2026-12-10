@@ -26,7 +26,7 @@ export default Vue.extend({
       return (
         "Use the `bks` command to work with my database through Beekeeper " +
         "Studio. Run `bks --help` to see the commands, then run " +
-        "`bks r` and wait for me to approve it. Pass the token it prints " +
+        "`bks r -n <client-name>` and wait for me to approve it. Pass the token it prints " +
         "with -t to every later command."
       );
     },

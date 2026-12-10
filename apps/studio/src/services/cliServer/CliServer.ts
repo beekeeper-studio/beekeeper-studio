@@ -427,7 +427,10 @@ export class CliServer extends RpcServer {
     };
     connectionState.cliClients.push(client);
     context.client = client;
-    connectionState.port?.postMessage({ type: "cli/grantsChanged", input: {} });
+    connectionState.rendererClient?.notify(
+      "cli/clientsChanged",
+      connectionState.cliClients,
+    );
     return { token };
   }
 
@@ -446,10 +449,10 @@ export class CliServer extends RpcServer {
       );
       if (remaining.length !== connectionState.cliClients.length) {
         connectionState.cliClients = remaining;
-        connectionState.port?.postMessage({
-          type: "cli/grantsChanged",
-          input: {},
-        });
+        connectionState.rendererClient?.notify(
+          "cli/clientsChanged",
+          connectionState.cliClients,
+        );
       }
     }
   }

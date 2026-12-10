@@ -2,7 +2,6 @@ import os from "os";
 import fs from "fs";
 import path from "path";
 import { text } from "stream/consumers";
-import * as childProcess from "child_process";
 import {
   CommandUnknownOpts,
   InvalidArgumentError,
@@ -214,32 +213,5 @@ export async function send(
   } else if (output !== undefined) {
     const json = JSON.stringify(output);
     command.configureOutput().writeOut(json + "\n");
-  }
-}
-
-/** Used as a fallback when --client-name is not passed. */
-export function parentProcessName(): string {
-  try {
-    if (process.platform === "win32") {
-      const name = childProcess.execFileSync(
-        "powershell.exe",
-        [
-          "-NoProfile",
-          "-NonInteractive",
-          "-Command",
-          `(Get-Process -Id ${process.ppid}).ProcessName`,
-        ],
-        { encoding: "utf8", timeout: 5000, windowsHide: true },
-      );
-      return name.trim() || "Unknown client";
-    }
-    const name = childProcess.execFileSync(
-      "ps",
-      ["-o", "comm=", "-p", String(process.ppid)],
-      { encoding: "utf8", timeout: 1000 },
-    );
-    return path.basename(name.trim()) || "Unknown client";
-  } catch {
-    return "Unknown client";
   }
 }

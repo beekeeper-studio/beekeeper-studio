@@ -57,7 +57,8 @@
         class="btn btn-flat"
         @click.prevent="openActivity(client)"
       >
-        Activity
+        View Activity
+        <i class="material-icons">open_in_new</i>
       </button>
       <button
         type="button"
