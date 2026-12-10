@@ -1,4 +1,4 @@
-import type { LogFunctions } from "electron-log";
+import type { LogFunctions } from "@bksLogger";
 import type { State } from "@/handlers/handlerState";
 import type {
   Access,

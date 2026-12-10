@@ -55,7 +55,7 @@ import * as sms from 'source-map-support'
 import { WorkspaceHandlers } from '@/handlers/workspaceHandlers';
 import { ConfigHandlers } from '@/handlers/configHandlers';
 import { redactMessage } from '@/lib/log/redact';
-import type { FileTransport } from 'electron-log';
+import type { FileTransport } from '@bksLogger';
 import type { CliActivityEnded, CliActivityStarted } from '@/services/cliServer/auditLog';
 import ExtensionRegistry from '@/services/extension/ExtensionRegistry';
 import globals from '@/common/globals';
