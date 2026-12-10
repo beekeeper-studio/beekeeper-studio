@@ -18,7 +18,6 @@ import {
   singleValue,
   failRuntime,
   notRunningMessage,
-  parentProcessName,
 } from "./helpers";
 import { Client } from "@beekeeperstudio/rpc";
 import { toMarkdown } from "./markdown";
@@ -377,7 +376,7 @@ export function createProgram(options: {
     .addOption(
       new Option(
         "-n, --client-name <name>",
-        "Name shown in the approval request. Defaults to the parent process name.",
+        "Name shown in the approval request. Defaults to \"Unknown client\".",
       ).argParser(singleValue),
     )
     .action(async (opts, command) => {
@@ -386,7 +385,7 @@ export function createProgram(options: {
           "requestAccess",
           {
             connection: opts.connection,
-            clientName: opts.clientName ?? parentProcessName(),
+            clientName: opts.clientName,
           },
           requestOptions,
         ),
