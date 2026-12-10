@@ -1,7 +1,7 @@
+import { JSONRPCClient, createJSONRPCRequest } from "json-rpc-2.0";
 import {
   CancelError,
   CliError,
-  JSONRPC_VERSION,
   RpcError,
   RpcErrorCode,
   isErrorResponse,
@@ -11,9 +11,7 @@ import type {
   BuiltinNotificationMap,
   ErrorObject,
   Method,
-  Notification,
   Port,
-  Request,
   RequestId,
   RequestOptions,
   Response,
@@ -45,16 +43,18 @@ export class RpcClient<
   >,
 > {
   private listenerCount = 0;
+  private readonly client: JSONRPCClient;
 
-  constructor(private readonly port: Port) { }
+  constructor(private readonly port: Port) {
+    this.client = new JSONRPCClient(port.postMessage.bind(port));
+  }
 
-  request<K extends keyof MethodMap & string>(
+  async request<K extends keyof MethodMap & string>(
     method: K,
     params?: Parameters<MethodMap[K]>[0],
     options: RequestOptions = {},
   ): Promise<Awaited<ReturnType<MethodMap[K]>>> {
     const id = options.id ?? crypto.randomUUID();
-    const { resolve, reject, promise } = Promise.withResolvers<any>();
     const onAbort = () => this.notify("$/cancelRequest", { id });
     const onMessage = (event: { data: Response }) => {
       const response = event.data;
@@ -71,12 +71,7 @@ export class RpcClient<
       }
       this.listenerCount--;
       options.signal?.removeEventListener("abort", onAbort);
-
-      if (isErrorResponse(response)) {
-        reject(fromErrorObject(id, response.error));
-      } else {
-        resolve(response.result);
-      }
+      this.client.receive(response);
     };
 
     if ("addEventListener" in this.port) {
@@ -88,24 +83,19 @@ export class RpcClient<
     this.listenerCount++;
     options.signal?.addEventListener("abort", onAbort, { once: true });
 
-    const request: Request = { jsonrpc: JSONRPC_VERSION, id, method };
-    if (params !== undefined) {
-      request.params = params;
+    const request = createJSONRPCRequest(id, method, params);
+    const response = await this.client.requestAdvanced(request);
+    if (isErrorResponse(response)) {
+      throw fromErrorObject(id, response.error);
     }
-    this.port.postMessage(request);
-
-    return promise;
+    return response.result;
   }
 
   notify<K extends keyof (NotificationMap & BuiltinNotificationMap) & string>(
     method: K,
     params: Parameters<(NotificationMap & BuiltinNotificationMap)[K]>[0],
   ): void {
-    const notification: Notification = { jsonrpc: JSONRPC_VERSION, method };
-    if (params !== undefined) {
-      notification.params = params;
-    }
-    this.port.postMessage(notification);
+    this.client.notify(method, params);
   }
 
   getListenerCount() {

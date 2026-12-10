@@ -1,3 +1,4 @@
+import { JSONRPCServer, type JSONRPCResponse } from "json-rpc-2.0";
 import {
   CancelError,
   JSONRPC_VERSION,
@@ -38,6 +39,8 @@ function rejectWithReason(
 ): void {
   reject(signal.reason);
 }
+
+function ignoreError(): void { }
 
 function rpcCodeOf(e: any): number {
   if (e instanceof UnknownMethodError || e?.name === "UnknownMethodError") {
@@ -111,8 +114,13 @@ export class RpcServer<
     aroundRequest: [],
   };
 
+  private readonly server = new JSONRPCServer({ errorListener: ignoreError });
+
   constructor(private readonly port: Port) {
     this.handleMessage = this.handleMessage.bind(this);
+    this.respond = this.respond.bind(this);
+    this.server.mapErrorToJSONRPCErrorResponse = errorResponse;
+    this.server.handleMethodNotFound = this.respond;
   }
 
   initialize(): void {
@@ -133,10 +141,12 @@ export class RpcServer<
     handler: MethodMap[K],
   ): Disposable {
     this.handlers.set(name, handler);
+    this.server.addMethodAdvanced(String(name), this.respond);
     return {
       dispose: () => {
         if (this.handlers.get(name) === handler) {
           this.handlers.delete(name);
+          this.server.removeMethod(String(name));
         }
       },
     };
@@ -158,6 +168,9 @@ export class RpcServer<
   }
 
   unregisterAll(): void {
+    for (const name of this.handlers.keys()) {
+      this.server.removeMethod(String(name));
+    }
     this.handlers.clear();
     this.notificationHandlers.clear();
   }
@@ -238,14 +251,15 @@ export class RpcServer<
     }
   }
 
+  private async respond(request: Request): Promise<JSONRPCResponse> {
+    const result = await this.invoke(request);
+    return successResponse(request.id, result);
+  }
+
   /** Runs a request that arrived on the port and posts its result or error back. */
   private async handleRequest(request: Request): Promise<void> {
-    try {
-      const result = await this.invoke(request);
-      this.port.postMessage(successResponse(request.id, result));
-    } catch (e) {
-      this.port.postMessage(errorResponse(request.id, e));
-    }
+    const response = await this.server.receive(request);
+    this.port.postMessage(response);
   }
 
   private handleNotify(notification: Notification): void {
