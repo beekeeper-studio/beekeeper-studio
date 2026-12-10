@@ -4,7 +4,6 @@ import {
   type JSONRPCID,
   type JSONRPCRequest,
   type JSONRPCResponse,
-  type JSONRPCSuccessResponse,
 } from "json-rpc-2.0";
 import type { ExecutionType } from "sql-query-identifier";
 
@@ -442,11 +441,6 @@ export function isErrorResponse(
   response: JSONRPCResponse,
 ): response is JSONRPCErrorResponse {
   return "error" in response;
-}
-
-/** A response object that is a success. JSON-RPC requires `result`, so undefined becomes null. */
-export function successResponse(id: JSONRPCID, result: unknown): JSONRPCSuccessResponse {
-  return { jsonrpc: JSONRPC, id, result: result === undefined ? null : result };
 }
 
 /** Thrown when a request was cancelled before it finished. */
