@@ -40,3 +40,17 @@ interface RoutineParam {
 export interface SchemaEntity extends BaseEntity {
   entityType: 'schema';
 }
+
+/**
+ * A foreign key between two tables. `fromColumns[i]` references
+ * `toColumns[i]`; composite keys list every column pair in order.
+ */
+export interface TableRelation {
+  constraintName?: string;
+  fromSchema?: string;
+  fromTable: string;
+  fromColumns: string[];
+  toSchema?: string;
+  toTable: string;
+  toColumns: string[];
+}
