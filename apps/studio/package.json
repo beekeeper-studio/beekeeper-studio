@@ -80,6 +80,7 @@
     "axios-retry": "^3.2.4",
     "base64-url": "^2.3.3",
     "bcryptjs": "^3.0.2",
+    "better-db2": "git+https://github.com/rathboma/db2-node.git#7fa63bc474ceb309a7ff257329ce71521e050649",
     "better-sqlite3": "^13.0.3",
     "bezier-easing": "^2.1.0",
     "bluebird": "^3.7.2",

@@ -19,6 +19,7 @@ import { RedisData } from "@shared/lib/dialects/redis";
 import { DynamoDBData } from "./dynamodb";
 import { SnowflakeData } from "./snowflake";
 import { StarRocksData } from "./starrocks";
+import { Db2Data } from "./db2";
 
 export function getDialectData(dialect: Dialect): DialectData  {
   switch (dialect) {
@@ -62,6 +63,8 @@ export function getDialectData(dialect: Dialect): DialectData  {
       return SnowflakeData
     case 'starrocks':
       return StarRocksData
+    case 'db2':
+      return Db2Data
     default:
       return SqliteData
   }
