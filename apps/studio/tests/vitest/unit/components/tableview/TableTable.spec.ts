@@ -416,3 +416,77 @@ describe("TableTable.vue — issue #4843 UX fixes", () => {
     expect(updateSidebarSpy).toHaveBeenCalled();
   });
 });
+
+describe("TableTable.vue — onSaveEditorModal", () => {
+  it("parses edited JSON back into arrays and objects for structured mongodb cells", () => {
+    const onSaveEditorModal = (TableTable as any).options.methods.onSaveEditorModal;
+    const setValue = vi.fn();
+    const ctx = {
+      dialect: "mongodb",
+      table: {
+        columns: [
+          { columnName: "tags", dataType: "array", array: true },
+          { columnName: "meta", dataType: "object" },
+        ],
+      },
+    };
+
+    onSaveEditorModal.call(ctx, '[{"film_id":"abc","title":"UPDATED"}]', {}, {
+      getField: () => "tags",
+      getValue: () => [{ film_id: "abc", title: "ORIGINAL" }],
+      setValue,
+    });
+    expect(setValue).toHaveBeenLastCalledWith([{ film_id: "abc", title: "UPDATED" }]);
+
+    onSaveEditorModal.call(ctx, '{"nested":true}', {}, {
+      getField: () => "meta",
+      getValue: () => null,
+      setValue,
+    });
+    expect(setValue).toHaveBeenLastCalledWith({ nested: true });
+  });
+
+  it("keeps json/jsonb strings unparsed on non-mongodb dialects and falls back on invalid JSON", () => {
+    const onSaveEditorModal = (TableTable as any).options.methods.onSaveEditorModal;
+    const setValue = vi.fn();
+    const pgCtx = {
+      dialect: "postgresql",
+      table: {
+        columns: [
+          { columnName: "payload", dataType: "jsonb" },
+          { columnName: "notes", dataType: "varchar" },
+        ],
+      },
+    };
+    const mongoCtx = {
+      dialect: "mongodb",
+      table: {
+        columns: [
+          { columnName: "notes", dataType: "varchar" },
+          { columnName: "tags", dataType: "array", array: true },
+        ],
+      },
+    };
+
+    onSaveEditorModal.call(pgCtx, '{"nested":true}', {}, {
+      getField: () => "payload",
+      getValue: () => ({ nested: false }),
+      setValue,
+    });
+    expect(setValue).toHaveBeenLastCalledWith('{"nested":true}');
+
+    onSaveEditorModal.call(mongoCtx, '["literal","string"]', {}, {
+      getField: () => "notes",
+      getValue: () => "old note",
+      setValue,
+    });
+    expect(setValue).toHaveBeenLastCalledWith('["literal","string"]');
+
+    onSaveEditorModal.call(mongoCtx, "[invalid json", {}, {
+      getField: () => "tags",
+      getValue: () => ["a"],
+      setValue,
+    });
+    expect(setValue).toHaveBeenLastCalledWith("[invalid json");
+  });
+});
