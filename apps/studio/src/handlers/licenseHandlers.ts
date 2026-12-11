@@ -7,7 +7,7 @@ import { InstallationId } from "@/common/appdb/models/installation_id";
 
 export interface ILicenseHandlers {
   "license/createTrialLicense": () => Promise<void>;
-  "license/startFirstRunTrial": () => Promise<boolean>;
+  "license/startTrialIfNeverStarted": () => Promise<boolean>;
   "license/getStatus": () => Promise<LicenseStatus>;
   "license/get": () => Promise<TransportLicenseKey[]>;
   "license/remove": (({ id }: { id: number }) => Promise<void>);
@@ -19,8 +19,11 @@ export const LicenseHandlers: ILicenseHandlers = {
   "license/createTrialLicense": async function () {
     await LicenseKey.createTrialLicense();
   },
-  "license/startFirstRunTrial": async function () {
-    return await LicenseKey.startFirstRunTrial();
+  "license/startTrialIfNeverStarted": async function () {
+    // A license file overrides everything, so there's nothing to trial.
+    // (load() always returns an object; only a readable file gives a key.)
+    if (OfflineLicense.load()?.toLicenseKey()) return false
+    return await LicenseKey.startTrialIfNeverStarted();
   },
   "license/remove": async function({ id }){
     const key = await LicenseKey.findOneBy({ id })
