@@ -11,7 +11,6 @@ import {
   type RequestAccessParams,
   type RequestAccessResult,
   type RevokeTokenParams,
-  RequestOptions,
 } from "@beekeeperstudio/rpc";
 import {
   JSONRPC,
@@ -321,11 +320,10 @@ export class CliServer extends RpcServer {
     }
 
     if (context.mcp && !context.client) {
-      const connection = await this.selectConnection(params ?? {}, context);
       throw mcpError(
         "NOT_APPROVED",
-        `This client has no access to "${connection.name}".`,
-        "Call `request_access` to ask the user for it. If they denied or revoked it, only ask again if they want to.",
+        "This client has no access to the connection.",
+        "With several connections open, pass `connection` with an id from list_open_connections. Call `request_access` to ask the user for access. If they denied or revoked it, only ask again if they want to.",
       );
     }
 
@@ -438,11 +436,11 @@ export class CliServer extends RpcServer {
     }
   }
 
-  /** The open connection with this id or name, or the only open one. */
-  private async selectConnection(
-    params: { connection?: string },
+  /** Makes a token for the client once the user approves it on a connection. */
+  private async requestAccess(
+    params: RequestAccessParams,
     context: CliRequestContext,
-  ): Promise<OpenConnection> {
+  ): Promise<RequestAccessResult> {
     const result = await listOpenConnections({}, context);
     const all = result.connections;
     const details = { connections: all };
@@ -511,16 +509,6 @@ export class CliServer extends RpcServer {
         },
       );
     }
-
-    return selected;
-  }
-
-  /** Makes a token for the client once the user approves it on a connection. */
-  private async requestAccess(
-    params: RequestAccessParams,
-    context: CliRequestContext,
-  ): Promise<RequestAccessResult> {
-    const selected = await this.selectConnection(params, context);
 
     if (context.mcp) {
       context.client = this.findMcpClient(selected.id, context.mcp.id);
