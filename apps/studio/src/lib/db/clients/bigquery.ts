@@ -10,7 +10,7 @@ import { BigQueryClient as BigQueryKnexClient } from '@shared/lib/knex-bigquery'
 import { BigQueryChangeBuilder } from "@shared/lib/sql/change_builder/BigQueryChangeBuilder";
 import platformInfo from "@/common/platform_info";
 import rawLog from '@bksLogger';
-import { buildDeleteQueries, buildInsertQuery, buildSelectQueriesFromUpdates, buildSelectTopQuery, buildUpdateQueries, escapeString } from './utils';
+import { buildDeleteQueries, buildInsertQuery, buildSelectQueriesFromUpdates, buildSelectTopQuery, buildUpdateQueries, escapeString, errorMessages } from './utils';
 import { createCancelablePromise } from '@/common/utils';
 import { errors } from '@/lib/errors';
 import { BigQueryCursor } from './bigquery/BigQueryCursor';
@@ -68,6 +68,7 @@ export class BigQueryClient extends BasicDatabaseClient<BigQueryResult> {
 
   constructor(server: IDbConnectionServer, database: IDbConnectionDatabase) {
     super(null, bigqueryContext, server, database);
+    this.readOnlyMode = server?.config?.readOnlyMode || false;
   }
 
   async versionString(): Promise<string> {
@@ -201,7 +202,7 @@ export class BigQueryClient extends BasicDatabaseClient<BigQueryResult> {
     return this.parseForeignKeys(data.rows);
   }
 
-  async query(queryText: string, options: any = {}): Promise<CancelableQuery> {
+  async query(queryText: string, _tabId?: number, options: any = {}): Promise<CancelableQuery> {
     log.debug('bigQuery query: ' + queryText);
     let job = null;
     const cancelable = createCancelablePromise({
@@ -213,6 +214,10 @@ export class BigQueryClient extends BasicDatabaseClient<BigQueryResult> {
 
     return {
       execute: async () => {
+        // Enforce read-only restrictions before BigQuery runs (and bills) the job.
+        if (this.violatesReadOnly(this.identifyCommands(queryText), options)) {
+          throw new Error(errorMessages.readOnly);
+        }
         // Get a query job first
         const jobOptions = { query: queryText, ...options };
         [job] = await this.client.createQueryJob(jobOptions)
@@ -227,7 +232,7 @@ export class BigQueryClient extends BasicDatabaseClient<BigQueryResult> {
           log.debug("wait for executeQuery job.id: ", job.id)
           const data = await Promise.race([
             cancelable.wait(),
-            this.driverExecuteSingle(queryText, job),
+            this.driverExecuteSingle(queryText, { job }),
           ])
           return _.isArray(data) ? data : [data];
         } catch (err) {
@@ -538,7 +543,7 @@ export class BigQueryClient extends BasicDatabaseClient<BigQueryResult> {
   private parseDryRunMetadata(metadata) {
     const queryStatistics = metadata.statistics.query;
     // bytes -> TiB * bq price per TiB processed
-    const onDemandPricingEstimateUSD = queryStatistics.totalBytesBilled / (1024 ^ 4) * 6.25;
+    const onDemandPricingEstimateUSD = queryStatistics.totalBytesBilled / (1024 ** 4) * 6.25;
     const fields = [
       { name: 'statementType', id: 'statementType' },
       { name: 'totalBytesBilled', id: 'totalBytesBilled' },
