@@ -3,7 +3,10 @@
 // assurances) inside the card.
 .connection-upsell {
   position: relative; // the panel's video clip opens beside the card
-  max-width: 560px;
+  // Fixed width, so expanding only changes the height.
+  width: 560px;
+  max-width: 100%;
+  box-sizing: border-box;
   margin: 1rem auto 0;
   background: var(--bg-subtle);
   border-radius: 8px;

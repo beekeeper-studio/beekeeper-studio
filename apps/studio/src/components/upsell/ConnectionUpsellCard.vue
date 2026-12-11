@@ -44,14 +44,24 @@
         Upgrade
       </button>
     </div>
-    <upgrade-panel
-      v-if="open"
-      :show-header="false"
-      :show-buttons="false"
-      feature-videos
-      :video-placement="videoPlacement"
-      @video-toggled="videoOpen = $event"
-    />
+    <transition
+      :css="false"
+      @enter="expand"
+      @leave="collapse"
+    >
+      <div
+        v-if="open"
+        class="connection-upsell-body"
+      >
+        <upgrade-panel
+          :show-header="false"
+          :show-buttons="false"
+          feature-videos
+          :video-placement="videoPlacement"
+          @video-toggled="videoOpen = $event"
+        />
+      </div>
+    </transition>
   </section>
 </template>
 
@@ -63,6 +73,44 @@ import globals from '@/common/globals'
 import UpgradePanel from './UpgradePanel.vue'
 
 const PRICING_URL = 'https://www.beekeeperstudio.io/pricing'
+
+const EXPAND_MS = 220
+
+function reducedMotion(): boolean {
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+}
+
+// Animates an element's height (and opacity) from `from` to `to`, then
+// clears the inline styles so the element sizes itself again.
+function animateHeight(el: HTMLElement, from: number, to: number, done: () => void) {
+  if (reducedMotion()) {
+    done()
+    return
+  }
+  el.style.overflow = 'hidden'
+  el.style.height = `${from}px`
+  el.style.opacity = from === 0 ? '0' : '1'
+  // Force a layout so the start values apply before the transition.
+  void el.offsetHeight
+  el.style.transition = `height ${EXPAND_MS}ms ease, opacity ${EXPAND_MS}ms ease`
+  el.style.height = `${to}px`
+  el.style.opacity = to === 0 ? '0' : '1'
+  const finish = () => {
+    el.removeEventListener('transitionend', onEnd)
+    clearTimeout(fallback)
+    el.style.overflow = ''
+    el.style.height = ''
+    el.style.opacity = ''
+    el.style.transition = ''
+    done()
+  }
+  const onEnd = (e: TransitionEvent) => {
+    if (e.target === el && e.propertyName === 'height') finish()
+  }
+  el.addEventListener('transitionend', onEnd)
+  // In case transitionend never fires (element hidden mid-animation).
+  const fallback = setTimeout(finish, EXPAND_MS + 100)
+}
 
 // The card (560px) plus the clip's side panel (280px), with a little margin.
 const SIDE_VIDEO_MIN_WIDTH = 560 + 280 + 32
@@ -125,6 +173,14 @@ export default Vue.extend({
     window.removeEventListener('resize', this.measure)
   },
   methods: {
+    // The card is vertically centered on the page, so growing it in one step
+    // makes everything jump. Grow and shrink the expanded part smoothly.
+    expand(el: Element, done: () => void) {
+      animateHeight(el as HTMLElement, 0, (el as HTMLElement).scrollHeight, done)
+    },
+    collapse(el: Element, done: () => void) {
+      animateHeight(el as HTMLElement, (el as HTMLElement).offsetHeight, 0, done)
+    },
     measure() {
       // The connection page's scroll area, not the narrow column the card
       // sits in: the clip can hang outside that column.
