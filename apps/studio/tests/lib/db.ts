@@ -519,7 +519,7 @@ export class DBTestUtil {
     const columns = await this.connection.listTableColumns(null, this.defaultSchema)
     const mixedCaseColumns = await this.connection.listTableColumns('MixedCase', this.defaultSchema)
     const defaultValues = mixedCaseColumns.map(r => r.hasDefault)
-    const trueFalseDBs = ['mariadb', 'mysql', 'tidb', 'cockroachdb', 'postgresql', 'duckdb', 'greengage']
+    const trueFalseDBs = ['mariadb', 'mysql', 'tidb', 'cockroachdb', 'postgresql', 'duckdb', 'greengage', 'db2']
 
     if (trueFalseDBs.indexOf(this.dbType) !== -1) expect(defaultValues).toEqual([true,  false])
     else expect(defaultValues).toEqual([false, false])
@@ -750,7 +750,7 @@ export class DBTestUtil {
       if (['postgresql', 'greengage'].includes(this.dialect)) return `'${s.toString().replaceAll("'", "''")}'::character varying`
       if (this.dialect === 'sqlserver') return `('${s.toString().replaceAll("'", "''")}')`
       if (this.dialect === 'clickhouse') return `'${s.toString().replaceAll("'", "\\'")}'`
-      if (/oracle|firebird|duckdb/.test(this.dialect)) return `'${s.toString().replaceAll("'", "''")}'`
+      if (/oracle|firebird|duckdb|db2/.test(this.dialect)) return `'${s.toString().replaceAll("'", "''")}'`
       return s.toString()
     }
 
@@ -763,6 +763,8 @@ export class DBTestUtil {
         dataType = dataType.toUpperCase()
       } else if (this.dialect === 'oracle') {
         dataType = dataType.replace('varchar', 'VARCHAR2')
+      } else if (this.dialect === 'db2') {
+        dataType = dataType.toUpperCase()
       } else if (this.dialect === 'clickhouse') {
         dataType = o.nullable ? 'Nullable(String)' : 'String'
       } else if (this.dialect === 'duckdb' && o.dataType.includes('varchar')) {
@@ -1087,6 +1089,7 @@ export class DBTestUtil {
       oracle: `insert into "BEEKEEPER"."jobs" ("hourly_rate", "job_name") values (41, 'Programmer')`,
       duckdb: `insert into "main"."jobs" ("hourly_rate", "job_name") values (41, 'Programmer')`,
       clickhouse: `insert into "jobs" ("hourly_rate", "job_name") values (41, 'Programmer')`,
+      db2: `insert into "DB2INST1"."jobs" ("hourly_rate", "job_name") values (41, 'Programmer')`,
     }
     // sqlserver needs some serious custom sql to get that working. Knex, like the goggles, does nothing
     const expectedUpsertQueries = {
@@ -1137,6 +1140,12 @@ export class DBTestUtil {
       WHEN NOT MATCHED THEN
         INSERT ("id", "job_name", "hourly_rate")
         VALUES (source."id", source."job_name", source."hourly_rate");`,
+      db2: `
+      MERGE INTO "DB2INST1"."jobs" AS target
+      USING (VALUES (${initialID}, 'Programmer', 41)) AS source ("id", "job_name", "hourly_rate")
+      ON target."id" = source."id"
+      WHEN MATCHED THEN UPDATE SET target."job_name" = source."job_name", target."hourly_rate" = source."hourly_rate"
+      WHEN NOT MATCHED THEN INSERT ("id", "job_name", "hourly_rate") VALUES (source."id", source."job_name", source."hourly_rate")`,
     }
     const expectedMultipleUpsertQueries = {
       postgresql: `insert into "public"."jobs" ("hourly_rate", "id", "job_name") values (41, ${initialID}, 'Programmer'), (40, ${secondID}, 'Blerk'), (39, ${thirdID}, 'blarns') on conflict ("id") do update set "hourly_rate" = excluded."hourly_rate", "id" = excluded."id", "job_name" = excluded."job_name"`,
@@ -1182,6 +1191,12 @@ export class DBTestUtil {
       WHEN NOT MATCHED THEN
         INSERT ("id", "job_name", "hourly_rate")
         VALUES (source."id", source."job_name", source."hourly_rate");`,
+      db2: `
+      MERGE INTO "DB2INST1"."jobs" AS target
+      USING (VALUES (${initialID}, 'Programmer', 41), (${secondID}, 'Blerk', 40), (${thirdID}, 'blarns', 39)) AS source ("id", "job_name", "hourly_rate")
+      ON target."id" = source."id"
+      WHEN MATCHED THEN UPDATE SET target."job_name" = source."job_name", target."hourly_rate" = source."hourly_rate"
+      WHEN NOT MATCHED THEN INSERT ("id", "job_name", "hourly_rate") VALUES (source."id", source."job_name", source."hourly_rate")`,
     }
 
     // StarRocks reuses MysqlClient, so its generated insert/upsert SQL is
@@ -1223,6 +1238,7 @@ export class DBTestUtil {
       oracle: `create table "test_table" ("id" integer not null); DECLARE PK_NAME VARCHAR(200); BEGIN  EXECUTE IMMEDIATE ('CREATE SEQUENCE "test_table_seq"'); SELECT cols.column_name INTO PK_NAME  FROM all_constraints cons, all_cons_columns cols  WHERE cons.constraint_type = 'P'  AND cons.constraint_name = cols.constraint_name  AND cons.owner = cols.owner  AND cols.table_name = 'test_table';  execute immediate ('create or replace trigger "test_table_autoinc_trg"  BEFORE INSERT on "test_table"  for each row  declare  checking number := 1;  begin    if (:new."' || PK_NAME || '" is null) then      while checking >= 1 loop        select "test_table_seq".nextval into :new."' || PK_NAME || '" from dual;        select count("' || PK_NAME || '") into checking from "test_table"        where "' || PK_NAME || '" = :new."' || PK_NAME || '";      end loop;    end if;  end;'); END; alter table "test_table" add constraint "test_table_pkey" primary key ("id")`,
       duckdb: `create table "test_table" ("id" integer not null, primary key ("id")); create sequence "test_table_seq_id" start 1; alter table "test_table" alter column "id" set default nextval('test_table_seq_id')`,
       clickhouse: `create table "my_database"."test_table" ("id" integer, primary key ("id")) engine = MergeTree()`,
+      db2: `create table "test_table" ("id" integer not null generated by default as identity, constraint "test_table_pkey" primary key ("id"))`,
     }
     const expectedQuery = expectedQueries[this.dbType] || expectedQueries[this.dialect]
     expect(this.fmt(query)).toBe(this.fmt(expectedQuery))
@@ -1249,6 +1265,7 @@ export class DBTestUtil {
       oracle: `SELECT * FROM "public"."jobs" WHERE "job_name" IN ('Programmer','Surgeon''s Assistant') ORDER BY "hourly_rate" ASC OFFSET 0 ROWS FETCH NEXT 100 ROWS ONLY`,
       duckdb: `SELECT * FROM "public"."jobs" WHERE "job_name" IN ('Programmer','Surgeon''s Assistant') ORDER BY "hourly_rate" ASC LIMIT 100 OFFSET 0`,
       clickhouse: `SELECT * FROM "jobs" WHERE "job_name" IN ('Programmer', 'Surgeon''s Assistant') ORDER BY "hourly_rate" ASC LIMIT 100 OFFSET 0`,
+      db2: `SELECT * FROM "public"."jobs" WHERE "job_name" IN ('Programmer','Surgeon''s Assistant') ORDER BY "hourly_rate" ASC FETCH FIRST 100 ROWS ONLY`,
     }
     const expectedQuery = expectedQueries[this.dbType] || expectedQueries[this.dialect]
     expect(this.fmt(query)) .toBe(this.fmt(expectedQuery))
@@ -1340,6 +1357,14 @@ export class DBTestUtil {
         ORDER BY "hourly_rate" ASC
         LIMIT 100 OFFSET 0
       `,
+      db2: `
+        SELECT * FROM "public"."jobs"
+        WHERE "job_name" IN ('Programmer', 'Surgeon''s Assistant')
+          AND "hourly_rate" >= '41'
+          OR "hourly_rate" >= '31'
+        ORDER BY "hourly_rate" ASC
+        FETCH FIRST 100 ROWS ONLY
+      `,
     }
     const expectedFiltersQuery = expectedFiltersQueries[this.dbType] || expectedFiltersQueries[this.dialect]
     expect(this.fmt(multipleFiltersQuery)).toBe(this.fmt(expectedFiltersQuery))
@@ -1367,6 +1392,7 @@ export class DBTestUtil {
       oracle: `SELECT * FROM "BEEKEEPER"."jobs" WHERE "hourly_rate" IS NULL OFFSET 0 ROWS FETCH NEXT 100 ROWS ONLY`,
       duckdb: `SELECT * FROM "main"."jobs" WHERE "hourly_rate" IS NULL LIMIT 100 OFFSET 0`,
       clickhouse: `SELECT * FROM "jobs" WHERE "hourly_rate" IS NULL LIMIT 100 OFFSET 0`,
+      db2: `SELECT * FROM "DB2INST1"."jobs" WHERE "hourly_rate" IS NULL FETCH FIRST 100 ROWS ONLY`,
     }
     const expectedQueryIsNull = expectedQueriesIsNull[this.dbType] || expectedQueriesIsNull[this.dialect]
     expect(this.fmt(queryIsNull)).toBe(this.fmt(expectedQueryIsNull))
@@ -1394,6 +1420,7 @@ export class DBTestUtil {
       oracle: `SELECT * FROM "BEEKEEPER"."jobs" WHERE "hourly_rate" IS NOT NULL OFFSET 0 ROWS FETCH NEXT 100 ROWS ONLY`,
       duckdb: `SELECT * FROM "main"."jobs" WHERE "hourly_rate" IS NOT NULL LIMIT 100 OFFSET 0`,
       clickhouse: `SELECT * FROM "jobs" WHERE "hourly_rate" IS NOT NULL LIMIT 100 OFFSET 0`,
+      db2: `SELECT * FROM "DB2INST1"."jobs" WHERE "hourly_rate" IS NOT NULL FETCH FIRST 100 ROWS ONLY`,
     }
     const expectedQueryIsNotNull = expectedQueriesIsNotNull[this.dbType] || expectedQueriesIsNotNull[this.dialect]
     expect(this.fmt(queryIsNotNull)).toBe(this.fmt(expectedQueryIsNotNull))
@@ -2084,6 +2111,7 @@ export class DBTestUtil {
       firebird: `bananas = 'pears'`,
       duckdb: `"bananas" = 'pears'`,
       clickhouse: `"bananas" = 'pears'`,
+      db2: `"bananas" = 'pears'`,
     }
 
     const expectedQuery = expectedQueries[this.dbType] || expectedQueries[this.dialect]
@@ -2224,7 +2252,8 @@ export class DBTestUtil {
         postgresql: "VARCHAR(511) GENERATED ALWAYS AS (first_name || ' ' || last_name) STORED",
         greengage: "VARCHAR(511) GENERATED ALWAYS AS (first_name || ' ' || last_name) STORED",
         cockroachdb: "VARCHAR(511) GENERATED ALWAYS AS (first_name || ' ' || last_name) STORED",
-        duckdb: "AS (first_name || ' ' || last_name)"
+        duckdb: "AS (first_name || ' ' || last_name)",
+        db2: `VARCHAR(511) GENERATED ALWAYS AS ("first_name" || ' ' || "last_name")`,
       }
       const generatedDef = generatedDefs[this.dbType] || generatedDefs[this.dialect]
       await this.knex.schema.createTable('with_generated_cols', (table) => {
@@ -2621,12 +2650,14 @@ export class DBTestUtil {
     if (params.length === 1) {
       params = [params[0], params[0], params[0]];
     }
+    // Db2 folds unquoted names to upper case; the fixture's are lower case.
+    const q = (name: string) => this.dialect === 'db2' ? `"${name}"` : name
     // ORDER BY id so the assertion is deterministic — distributed engines like
     // StarRocks don't guarantee row order without it.
     let query = `
-      SELECT * FROM test_param WHERE
-        data = ${params[0]}
-      ORDER BY id;
+      SELECT * FROM ${q('test_param')} WHERE
+        ${q('data')} = ${params[0]}
+      ORDER BY ${q('id')};
     `;
     let placeholders = [params[0]];
     let values = [`'Rose Tyler'`];
@@ -2642,10 +2673,10 @@ export class DBTestUtil {
     ]);
 
     query = `
-      SELECT * FROM test_param WHERE
-        id = ${params[0]} AND
-        data = ${params[1]} AND
-        is_draft = ${params[2]};
+      SELECT * FROM ${q('test_param')} WHERE
+        ${q('id')} = ${params[0]} AND
+        ${q('data')} = ${params[1]} AND
+        ${q('is_draft')} = ${params[2]};
     `;
 
     placeholders = params;
@@ -2664,7 +2695,7 @@ export class DBTestUtil {
   convertResult(result: any) {
     if (this.dialect === 'mysql') {
       result = result[0];
-    } else if (this.dialect === 'postgresql' || this.dialect === 'duckdb') {
+    } else if (['postgresql', 'duckdb', 'db2'].includes(this.dialect)) {
       result = result.rows;
     }
     return result;

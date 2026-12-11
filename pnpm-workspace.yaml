@@ -12,6 +12,7 @@ overrides:
 
 allowBuilds:
   core-js: true
+  db2-node@https://codeload.github.com/rathboma/db2-node/tar.gz/f41a75046a403bf642558ded9f74e49d52684286: true # git dependency; its prepare script builds dist/
   electron-winstaller: true
   esbuild: true
   kerberos: true
