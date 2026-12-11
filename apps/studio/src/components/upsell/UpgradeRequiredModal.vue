@@ -2,9 +2,11 @@
   <portal to="modals">
     <modal
       class="vue-dialog beekeeper-modal upgrade-modal"
+      :class="{ 'upgrade-modal--video': videoOpen }"
       name="upgrade-modal"
       height="auto"
       @opened="focusDialog"
+      @closed="videoOpen = false"
     >
       <div v-kbd-trap="true">
         <button
@@ -16,8 +18,11 @@
           <i class="material-icons">clear</i>
         </button>
         <upgrade-panel
+          :key="panelKey"
           :feature-name="featureName"
+          feature-videos
           @started-trial="close"
+          @video-toggled="videoOpen = $event"
         />
       </div>
     </modal>
@@ -33,7 +38,11 @@ export default Vue.extend({
   components: { UpgradePanel },
   data() {
     return {
-      featureName: null as string | null
+      featureName: null as string | null,
+      videoOpen: false,
+      // Remounts the panel on each show, so a clip left open last time
+      // doesn't reappear.
+      panelKey: 0,
     }
   },
   methods: {
@@ -45,6 +54,7 @@ export default Vue.extend({
     showModal(featureName?: string | null) {
       if (this.$store.getters.isCommunity) {
         this.featureName = featureName || null
+        this.panelKey++
         this.$modal.show('upgrade-modal')
       }
     },

@@ -12,6 +12,8 @@ export enum DevLicenseState {
   activePaidLicense,
   expiredLifetimeCoversThisVersion,
   expiredLifetimeCoversEarlierVersion,
+  trialNineDaysLeft,
+  trialLastDay,
 }
 
 

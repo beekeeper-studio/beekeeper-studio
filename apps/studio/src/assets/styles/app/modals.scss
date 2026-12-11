@@ -17,7 +17,30 @@
   // vue-js-modal's width prop can't reach it — cap the width here instead.
   &.upgrade-modal .v--modal {
     max-width: 560px;
-    overflow: hidden; // clips the panel's lifetime strip to the rounded corners
+    // Visible so the feature video panel can sit beside the modal. Nothing in
+    // the panel paints a background into the rounded corners.
+    overflow: visible;
+    transition: transform 0.2s ease, border-radius 0.2s ease;
+
+    // The panel is position: relative (it anchors the video panel), so it
+    // would otherwise paint over the absolutely positioned close button.
+    .close-btn {
+      z-index: 2;
+    }
+  }
+
+  // Feature video open: slide the modal left by half the video panel's width
+  // so the pair stays centred, and square off the corners where they meet.
+  &.upgrade-modal.upgrade-modal--video .v--modal {
+    transform: translateX(-140px);
+    border-top-right-radius: 0 !important;
+    border-bottom-right-radius: 0 !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &.upgrade-modal .v--modal {
+      transition: none;
+    }
   }
 
   &.sql-files-import-modal, &.wait-sso-modal, &.connection-files-import-modal {
