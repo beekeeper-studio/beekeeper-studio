@@ -418,6 +418,7 @@ declare interface IBksConfig {
             redo: string[];
             refresh: string[];
             save: string;
+            selectAll: string;
             undo: string;
         };
         plugins: {
