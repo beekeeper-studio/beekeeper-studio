@@ -60,6 +60,7 @@ export const OracleData: DialectData = {
   },
   textEditorMode: "text/x-sql",
   disabledFeatures: {
+    dropDatabase: true,
     initialSort: true,
     shell: true,
     export: {

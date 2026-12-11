@@ -77,6 +77,19 @@ export function runCommonTests(getUtil, opts = {}) {
     dbReadOnlyMode = false
   } = opts
 
+  test("dropDatabases protects the currently connected database", async () => {
+    const connection = getUtil().connection
+    const currentDatabase = connection.db
+
+    expect(typeof currentDatabase).toBe('string')
+    const results = await connection.dropDatabases([currentDatabase])
+
+    expect(results).toEqual([{
+      name: currentDatabase,
+      error: 'Cannot drop the database you are connected to'
+    }])
+  })
+
   describe("RO", () => {
     test("get database version should work", async () => {
       await getUtil().databaseVersionTest()
@@ -327,6 +340,13 @@ export function runCommonTests(getUtil, opts = {}) {
         return
       }
       await getUtil().createDatabaseTests()
+    })
+
+    test("Should drop multiple databases", async () => {
+      if (dbReadOnlyMode) return
+      if (getUtil().options.skipCreateDatabase) return
+      if (getUtil().dialect.match(/sqlite|firebird|duckdb/)) return
+      await getUtil().dropDatabasesTests()
     })
   })
 

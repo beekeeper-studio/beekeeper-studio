@@ -62,6 +62,7 @@ export const FirebirdData: DialectData = {
   disallowedSortColumns: ['blob'],
   textEditorMode: "text/x-sql",
   disabledFeatures: {
+    dropDatabase: true,
     shell: true,
     backup: true,
     truncateElement: true,

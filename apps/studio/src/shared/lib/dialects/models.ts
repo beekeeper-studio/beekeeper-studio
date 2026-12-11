@@ -153,6 +153,8 @@ export interface DialectData {
   unwrapIdentifier?: (s: string) => string
   textEditorMode?: CodeMirror.EditorConfiguration['mode']
   defaultSchema?: string
+  /** Databases users must never drop from the UI (lowercase). */
+  systemDatabases?: string[];
   usesOffsetPagination?: boolean
   requireDataset?: boolean,
   disallowedSortColumns?: string[],
@@ -221,6 +223,7 @@ export interface DialectData {
     schema?: boolean
     multipleDatabases?: boolean
     addDatabase?: boolean
+    dropDatabase?: boolean
     generatedColumns?: boolean
     transactions?: boolean
     chunkSizeStream?: boolean
