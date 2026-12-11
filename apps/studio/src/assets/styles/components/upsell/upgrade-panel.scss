@@ -101,13 +101,34 @@
       font-size: 15px;
       color: var(--upgrade-honey);
     }
-    .upgrade-feature-play {
-      font-size: 18px;
-      color: var(--text-muted);
+    // "Demo" label on rows with a clip: hidden at rest, shown on hover and
+    // focus, and as "Playing" in honey on the row whose clip is open.
+    // It sits over the end of the blurb rather than in its own column, so
+    // the blurbs keep their full width (one line each) and the modal stays
+    // short. Its solid background matches the row it sits on.
+    .upgrade-feature-demo {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      right: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.2rem;
+      padding: 0 0.75rem 0 0.625rem;
+      background: color-mix(in srgb, var(--text) 4%, var(--panel-bg));
+      font-size: 0.75rem;
+      color: var(--text);
+      opacity: 0;
+      transition: opacity 0.12s ease;
+
+      .material-icons {
+        font-size: 15px;
+      }
     }
 
     // Rows with a demo clip are buttons that open the video side panel.
     &.upgrade-feature--playable {
+      position: relative;
       width: 100%;
       margin: 0;
       border-top: 0;
@@ -124,8 +145,11 @@
 
       &:hover {
         background: color-mix(in srgb, var(--text) 4%, transparent);
-        .upgrade-feature-play {
-          color: var(--text-contrast);
+      }
+      &:hover,
+      &:focus-visible {
+        .upgrade-feature-demo {
+          opacity: 1;
         }
       }
       &:focus-visible {
@@ -140,9 +164,11 @@
       .upgrade-feature-blurb {
         color: var(--text);
       }
-      .upgrade-feature-play,
-      &:hover .upgrade-feature-play {
+      .upgrade-feature-demo {
+        opacity: 1;
         color: var(--upgrade-honey);
+        // The row's tint shows through, so the label doesn't read as a box.
+        background: transparent;
       }
     }
 

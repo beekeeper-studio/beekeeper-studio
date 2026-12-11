@@ -36,17 +36,20 @@
           }]"
           :type="hasVideo(feature) ? 'button' : null"
           :aria-pressed="hasVideo(feature) ? String(feature.id === videoFeatureId) : null"
-          :title="hasVideo(feature) ? `Watch ${feature.title}` : null"
+          :aria-label="hasVideo(feature) ? `${feature.title}: watch demo` : null"
           @click="hasVideo(feature) && toggleVideo(feature)"
         >
           <i class="material-icons upgrade-feature-icon">{{ feature.icon }}</i>
           <span class="upgrade-feature-title">{{ feature.title }}</span>
           <span class="upgrade-feature-blurb">{{ feature.blurb }}</span>
-          <i
+          <span
             v-if="hasVideo(feature)"
-            class="material-icons upgrade-feature-play"
+            class="upgrade-feature-demo"
             aria-hidden="true"
-          >play_arrow</i>
+          >
+            <i class="material-icons">play_arrow</i>
+            <span>{{ feature.id === videoFeatureId ? 'Playing' : 'Demo' }}</span>
+          </span>
           <i
             v-else-if="feature.id === matchedFeatureId"
             class="material-icons upgrade-feature-lock"
@@ -135,6 +138,9 @@ import cloudSyncVideo from '@/assets/videos/cloud-sync.mp4'
 import enterpriseVideo from '@/assets/videos/enterprise-connectivity.mp4'
 
 const UPGRADE_URL = 'https://www.beekeeperstudio.io/upgrade'
+
+// Modal (560px) + video panel (280px) + some breathing room either side.
+const AUTO_OPEN_MIN_WIDTH = 920
 
 interface Feature {
   id: string
@@ -288,9 +294,25 @@ export default Vue.extend({
     descriptionText(): string {
       if (this.description) return this.description
       if (!this.showFeatures) return 'Not included in the Community Edition.'
+      // Rows only reveal "Demo" on hover, so the subtitle says they're
+      // clickable.
+      if (this.featureVideos) {
+        return this.featureName
+          ? 'You’ll also unlock these other snazzy features. Click one to see it in action.'
+          : 'Unlock a full suite of power tools. Click one to see it in action.'
+      }
       return this.featureName
         ? 'You’ll also unlock these other snazzy features…'
         : 'Unlock a full suite of power tools, including…'
+    }
+  },
+  mounted() {
+    // Opened because the user hit a locked feature that has a clip: show it
+    // straight away, if the window is wide enough for the modal plus the
+    // video panel.
+    const matched = PAID_FEATURES.find((f) => f.id === this.matchedFeatureId)
+    if (matched && this.hasVideo(matched) && window.innerWidth >= AUTO_OPEN_MIN_WIDTH) {
+      this.videoFeatureId = matched.id
     }
   },
   watch: {
