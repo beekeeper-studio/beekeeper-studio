@@ -108,9 +108,11 @@
     // short. Its solid background matches the row it sits on.
     .upgrade-feature-demo {
       position: absolute;
-      top: 0;
+      // 1px in from the top and right so it doesn't cover the list's
+      // inset border.
+      top: 1px;
       bottom: 0;
-      right: 0;
+      right: 1px;
       display: inline-flex;
       align-items: center;
       gap: 0.2rem;
