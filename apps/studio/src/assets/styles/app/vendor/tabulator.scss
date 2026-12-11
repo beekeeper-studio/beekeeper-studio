@@ -71,6 +71,12 @@ $cell-padding:           $gutter-w;
         }
       }
     }
+    &.deleted,
+    &.edit-error {
+      i.fk-link:hover {
+        background: var(--bg-hover-a);
+      }
+    }
     &.row-moved {
       .tabulator-cell {
         background: var(--primary-bg-a) !important;
