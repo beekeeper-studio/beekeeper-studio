@@ -28,6 +28,7 @@ export async function listRoutines(
 }
 
 export const listRoutinesTool: McpTool = {
+  method: "listRoutines",
   name: "list_routines",
   title: "List routines",
   description: "List the functions and procedures in the database.",

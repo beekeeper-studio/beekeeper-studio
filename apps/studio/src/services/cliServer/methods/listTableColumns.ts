@@ -42,6 +42,7 @@ export async function listTableColumns(
 }
 
 export const listTableColumnsTool: McpTool = {
+  method: "listTableColumns",
   name: "list_table_columns",
   title: "List table columns",
   description: "List the columns of a table or view, with their types.",

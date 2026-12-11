@@ -35,6 +35,7 @@ export async function getTableKeys(
 }
 
 export const getTableKeysTool: McpTool = {
+  method: "getTableKeys",
   name: "get_table_keys",
   title: "Get table keys",
   description:

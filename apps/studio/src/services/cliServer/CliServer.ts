@@ -1,4 +1,3 @@
-import type net from "net";
 import {
   QUERY_ACCESS_EXECUTION_TYPES,
   CliError,
@@ -7,92 +6,43 @@ import {
   isErrorResponse,
   type MethodName,
   type ApprovalRequester,
-  type OpenConnection,
   type RequestAccessParams,
   type RequestAccessResult,
+  type OpenConnection,
   type RevokeTokenParams,
 } from "@beekeeperstudio/rpc";
-import {
-  JSONRPC,
-  type JSONRPCRequest,
-  type JSONRPCResponse,
-} from "json-rpc-2.0";
-import globals from "@/common/globals";
-import icon from "../../../public/icons/png/64x64.png?inline";
+import type { JSONRPCResponse } from "json-rpc-2.0";
 import { getConnectedStates, state } from "@/handlers/handlerState";
 import _ from "lodash";
 import type { AccessKey, CliRequestContext } from "./types";
-import {
-  listOpenConnections,
-  listOpenConnectionsTool,
-} from "./methods/listOpenConnections";
-import { listSchemas, listSchemasTool } from "./methods/listSchemas";
-import { listTables, listTablesTool } from "./methods/listTables";
-import { listViews, listViewsTool } from "./methods/listViews";
-import {
-  listMaterializedViews,
-  listMaterializedViewsTool,
-} from "./methods/listMaterializedViews";
-import { listRoutines, listRoutinesTool } from "./methods/listRoutines";
-import {
-  listTableColumns,
-  listTableColumnsTool,
-} from "./methods/listTableColumns";
-import { getTableKeys, getTableKeysTool } from "./methods/getTableKeys";
-import {
-  listTableIndexes,
-  listTableIndexesTool,
-} from "./methods/listTableIndexes";
-import {
-  listTableTriggers,
-  listTableTriggersTool,
-} from "./methods/listTableTriggers";
-import { executeQuery, executeQueryTool } from "./methods/executeQuery";
-import { openTab, openTabTool } from "./methods/openTab";
-import { switchTab, switchTabTool } from "./methods/switchTab";
-import {
-  listSavedQueries,
-  listSavedQueriesTool,
-} from "./methods/listSavedQueries";
-import { getSavedQuery, getSavedQueryTool } from "./methods/getSavedQuery";
-import {
-  createSavedQuery,
-  createSavedQueryTool,
-} from "./methods/createSavedQuery";
-import {
-  updateSavedQuery,
-  updateSavedQueryTool,
-} from "./methods/updateSavedQuery";
+import { listOpenConnections } from "./methods/listOpenConnections";
+import { listSchemas } from "./methods/listSchemas";
+import { listTables } from "./methods/listTables";
+import { listViews } from "./methods/listViews";
+import { listMaterializedViews } from "./methods/listMaterializedViews";
+import { listRoutines } from "./methods/listRoutines";
+import { listTableColumns } from "./methods/listTableColumns";
+import { getTableKeys } from "./methods/getTableKeys";
+import { listTableIndexes } from "./methods/listTableIndexes";
+import { listTableTriggers } from "./methods/listTableTriggers";
+import { executeQuery } from "./methods/executeQuery";
+import { openTab } from "./methods/openTab";
+import { switchTab } from "./methods/switchTab";
+import { listSavedQueries } from "./methods/listSavedQueries";
+import { getSavedQuery } from "./methods/getSavedQuery";
+import { createSavedQuery } from "./methods/createSavedQuery";
+import { updateSavedQuery } from "./methods/updateSavedQuery";
 import { CHANGE_ACCESS_HINTS, confirm } from "./helpers";
 import { buildEndedEntry, buildStartedEntry, hashToken } from "./auditLog";
 import { redactMessage } from "@/lib/log/redact";
-import {
-  RpcServer,
-  SocketServerPort,
-  fromErrorObject,
-  serializeBigInt,
-} from "@beekeeperstudio/rpc/internal";
-import { isMcpRequest, SocketServerTransport } from "./mcp/server";
-import rawLog, { type LogFunctions } from "@bksLogger";
+import { RpcServer } from "@beekeeperstudio/rpc/internal";
+import type { LogFunctions } from "@bksLogger";
 import type {
   CliClientSnapshot,
   CliServerOptions,
-  McpClientSnapshot,
   PendingClient,
 } from "./types";
-import { requestAccessTool, revokeAccessTool } from "./mcp/accessTools";
-import { errorResult, mcpError } from "./mcp/errors";
 import { limitQuery } from "./mcp/limitQuery";
-import type { McpTool } from "./mcp/toolShared";
-import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import {
-  CLIENT_INFO_META_KEY,
-  McpServer,
-  type CallToolResult,
-  type ServerContext,
-} from "@modelcontextprotocol/server";
-
-const log = rawLog.scope("CliServer");
 
 const PERMISSION_LABELS: Record<AccessKey, string> = {
   listSchemas: "list schemas",
@@ -124,12 +74,10 @@ function normalizeClientName(raw: unknown): string {
 
 /** The socket server for bks. Refuses every call while the CLI is switched off, so bks can say so instead of finding nothing to talk to. */
 export class CliServer extends RpcServer {
-  private readonly options: CliServerOptions;
+  readonly options: CliServerOptions;
   private readonly bksConfig: CliServerOptions["bksConfig"];
   private readonly log?: LogFunctions;
   readonly pendingClients = new Map<string, PendingClient>();
-  /** The tools MCP clients get, by the method whose permission and log name they use. */
-  private readonly tools = new Map<MethodName, McpTool>();
 
   constructor(options: CliServerOptions) {
     super(options.port);
@@ -137,14 +85,11 @@ export class CliServer extends RpcServer {
     this.options = options;
     this.bksConfig = options.bksConfig;
     this.log = options.log;
-
-    this.identifyClient = this.identifyClient.bind(this);
     this.logActivityStarted = this.logActivityStarted.bind(this);
     this.logActivityEnded = this.logActivityEnded.bind(this);
     this.validateRequest = this.validateRequest.bind(this);
     this.requestAccess = this.requestAccess.bind(this);
     this.revokeToken = this.revokeToken.bind(this);
-    this.createMcpBridge = this.createMcpBridge.bind(this);
   }
 
   initialize(): void {
@@ -176,127 +121,6 @@ export class CliServer extends RpcServer {
     this.onRequest("updateSavedQuery", updateSavedQuery);
     this.onRequest("requestAccess", this.requestAccess);
     this.onRequest("revokeToken", this.revokeToken);
-
-    this.tools.set("listOpenConnections", listOpenConnectionsTool);
-    this.tools.set("listSchemas", listSchemasTool);
-    this.tools.set("listTables", listTablesTool);
-    this.tools.set("listViews", listViewsTool);
-    this.tools.set("listMaterializedViews", listMaterializedViewsTool);
-    this.tools.set("listRoutines", listRoutinesTool);
-    this.tools.set("listTableColumns", listTableColumnsTool);
-    this.tools.set("getTableKeys", getTableKeysTool);
-    this.tools.set("listTableIndexes", listTableIndexesTool);
-    this.tools.set("listTableTriggers", listTableTriggersTool);
-    this.tools.set("executeQuery", executeQueryTool);
-    this.tools.set("openTab", openTabTool);
-    this.tools.set("switchTab", switchTabTool);
-    this.tools.set("listSavedQueries", listSavedQueriesTool);
-    this.tools.set("getSavedQuery", getSavedQueryTool);
-    this.tools.set("createSavedQuery", createSavedQueryTool);
-    this.tools.set("updateSavedQuery", updateSavedQueryTool);
-    this.tools.set("requestAccess", requestAccessTool);
-    this.tools.set("revokeToken", revokeAccessTool);
-
-    if (this.port instanceof SocketServerPort) {
-      this.port.onStream(isMcpRequest, this.createMcpBridge);
-    }
-  }
-
-  private createMcpBridge(socket: net.Socket, received: string): void {
-    const id = crypto.randomUUID();
-
-    socket.once("close", () => {
-      for (const connectionState of getConnectedStates()) {
-        const client = this.findMcpClient(connectionState.id, id);
-        if (client) {
-          this.revokeClient(client.token);
-        }
-      }
-    });
-
-    serveStdio(
-      () => {
-        const server = new McpServer(
-          {
-            name: "beekeeper-studio",
-            title: "Beekeeper Studio",
-            description: globals.mcp.description,
-            version: this.options.appVersion,
-            websiteUrl: "https://beekeeperstudio.io",
-            icons: [{ src: icon, mimeType: "image/png", sizes: ["64x64"] }],
-          },
-          {
-            capabilities: { tools: { listChanged: false } },
-            instructions: globals.mcp.instructions,
-          },
-        );
-
-        for (const [method, { name, ...config }] of this.tools) {
-          server.registerTool(
-            name,
-            config,
-            async (
-              args: unknown,
-              ctx: ServerContext,
-            ): Promise<CallToolResult> => {
-              const client =
-                ctx.mcpReq.envelope?.[CLIENT_INFO_META_KEY] ??
-                // For clients older than 2026-07-28
-                server.server.getClientVersion();
-              try {
-                const request: JSONRPCRequest = {
-                  jsonrpc: JSONRPC,
-                  id: `mcp_${crypto.randomUUID()}`,
-                  method,
-                  params: args,
-                };
-                const context: Partial<CliRequestContext> = {
-                  mcp: {
-                    id,
-                    name:
-                      client?.title?.trim() ||
-                      client?.name?.trim() ||
-                      "MCP client",
-                  },
-                };
-                const response = await this.handleRequest(request, {
-                  signal: ctx.mcpReq.signal,
-                  context,
-                });
-                if (isErrorResponse(response)) {
-                  throw fromErrorObject(response.id, response.error);
-                }
-                // Methods that only do something have nothing to return.
-                const output = response.result ?? "Done.";
-                const text =
-                  typeof output === "string"
-                    ? output
-                    : JSON.stringify(output, serializeBigInt);
-                return { content: [{ type: "text", text }] };
-              } catch (error) {
-                return errorResult(error);
-              }
-            },
-          );
-        }
-
-        return server;
-      },
-      {
-        transport: new SocketServerTransport(socket, received),
-        onerror: (error) => log.warn("MCP connection error", error.message),
-      },
-    );
-  }
-
-  private findMcpClient(
-    connectionId: string,
-    mcpId: string,
-  ): McpClientSnapshot | undefined {
-    return state(connectionId).cliClients.find(
-      (client): client is McpClientSnapshot =>
-        "mcpId" in client && client.mcpId === mcpId,
-    );
   }
 
   private async validateRequest(params: unknown, context: CliRequestContext) {
@@ -320,10 +144,15 @@ export class CliServer extends RpcServer {
     }
 
     if (context.mcp && !context.client) {
-      throw mcpError(
+      throw new CliError(
         "NOT_APPROVED",
         "This client has no access to the connection.",
-        "With several connections open, pass `connection` with an id from list_open_connections. Call `request_access` to ask the user for access. If they denied or revoked it, only ask again if they want to.",
+        {
+          hint:
+            "With several connections open, pass `connection` with an id from list_open_connections. " +
+            "Call `request_access` to ask the user for access. " +
+            "If they denied or revoked it, only ask again if they want to.",
+        },
       );
     }
 
@@ -348,17 +177,19 @@ export class CliServer extends RpcServer {
       const approved = getConnectedStates().filter(
         (connectionState) =>
           (!connectionId || connectionState.id === connectionId) &&
-          this.findMcpClient(connectionState.id, context.mcp.id),
+          connectionState.findMcpClient(context.mcp.id),
       );
 
       if (approved.length === 1) {
         context.state = approved[0];
-        context.client = this.findMcpClient(approved[0].id, context.mcp.id);
+        context.client = approved[0].findMcpClient(context.mcp.id);
       }
+
       return;
     }
 
     const token = context.request.params?.["token"];
+
     if (token == null) {
       return;
     }
@@ -511,7 +342,7 @@ export class CliServer extends RpcServer {
     }
 
     if (context.mcp) {
-      context.client = this.findMcpClient(selected.id, context.mcp.id);
+      context.client = state(selected.id).findMcpClient(context.mcp.id);
 
       if (context.client) {
         return null;

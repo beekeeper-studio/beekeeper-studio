@@ -38,6 +38,7 @@ export async function createSavedQuery(
 }
 
 export const createSavedQueryTool: McpTool = {
+  method: "createSavedQuery",
   name: "create_saved_query",
   title: "Save a query",
   description: "Save a new query in Beekeeper Studio.",

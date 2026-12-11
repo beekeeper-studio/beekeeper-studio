@@ -19,6 +19,7 @@ export async function getSavedQuery(
 }
 
 export const getSavedQueryTool: McpTool = {
+  method: "getSavedQuery",
   name: "get_saved_query",
   title: "Get a saved query",
   description: "Get a saved query, its full SQL included.",

@@ -17,6 +17,7 @@ export async function listSavedQueries(
 }
 
 export const listSavedQueriesTool: McpTool = {
+  method: "listSavedQueries",
   name: "list_saved_queries",
   title: "List saved queries",
   description:

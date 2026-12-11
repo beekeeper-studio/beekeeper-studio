@@ -26,6 +26,7 @@ export async function listViews(
 }
 
 export const listViewsTool: McpTool = {
+  method: "listViews",
   name: "list_views",
   title: "List views",
   description: "List the views in the database.",

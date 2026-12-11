@@ -26,6 +26,7 @@ export async function listTables(
 }
 
 export const listTablesTool: McpTool = {
+  method: "listTables",
   name: "list_tables",
   title: "List tables",
   description: "List the tables in the database.",

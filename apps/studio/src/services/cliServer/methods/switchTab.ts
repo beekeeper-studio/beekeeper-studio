@@ -17,6 +17,7 @@ export async function switchTab(
 }
 
 export const switchTabTool: McpTool = {
+  method: "switchTab",
   name: "switch_tab",
   title: "Switch tab",
   description:

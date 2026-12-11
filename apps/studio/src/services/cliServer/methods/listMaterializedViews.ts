@@ -29,6 +29,7 @@ export async function listMaterializedViews(
 }
 
 export const listMaterializedViewsTool: McpTool = {
+  method: "listMaterializedViews",
   name: "list_materialized_views",
   title: "List materialized views",
   description: "List the materialized views in the database.",

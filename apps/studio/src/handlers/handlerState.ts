@@ -67,6 +67,13 @@ export class State {
 
   // temp files
   tempFiles: Map<string, TempFile> = new Map();
+
+  findMcpClient(mcpId: string): McpClientSnapshot | undefined {
+    return this.cliClients.find(
+      (client): client is McpClientSnapshot =>
+        "mcpId" in client && client.mcpId === mcpId,
+    );
+  }
 }
 
 /** State per renderer session, keyed by `sId` */

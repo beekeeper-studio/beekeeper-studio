@@ -13,6 +13,7 @@ export async function listSchemas(
 }
 
 export const listSchemasTool: McpTool = {
+  method: "listSchemas",
   name: "list_schemas",
   title: "List schemas",
   description: "List the schemas in the database.",

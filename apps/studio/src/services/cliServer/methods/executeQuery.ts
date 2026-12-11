@@ -206,6 +206,7 @@ export async function executeQuery(
 }
 
 export const executeQueryTool: McpTool = {
+  method: "executeQuery",
   name: "execute_query",
   title: "Execute a query",
   description: [

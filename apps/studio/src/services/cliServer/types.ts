@@ -44,7 +44,6 @@ export interface McpCaller {
 
 export interface CliServerOptions {
   bksConfig: { cliSystem: { disabled: boolean } };
-  /** MCP is served too when this is a SocketServerPort. */
   port: Port;
   log?: LogFunctions;
   /** Reported to MCP clients as the server's version. */

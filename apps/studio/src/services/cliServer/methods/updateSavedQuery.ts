@@ -52,6 +52,7 @@ export async function updateSavedQuery(
 }
 
 export const updateSavedQueryTool: McpTool = {
+  method: "updateSavedQuery",
   name: "update_saved_query",
   title: "Update a saved query",
   description: "Change the title, the SQL, or both, of a saved query.",

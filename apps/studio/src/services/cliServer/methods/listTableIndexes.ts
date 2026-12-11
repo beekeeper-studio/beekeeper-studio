@@ -26,6 +26,7 @@ export async function listTableIndexes(
 }
 
 export const listTableIndexesTool: McpTool = {
+  method: "listTableIndexes",
   name: "list_table_indexes",
   title: "List table indexes",
   description: "List the indexes of a table. Views have none.",

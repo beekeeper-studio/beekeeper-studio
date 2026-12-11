@@ -22,6 +22,10 @@ import {
 } from "@beekeeperstudio/rpc";
 import { CliServer } from "@/services/cliServer/CliServer";
 import { CliRendererClient } from "@/services/cliServer/CliRendererClient";
+import {
+  createMcpBridge,
+  isMcpRequest,
+} from "@/services/cliServer/mcp/bridge";
 import { listSchemas } from "@/services/cliServer/methods/listSchemas";
 import type { CliRequestContext } from "@/services/cliServer/types";
 import { newState, state, State } from "@/handlers/handlerState";
@@ -369,6 +373,7 @@ describe("CliServer", () => {
         log: { info: (entry: any) => auditLog.push(entry) } as any,
         appVersion: "1.2.3",
       });
+      socket.onStream(isMcpRequest, createMcpBridge(server));
       server.initialize();
       client = await createClient();
     });

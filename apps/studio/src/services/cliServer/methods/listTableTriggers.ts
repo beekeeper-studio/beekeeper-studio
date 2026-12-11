@@ -26,6 +26,7 @@ export async function listTableTriggers(
 }
 
 export const listTableTriggersTool: McpTool = {
+  method: "listTableTriggers",
   name: "list_table_triggers",
   title: "List table triggers",
   description: "List the triggers of a table. Views have none.",

@@ -2,6 +2,8 @@ import type { ToolAnnotations } from "@modelcontextprotocol/server";
 import { z } from "zod";
 
 export interface McpTool {
+  /** The method name registered with `this.onRequest` in `CliServer`. */
+  method: string;
   name: string;
   title: string;
   description: string;

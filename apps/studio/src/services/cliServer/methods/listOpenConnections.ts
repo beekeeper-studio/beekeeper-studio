@@ -36,6 +36,7 @@ export async function listOpenConnections(
 }
 
 export const listOpenConnectionsTool: McpTool = {
+  method: "listOpenConnections",
   name: "list_open_connections",
   title: "List open connections",
   description:

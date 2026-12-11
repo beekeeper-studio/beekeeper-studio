@@ -1,7 +1,5 @@
-import type { CallToolResult } from "@modelcontextprotocol/server";
 import {
   CancelError,
-  CliError,
   isCliError,
   type ErrorPayload,
   type OpenConnection,
@@ -58,21 +56,4 @@ export function describeError(error: unknown): string {
   }
   const message = (error as Error)?.message ?? String(error);
   return formatErrorPayload({ code: "INTERNAL", message });
-}
-
-export function errorResult(error: unknown): CallToolResult {
-  return {
-    isError: true,
-    content: [{ type: "text", text: describeError(error) }],
-  };
-}
-
-/** A CliError raised by the MCP server itself, before or instead of asking the app. */
-export function mcpError(
-  code: CliError["code"],
-  message: string,
-  hint?: string,
-  details?: unknown,
-): CliError {
-  return new CliError(code, message, { hint, details });
 }

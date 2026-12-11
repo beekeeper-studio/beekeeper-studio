@@ -27,6 +27,7 @@ export async function openTab(
 }
 
 export const openTabTool: McpTool = {
+  method: "openTab",
   name: "open_tab",
   title: "Open a tab",
   description:
