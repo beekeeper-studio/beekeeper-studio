@@ -62,10 +62,11 @@ export const ConnectionTypes = [
   { name: 'Snowflake', value: 'snowflake' }
 ] as const satisfies { name: string; value: ConnectionType }[]
 
-/** `value` should be recognized by codemirror */
+/** `value` must be a `Keymap` the ui-kit text editor accepts */
 export const keymapTypes = [
   { name: "Default", value: "default" },
-  { name: "Vim", value: "vim" }
+  { name: "Vim", value: "vim" },
+  { name: "Emacs", value: "emacs" }
 ] as const
 
 // if you update this, you may need to update `translateOperator` in the mongodb driver
