@@ -50,6 +50,7 @@ import { ChangeBuilderBase } from '@shared/lib/sql/change_builder/ChangeBuilderB
 import { GenericBinaryTranscoder } from '@/lib/db/serialization/transcoders';
 import Client_Db2 from '@shared/lib/knex-db2';
 import { IdentifyResult } from 'sql-query-identifier/lib/defines';
+import { Options as IdentifyOptions } from 'sql-query-identifier';
 import rawLog from '@bksLogger';
 import { Db2Cursor } from './db2/Db2Cursor';
 import {
@@ -88,7 +89,10 @@ interface ExecuteOptions {
 const binaryTypes = ['BLOB', 'BINARY', 'VARBINARY', 'CHAR FOR BIT DATA', 'VARCHAR FOR BIT DATA']
 
 /** Statements that end a Db2 unit of work when run as SQL text. */
-const TRANSACTION_END = /^\s*(COMMIT|ROLLBACK)\b/i
+const TRANSACTION_END = /^\s*(COMMIT|ROLLBACK)(\s+WORK)?\s*$/i
+
+/** An anonymous SQL PL block (BEGIN ... END), not BEGIN TRANSACTION/WORK. */
+const COMPOUND_BLOCK = /^\s*BEGIN(?!\s+(TRANSACTION|WORK|TRAN)\b)(\s|$)/i
 
 export class Db2Client extends BasicDatabaseClient<Db2Result, Connection> {
   pool: Pool
@@ -200,7 +204,8 @@ export class Db2Client extends BasicDatabaseClient<Db2Result, Connection> {
   async listDatabases(_filter?: DatabaseFilterOptions): Promise<string[]> {
     // A Db2 connection reaches one database; others need a connection of
     // their own.
-    const rows = await this.select('VALUES CURRENT SERVER')
+    // SELECT, not VALUES, so read-only mode lets it through.
+    const rows = await this.select('SELECT CURRENT SERVER FROM SYSIBM.SYSDUMMY1')
     return rows.map((r) => String(Object.values(r)[0]).trim())
   }
 
@@ -313,6 +318,7 @@ export class Db2Client extends BasicDatabaseClient<Db2Result, Connection> {
         columns: group
           // Included columns are carried, not indexed.
           .filter((c) => c.column_order !== 'I')
+          // COLORDER R (random) has no SQL keyword; it is listed as ASC.
           .map((c) => ({ name: c.column as string, order: c.column_order === 'D' ? 'DESC' : 'ASC' })),
       }
     })
@@ -470,7 +476,8 @@ export class Db2Client extends BasicDatabaseClient<Db2Result, Connection> {
     const outgoing = await this.getOutgoingKeys(table, schema)
     const lines = columns.map((c) => {
       const parts = [this.wrapIdentifier(c.columnName), c.dataType]
-      if (c.generationExpression) parts.push(c.generationExpression)
+      // SYSCAT.COLUMNS.TEXT holds only "AS (expr)".
+      if (c.generationExpression) parts.push(`GENERATED ALWAYS ${c.generationExpression.replace(/^\s*GENERATED\s+ALWAYS\s+/i, '')}`)
       if (c.extra) parts.push(c.extra)
       if (!c.nullable) parts.push('NOT NULL')
       if (c.defaultValue) parts.push(`DEFAULT ${c.defaultValue}`)
@@ -634,7 +641,7 @@ export class Db2Client extends BasicDatabaseClient<Db2Result, Connection> {
   }
 
   async queryStream(query: string, chunkSize: number): Promise<StreamResults> {
-    const cursor = new Db2Cursor(this.pool, query, [], chunkSize)
+    const cursor = new Db2Cursor(this.pool, stripTerminator(query), [], chunkSize)
     return { totalRows: undefined, columns: undefined, cursor }
   }
 
@@ -721,6 +728,32 @@ export class Db2Client extends BasicDatabaseClient<Db2Result, Connection> {
         affectedRows: isListing ? 0 : result.rowCount,
       }
     })
+  }
+
+  protected identifyCommands(queryText: string, identifyOptions: Partial<IdentifyOptions> = {}): IdentifyResult[] {
+    // The generic splitter cuts an anonymous BEGIN ... END block at each
+    // inner semicolon, so a block is sent whole.
+    if (COMPOUND_BLOCK.test(queryText)) {
+      const text = queryText.trim()
+      return [{
+        start: 0,
+        end: text.length,
+        text,
+        type: 'UNKNOWN',
+        executionType: 'MODIFICATION',
+        parameters: [],
+        tables: [],
+        columns: [],
+      }]
+    }
+    return super.identifyCommands(queryText, identifyOptions)
+  }
+
+  protected readOnlyCheck(q: string, options: any): IdentifyResult[] {
+    if (!COMPOUND_BLOCK.test(q)) return super.readOnlyCheck(q, options)
+    const statements = this.identifyCommands(q)
+    if (this.violatesReadOnly(statements, options)) throw new Error(errorMessages.readOnly)
+    return statements
   }
 
   protected async rawExecuteQuery(q: string, options: ExecuteOptions = {}): Promise<Db2Result | Db2Result[]> {
@@ -831,14 +864,20 @@ export class Db2Client extends BasicDatabaseClient<Db2Result, Connection> {
 
   async commitTransaction(tabId: number): Promise<void> {
     const conn = this.peekConnection(tabId)
-    await conn.commit()
-    await conn.setAutocommit(true)
+    try {
+      await conn.commit()
+    } finally {
+      await conn.setAutocommit(true)
+    }
   }
 
   async rollbackTransaction(tabId: number): Promise<void> {
     const conn = this.peekConnection(tabId)
-    await conn.rollback()
-    await conn.setAutocommit(true)
+    try {
+      await conn.rollback()
+    } finally {
+      await conn.setAutocommit(true)
+    }
   }
 
   // Import ********************************************************************

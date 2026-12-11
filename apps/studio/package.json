@@ -95,7 +95,7 @@
     "connection-string": "^3.4.2",
     "core-js": "^3",
     "dateformat": "^3.0.3",
-    "db2-node": "git+https://github.com/rathboma/db2-node.git#f41a75046a403bf642558ded9f74e49d52684286",
+    "db2-node": "git+https://github.com/rathboma/db2-node.git#dac81e12b9776192bccd4f2d776eeb1761e7eb5e",
     "devicon": "^2.17.0",
     "diff-match-patch": "^1.0.5",
     "dompurify": "^3.5.0",

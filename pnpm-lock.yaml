@@ -375,8 +375,8 @@ importers:
         specifier: ^3.0.3
         version: 3.0.3
       db2-node:
-        specifier: git+https://github.com/rathboma/db2-node.git#f41a75046a403bf642558ded9f74e49d52684286
-        version: https://codeload.github.com/rathboma/db2-node/tar.gz/f41a75046a403bf642558ded9f74e49d52684286
+        specifier: git+https://github.com/rathboma/db2-node.git#dac81e12b9776192bccd4f2d776eeb1761e7eb5e
+        version: https://codeload.github.com/rathboma/db2-node/tar.gz/dac81e12b9776192bccd4f2d776eeb1761e7eb5e
       devicon:
         specifier: ^2.17.0
         version: 2.17.0
@@ -4012,8 +4012,8 @@ packages:
   dayjs@1.11.21:
     resolution: {integrity: sha512-98IT+HOahAisibz/yjKbzuOBwYcjJ7BCLPzARyHiyEBmRz4fatF+KPJszEHXsGYjUG234aH/cOjW1wwTbKUZlA==}
 
-  db2-node@https://codeload.github.com/rathboma/db2-node/tar.gz/f41a75046a403bf642558ded9f74e49d52684286:
-    resolution: {gitHosted: true, integrity: sha512-WjwOWOm2MzuumjfDlbsQZjfNTh0Nd9RR/h6K4ngxXJTTiwwIPZpdWqZZDGXVpWXHMSVDyPIJ+oOoen4ceOrCcA==, tarball: https://codeload.github.com/rathboma/db2-node/tar.gz/f41a75046a403bf642558ded9f74e49d52684286}
+  db2-node@https://codeload.github.com/rathboma/db2-node/tar.gz/dac81e12b9776192bccd4f2d776eeb1761e7eb5e:
+    resolution: {gitHosted: true, integrity: sha512-pdf4L9+wUCAdMjbOJv+Q7Nh5VKARuXAF7I7JOcb26Uji7BRA/BYhBln5s9yQ3CtWj1IO5efCcSA/1SpCQZuz1A==, tarball: https://codeload.github.com/rathboma/db2-node/tar.gz/dac81e12b9776192bccd4f2d776eeb1761e7eb5e}
     version: 0.0.0
     engines: {node: '>=22'}
 
@@ -11682,7 +11682,7 @@ snapshots:
 
   dayjs@1.11.21: {}
 
-  db2-node@https://codeload.github.com/rathboma/db2-node/tar.gz/f41a75046a403bf642558ded9f74e49d52684286: {}
+  db2-node@https://codeload.github.com/rathboma/db2-node/tar.gz/dac81e12b9776192bccd4f2d776eeb1761e7eb5e: {}
 
   de-indent@1.0.2: {}
 

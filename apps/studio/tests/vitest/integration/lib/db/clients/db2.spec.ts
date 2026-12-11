@@ -145,5 +145,55 @@ describe("Db2 Tests", () => {
       const [result] = await util.connection.executeQuery('VALUES 1')
       expect(result.rows).toHaveLength(1)
     })
+
+    it("runs an anonymous BEGIN ... END block as one statement", async () => {
+      const results = await util.connection.executeQuery(`
+        BEGIN
+          DECLARE n INTEGER DEFAULT 1;
+          SET n = n + 1;
+        END;
+      `)
+      expect(results).toHaveLength(1)
+    })
+
+    it("rolls back to a savepoint without ending the transaction", async () => {
+      const conn = util.connection
+      const tabId = 9001
+      await conn.executeQuery('create table "savepoint_test" ("id" integer not null)')
+      await conn.reserveConnection(tabId)
+      try {
+        await conn.startTransaction(tabId)
+        await conn.executeQuery(
+          'insert into "savepoint_test" values (1); savepoint sp1 on rollback retain cursors; ' +
+          'insert into "savepoint_test" values (2); rollback to savepoint sp1;',
+          { tabId }
+        )
+        await conn.commitTransaction(tabId)
+      } finally {
+        await conn.releaseConnection(tabId)
+      }
+      const [result] = await conn.executeQuery('select "id" from "savepoint_test"')
+      expect(Object.values(result.rows[0])).toEqual([1])
+      expect(result.rows).toHaveLength(1)
+    })
+
+    it("streams a query that ends with a semicolon", async () => {
+      const { cursor } = await util.connection.queryStream('values (1), (2);', 10)
+      await cursor.start()
+      const rows = await cursor.read()
+      await cursor.close()
+      expect(rows).toHaveLength(2)
+    })
+
+    it("lists the database in read-only mode", async () => {
+      const readOnly = util.connection as any
+      const previous = readOnly.readOnlyMode
+      readOnly.readOnlyMode = true
+      try {
+        expect(await util.connection.listDatabases()).toEqual(['TESTDB'])
+      } finally {
+        readOnly.readOnlyMode = previous
+      }
+    })
   })
 })

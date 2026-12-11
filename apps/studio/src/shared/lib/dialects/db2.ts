@@ -60,6 +60,8 @@ export const Db2Data: DialectData = {
   },
   textEditorMode: "text/x-sql",
   disabledFeatures: {
+    // A Db2 database is created with the CLP, not SQL.
+    addDatabase: true,
     shell: true,
     backup: true,
     export: {
