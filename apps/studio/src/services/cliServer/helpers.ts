@@ -15,10 +15,14 @@ import type { CliRequestContext } from "./types";
 
 export const EXCERPT_LENGTH = 250;
 
-export const CHANGE_ACCESS_HINT =
+const REVOKE_TO_CHANGE_ACCESS =
   "Access is chosen when the client is approved. To change it, revoke this client " +
-  "in Beekeeper Studio (CLI icon at the bottom left), " +
-  "then run `bks request-access` again.";
+  "in Beekeeper Studio (CLI icon at the bottom left), ";
+
+export const CHANGE_ACCESS_HINTS = {
+  hint: REVOKE_TO_CHANGE_ACCESS + "then run `bks request-access` again.",
+  mcpHint: REVOKE_TO_CHANGE_ACCESS + "then call `request_access` again.",
+};
 
 export async function findTable(
   params: TableParams,
@@ -74,6 +78,8 @@ export async function findEntity(
       `No table or view named "${name}"${where}.`,
       {
         hint: "Run `bks tables` or `bks views` to see the available names.",
+        mcpHint:
+          "Call `list_tables` or `list_views` to see the available names.",
       },
     );
   }
@@ -82,7 +88,10 @@ export async function findEntity(
     throw new CliError(
       "AMBIGUOUS_ENTITY",
       `"${name}" exists in more than one schema: ${schemas.join(", ")}.`,
-      { hint: "Pass --schema <schema> to pick one." },
+      {
+        hint: "Pass --schema <schema> to pick one.",
+        mcpHint: "Pass `schema` to pick one.",
+      },
     );
   }
 
@@ -128,6 +137,7 @@ export function savedQueryId(raw: unknown): number {
   if (!Number.isInteger(id) || id < 1) {
     throw new CliError("USAGE", `"${raw}" is not a saved query id.`, {
       hint: "Run `bks saved-queries list` to see the ids.",
+      mcpHint: "Call `list_saved_queries` to see the ids.",
     });
   }
   return id;
@@ -142,6 +152,7 @@ export async function findSavedQuery(id: number): Promise<FavoriteQuery> {
   if (!query) {
     throw new CliError("NOT_FOUND", `No saved query with id ${id}.`, {
       hint: "Run `bks saved-queries list` to see the ids.",
+      mcpHint: "Call `list_saved_queries` to see the ids.",
     });
   }
   return query;

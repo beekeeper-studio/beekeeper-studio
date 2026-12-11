@@ -21,7 +21,10 @@ import {
   QueryPermissionChecker,
   QueryPermissionError,
 } from "@/lib/db/sql_tools";
-import { CHANGE_ACCESS_HINT, confirm } from "../helpers";
+import { CHANGE_ACCESS_HINTS, confirm } from "../helpers";
+import { z } from "zod";
+import { type McpTool, connectionProperty } from "../mcp/toolShared";
+import { DEFAULT_MAX_ROWS } from "../mcp/limitQuery";
 
 const READ_ONLY_HINT =
   "The connection is in read only mode, so only statements that read data run. " +
@@ -102,6 +105,7 @@ function formatQueryResult(result: NgQueryResult): StatementResult {
   };
 }
 
+
 export async function executeQuery(
   params: QueryParams,
   context: CliRequestContext,
@@ -131,13 +135,13 @@ export async function executeQuery(
           "and this client is not allowed to run unrecognised statements " +
           "on this connection."
         : error.message;
-      const hint = unrecognised
+      const typoHint = unrecognised
         ? "Check the SQL for typos first. " +
-          'If it is correct, it needs the "Queries: Unknown" permission. ' +
-          CHANGE_ACCESS_HINT
-        : CHANGE_ACCESS_HINT;
+          'If it is correct, it needs the "Queries: Unknown" permission. '
+        : "";
       throw new CliError("NOT_PERMITTED", message, {
-        hint,
+        hint: typoHint + CHANGE_ACCESS_HINTS.hint,
+        mcpHint: typoHint + CHANGE_ACCESS_HINTS.mcpHint,
         details: { statements: error.statements },
       });
     }
@@ -200,3 +204,31 @@ export async function executeQuery(
     editedSql,
   };
 }
+
+export const executeQueryTool: McpTool = {
+  method: "executeQuery",
+  name: "execute_query",
+  title: "Execute a query",
+  description: [
+    `Run SQL and return the results, at most \`max_rows\` rows per statement (${DEFAULT_MAX_ROWS} when left out). \`truncated\` is true when there were more.`,
+    "Runs only the statement types the user approved for this client; anything else fails with NOT_PERMITTED and nothing runs.",
+    "Some statements first wait for the user to confirm them in Beekeeper Studio, where the user can also edit the SQL. The result then shows the SQL that ran.",
+  ].join(" "),
+  inputSchema: z.strictObject({
+    connection: connectionProperty,
+    sql: z.string().min(1).describe("SQL to run. May hold several statements."),
+    max_rows: z
+      .int()
+      .min(1)
+      .max(MAX_QUERY_ROWS)
+      .describe(`Rows to return per statement. ${DEFAULT_MAX_ROWS} when left out.`)
+      .optional(),
+  }),
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: false,
+    openWorldHint: false,
+    title: "Execute a query",
+  },
+};

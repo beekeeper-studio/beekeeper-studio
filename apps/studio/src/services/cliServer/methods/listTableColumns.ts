@@ -4,6 +4,13 @@ import type { ExtendedTableColumn } from "@/lib/db/models";
 import type { CliRequestContext } from "../types";
 import { findTable } from "../helpers";
 
+import { z } from "zod";
+import {
+  type McpTool,
+  READ_ONLY,
+  tableProperties,
+} from "../mcp/toolShared";
+
 export async function listTableColumns(
   params: TableParams,
   context: CliRequestContext,
@@ -33,3 +40,12 @@ export async function listTableColumns(
   });
   return { ...table, columns: mapped };
 }
+
+export const listTableColumnsTool: McpTool = {
+  method: "listTableColumns",
+  name: "list_table_columns",
+  title: "List table columns",
+  description: "List the columns of a table or view, with their types.",
+  inputSchema: z.strictObject(tableProperties),
+  annotations: { ...READ_ONLY, title: "List table columns" },
+};

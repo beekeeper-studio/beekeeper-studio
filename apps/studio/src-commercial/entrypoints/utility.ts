@@ -21,6 +21,7 @@ import { BackupHandlers } from '@commercial/backend/handlers/backupHandlers';
 import { CliHandlers } from '@commercial/backend/handlers/cliHandlers';
 import { CliServerHandlers } from '@/handlers/cliServerHandlers';
 import { CliServer } from '@/services/cliServer/CliServer';
+import { createMcpBridge, isMcpRequest } from '@/services/cliServer/mcp/bridge';
 import { AwsHandlers } from '@commercial/backend/handlers/awsHandlers';
 import { ImportHandlers } from '@commercial/backend/handlers/importHandlers';
 import { EnumHandlers } from '@commercial/backend/handlers/enumHandlers';
@@ -285,7 +286,9 @@ async function init() {
     bksConfig: BksConfig,
     port: cliSocket,
     log: cliLog,
+    appVersion: platformInfo.appVersion,
   });
+  cliSocket.onStream(isMcpRequest, createMcpBridge(cliServer));
   cliServer.initialize();
 
   context.pluginManager = pluginManager;

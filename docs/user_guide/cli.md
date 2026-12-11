@@ -46,6 +46,9 @@ Commands:
   revoke <token>              Revoke a token. Commands sent with it fail from
                               then on
   saved-queries               Read and write the queries saved in the app
+  mcp                         Connect an AI agent over the Model Context
+                              Protocol: pipes stdin and stdout to the MCP server
+                              in the app, which asks for access itself
   help [command]              display help for command
 ```
 
@@ -366,6 +369,14 @@ bks saved-queries update <id> [sql] [--title <title>] [options]
 | `--title <title>` | `update`: new title |
 | `-f, --format <format>` | `list`: `json` (default) or `md` (markdown) |
 
+### `mcp`
+
+Connects an AI agent over the Model Context Protocol. It pipes stdin and stdout to the MCP server in the app, so it takes no `--token` and no other options besides `--socket`. See [Using it as an MCP server](#using-it-as-an-mcp-server).
+
+```bash
+bks mcp
+```
+
 ### `help`
 
 Prints usage for `bks`, or for one command.
@@ -419,9 +430,36 @@ Give your agent the CLI instead of a connection string. In the CLI config, click
 Use the `bks` command to work with my database through Beekeeper Studio. Run `bks --help` to see the commands, then run `bks r` and wait for me to approve it. Pass the token it prints with --token to every later command.
 ```
 
+## Using it as an MCP server
+
+Agents that use the [Model Context Protocol](https://modelcontextprotocol.io) can run `bks mcp` as an MCP server instead of running `bks` commands. `bks mcp` passes the agent's messages to the MCP server in the app and its replies back. Access is approved in the app, the same as for `bks request-access`, and the agent never sees a token.
+
+Add it to the agent's MCP servers. For Claude Code:
+
+```bash
+claude mcp add beekeeper-studio -- bks mcp
+```
+
+For agents configured with JSON:
+
+```json
+{
+  "mcpServers": {
+    "beekeeper-studio": {
+      "command": "bks",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+With the Linux AppImage, the command is the AppImage and the arguments are `["bks", "mcp"]`.
+
+Beekeeper Studio has to be running when the agent starts `bks mcp`. If the app quits, `bks mcp` exits and the agent shows the server as failed. Reconnect it once the app is running again; in Claude Code, that's **Reconnect** in `/mcp`.
+
 ## How it works
 
-`bks` sends one request over a local socket (a named pipe on Windows) that only your user account can open, and prints the reply. Nothing is exposed on the network and no credentials leave the app.
+`bks` sends one request over a local socket (a named pipe on Windows) that only your user account can open, and prints the reply. `bks mcp` keeps its connection open for as long as the agent runs it. Nothing is exposed on the network and no credentials leave the app.
 
 ## How clients are identified and approved
 

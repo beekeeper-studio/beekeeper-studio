@@ -286,10 +286,11 @@ describe("Basic RPC Tests", () => {
     await expect(received.promise).resolves.toEqual({ table: "users" });
   });
 
-  it("rejects with a CliError that keeps its code, hint and details", async () => {
+  it("rejects with a CliError that keeps its code, hints and details", async () => {
     server.onRequest("ping", () => {
       throw new CliError("NOT_FOUND", "nope", {
         hint: "look elsewhere",
+        mcpHint: "call another tool",
         details: { tried: 1 },
       });
     });
@@ -300,6 +301,7 @@ describe("Basic RPC Tests", () => {
       code: "NOT_FOUND",
       message: "nope",
       hint: "look elsewhere",
+      mcpHint: "call another tool",
       details: { tried: 1 },
     });
   });

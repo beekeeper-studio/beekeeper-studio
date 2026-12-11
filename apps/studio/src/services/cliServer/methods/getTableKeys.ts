@@ -3,6 +3,13 @@ import _ from "lodash";
 import type { CliRequestContext } from "../types";
 import { findTable } from "../helpers";
 
+import { z } from "zod";
+import {
+  type McpTool,
+  READ_ONLY,
+  tableProperties,
+} from "../mcp/toolShared";
+
 export async function getTableKeys(
   params: TableParams,
   context: CliRequestContext,
@@ -26,3 +33,13 @@ export async function getTableKeys(
     foreignKeys,
   };
 }
+
+export const getTableKeysTool: McpTool = {
+  method: "getTableKeys",
+  name: "get_table_keys",
+  title: "Get table keys",
+  description:
+    "Get the primary key and the foreign keys of a table. Views have none.",
+  inputSchema: z.strictObject(tableProperties),
+  annotations: { ...READ_ONLY, title: "Get table keys" },
+};

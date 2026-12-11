@@ -6,6 +6,9 @@ import { getConnectedStates } from "@/handlers/handlerState";
 import type { CliRequestContext } from "../types";
 import { connectionDisplayName } from "../helpers";
 
+import { z } from "zod";
+import { type McpTool, READ_ONLY } from "../mcp/toolShared";
+
 export async function listOpenConnections(
   _params: ConnectionsParams,
   _context: CliRequestContext,
@@ -31,3 +34,13 @@ export async function listOpenConnections(
     }),
   };
 }
+
+export const listOpenConnectionsTool: McpTool = {
+  method: "listOpenConnections",
+  name: "list_open_connections",
+  title: "List open connections",
+  description:
+    "List the database connections open in Beekeeper Studio. Needs no approval.",
+  inputSchema: z.strictObject({}),
+  annotations: { ...READ_ONLY, title: "List open connections" },
+};

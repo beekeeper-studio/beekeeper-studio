@@ -39,7 +39,7 @@ export interface Logger {
 }
 
 /** JSON has no bigint; keep it a number when that loses nothing. */
-function serializeBigInt(_key: string, value: unknown): unknown {
+export function serializeBigInt(_key: string, value: unknown): unknown {
   if (typeof value === "bigint") {
     const num = Number(value);
     return Number.isSafeInteger(num) ? num : value.toString();

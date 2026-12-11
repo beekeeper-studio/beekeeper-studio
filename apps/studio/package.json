@@ -62,6 +62,7 @@
     "@electron/remote": "^2.0.10",
     "@google-cloud/bigquery": "^6.2.0",
     "@leeoniya/ufuzzy": "^1.0.19",
+    "@modelcontextprotocol/server": "^2.5.0",
     "@mongosh/browser-runtime-electron": "^5.3.4",
     "@mongosh/service-provider-node-driver": "^5.0.8",
     "@octokit/core": "^6.1.6",
@@ -183,7 +184,8 @@
     "ws": "^8.23.0",
     "xel": "git+https://github.com/beekeeper-studio/xel.git#fed8526aa0130cb6a5bf82f9857864bd615254c1",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
-    "yargs-parser": "^21.0.0"
+    "yargs-parser": "^21.0.0",
+    "zod": "^4.6.7"
   },
   "optionalDependencies": {
     "kerberos": "^2.0.1",
@@ -191,6 +193,7 @@
   },
   "devDependencies": {
     "@aws-sdk/types": "^3.127.0",
+    "@modelcontextprotocol/client": "^2.5.0",
     "@playwright/test": "^1.44.0",
     "@types/better-sqlite3": "^5.4.1",
     "@types/bytes": "^3.1.0",

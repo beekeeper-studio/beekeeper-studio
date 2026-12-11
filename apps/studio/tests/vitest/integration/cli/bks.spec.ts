@@ -92,6 +92,7 @@ describe("bks", () => {
     utilityServer = new CliServer({
       bksConfig: { cliSystem: { disabled: false } },
       port: socket,
+      appVersion: "1.2.3",
     });
     utilityServer.initialize();
     rendererServer.initialize();

@@ -21,13 +21,14 @@ import type {
 } from "./protocol";
 
 /** The error a request rejects with for a JSON-RPC error object. */
-function fromErrorObject(id: JSONRPCID, error: JSONRPCError): Error {
+export function fromErrorObject(id: JSONRPCID, error: JSONRPCError): Error {
   if (error.code === RpcErrorCode.RequestCancelled) {
     return new CancelError(id, error.message);
   }
   if (error.code === RpcErrorCode.CliError && error.data?.code) {
     return new CliError(error.data.code as CliError["code"], error.message, {
       hint: error.data.hint,
+      mcpHint: error.data.mcpHint,
       details: error.data.details,
     });
   }

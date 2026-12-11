@@ -2,6 +2,13 @@ import type { TableParams, TriggersResult } from "@beekeeperstudio/rpc";
 import type { CliRequestContext } from "../types";
 import { findTable } from "../helpers";
 
+import { z } from "zod";
+import {
+  type McpTool,
+  READ_ONLY,
+  tableProperties,
+} from "../mcp/toolShared";
+
 export async function listTableTriggers(
   params: TableParams,
   context: CliRequestContext,
@@ -17,3 +24,12 @@ export async function listTableTriggers(
   );
   return { ...table, triggers };
 }
+
+export const listTableTriggersTool: McpTool = {
+  method: "listTableTriggers",
+  name: "list_table_triggers",
+  title: "List table triggers",
+  description: "List the triggers of a table. Views have none.",
+  inputSchema: z.strictObject(tableProperties),
+  annotations: { ...READ_ONLY, title: "List table triggers" },
+};

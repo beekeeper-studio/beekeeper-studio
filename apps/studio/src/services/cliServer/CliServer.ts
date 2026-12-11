@@ -3,6 +3,7 @@ import {
   CliError,
   WRITE_EXECUTION_TYPES,
   type Access,
+  isErrorResponse,
   type MethodName,
   type ApprovalRequester,
   type RequestAccessParams,
@@ -31,12 +32,17 @@ import { listSavedQueries } from "./methods/listSavedQueries";
 import { getSavedQuery } from "./methods/getSavedQuery";
 import { createSavedQuery } from "./methods/createSavedQuery";
 import { updateSavedQuery } from "./methods/updateSavedQuery";
-import { CHANGE_ACCESS_HINT, confirm } from "./helpers";
+import { CHANGE_ACCESS_HINTS, confirm } from "./helpers";
 import { buildEndedEntry, buildStartedEntry, hashToken } from "./auditLog";
 import { redactMessage } from "@/lib/log/redact";
 import { RpcServer } from "@beekeeperstudio/rpc/internal";
 import type { LogFunctions } from "@bksLogger";
-import type { CliServerOptions, PendingClient } from "./types";
+import type {
+  CliClientSnapshot,
+  CliServerOptions,
+  PendingClient,
+} from "./types";
+import { limitQuery } from "./mcp/limitQuery";
 
 const PERMISSION_LABELS: Record<AccessKey, string> = {
   listSchemas: "list schemas",
@@ -68,6 +74,7 @@ function normalizeClientName(raw: unknown): string {
 
 /** The socket server for bks. Refuses every call while the CLI is switched off, so bks can say so instead of finding nothing to talk to. */
 export class CliServer extends RpcServer {
+  readonly options: CliServerOptions;
   private readonly bksConfig: CliServerOptions["bksConfig"];
   private readonly log?: LogFunctions;
   readonly pendingClients = new Map<string, PendingClient>();
@@ -75,6 +82,7 @@ export class CliServer extends RpcServer {
   constructor(options: CliServerOptions) {
     super(options.port);
 
+    this.options = options;
     this.bksConfig = options.bksConfig;
     this.log = options.log;
     this.logActivityStarted = this.logActivityStarted.bind(this);
@@ -90,6 +98,7 @@ export class CliServer extends RpcServer {
     this.on("beforeReceive", this.identifyClient);
     this.on("beforeReceive", this.logActivityStarted);
     this.on("afterReceive", this.logActivityEnded);
+    this.on("afterReceive", this.limitMcpResult);
     this.on("beforeInvocation", this.validateRequest);
     this.on("beforeInvocation", this.requirePermission);
 
@@ -134,7 +143,20 @@ export class CliServer extends RpcServer {
       return;
     }
 
-    if (token == null && !TOKENLESS_METHODS.includes(method)) {
+    if (context.mcp && !context.client) {
+      throw new CliError(
+        "NOT_APPROVED",
+        "This client has no access to the connection.",
+        {
+          hint:
+            "With several connections open, pass `connection` with an id from list_open_connections. " +
+            "Call `request_access` to ask the user for access. " +
+            "If they denied or revoked it, only ask again if they want to.",
+        },
+      );
+    }
+
+    if (token == null && !context.mcp) {
       throw new CliError("NOT_APPROVED", "This command needs a token.", {
         hint:
           "Run `bks request-access`, approve it in Beekeeper Studio, " +
@@ -150,7 +172,24 @@ export class CliServer extends RpcServer {
   }
 
   private identifyClient(context: CliRequestContext): void {
+    if (context.mcp) {
+      const connectionId = context.request.params?.["connection"];
+      const approved = getConnectedStates().filter(
+        (connectionState) =>
+          (!connectionId || connectionState.id === connectionId) &&
+          connectionState.findMcpClient(context.mcp.id),
+      );
+
+      if (approved.length === 1) {
+        context.state = approved[0];
+        context.client = approved[0].findMcpClient(context.mcp.id);
+      }
+
+      return;
+    }
+
     const token = context.request.params?.["token"];
+
     if (token == null) {
       return;
     }
@@ -186,6 +225,23 @@ export class CliServer extends RpcServer {
     this.log?.info(entry);
   }
 
+  /** Keeps a query result small enough for a model's context. */
+  private limitMcpResult(
+    context: CliRequestContext,
+    response: JSONRPCResponse,
+  ): void {
+    if (
+      context.mcp &&
+      context.request.method === "executeQuery" &&
+      !isErrorResponse(response)
+    ) {
+      response.result = limitQuery(
+        response.result,
+        context.request.params["max_rows"],
+      );
+    }
+  }
+
   private async requirePermission(
     _params: unknown,
     context: CliRequestContext,
@@ -202,7 +258,7 @@ export class CliServer extends RpcServer {
       throw new CliError(
         "NOT_PERMITTED",
         `This client is not allowed to ${PERMISSION_LABELS[method]} on this connection.`,
-        { hint: CHANGE_ACCESS_HINT },
+        CHANGE_ACCESS_HINTS,
       );
     }
 
@@ -228,6 +284,9 @@ export class CliServer extends RpcServer {
           hint:
             "Connect to a database in the Beekeeper Studio app, " +
             "then run the command again.",
+          mcpHint:
+            "Ask the user to connect to a database in Beekeeper Studio, " +
+            "then call the tool again.",
         },
       );
     }
@@ -238,7 +297,7 @@ export class CliServer extends RpcServer {
       const matches = all.filter(
         (item) =>
           item.id === params.connection.trim() ||
-          item.name.toLowerCase() === needle,
+          (!context.mcp && item.name.toLowerCase() === needle),
       );
       if (matches.length === 0) {
         throw new CliError(
@@ -248,6 +307,8 @@ export class CliServer extends RpcServer {
             hint:
               "Pass --connection with the exact name or id " +
               "of one of the open connections below.",
+            mcpHint:
+              "Pass `connection` with the id of one of the open connections below.",
             details,
           },
         );
@@ -273,9 +334,19 @@ export class CliServer extends RpcServer {
           hint:
             "Pass --connection with the name or id " +
             "of one of the open connections below.",
+          mcpHint:
+            "Pass `connection` with the id of one of the open connections below.",
           details,
         },
       );
+    }
+
+    if (context.mcp) {
+      context.client = state(selected.id).findMcpClient(context.mcp.id);
+
+      if (context.client) {
+        return null;
+      }
     }
 
     const pending = this.pendingClients.get(selected.id);
@@ -285,12 +356,15 @@ export class CliServer extends RpcServer {
         `${pending.name} is already waiting for approval on "${selected.name}".`,
         {
           hint: "Run `bks request-access` again once that request is answered.",
+          mcpHint: "Call the tool again once that request is answered.",
         },
       );
     }
 
     const token = `bks_${crypto.randomUUID()}`;
-    const clientName = normalizeClientName(params.clientName);
+    const clientName = normalizeClientName(
+      context.mcp?.name ?? params.clientName,
+    );
     const requester: ApprovalRequester = {
       token,
       clientName,
@@ -320,7 +394,11 @@ export class CliServer extends RpcServer {
       throw new CliError(
         "APPROVAL_DENIED",
         `Approval for "${selected.name}" was denied for ${clientName}.`,
-        { hint: "Run `bks request-access` again to ask again." },
+        {
+          hint: "Run `bks request-access` again to ask again.",
+          mcpHint:
+            "Don't ask again unless the user wants to. Then call `request_access`.",
+        },
       );
     }
 
@@ -331,7 +409,7 @@ export class CliServer extends RpcServer {
       }
     });
     const connectionState = state(selected.id);
-    const client = {
+    const client: CliClientSnapshot = {
       id: hashToken(token),
       token,
       name: clientName,
@@ -339,20 +417,23 @@ export class CliServer extends RpcServer {
       access,
       approvedAt: Date.now(),
     };
-    connectionState.cliClients.push(client);
+    connectionState.cliClients.push(
+      context.mcp ? { ...client, mcpId: context.mcp.id } : client,
+    );
     context.client = client;
     connectionState.rendererClient?.notify(
       "cli/clientsChanged",
       connectionState.cliClients,
     );
-    return { token };
+    // An MCP client is recognized by its socket and must not see the token.
+    return context.mcp ? null : { token };
   }
 
   private async revokeToken(
-    params: RevokeTokenParams,
-    _context: CliRequestContext,
+    _params: RevokeTokenParams,
+    context: CliRequestContext,
   ): Promise<void> {
-    this.revokeClient(params.token);
+    this.revokeClient(context.client.token);
   }
 
   /** Removes the client's approval on every connection. */

@@ -1,6 +1,19 @@
 // @vitest-environment node
+import net from "net";
+import os from "os";
+import path from "path";
+import {
+  Client,
+  type CallToolResult,
+  type ClientOptions,
+} from "@modelcontextprotocol/client";
+import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { RpcClient, RpcServer } from "@beekeeperstudio/rpc/internal";
+import {
+  RpcClient,
+  RpcServer,
+  SocketServerPort,
+} from "@beekeeperstudio/rpc/internal";
 import type { RendererMethods } from "@/lib/utility/RendererMethods";
 import {
   type Access,
@@ -9,13 +22,24 @@ import {
 } from "@beekeeperstudio/rpc";
 import { CliServer } from "@/services/cliServer/CliServer";
 import { CliRendererClient } from "@/services/cliServer/CliRendererClient";
+import {
+  createMcpBridge,
+  isMcpRequest,
+} from "@/services/cliServer/mcp/bridge";
 import { listSchemas } from "@/services/cliServer/methods/listSchemas";
 import type { CliRequestContext } from "@/services/cliServer/types";
 import { newState, state, State } from "@/handlers/handlerState";
 
 let asked: ApprovalRequester[];
 let hold: Promise<void> | null;
+let approve: () => void;
 const renderers = new Map<string, RpcServer<RendererMethods>>();
+
+function disableAutoApprove(): void {
+  const approval = Promise.withResolvers<void>();
+  hold = approval.promise;
+  approve = approval.resolve;
+}
 
 function openConnection(id: string, name: string): State {
   newState(id);
@@ -97,6 +121,7 @@ describe("CliServer", () => {
       server = new CliServer({
         bksConfig: { cliSystem: { disabled: true } },
         port: serverPort,
+        appVersion: "1.2.3",
       });
       server.initialize();
     });
@@ -124,6 +149,7 @@ describe("CliServer", () => {
       server = new CliServer({
         bksConfig: { cliSystem: { disabled: false } },
         port: serverPort,
+        appVersion: "1.2.3",
       });
       server.initialize();
       server.onRequest(
@@ -204,6 +230,7 @@ describe("CliServer", () => {
       server = new CliServer({
         bksConfig: { cliSystem: { disabled: false } },
         port: { on: vi.fn(), off: vi.fn(), postMessage: vi.fn() },
+        appVersion: "1.2.3",
       });
     });
 
@@ -241,22 +268,22 @@ describe("CliServer", () => {
       });
 
       it("turns away other tokens while a dialog is open", async () => {
-        const released = Promise.withResolvers<void>();
-        hold = released.promise;
+        disableAutoApprove();
 
         const first = server["requestAccess"]({ connection: "Dev" }, context);
         await vi.waitFor(() => expect(asked).toHaveLength(1));
         await expect(
           server["requestAccess"]({ connection: "Dev" }, context),
         ).rejects.toMatchObject({ code: "APPROVAL_PENDING" });
-        released.resolve();
+
+        approve();
         await first;
 
         expect(asked).toHaveLength(1);
       });
 
       it("ends a waiting request when its connection closes", async () => {
-        hold = new Promise(() => undefined);
+        disableAutoApprove();
 
         const waiting = server["requestAccess"]({ connection: "Dev" }, context);
         await vi.waitFor(() => expect(asked).toHaveLength(1));
@@ -293,6 +320,243 @@ describe("CliServer", () => {
         expect(dev.cliClients).toEqual([]);
         expect(notify).toHaveBeenCalledWith("cli/clientsChanged", []);
       });
+    });
+  });
+
+  describe("MCP", () => {
+    const socketPath =
+      process.platform === "win32"
+        ? `\\\\.\\pipe\\bks-mcp-${process.pid}`
+        : path.join(os.tmpdir(), `bks-mcp-${process.pid}.sock`);
+    let socket: SocketServerPort;
+    let connection: State;
+    let client: Client;
+    let server: CliServer;
+    let auditLog: { event: string; method: string }[];
+
+    async function createClient(options?: ClientOptions): Promise<Client> {
+      const client = new Client({ name: "test-agent", version: "1" }, options);
+      const socket = net.createConnection(socketPath);
+      client.onclose = () => socket.destroy();
+      await client.connect(new StdioServerTransport(socket, socket));
+      return client;
+    }
+
+    function text(result: CallToolResult): string {
+      return result.content
+        .map((block) => (block.type === "text" ? block.text : ""))
+        .join("\n");
+    }
+
+    beforeEach(async () => {
+      asked = [];
+      hold = null;
+      auditLog = [];
+      connection = openConnection("sid-mcp", "Dev");
+      // @ts-expect-error
+      connection.connection = {
+        ...connection.connection,
+        dialect: "sqlite",
+        listTables: async () => [{ name: "users", entityType: "table" }],
+        async query() {
+          return {
+            execute: async () => [{ rows: [{ email: "a@example.com" }] }],
+            cancel: Promise.resolve,
+          };
+        },
+      };
+      socket = new SocketServerPort({ socketPath });
+      await socket.start();
+      server = new CliServer({
+        bksConfig: { cliSystem: { disabled: false } },
+        port: socket,
+        log: { info: (entry: any) => auditLog.push(entry) } as any,
+        appVersion: "1.2.3",
+      });
+      socket.onStream(isMcpRequest, createMcpBridge(server));
+      server.initialize();
+      client = await createClient();
+    });
+
+    afterEach(async () => {
+      await socket.stop();
+      connection.connection = null;
+      connection.cliClients = [];
+    });
+
+    it("lists the tools", async () => {
+      expect(
+        (await client.listTools()).tools.map((tool) => tool.name),
+      ).toStrictEqual([
+        "list_open_connections",
+        "list_schemas",
+        "list_tables",
+        "list_views",
+        "list_materialized_views",
+        "list_routines",
+        "list_table_columns",
+        "get_table_keys",
+        "list_table_indexes",
+        "list_table_triggers",
+        "execute_query",
+        "open_tab",
+        "switch_tab",
+        "list_saved_queries",
+        "get_saved_query",
+        "create_saved_query",
+        "update_saved_query",
+        "request_access",
+        "revoke_access",
+      ]);
+    });
+
+    it("runs a query once the user approves, and records the call in the audit log", async () => {
+      await client.callTool({ name: "request_access" });
+      const result = await client.callTool({
+        name: "execute_query",
+        arguments: { sql: "select * from users order by id" },
+      });
+
+      expect(result.isError).toBeFalsy();
+      expect(text(result)).toContain("a@example.com");
+
+      const methods = auditLog
+        .filter((entry) => entry.event === "started")
+        .map((entry) => entry.method);
+
+      expect(methods).toContain("executeQuery");
+      expect(methods).not.toContain("tools/call");
+      expect(methods).not.toContain("initialize");
+    });
+
+    it("returns at most max_rows rows of a query", async () => {
+      connection.connection.query = async () => ({
+        execute: async () => [{ rows: [{ n: 1 }, { n: 2 }, { n: 3 }] }],
+        cancel: Promise.resolve,
+      });
+      await client.callTool({ name: "request_access" });
+
+      const result = await client.callTool({
+        name: "execute_query",
+        arguments: { sql: "select n from numbers", max_rows: 2 },
+      });
+
+      expect(JSON.parse(text(result)).results[0]).toMatchObject({
+        rows: [{ n: 1 }, { n: 2 }],
+        truncated: true,
+      });
+    });
+
+    it("only asks for access through request_access, and not again once approved", async () => {
+      const refused = await client.callTool({ name: "list_tables" });
+      expect(text(refused)).toContain("NOT_APPROVED");
+      expect(asked).toHaveLength(0);
+
+      await client.callTool({ name: "request_access" });
+      await client.callTool({ name: "request_access" });
+      expect(asked).toHaveLength(1);
+
+      const allowed = await client.callTool({ name: "list_tables" });
+      expect(text(allowed)).toContain("users");
+    });
+
+    it("doesn't run what the user didn't permit", async () => {
+      await client.callTool({ name: "request_access" });
+      connection.cliClients[0].access.listTables = "deny";
+      const listTables = vi.spyOn(connection.connection, "listTables");
+
+      const result = await client.callTool({ name: "list_tables" });
+
+      expect(text(result)).toContain("NOT_PERMITTED");
+      expect(listTables).not.toHaveBeenCalled();
+    });
+
+    it("doesn't let one client use access approved for another", async () => {
+      const other = await createClient();
+      await client.callTool({ name: "request_access" });
+      const refused = await other.callTool({ name: "list_tables" });
+      expect(text(refused)).toContain("NOT_APPROVED");
+
+      await other.callTool({ name: "request_access" });
+      expect(connection.cliClients).toHaveLength(2);
+
+      await other.close();
+      await vi.waitFor(() => expect(connection.cliClients).toHaveLength(1));
+      const allowed = await client.callTool({ name: "list_tables" });
+      expect(text(allowed)).toContain("users");
+    });
+
+    it("can give up its access, and needs request_access to get it back", async () => {
+      await client.callTool({ name: "request_access" });
+      expect(connection.cliClients).toHaveLength(1);
+
+      await client.callTool({ name: "revoke_access" });
+      expect(connection.cliClients).toHaveLength(0);
+
+      const refused = await client.callTool({ name: "list_tables" });
+      expect(text(refused)).toContain("NOT_APPROVED");
+      expect(asked).toHaveLength(1);
+
+      await client.callTool({ name: "request_access" });
+      const allowed = await client.callTool({ name: "list_tables" });
+      expect(text(allowed)).toContain("users");
+      expect(asked).toHaveLength(2);
+    });
+
+    it("revokes a connection's token when its socket closes", async () => {
+      await client.callTool({ name: "request_access" });
+      expect(connection.cliClients).toHaveLength(1);
+      await client.close();
+      await vi.waitFor(() => expect(connection.cliClients).toHaveLength(0));
+    });
+
+    it("keeps two connections' sessions apart despite their reused request ids", async () => {
+      const a = await createClient();
+      const b = await createClient();
+      await b.callTool({ name: "request_access" });
+      const [ra, rb] = await Promise.all([
+        a.callTool({ name: "list_open_connections" }),
+        b.callTool({ name: "list_open_connections" }),
+      ]);
+      expect(text(ra)).toContain("Dev");
+      expect(text(rb)).toContain("Dev");
+
+      const [connections, tables] = await Promise.all([
+        a.callTool({ name: "list_open_connections" }),
+        b.callTool({ name: "list_tables" }),
+      ]);
+      expect(text(connections)).toContain("Dev");
+      expect(text(tables)).toContain("users");
+    });
+
+    it("shows the client name when using the 2026-07-28 protocol", async () => {
+      const modernClient = await createClient({
+        versionNegotiation: { mode: { pin: "2026-07-28" } },
+      });
+      const result = await modernClient.callTool({ name: "request_access" });
+      expect(text(result)).toBe("Done.");
+      expect(asked[0].clientName).toBe("test-agent");
+    });
+
+    it("withdraws the approval request when the client disconnects", async () => {
+      disableAutoApprove();
+
+      const call = client.callTool({ name: "request_access" });
+      call.catch(() => {});
+      await vi.waitFor(() => expect(asked).toHaveLength(1));
+      expect(server.pendingClients.has("sid-mcp")).toBe(true);
+
+      await client.close();
+      await vi.waitFor(() =>
+        expect(server.pendingClients.has("sid-mcp")).toBe(false),
+      );
+    });
+
+    it("hangs up on a message over the size limit", async () => {
+      const sql = "x".repeat(17 * 1024 * 1024);
+      await expect(
+        client.callTool({ name: "execute_query", arguments: { sql } }),
+      ).rejects.toThrow("Connection closed");
     });
   });
 });

@@ -57,6 +57,7 @@ function toErrorObject(e: any): JSONRPCError {
     data.code = String(e.code);
   }
   if (typeof e?.hint === "string") data.hint = e.hint;
+  if (typeof e?.mcpHint === "string") data.mcpHint = e.mcpHint;
   if (e?.details !== undefined) data.details = e.details;
   const error: JSONRPCError = {
     code: rpcCodeOf(e),
@@ -81,6 +82,12 @@ export interface RpcServerHooks {
     context: RequestContext,
     response: JSONRPCResponse,
   ) => Promise<void> | void;
+}
+
+export interface HandleRequestOptions {
+  signal?: AbortSignal;
+  /** Added to the context that hooks and the handler get. Nothing a caller sends ends up here. */
+  context?: object;
 }
 
 interface RespondOptions {
@@ -119,7 +126,7 @@ export class RpcServer<
     },
   });
 
-  constructor(private readonly port: Port) {
+  constructor(protected readonly port: Port) {
     this.handleMessage = this.handleMessage.bind(this);
     this.respond = this.respond.bind(this);
     this.server.mapErrorToJSONRPCErrorResponse = errorResponse;
@@ -251,10 +258,11 @@ export class RpcServer<
 
   async handleRequest(
     request: JSONRPCRequest,
-    options: { signal?: AbortSignal } = {},
+    options: HandleRequestOptions = {},
   ): Promise<JSONRPCResponse> {
     const controller = new AbortController();
     const context: RequestContext = {
+      ...options.context,
       request,
       startedAt: Date.now(),
       signal: controller.signal,
