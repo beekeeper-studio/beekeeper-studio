@@ -5,6 +5,7 @@ import _ from 'lodash';
 import globals from "@/common/globals";
 import platformInfo from '@/common/platform_info'
 import { isVersionLessThanOrEqual } from "@/common/version";
+import { InstallationId } from "./installation_id";
 
 function daysInFuture(days = 14) {
   return new Date(new Date().setDate(new Date().getDate() + days))
@@ -115,6 +116,23 @@ export class LicenseKey extends ApplicationEntity {
 
   public get active() : boolean {
     return this.validUntil && this.validUntil > new Date()
+  }
+
+  /**
+   * Starts the free trial on a fresh install, so new users get the paid
+   * features from their first launch. Only when no license (trial or real) has
+   * ever been saved and the app was installed in the last day, so existing
+   * Community users aren't handed a trial by an update.
+   * Returns true when a trial was started.
+   */
+  public static async startFirstRunTrial(): Promise<boolean> {
+    if ((await LicenseKey.count()) !== 0) return false
+    const installation = (await InstallationId.find())[0]
+    if (!installation?.createdAt) return false
+    const installedAt = new Date(installation.createdAt).getTime()
+    if (Date.now() - installedAt > 24 * 60 * 60 * 1000) return false
+    await LicenseKey.createTrialLicense()
+    return true
   }
 
   public static async createTrialLicense(validUntil = daysInFuture(globals.freeTrialDays), supportUntil = validUntil) {

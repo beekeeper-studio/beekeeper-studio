@@ -7,6 +7,7 @@ import { InstallationId } from "@/common/appdb/models/installation_id";
 
 export interface ILicenseHandlers {
   "license/createTrialLicense": () => Promise<void>;
+  "license/startFirstRunTrial": () => Promise<boolean>;
   "license/getStatus": () => Promise<LicenseStatus>;
   "license/get": () => Promise<TransportLicenseKey[]>;
   "license/remove": (({ id }: { id: number }) => Promise<void>);
@@ -17,6 +18,9 @@ export interface ILicenseHandlers {
 export const LicenseHandlers: ILicenseHandlers = {
   "license/createTrialLicense": async function () {
     await LicenseKey.createTrialLicense();
+  },
+  "license/startFirstRunTrial": async function () {
+    return await LicenseKey.startFirstRunTrial();
   },
   "license/remove": async function({ id }){
     const key = await LicenseKey.findOneBy({ id })

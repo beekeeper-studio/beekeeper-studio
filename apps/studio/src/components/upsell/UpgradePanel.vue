@@ -1,10 +1,18 @@
 <template>
   <div
     class="upgrade-panel vue-dialog"
-    :class="{ 'upgrade-panel--standalone': standalone, 'upgrade-panel--wide': wide }"
+    :class="{
+      'upgrade-panel--standalone': standalone,
+      'upgrade-panel--wide': wide,
+      'upgrade-panel--embedded': !showHeader,
+      'upgrade-panel--video-inline': videoInline,
+    }"
   >
     <div class="upgrade-panel-body">
-      <div class="upgrade-panel-header">
+      <div
+        v-if="showHeader"
+        class="upgrade-panel-header"
+      >
         <img
           class="upgrade-panel-logo"
           :src="logoUrl"
@@ -67,7 +75,10 @@
       </div>
       <upgrade-testimonials v-if="showTestimonials" />
     </div>
-    <upsell-buttons @started-trial="$emit('started-trial')" />
+    <upsell-buttons
+      v-if="showButtons"
+      @started-trial="$emit('started-trial')"
+    />
     <div class="upgrade-assurances">
       <span
         class="upgrade-assurance"
@@ -257,11 +268,29 @@ export default Vue.extend({
       default: false
     },
     // Experimental: rows with a demo clip become buttons that open the clip
-    // in a side panel to the right of the panel. Only the modal turns this
-    // on, since the side panel sits outside the panel's box.
+    // in a side panel to the right of the panel. The side panel sits outside
+    // the panel's box, so the surface around the panel needs room for it.
     featureVideos: {
       type: Boolean,
       default: false
+    },
+    // Where the clip opens. 'side': to the right of the panel (the surface
+    // around it makes room). 'inline': below the feature list, inside the
+    // panel, for when there's no room to the side.
+    videoPlacement: {
+      type: String,
+      default: 'side'
+    },
+    // Logo, heading and subtitle. Off when the panel is the expanded body of
+    // a card that has its own heading (the connection screen callout).
+    showHeader: {
+      type: Boolean,
+      default: true
+    },
+    // Trial / upgrade buttons. Off when the surrounding card has its own.
+    showButtons: {
+      type: Boolean,
+      default: true
     }
   },
   data() {
@@ -271,6 +300,9 @@ export default Vue.extend({
     }
   },
   computed: {
+    videoInline(): boolean {
+      return this.videoPlacement === 'inline'
+    },
     videoFeature(): Feature | null {
       return PAID_FEATURES.find((f) => f.id === this.videoFeatureId) ?? null
     },

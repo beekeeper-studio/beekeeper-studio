@@ -397,6 +397,32 @@
     }
   }
 
+  // The expanded body of a card with its own heading: no header, so the
+  // feature list starts at the top.
+  &.upgrade-panel--embedded .upgrade-panel-body {
+    padding-top: 0;
+  }
+
+  // No room to the right of the panel: the clip opens below the feature
+  // list instead, inside the panel, above the buttons and footer.
+  &.upgrade-panel--video-inline {
+    display: flex;
+    flex-direction: column;
+    > * { order: 2; }
+    > .upgrade-panel-body { order: 0; }
+    > .upgrade-video-panel { order: 1; }
+  }
+  &.upgrade-panel--video-inline .upgrade-video-panel {
+    position: static;
+    width: auto;
+    height: 420px;
+    margin: 1rem 1.5rem 0;
+    border-left: 0;
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 1px var(--border-subtle);
+    clip-path: none;
+  }
+
   // Standalone (inline in a tab, or on the connection screen): the panel
   // supplies the card surface a modal would otherwise provide.
   &.upgrade-panel--standalone {
