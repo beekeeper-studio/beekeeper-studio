@@ -294,6 +294,9 @@ importers:
       '@leeoniya/ufuzzy':
         specifier: ^1.0.19
         version: 1.0.19
+      '@modelcontextprotocol/server':
+        specifier: ^2.5.0
+        version: 2.5.0
       '@mongosh/browser-runtime-electron':
         specifier: ^5.3.4
         version: 5.3.4(@aws-sdk/credential-providers@3.1030.0)(@mongodb-js/oidc-plugin@2.0.8(supports-color@8.1.1))(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(mongodb-log-writer@2.5.16(bson@7.2.0))(mongodb@6.21.0(@aws-sdk/credential-providers@3.1030.0)(kerberos@2.2.2)(socks@2.8.7))(socks@2.8.7)(supports-color@8.1.1)(zod@3.25.76)
@@ -664,6 +667,9 @@ importers:
       '@aws-sdk/types':
         specifier: ^3.127.0
         version: 3.975.0
+      '@modelcontextprotocol/client':
+        specifier: ^2.5.0
+        version: 2.5.0
       '@playwright/test':
         specifier: ^1.44.0
         version: 1.58.1
@@ -798,7 +804,7 @@ importers:
         version: 0.10.4
       vitest:
         specifier: ~4.1.11
-        version: 4.1.11(@types/node@22.19.11)(happy-dom@21.0.4)(jsdom@27.4.0(@noble/hashes@2.2.0)(supports-color@8.1.1))(vite@8.3.5(@types/node@22.19.11)(esbuild@0.25.12)(jiti@2.6.1)(sass-embedded@1.97.3)(sass@1.77.8)(tsx@4.21.0)(yaml@2.9.1))
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@22.19.11)(happy-dom@21.0.4)(jsdom@27.4.0(@noble/hashes@2.2.0)(supports-color@8.1.1))(vite@8.3.5(@types/node@22.19.11)(esbuild@0.25.12)(jiti@2.6.1)(sass-embedded@1.97.3)(sass@1.77.8)(tsx@4.21.0)(yaml@2.9.1))
       vue-template-compiler:
         specifier: ^2.7.16
         version: 2.7.16
@@ -2128,6 +2134,18 @@ packages:
       '@codemirror/state': ^6
       '@codemirror/view': ^6
 
+  '@modelcontextprotocol/client@2.5.0':
+    resolution: {integrity: sha512-timRBD/kfCcYsLoo8IVonaNJmMx5HHBe74gpdCqShZwykkW9XyhUXbvO6M6Fq1KYrs3bOnJ8VKw36hji8lSscQ==}
+    engines: {node: '>=20'}
+
+  '@modelcontextprotocol/core@2.5.0':
+    resolution: {integrity: sha512-rnEcZtyZm/TLb0jmeeHpq4vRGFqUWjwx/6Jrlp3Bd41xAIDD6V27h8E+551bI6NjRIBybN74dUA5rWdKlKeD4A==}
+    engines: {node: '>=20'}
+
+  '@modelcontextprotocol/server@2.5.0':
+    resolution: {integrity: sha512-+dFfxiExDbgLF9rvHgEHbgXUwtl2aGjHNcnPZpnlakm8CSqGj6a47tOJhHAvyk2dwiwZurvtszEtmfrfn3iI5g==}
+    engines: {node: '>=20'}
+
   '@mongodb-js/devtools-connect@3.15.4':
     resolution: {integrity: sha512-1SuLk7sn1ej4qgoRnKKD0qkmy4hEDNpLEWTOE678zXmE4bFo+5tsWqoIOQ6u3xmufGvQv7O04cjUuMD0haYQwg==}
     peerDependencies:
@@ -2309,6 +2327,10 @@ packages:
 
   '@open-rpc/client-js@1.8.1':
     resolution: {integrity: sha512-vV+Hetl688nY/oWI9IFY0iKDrWuLdYhf7OIKI6U1DcnJV7r4gAgwRJjEr1QVYszUc0gjkHoQJzqevmXMGLyA0g==}
+
+  '@opentelemetry/api@1.9.1':
+    resolution: {integrity: sha512-gLyJlPHPZYdAk1JENA9LeHejZe1Ti77/pTeFm/nMXmQH/HFZlcS/O2XJB+L8fkbrNSqhdtlvjBVjxwUYanNH5Q==}
+    engines: {node: '>=8.0.0'}
 
   '@oxc-project/types@0.155.0':
     resolution: {integrity: sha512-SeE8JPwW1xs1tHeNycjUtUBdhorRa8o4jlvjwk49R7/Z291i+4DQa7JJIgOm/TaYQZx+QrPQbVJ/9c8dMIZN8Q==}
@@ -4243,6 +4265,14 @@ packages:
     resolution: {integrity: sha512-mQw+2fkQbALzQ7V0MY0IqdnXNOeTtP4r0lN9z7AAawCXgqea7bDii20AYrIBrFd/Hx0M2Ocz6S111CaFkUcb0Q==}
     engines: {node: '>=0.8.x'}
 
+  eventsource-parser@3.1.1:
+    resolution: {integrity: sha512-EKN1vKAMcZ8MlYMpaNuxN6R9yakzH6uajHcHVTqWJzvu5pWw9DyhbP35HH8MVBQ+dZjAfDxk+A8NiR9KWaXiyQ==}
+    engines: {node: '>=18.0.0'}
+
+  eventsource@3.0.7:
+    resolution: {integrity: sha512-CRT1WTyuQoD771GW56XEZFQ/ZoSfWid1alKGDYMmkt2yl8UXrVR4pspqWNEcqKvVIzg6PAltWjxcSSPrboA4iA==}
+    engines: {node: '>=18.0.0'}
+
   execa@1.0.0:
     resolution: {integrity: sha512-adbxcyWV46qiHyvSp50TKt05tB4tK3HcmF7/nxfAdhnox83seTDbwnaqKO4sXRy7roHAIFqJP/Rw/AuEbX61LA==}
     engines: {node: '>=6'}
@@ -5964,6 +5994,10 @@ packages:
     engines: {node: '>=12.0.0'}
     hasBin: true
 
+  pkce-challenge@5.0.2:
+    resolution: {integrity: sha512-vCc54+qyIfKC5e2UN28AZKElwqjLINgiIV3RKI8pDu93TjaAJoB3QrgMzEBouy8yOKsXVXdAinO1QArJf9x5WA==}
+    engines: {node: '>=16.20.0'}
+
   pkijs@3.4.0:
     resolution: {integrity: sha512-emEcLuomt2j03vxD54giVB4SxTjnsqkU692xZOZXHDVoYyypEm+b3jpiTcc+Cf+myooc+/Ly0z01jqeNHVgJGw==}
     engines: {node: '>=16.0.0'}
@@ -7619,6 +7653,9 @@ packages:
   zod@3.25.76:
     resolution: {integrity: sha512-gzUt/qt81nXsFGKIFcC3YnfEAx5NkunCfnDlvuBSSFS02bcXu4Lmea0AFIUwbLWxWPx3d9p8S5QoaujKcNQxcQ==}
 
+  zod@4.6.7:
+    resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
+
 snapshots:
 
   '@acemir/cssom@0.9.31': {}
@@ -9138,6 +9175,27 @@ snapshots:
       - encoding
       - utf-8-validate
 
+  '@modelcontextprotocol/client@2.5.0':
+    dependencies:
+      '@modelcontextprotocol/core': 2.5.0
+      '@opentelemetry/api': 1.9.1
+      cross-spawn: 7.1.1
+      eventsource: 3.0.7
+      eventsource-parser: 3.1.1
+      jose: 6.1.3
+      pkce-challenge: 5.0.2
+      zod: 4.6.7
+
+  '@modelcontextprotocol/core@2.5.0':
+    dependencies:
+      zod: 4.6.7
+
+  '@modelcontextprotocol/server@2.5.0':
+    dependencies:
+      '@modelcontextprotocol/core': 2.5.0
+      '@opentelemetry/api': 1.9.1
+      zod: 4.6.7
+
   '@mongodb-js/devtools-connect@3.15.4(@mongodb-js/oidc-plugin@2.0.8(supports-color@8.1.1))(mongodb-log-writer@2.5.16(bson@7.2.0))(mongodb@6.21.0(@aws-sdk/credential-providers@3.1030.0)(kerberos@2.2.2)(socks@2.8.7))(supports-color@8.1.1)':
     dependencies:
       '@mongodb-js/devtools-proxy-support': 0.7.8(supports-color@8.1.1)
@@ -9542,6 +9600,8 @@ snapshots:
       - bufferutil
       - encoding
       - utf-8-validate
+
+  '@opentelemetry/api@1.9.1': {}
 
   '@oxc-project/types@0.155.0': {}
 
@@ -11744,6 +11804,12 @@ snapshots:
 
   events@3.3.0: {}
 
+  eventsource-parser@3.1.1: {}
+
+  eventsource@3.0.7:
+    dependencies:
+      eventsource-parser: 3.1.1
+
   execa@1.0.0:
     dependencies:
       cross-spawn: 6.0.6
@@ -13505,6 +13571,8 @@ snapshots:
 
   pinst@3.0.0: {}
 
+  pkce-challenge@5.0.2: {}
+
   pkijs@3.4.0:
     dependencies:
       '@noble/hashes': 1.4.0
@@ -14908,7 +14976,7 @@ snapshots:
       tsx: 4.21.0
       yaml: 2.9.1
 
-  vitest@4.1.11(@types/node@22.19.11)(happy-dom@21.0.4)(jsdom@27.4.0(@noble/hashes@2.2.0)(supports-color@8.1.1))(vite@8.3.5(@types/node@22.19.11)(esbuild@0.25.12)(jiti@2.6.1)(sass-embedded@1.97.3)(sass@1.77.8)(tsx@4.21.0)(yaml@2.9.1)):
+  vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@22.19.11)(happy-dom@21.0.4)(jsdom@27.4.0(@noble/hashes@2.2.0)(supports-color@8.1.1))(vite@8.3.5(@types/node@22.19.11)(esbuild@0.25.12)(jiti@2.6.1)(sass-embedded@1.97.3)(sass@1.77.8)(tsx@4.21.0)(yaml@2.9.1)):
     dependencies:
       '@vitest/expect': 4.1.11
       '@vitest/mocker': 4.1.11(vite@8.3.5(@types/node@22.19.11)(esbuild@0.25.12)(jiti@2.6.1)(sass-embedded@1.97.3)(sass@1.77.8)(tsx@4.21.0)(yaml@2.9.1))
@@ -14931,6 +14999,7 @@ snapshots:
       vite: 8.3.5(@types/node@22.19.11)(esbuild@0.25.12)(jiti@2.6.1)(sass-embedded@1.97.3)(sass@1.77.8)(tsx@4.21.0)(yaml@2.9.1)
       why-is-node-running: 2.3.0
     optionalDependencies:
+      '@opentelemetry/api': 1.9.1
       '@types/node': 22.19.11
       happy-dom: 21.0.4
       jsdom: 27.4.0(@noble/hashes@2.2.0)(supports-color@8.1.1)
@@ -15308,3 +15377,5 @@ snapshots:
       readable-stream: 4.7.0
 
   zod@3.25.76: {}
+
+  zod@4.6.7: {}

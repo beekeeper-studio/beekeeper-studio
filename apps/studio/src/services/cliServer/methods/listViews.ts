@@ -2,12 +2,11 @@ import type { ViewsParams, ViewsResult } from "@beekeeperstudio/rpc";
 import type { CliRequestContext } from "../types";
 
 import {
-  type McpTool,
+  simpleMcpTool,
   READ_ONLY,
   connectionProperty,
   schemaProperty,
 } from "../mcp/toolShared";
-import { toMarkdown } from "@/cli/markdown";
 
 export async function listViews(
   params: ViewsParams,
@@ -25,7 +24,7 @@ export async function listViews(
   };
 }
 
-export const listViewsTool: McpTool = {
+export const listViewsTool = simpleMcpTool({
   name: "list_views",
   title: "List views",
   description: "List the views in the database.",
@@ -36,13 +35,5 @@ export const listViewsTool: McpTool = {
     additionalProperties: false,
   },
   annotations: { ...READ_ONLY, title: "List views" },
-  async run(session, args, context) {
-    const { value } = await session.run(
-      args.connection,
-      context,
-      "listViews",
-      { schema: args.schema },
-    );
-    return toMarkdown("views", value);
-  },
-};
+  handle: listViews,
+});

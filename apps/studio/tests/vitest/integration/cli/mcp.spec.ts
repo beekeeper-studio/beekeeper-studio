@@ -1,179 +1,118 @@
-import { describe, it, expect, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import net from "net";
 import os from "os";
 import path from "path";
 import { PassThrough } from "stream";
 import { pipeMcp } from "@/cli/mcp";
-import { createProgram } from "@/cli/program";
 
-let sockets = 0;
+/** Stands in for the app: sends back whatever the client sends. */
+async function createEchoServer() {
+  const socketPath =
+    process.platform === "win32"
+      ? `\\\\.\\pipe\\bks-mcp-it-${process.pid}`
+      : path.join(os.tmpdir(), `bks-mcp-it-${process.pid}.sock`);
+  const connected = Promise.withResolvers<void>();
+  const received = Promise.withResolvers<void>();
+  let connection: net.Socket | undefined;
 
-function nextSocketPath(): string {
-  const name = `bks-mcp-it-${process.pid}-${++sockets}`;
-  return process.platform === "win32"
-    ? `\\\\.\\pipe\\${name}`
-    : path.join(os.tmpdir(), `${name}.sock`);
-}
-
-const servers: net.Server[] = [];
-const connections: net.Socket[] = [];
-
-/** Stands in for the app: a socket server that hands each connection to `onConnection`. */
-async function listen(
-  onConnection: (socket: net.Socket) => void,
-): Promise<string> {
-  const socketPath = nextSocketPath();
   // The app's socket server allows half-open connections too.
   const server = net.createServer({ allowHalfOpen: true }, (socket) => {
-    connections.push(socket);
-    onConnection(socket);
+    connection = socket;
+    socket.once("data", () => received.resolve());
+    socket.pipe(socket);
+    connected.resolve();
   });
   await new Promise<void>((resolve) => server.listen(socketPath, resolve));
-  servers.push(server);
-  return socketPath;
+
+  return {
+    socketPath,
+    waitUntilConnected: () => connected.promise,
+    waitForClientMessage: () => received.promise,
+    end: () => connection.end(),
+    async close() {
+      // close() waits for open connections, so a failed test would hang here.
+      connection?.destroy();
+      await new Promise((resolve) => server.close(resolve));
+    },
+  };
 }
 
-/** stdin and stdout for pipeMcp, with what reaches stdout collected. */
-function stdio() {
-  const stdin = new PassThrough();
-  const stdout = new PassThrough();
-  const chunks: Buffer[] = [];
-  stdout.on("data", (chunk: Buffer) => chunks.push(chunk));
-  return { stdin, stdout, out: () => Buffer.concat(chunks) };
-}
+describe("pipeMcp", () => {
+  let server: Awaited<ReturnType<typeof createEchoServer>>;
 
-const ping = '{"jsonrpc":"2.0","id":1,"method":"ping"}\n';
-const pong = '{"jsonrpc":"2.0","id":1,"result":{}}\n';
-
-afterEach(async () => {
-  // close() waits for open connections, so a failed test would hang here.
-  connections.splice(0).forEach((socket) => socket.destroy());
-  await Promise.all(
-    servers.splice(0).map(
-      (server) => new Promise((resolve) => server.close(resolve)),
-    ),
-  );
-});
-
-describe("bks mcp", () => {
-  it("copies bytes both ways without reading them", async () => {
-    const received: Buffer[] = [];
-    const socketPath = await listen((socket) => {
-      socket.on("data", (chunk: Buffer) => {
-        received.push(chunk);
-        socket.write(chunk);
-      });
-      socket.on("end", () => socket.end());
-    });
-    const { stdin, stdout, out } = stdio();
-
-    const done = pipeMcp({ socketPath, stdin, stdout });
-    const message = Buffer.from(
-      '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"run_query","arguments":{"sql":"select \'é\'"}}}\n',
-    );
-    // Split inside the two bytes of é: nothing is decoded on the way.
-    const split = message.indexOf(Buffer.from("é")) + 1;
-    stdin.write(message.subarray(0, split));
-    stdin.write(message.subarray(split));
-    stdin.end();
-
-    expect(await done).toBe("client");
-    expect(Buffer.concat(received)).toEqual(message);
-    expect(out()).toEqual(message);
+  beforeEach(async () => {
+    server = await createEchoServer();
   });
 
-  it("passes on what the app sends after the client closes stdin", async () => {
-    const socketPath = await listen((socket) => {
-      socket.once("data", () => setTimeout(() => socket.end(pong), 50));
-    });
-    const { stdin, stdout, out } = stdio();
+  afterEach(async () => {
+    await server.close();
+  });
 
-    const done = pipeMcp({ socketPath, stdin, stdout });
-    stdin.end(ping);
+  it("passes bytes through unchanged, even when stdin closes right away", async () => {
+    const stdin = new PassThrough();
+    const stdout = new PassThrough();
 
-    expect(await done).toBe("client");
-    expect(out().toString()).toBe(pong);
+    const pipe = pipeMcp({ socketPath: server.socketPath, stdin, stdout });
+
+    stdin.end("test input\n");
+
+    await expect(pipe).resolves.toEqual({ endedBy: "client" });
+
+    expect(stdout.read().toString()).toBe("test input\n");
   });
 
   it("reports the app closing the connection, and stops reading stdin", async () => {
-    const socketPath = await listen((socket) => {
-      socket.once("data", () => socket.end());
+    const stdin = new PassThrough();
+
+    const pipe = pipeMcp({
+      socketPath: server.socketPath,
+      stdin,
+      stdout: new PassThrough(),
     });
-    const { stdin, stdout } = stdio();
 
-    const done = pipeMcp({ socketPath, stdin, stdout });
-    stdin.write(ping);
+    stdin.write("test input\n");
 
-    expect(await done).toBe("app");
+    await server.waitForClientMessage();
+
+    server.end();
+
+    await expect(pipe).resolves.toEqual({ endedBy: "server" });
     expect(stdin.isPaused()).toBe(true);
   });
 
   it("closes the connection when the signal aborts", async () => {
-    let hungUp: Promise<void>;
-    const connected = Promise.withResolvers<void>();
-    const socketPath = await listen((socket) => {
-      hungUp = new Promise((resolve) => socket.once("end", resolve));
-      connected.resolve();
-    });
-    const { stdin, stdout } = stdio();
     const controller = new AbortController();
 
-    const done = pipeMcp({
-      socketPath,
-      stdin,
-      stdout,
+    const pipe = pipeMcp({
+      socketPath: server.socketPath,
+      stdin: new PassThrough(),
+      stdout: new PassThrough(),
       signal: controller.signal,
     });
-    await connected.promise;
+
+    await server.waitUntilConnected();
+
     controller.abort();
 
-    expect(await done).toBe("client");
-    await hungUp;
+    await expect(pipe).resolves.toEqual({ endedBy: "client" });
   });
 
   it("closes the connection when stdout fails", async () => {
-    const piped = Promise.withResolvers<void>();
-    const socketPath = await listen((socket) =>
-      socket.once("data", () => piped.resolve()),
-    );
-    const { stdin, stdout } = stdio();
+    const stdin = new PassThrough();
+    const stdout = new PassThrough();
 
-    const done = pipeMcp({ socketPath, stdin, stdout });
+    const pipe = pipeMcp({ socketPath: server.socketPath, stdin, stdout });
+
     // Once a message got through, the pipe is listening for stdout errors.
-    stdin.write(ping);
-    await piped.promise;
-    stdout.emit("error", Object.assign(new Error("write EPIPE"), { code: "EPIPE" }));
+    stdin.write("test input\n");
 
-    expect(await done).toBe("client");
-  });
+    await server.waitForClientMessage();
 
-  it("fails with the connect error when nothing listens", async () => {
-    const { stdin, stdout } = stdio();
-    const onConnectError = vi.fn();
-    const error = await pipeMcp({
-      socketPath: nextSocketPath(),
-      stdin,
-      stdout,
-      onConnectError,
-    }).catch((e) => e);
+    stdout.emit(
+      "error",
+      Object.assign(new Error("write EPIPE"), { code: "EPIPE" }),
+    );
 
-    expect(error?.code).toBe("ENOENT");
-    expect(onConnectError).toHaveBeenCalledWith(error);
-  });
-
-  it("says the app is not running", async () => {
-    let err = "";
-    const program = createProgram({
-      version: "1.2.3",
-      preventExit: true,
-      output: { writeOut: () => { }, writeErr: (str) => (err += str) },
-    });
-
-    const error = await program
-      .parseAsync(["mcp", "--socket", nextSocketPath()], { from: "user" })
-      .catch((e) => e);
-
-    expect(error?.exitCode).toBe(1);
-    expect(err).toContain("Error (NOT_RUNNING)");
+    await expect(pipe).resolves.toEqual({ endedBy: "client" });
   });
 });

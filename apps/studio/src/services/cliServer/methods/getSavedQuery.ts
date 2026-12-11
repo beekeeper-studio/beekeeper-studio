@@ -3,12 +3,11 @@ import type { CliRequestContext } from "../types";
 import { savedQueryId, loadSavedQuery } from "../helpers";
 
 import {
-  type McpTool,
+  simpleMcpTool,
   READ_ONLY,
   connectionProperty,
   savedQueryIdProperty,
 } from "../mcp/toolShared";
-import { formatSavedQuery } from "../mcp/format";
 
 export async function getSavedQuery(
   params: SavedQueryParams,
@@ -18,7 +17,7 @@ export async function getSavedQuery(
   return { savedQuery: await loadSavedQuery(id) };
 }
 
-export const getSavedQueryTool: McpTool = {
+export const getSavedQueryTool = simpleMcpTool({
   name: "get_saved_query",
   title: "Get a saved query",
   description: "Get a saved query, its full SQL included.",
@@ -29,13 +28,5 @@ export const getSavedQueryTool: McpTool = {
     additionalProperties: false,
   },
   annotations: { ...READ_ONLY, title: "Get a saved query" },
-  async run(session, args, context) {
-    const { value } = await session.run(
-      args.connection,
-      context,
-      "getSavedQuery",
-      { id: args.id },
-    );
-    return formatSavedQuery(value.savedQuery);
-  },
-};
+  handle: getSavedQuery,
+});

@@ -1,3 +1,4 @@
+import type { CallToolResult } from "@modelcontextprotocol/server";
 import {
   CancelError,
   CliError,
@@ -5,52 +6,6 @@ import {
   type ErrorPayload,
   type OpenConnection,
 } from "@beekeeperstudio/rpc";
-
-/** A tool result's content block. The MCP wire shape, built by hand (no SDK). */
-export interface ToolResult {
-  content: { type: "text"; text: string }[];
-  isError?: boolean;
-}
-
-/** The `bks` commands the app's hints name, and the tool that does the same. */
-const TOOLS_FOR_COMMANDS: Record<string, string> = {
-  "request-access": "request_access",
-  "saved-queries list": "list_saved_queries",
-  connections: "list_open_connections",
-  tables: "list_tables",
-  views: "list_views",
-};
-
-function toolFor(command: string): string | undefined {
-  return TOOLS_FOR_COMMANDS[command];
-}
-
-/**
- * The app writes its hints for someone typing `bks` commands. Rewrites the
- * parts that name commands or flags so they name tools and arguments instead.
- */
-export function rewriteForMcp(text: string): string {
-  return text
-    .replace(
-      /\b([Rr])un `bks ([a-z-]+(?: [a-z-]+)?)`/g,
-      (match, r: string, command: string) => {
-        const tool = toolFor(command);
-        if (!tool) {
-          return match;
-        }
-        return `${r === "R" ? "Call" : "call"} \`${tool}\``;
-      },
-    )
-    .replace(/`bks ([a-z-]+(?: [a-z-]+)?)`/g, (match, command: string) => {
-      const tool = toolFor(command);
-      return tool ? `\`${tool}\`` : match;
-    })
-    .replace(/--schema(?: <schema>)?/g, "`schema`")
-    .replace(/--connection/g, "`connection`")
-    .replace(/\b([Rr])un the command again/g, (_match, r: string) =>
-      r === "R" ? "Call the tool again" : "call the tool again",
-    );
-}
 
 /** What the database said about a failed query, when the driver reported more than a message. */
 function queryFailureDetails(details: unknown): string[] {
@@ -94,7 +49,7 @@ export function describeError(error: unknown): string {
     return formatErrorPayload({
       code: error.code,
       message: error.message,
-      hint: error.hint ? rewriteForMcp(error.hint) : undefined,
+      hint: error.mcpHint ?? error.hint,
       details: error.details,
     });
   }
@@ -105,7 +60,7 @@ export function describeError(error: unknown): string {
   return formatErrorPayload({ code: "INTERNAL", message });
 }
 
-export function errorResult(error: unknown): ToolResult {
+export function errorResult(error: unknown): CallToolResult {
   return {
     isError: true,
     content: [{ type: "text", text: describeError(error) }],

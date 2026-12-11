@@ -5,8 +5,7 @@ import type {
 import { FavoriteQuery } from "@/common/appdb/models/favorite_query";
 import type { CliRequestContext } from "../types";
 
-import { type McpTool, READ_ONLY, connectionProperty } from "../mcp/toolShared";
-import { toMarkdown } from "@/cli/markdown";
+import { simpleMcpTool, READ_ONLY, connectionProperty } from "../mcp/toolShared";
 
 export async function listSavedQueries(
   _params: SavedQueriesParams,
@@ -16,7 +15,7 @@ export async function listSavedQueries(
   return { savedQueries: queries.map((query) => query.toSummary()) };
 }
 
-export const listSavedQueriesTool: McpTool = {
+export const listSavedQueriesTool = simpleMcpTool({
   name: "list_saved_queries",
   title: "List saved queries",
   description:
@@ -28,13 +27,5 @@ export const listSavedQueriesTool: McpTool = {
     additionalProperties: false,
   },
   annotations: { ...READ_ONLY, title: "List saved queries" },
-  async run(session, args, context) {
-    const { value } = await session.run(
-      args.connection,
-      context,
-      "listSavedQueries",
-      {},
-    );
-    return toMarkdown("savedQueries", value);
-  },
-};
+  handle: listSavedQueries,
+});

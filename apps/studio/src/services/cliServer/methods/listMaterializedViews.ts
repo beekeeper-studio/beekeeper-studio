@@ -5,12 +5,11 @@ import type {
 import type { CliRequestContext } from "../types";
 
 import {
-  type McpTool,
+  simpleMcpTool,
   READ_ONLY,
   connectionProperty,
   schemaProperty,
 } from "../mcp/toolShared";
-import { toMarkdown } from "@/cli/markdown";
 
 export async function listMaterializedViews(
   params: MaterializedViewsParams,
@@ -28,7 +27,7 @@ export async function listMaterializedViews(
   };
 }
 
-export const listMaterializedViewsTool: McpTool = {
+export const listMaterializedViewsTool = simpleMcpTool({
   name: "list_materialized_views",
   title: "List materialized views",
   description: "List the materialized views in the database.",
@@ -39,13 +38,5 @@ export const listMaterializedViewsTool: McpTool = {
     additionalProperties: false,
   },
   annotations: { ...READ_ONLY, title: "List materialized views" },
-  async run(session, args, context) {
-    const { value } = await session.run(
-      args.connection,
-      context,
-      "listMaterializedViews",
-      { schema: args.schema },
-    );
-    return toMarkdown("materializedViews", value);
-  },
-};
+  handle: listMaterializedViews,
+});

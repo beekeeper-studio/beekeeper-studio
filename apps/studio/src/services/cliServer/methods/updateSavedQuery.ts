@@ -13,12 +13,11 @@ import {
 } from "../helpers";
 
 import {
-  type McpTool,
+  simpleMcpTool,
   connectionProperty,
   savedQueryIdProperty,
   sqlProperty,
 } from "../mcp/toolShared";
-import { mcpError } from "../mcp/errors";
 
 export async function updateSavedQuery(
   params: UpdateSavedQueryParams,
@@ -52,7 +51,7 @@ export async function updateSavedQuery(
   return { savedQuery: await loadSavedQuery(id) };
 }
 
-export const updateSavedQueryTool: McpTool = {
+export const updateSavedQueryTool = simpleMcpTool({
   name: "update_saved_query",
   title: "Update a saved query",
   description: "Change the title, the SQL, or both, of a saved query.",
@@ -74,15 +73,6 @@ export const updateSavedQueryTool: McpTool = {
     openWorldHint: false,
     title: "Update a saved query",
   },
-  async run(session, args, context) {
-    if (args.title === undefined && args.sql === undefined) {
-      throw mcpError("USAGE", "Pass a new `title`, new `sql`, or both.");
-    }
-    await session.run(args.connection, context, "updateSavedQuery", {
-      id: args.id,
-      title: args.title,
-      text: args.sql,
-    });
-    return `Saved query ${args.id} was updated.`;
-  },
-};
+  handle: (args, context) =>
+    updateSavedQuery({ ...args, text: args.sql }, context),
+});

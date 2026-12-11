@@ -5,59 +5,17 @@ import {
   type QueryResult,
   type StatementResult,
 } from "@beekeeperstudio/rpc";
-import { describeError, rewriteForMcp } from "@/services/cliServer/mcp/errors";
-import { formatQuery } from "@/services/cliServer/mcp/format";
-import { isMcpRequest } from "@/services/cliServer/mcp/handlers";
-
-describe("isMcpRequest", () => {
-  const request = (method: string) =>
-    ({ jsonrpc: "2.0", id: 1, method }) as any;
-
-  it("picks a request for anything bks has no method for", () => {
-    expect(isMcpRequest(request("initialize"))).toBe(true);
-    expect(isMcpRequest(request("server/discover"))).toBe(true);
-    expect(isMcpRequest(request("tools/list"))).toBe(true);
-    expect(isMcpRequest(request("tools/call"))).toBe(true);
-    expect(isMcpRequest(request("ping"))).toBe(true);
-  });
-
-  it("leaves bks requests and notifications to the CLI server", () => {
-    expect(isMcpRequest(request("listOpenConnections"))).toBe(false);
-    expect(isMcpRequest(request("executeQuery"))).toBe(false);
-    expect(
-      isMcpRequest({
-        jsonrpc: "2.0",
-        method: "$/cancelRequest",
-        params: { id: 1 },
-      } as any),
-    ).toBe(false);
-  });
-});
-
-describe("rewriteForMcp", () => {
-  it("rewrites bks commands and flags to name tools and arguments", () => {
-    expect(rewriteForMcp("Run `bks request-access` to get a token.")).toBe(
-      "Call `request_access` to get a token.",
-    );
-    expect(rewriteForMcp("Pass --connection with the id.")).toBe(
-      "Pass `connection` with the id.",
-    );
-  });
-
-  it("leaves commands with no tool alone", () => {
-    expect(rewriteForMcp("Run `bks revoke` to revoke it.")).toBe(
-      "Run `bks revoke` to revoke it.",
-    );
-  });
-});
+import { describeError } from "@/services/cliServer/mcp/errors";
+import { limitQuery } from "@/services/cliServer/mcp/limitQuery";
 
 describe("describeError", () => {
-  it("rewrites the app's hint for MCP", () => {
-    const error = new CliError("NOT_FOUND", "No saved query with id 3.", {
-      hint: "Run `bks saved-queries list` to see the ids.",
+  it("shows the MCP hint over the one for bks", () => {
+    const error = new CliError("NOT_FOUND", "test message", {
+      hint: "base hint",
+      mcpHint: "mcp hint",
     });
     expect(describeError(error)).toBe(
-      "Error (NOT_FOUND): No saved query with id 3.\nCall `list_saved_queries` to see the ids.",
+      "Error (NOT_FOUND): test message\nmcp hint",
     );
   });
 
@@ -89,7 +47,7 @@ describe("describeError", () => {
   });
 });
 
-describe("formatQuery", () => {
+describe("limitQuery", () => {
   function statement(rows: Record<string, unknown>[]): StatementResult {
     return {
       command: "SELECT",
@@ -110,19 +68,17 @@ describe("formatQuery", () => {
         statement([{ n: 1 }]),
       ],
     };
-    const text = formatQuery(result, 2);
-    expect(text).toContain("Only part of the rows are shown.");
-    expect(text).not.toMatch(/\| 3 +\|/);
-  });
-
-  it("says nothing about limits when everything fits", () => {
-    const text = formatQuery({ results: [statement([{ id: 1 }])] }, 100);
-    expect(text).not.toContain("Only part of the rows");
-    expect(text).not.toContain("are cut");
+    const { results } = limitQuery(result, 2);
+    expect(results[0]).toMatchObject({
+      rows: [{ id: 1 }, { id: 2 }],
+      rowCount: 2,
+      truncated: true,
+    });
+    expect(results[1]).toMatchObject({ rows: [{ n: 1 }], truncated: false });
   });
 
   it("cuts long text and binary values", () => {
-    const text = formatQuery(
+    const { results } = limitQuery(
       {
         results: [
           statement([
@@ -139,9 +95,8 @@ describe("formatQuery", () => {
       },
       100,
     );
-    expect(text).toContain("… (1500 characters)");
-    expect(text).toContain("… (2000 hex digits)");
-    expect(text).not.toContain("x".repeat(1001));
-    expect(text).toContain("Values longer than 1000 characters are cut.");
+    const [row] = results[0].rows as any[];
+    expect(row.body).toBe("x".repeat(1000) + "… (1500 characters)");
+    expect(row.blob.data).toBe("ab".repeat(500) + "… (2000 hex digits)");
   });
 });

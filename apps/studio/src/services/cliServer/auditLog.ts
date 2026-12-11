@@ -104,7 +104,7 @@ function tokenOf(request: JSONRPCRequest): string | null {
   return typeof token === "string" ? token : null;
 }
 
-type AuditedCall = Pick<CliRequestContext, "request" | "client" | "startedAt">;
+type AuditedCall = Pick<CliRequestContext, "request" | "client" | "startedAt" | "mcp">;
 
 export function buildStartedEntry(
   call: AuditedCall,
@@ -121,6 +121,7 @@ export function buildStartedEntry(
     // request-access sends the name itself; later calls are named by their approval.
     clientName:
       call.client?.name ??
+      call.mcp?.name ??
       (typeof sentName === "string" && sentName ? sentName : null),
     params: auditParams(call.request),
   };

@@ -4,12 +4,11 @@ import type { CliRequestContext } from "../types";
 import { findTable } from "../helpers";
 
 import {
-  type McpTool,
+  simpleMcpTool,
   READ_ONLY,
   tableProperties,
   tableTarget,
 } from "../mcp/toolShared";
-import { toMarkdown } from "@/cli/markdown";
 
 export async function getTableKeys(
   params: TableParams,
@@ -35,7 +34,7 @@ export async function getTableKeys(
   };
 }
 
-export const getTableKeysTool: McpTool = {
+export const getTableKeysTool = simpleMcpTool({
   name: "get_table_keys",
   title: "Get table keys",
   description:
@@ -47,13 +46,6 @@ export const getTableKeysTool: McpTool = {
     additionalProperties: false,
   },
   annotations: { ...READ_ONLY, title: "Get table keys" },
-  async run(session, args, context) {
-    const { value } = await session.run(
-      args.connection,
-      context,
-      "getTableKeys",
-      tableTarget(args),
-    );
-    return toMarkdown("keys", value);
-  },
-};
+  handle: (args, context) =>
+    getTableKeys({ ...args, ...tableTarget(args) }, context),
+});

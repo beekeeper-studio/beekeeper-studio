@@ -28,6 +28,17 @@ export default {
   azureCloudTokenUrl: 'https://app.beekeeperstudio.io/api/cloud_tokens',
   azureCloudScopes: ['https://database.windows.net/.default', 'offline_access'],
   macBksCommandPath: "/usr/local/bin/bks",
+  mcp: {
+    description: "Browse and query the databases open in the Beekeeper Studio desktop app.",
+    /** Sent to AI agents when they connect, to explain how to use the tools. */
+    instructions: [
+      "These tools work with the database connections that are open in the Beekeeper Studio desktop app.",
+      "Call request_access before using a connection, so the user can approve it in the app. If it reports APPROVAL_PENDING, ask the user to answer the request in Beekeeper Studio, then call it again.",
+      "The user chooses what this client may read and run. A call outside that fails with NOT_PERMITTED; don't retry it.",
+      "With several connections open, pass `connection` with a name or id from list_open_connections.",
+      "Some calls wait for the user to confirm them in the app, so they can take a while.",
+    ].join("\n"),
+  },
   firebird: {
     poolSize: 5,
   },

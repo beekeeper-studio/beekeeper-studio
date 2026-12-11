@@ -11,7 +11,7 @@ Beekeeper Studio is a cross-platform SQL editor and database manager built with 
 ### Monorepo Structure
 - **`apps/studio/`** - Main Electron application
 - **`apps/ui-kit/`** - Reusable UI components library (`@beekeeperstudio/ui-kit`), a `workspace:*` dependency of studio
-- **`apps/rpc/`** - Client for the CLI socket (`@beekeeperstudio/rpc`): `Client`, the wire protocol, socket path and reply formatting. Ships as TypeScript source and must not import electron or app code. The `bks` commands (commander) live in studio's `src/cli/`, with the entrypoint at `src-commercial/entrypoints/cli.ts`. `bks mcp` (`src/cli/mcp.ts`) only pipes an MCP client's stdin and stdout to the same socket; the MCP protocol itself is served by `CliServer` (`src/services/cliServer/`), whose `tools/call` runs the CLI methods through the same token, permission and audit path as `bks` commands
+- **`apps/rpc/`** - Client for the CLI socket (`@beekeeperstudio/rpc`): `Client`, the wire protocol, socket path and reply formatting. Ships as TypeScript source and must not import electron or app code. The `bks` commands (commander) live in studio's `src/cli/`, with the entrypoint at `src-commercial/entrypoints/cli.ts`. `bks mcp` (`src/cli/mcp.ts`) only pipes an MCP client's stdin and stdout to the same socket; `CliServer` (`src/services/cliServer/`) serves MCP there with the MCP SDK's `serveStdio` over a socket transport (`mcp/server.ts`), and each tool call runs its CLI method through `CliServer.handleRequest`, the same permission and audit path as `bks` commands; an approval is tied to the MCP socket (`mcpId`) instead of a token
 
 ### Technology Stack
 - **Frontend**: Vue.js 2.7, TypeScript, Vuex for state management

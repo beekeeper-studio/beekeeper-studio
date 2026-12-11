@@ -2,12 +2,11 @@ import type { TablesParams, TablesResult } from "@beekeeperstudio/rpc";
 import type { CliRequestContext } from "../types";
 
 import {
-  type McpTool,
+  simpleMcpTool,
   READ_ONLY,
   connectionProperty,
   schemaProperty,
 } from "../mcp/toolShared";
-import { toMarkdown } from "@/cli/markdown";
 
 export async function listTables(
   params: TablesParams,
@@ -25,7 +24,7 @@ export async function listTables(
   };
 }
 
-export const listTablesTool: McpTool = {
+export const listTablesTool = simpleMcpTool({
   name: "list_tables",
   title: "List tables",
   description: "List the tables in the database.",
@@ -36,13 +35,5 @@ export const listTablesTool: McpTool = {
     additionalProperties: false,
   },
   annotations: { ...READ_ONLY, title: "List tables" },
-  async run(session, args, context) {
-    const { value } = await session.run(
-      args.connection,
-      context,
-      "listTables",
-      { schema: args.schema },
-    );
-    return toMarkdown("tables", value);
-  },
-};
+  handle: listTables,
+});

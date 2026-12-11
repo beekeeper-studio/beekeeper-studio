@@ -498,12 +498,12 @@ export function createProgram(options: {
       "Connect an AI agent over the Model Context Protocol: pipes stdin and stdout to the MCP server in the app, which asks for access itself",
     )
     .action(async (_opts, command) => {
-      const end = await pipeMcp({
+      const { endedBy } = await pipeMcp({
         socketPath: client.socketPath,
         signal: options.signal,
         onConnectError: client.options.onConnectError,
       });
-      if (end === "app") {
+      if (endedBy === "server") {
         failRuntime(
           command,
           formatErrorPayload({

@@ -5,12 +5,11 @@ import type { CliRequestContext } from "../types";
 import { findTable } from "../helpers";
 
 import {
-  type McpTool,
+  simpleMcpTool,
   READ_ONLY,
   tableProperties,
   tableTarget,
 } from "../mcp/toolShared";
-import { toMarkdown } from "@/cli/markdown";
 
 export async function listTableColumns(
   params: TableParams,
@@ -42,7 +41,7 @@ export async function listTableColumns(
   return { ...table, columns: mapped };
 }
 
-export const listTableColumnsTool: McpTool = {
+export const listTableColumnsTool = simpleMcpTool({
   name: "list_table_columns",
   title: "List table columns",
   description: "List the columns of a table or view, with their types.",
@@ -53,13 +52,6 @@ export const listTableColumnsTool: McpTool = {
     additionalProperties: false,
   },
   annotations: { ...READ_ONLY, title: "List table columns" },
-  async run(session, args, context) {
-    const { value } = await session.run(
-      args.connection,
-      context,
-      "listTableColumns",
-      tableTarget(args),
-    );
-    return toMarkdown("columns", value);
-  },
-};
+  handle: (args, context) =>
+    listTableColumns({ ...args, ...tableTarget(args) }, context),
+});

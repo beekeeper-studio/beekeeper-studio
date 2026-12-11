@@ -1,10 +1,23 @@
-import type { CallContext, McpSession } from "./session";
+import {
+  fromJsonSchema,
+  type ToolAnnotations,
+} from "@modelcontextprotocol/server";
+import type { CliRequestContext } from "../types";
 
-/** A JSON Schema fragment. Plain data so the app needs no MCP SDK. */
+/** A JSON Schema fragment. */
 export type JsonSchema = Record<string, unknown>;
 
-/** One MCP tool: how it is described to the model, and what it runs. */
-export interface McpTool {
+export type McpTool = ReturnType<typeof simpleMcpTool>;
+
+/** Describes a tool for `CliServer` to register. The agent gets text as it is, and anything else as JSON. */
+export function simpleMcpTool({
+  name,
+  title,
+  description,
+  inputSchema,
+  annotations,
+  ...tool
+}: {
   name: string;
   title: string;
   description: string;
@@ -14,8 +27,20 @@ export interface McpTool {
     required: string[];
     additionalProperties: false;
   };
-  annotations: Record<string, unknown>;
-  run(session: McpSession, args: any, context: CallContext): Promise<string>;
+  annotations: ToolAnnotations;
+  /** Runs as a CLI method, with its permission check and audit log. */
+  handle(args: any, context: CliRequestContext): Promise<unknown>;
+}) {
+  return {
+    ...tool,
+    name,
+    config: {
+      title,
+      description,
+      inputSchema: fromJsonSchema(inputSchema),
+      annotations,
+    },
+  };
 }
 
 export const READ_ONLY = { readOnlyHint: true, openWorldHint: false };

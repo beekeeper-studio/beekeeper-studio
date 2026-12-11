@@ -57,6 +57,7 @@ function toErrorObject(e: any): JSONRPCError {
     data.code = String(e.code);
   }
   if (typeof e?.hint === "string") data.hint = e.hint;
+  if (typeof e?.mcpHint === "string") data.mcpHint = e.mcpHint;
   if (e?.details !== undefined) data.details = e.details;
   const error: JSONRPCError = {
     code: rpcCodeOf(e),
@@ -83,9 +84,18 @@ export interface RpcServerHooks {
   ) => Promise<void> | void;
 }
 
+export interface HandleRequestOptions {
+  signal?: AbortSignal;
+  /** Answers this request in place of the method's own handler, after the same hooks. */
+  handler?: Method;
+  /** Added to the context that hooks and the handler get. Nothing a caller sends ends up here. */
+  context?: object;
+}
+
 interface RespondOptions {
   context: RequestContext;
   controller: AbortController;
+  handler?: Method;
 }
 
 /** Handles requests from RpcClient over a message port. */
@@ -119,7 +129,7 @@ export class RpcServer<
     },
   });
 
-  constructor(private readonly port: Port) {
+  constructor(protected readonly port: Port) {
     this.handleMessage = this.handleMessage.bind(this);
     this.respond = this.respond.bind(this);
     this.server.mapErrorToJSONRPCErrorResponse = errorResponse;
@@ -228,11 +238,12 @@ export class RpcServer<
         () => cancelled.reject(options.controller.signal.reason),
         { once: true },
       );
-      const handler = this.handlers.get(request.method as keyof MethodMap);
-      if (!handler) {
+      const registered = this.handlers.get(request.method as keyof MethodMap);
+      if (!registered) {
         const methods = [...this.handlers.keys()].map(String);
         throw new UnknownMethodError(request.method, methods);
       }
+      const handler = options.handler ?? registered;
       const result = await Promise.race([
         handler(request.params, options.context),
         cancelled.promise,
@@ -251,10 +262,11 @@ export class RpcServer<
 
   async handleRequest(
     request: JSONRPCRequest,
-    options: { signal?: AbortSignal } = {},
+    options: HandleRequestOptions = {},
   ): Promise<JSONRPCResponse> {
     const controller = new AbortController();
     const context: RequestContext = {
+      ...options.context,
       request,
       startedAt: Date.now(),
       signal: controller.signal,
@@ -274,6 +286,7 @@ export class RpcServer<
       const response = await this.server.receive(request, {
         context,
         controller,
+        handler: options.handler,
       });
       for (const hook of this.hooks.afterReceive) {
         await hook(context, response);

@@ -13,9 +13,6 @@ export interface McpPipeOptions {
   onConnectError?: (error: unknown) => void;
 }
 
-/** Which side ended the session: the MCP client, or the app. */
-export type McpPipeEnd = "client" | "app";
-
 function connect(socketPath: string): Promise<net.Socket> {
   return new Promise((resolve, reject) => {
     const socket = net.createConnection(socketPath);
@@ -29,15 +26,15 @@ function connect(socketPath: string): Promise<net.Socket> {
 
 /**
  * `bks mcp`: copies bytes between stdin and stdout and the app's socket, where
- * the app serves MCP. Nothing here reads the messages.
+ * the app serves MCP.
  *
- * Resolves once the connection closes, with the side that closed it. An MCP
- * client stops a server by closing stdin: the socket is then ended, and the
- * app's last replies still reach stdout before it closes.
+ * Resolves once the connection closes.
  *
  * @throws the connect error when the socket can't be reached
  */
-export async function pipeMcp(options: McpPipeOptions): Promise<McpPipeEnd> {
+export async function pipeMcp(
+  options: McpPipeOptions,
+): Promise<{ endedBy: "client" | "server" }> {
   const stdin = options.stdin ?? process.stdin;
   const stdout = options.stdout ?? process.stdout;
   const socket = await connect(options.socketPath).catch((error) => {
@@ -66,5 +63,5 @@ export async function pipeMcp(options: McpPipeOptions): Promise<McpPipeEnd> {
   stdin.pause();
   stdout.off("error", hangUp);
   options.signal?.removeEventListener("abort", hangUp);
-  return hungUp || stdin.readableEnded ? "client" : "app";
+  return { endedBy: hungUp || stdin.readableEnded ? "client" : "server" };
 }

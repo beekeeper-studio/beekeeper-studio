@@ -1,8 +1,7 @@
 import type { SchemasParams, SchemasResult } from "@beekeeperstudio/rpc";
 import type { CliRequestContext } from "../types";
 
-import { type McpTool, READ_ONLY, connectionProperty } from "../mcp/toolShared";
-import { toMarkdown } from "@/cli/markdown";
+import { simpleMcpTool, READ_ONLY, connectionProperty } from "../mcp/toolShared";
 
 export async function listSchemas(
   _params: SchemasParams,
@@ -12,7 +11,7 @@ export async function listSchemas(
   return { schemas: schemas || [] };
 }
 
-export const listSchemasTool: McpTool = {
+export const listSchemasTool = simpleMcpTool({
   name: "list_schemas",
   title: "List schemas",
   description: "List the schemas in the database.",
@@ -23,13 +22,5 @@ export const listSchemasTool: McpTool = {
     additionalProperties: false,
   },
   annotations: { ...READ_ONLY, title: "List schemas" },
-  async run(session, args, context) {
-    const { value } = await session.run(
-      args.connection,
-      context,
-      "listSchemas",
-      {},
-    );
-    return toMarkdown("schemas", value);
-  },
-};
+  handle: listSchemas,
+});

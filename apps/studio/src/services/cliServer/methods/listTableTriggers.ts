@@ -3,12 +3,11 @@ import type { CliRequestContext } from "../types";
 import { findTable } from "../helpers";
 
 import {
-  type McpTool,
+  simpleMcpTool,
   READ_ONLY,
   tableProperties,
   tableTarget,
 } from "../mcp/toolShared";
-import { toMarkdown } from "@/cli/markdown";
 
 export async function listTableTriggers(
   params: TableParams,
@@ -26,7 +25,7 @@ export async function listTableTriggers(
   return { ...table, triggers };
 }
 
-export const listTableTriggersTool: McpTool = {
+export const listTableTriggersTool = simpleMcpTool({
   name: "list_table_triggers",
   title: "List table triggers",
   description: "List the triggers of a table. Views have none.",
@@ -37,13 +36,6 @@ export const listTableTriggersTool: McpTool = {
     additionalProperties: false,
   },
   annotations: { ...READ_ONLY, title: "List table triggers" },
-  async run(session, args, context) {
-    const { value } = await session.run(
-      args.connection,
-      context,
-      "listTableTriggers",
-      tableTarget(args),
-    );
-    return toMarkdown("triggers", value);
-  },
-};
+  handle: (args, context) =>
+    listTableTriggers({ ...args, ...tableTarget(args) }, context),
+});

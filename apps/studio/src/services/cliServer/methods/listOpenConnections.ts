@@ -6,8 +6,7 @@ import { getConnectedStates } from "@/handlers/handlerState";
 import type { CliRequestContext } from "../types";
 import { connectionDisplayName } from "../helpers";
 
-import { type McpTool, READ_ONLY } from "../mcp/toolShared";
-import { formatConnections } from "../mcp/format";
+import { simpleMcpTool, READ_ONLY } from "../mcp/toolShared";
 
 export async function listOpenConnections(
   _params: ConnectionsParams,
@@ -35,11 +34,11 @@ export async function listOpenConnections(
   };
 }
 
-export const listOpenConnectionsTool: McpTool = {
+export const listOpenConnectionsTool = simpleMcpTool({
   name: "list_open_connections",
   title: "List open connections",
   description:
-    "List the database connections open in Beekeeper Studio, and whether this client has access to each. Needs no approval.",
+    "List the database connections open in Beekeeper Studio. Needs no approval.",
   inputSchema: {
     type: "object",
     properties: {},
@@ -47,7 +46,5 @@ export const listOpenConnectionsTool: McpTool = {
     additionalProperties: false,
   },
   annotations: { ...READ_ONLY, title: "List open connections" },
-  async run(session, _args, context) {
-    return formatConnections(await session.connections(context.signal));
-  },
-};
+  handle: listOpenConnections,
+});

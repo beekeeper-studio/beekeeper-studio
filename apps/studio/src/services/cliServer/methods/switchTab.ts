@@ -1,7 +1,7 @@
 import { CliError, type SwitchTabParams } from "@beekeeperstudio/rpc";
 import type { CliRequestContext } from "../types";
 
-import { type McpTool, connectionProperty } from "../mcp/toolShared";
+import { simpleMcpTool, connectionProperty } from "../mcp/toolShared";
 
 export async function switchTab(
   params: SwitchTabParams,
@@ -15,7 +15,7 @@ export async function switchTab(
   });
 }
 
-export const switchTabTool: McpTool = {
+export const switchTabTool = simpleMcpTool({
   name: "switch_tab",
   title: "Switch tab",
   description:
@@ -36,10 +36,6 @@ export const switchTabTool: McpTool = {
     openWorldHint: false,
     title: "Switch tab",
   },
-  async run(session, args, context) {
-    await session.run(args.connection, context, "switchTab", {
-      tabId: args.tab_id,
-    });
-    return `Switched to tab ${args.tab_id}.`;
-  },
-};
+  handle: (args, context) =>
+    switchTab({ ...args, tabId: args.tab_id }, context),
+});

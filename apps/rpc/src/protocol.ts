@@ -434,6 +434,7 @@ export interface ErrorData {
   /** A CliError's code, or the `code` of another error, such as "ENOENT". */
   code?: string;
   hint?: string;
+  mcpHint?: string;
   details?: unknown;
 }
 
@@ -457,17 +458,20 @@ export class CancelError extends Error {
 export class CliError extends Error {
   code: ErrorCode;
   hint?: string;
+  /** Shown to MCP clients instead of `hint`, for hints that name `bks` commands or flags. */
+  mcpHint?: string;
   details?: unknown;
 
   constructor(
     code: ErrorCode,
     message: string,
-    options: { hint?: string; details?: unknown } = {},
+    options: { hint?: string; mcpHint?: string; details?: unknown } = {},
   ) {
     super(message);
     this.name = "CliError";
     this.code = code;
     this.hint = options.hint;
+    this.mcpHint = options.mcpHint;
     this.details = options.details;
   }
 

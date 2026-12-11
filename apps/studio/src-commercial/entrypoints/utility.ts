@@ -21,8 +21,6 @@ import { BackupHandlers } from '@commercial/backend/handlers/backupHandlers';
 import { CliHandlers } from '@commercial/backend/handlers/cliHandlers';
 import { CliServerHandlers } from '@/handlers/cliServerHandlers';
 import { CliServer } from '@/services/cliServer/CliServer';
-import { isMcpRequest } from '@/services/cliServer/mcp/handlers';
-import { McpServer } from '@/services/cliServer/mcp/server';
 import { AwsHandlers } from '@commercial/backend/handlers/awsHandlers';
 import { ImportHandlers } from '@commercial/backend/handlers/importHandlers';
 import { EnumHandlers } from '@commercial/backend/handlers/enumHandlers';
@@ -287,16 +285,9 @@ async function init() {
     bksConfig: BksConfig,
     port: cliSocket,
     log: cliLog,
-  });
-  cliServer.initialize();
-  // `bks mcp` pipes an agent's MCP messages to the same socket. The port hands
-  // those connections to the MCP server, which answers the protocol and runs
-  // each tool call through the CLI server's handleRequest, like a `bks` command.
-  const mcpServer = new McpServer({
-    runner: cliServer,
     appVersion: platformInfo.appVersion,
   });
-  cliSocket.onStream(isMcpRequest, mcpServer.handleConnection);
+  cliServer.initialize();
 
   context.pluginManager = pluginManager;
   context.themeManager = themeManager;

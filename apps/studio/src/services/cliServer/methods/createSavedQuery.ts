@@ -12,7 +12,7 @@ import {
 } from "../helpers";
 
 import {
-  type McpTool,
+  simpleMcpTool,
   connectionProperty,
   sqlProperty,
 } from "../mcp/toolShared";
@@ -40,7 +40,7 @@ export async function createSavedQuery(
   return { savedQuery: await loadSavedQuery(query.id) };
 }
 
-export const createSavedQueryTool: McpTool = {
+export const createSavedQueryTool = simpleMcpTool({
   name: "create_saved_query",
   title: "Save a query",
   description: "Save a new query in Beekeeper Studio.",
@@ -65,13 +65,6 @@ export const createSavedQueryTool: McpTool = {
     openWorldHint: false,
     title: "Save a query",
   },
-  async run(session, args, context) {
-    const { value } = await session.run(
-      args.connection,
-      context,
-      "createSavedQuery",
-      { title: args.title, text: args.sql },
-    );
-    return `Saved query ${value.savedQuery.id} "${value.savedQuery.title}" was created.`;
-  },
-};
+  handle: (args, context) =>
+    createSavedQuery({ ...args, text: args.sql }, context),
+});

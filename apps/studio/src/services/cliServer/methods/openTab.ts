@@ -1,13 +1,12 @@
 import {
   TAB_TYPES,
-  type TabType,
   CliError,
   type OpenTabParams,
   type OpenTabResult,
 } from "@beekeeperstudio/rpc";
 import type { CliRequestContext } from "../types";
 
-import { type McpTool, connectionProperty } from "../mcp/toolShared";
+import { simpleMcpTool, connectionProperty } from "../mcp/toolShared";
 
 export async function openTab(
   params: OpenTabParams,
@@ -26,7 +25,7 @@ export async function openTab(
   return { tabId };
 }
 
-export const openTabTool: McpTool = {
+export const openTabTool = simpleMcpTool({
   name: "open_tab",
   title: "Open a tab",
   description:
@@ -51,12 +50,6 @@ export const openTabTool: McpTool = {
     openWorldHint: false,
     title: "Open a tab",
   },
-  async run(session, args, context) {
-    const tab: TabType = args.tab ?? "query";
-    const { value } = await session.run(args.connection, context, "openTab", {
-      tab,
-      sql: args.sql,
-    });
-    return `Opened ${tab} tab ${value.tabId} in Beekeeper Studio.`;
-  },
-};
+  handle: (args, context) =>
+    openTab({ ...args, tab: args.tab ?? "query" }, context),
+});
