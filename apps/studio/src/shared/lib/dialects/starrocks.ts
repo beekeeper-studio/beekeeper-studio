@@ -7,6 +7,7 @@ import { MysqlData } from "./mysql";
 export const StarRocksData: DialectData = {
   ...MysqlData,
   disabledFeatures: {
+    primaryKeyEditing: true, // StarRocks can't update the key columns of a Primary Key table
     ...MysqlData.disabledFeatures,
     foreignKeys: true,
     createIndex: true,

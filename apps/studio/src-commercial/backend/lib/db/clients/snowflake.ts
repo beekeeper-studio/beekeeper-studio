@@ -1007,7 +1007,8 @@ export class SnowflakeClient extends BasicDatabaseClient<SnowflakeResult, Connec
 
     const data = await this.driverExecuteMultiple(buildSelectQueriesFromUpdates(this.knex, rawUpdates).join(";"), { connection });
 
-    const results = data.map((r) => r.rows[0]);
+    // no row when the update changed the primary key it selects by
+    const results = data.map((r) => r.rows[0]).filter(Boolean);
 
     return results;
   }

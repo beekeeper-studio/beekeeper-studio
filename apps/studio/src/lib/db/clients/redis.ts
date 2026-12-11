@@ -1066,7 +1066,11 @@ export class RedisClient extends BasicDatabaseClient<RedisQueryResult> {
         const newValue = updateOp.value;
 
         if (column === "key" && newValue && originalKey !== newValue) {
-          await this.redis.rename(originalKey, newValue);
+          // RENAME would silently overwrite a key that already has the new name
+          const renamed = await this.redis.renameNX(originalKey, newValue);
+          if (!renamed) {
+            throw new Error(`Can't rename ${originalKey}: the key ${newValue} already exists`);
+          }
         } else if (column === "ttl" && originalKey) {
           const ttlValue = parseInt(newValue, 10);
           if (ttlValue === -1) {
