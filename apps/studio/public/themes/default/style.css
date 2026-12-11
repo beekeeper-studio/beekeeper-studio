@@ -1,12 +1,14 @@
 .light-theme {
   --background: #ffffff;
   --editor-font-weight: 500;
+  --table-cell-edited-bg: var(--yellow-bg-hover-a);
 }
 
 .dark-theme {
   --background: #090909;
   --base-pink: #ff78f7;
   --base-blue: #4ad0ff;
+  --table-cell-edited-bg: var(--yellow-bg-active-a);
 }
 
 .light-theme,

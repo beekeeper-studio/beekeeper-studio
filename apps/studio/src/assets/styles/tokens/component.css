@@ -188,7 +188,7 @@
   --table-cell-bg-hover: var(--bg-a);
   --table-cell-selected-bg: var(--bg-a);
   --table-cell-editing-bg: var(--bg-active-a);
-  --table-cell-edited-bg: var(--yellow-bg-active-a);
+  --table-cell-edited-bg: var(--warning-bg-hover-a);
   --table-cell-binary-fg: var(--pink-text);
 
   --table-range-border: var(--primary-solid-bg);
