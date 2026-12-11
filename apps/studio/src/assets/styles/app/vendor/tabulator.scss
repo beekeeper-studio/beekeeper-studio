@@ -71,6 +71,12 @@ $cell-padding:           $gutter-w;
         }
       }
     }
+    &.deleted,
+    &.edit-error {
+      i.fk-link:hover {
+        background: var(--bg-hover-a);
+      }
+    }
     &.row-moved {
       .tabulator-cell {
         background: var(--primary-bg-a) !important;
@@ -271,17 +277,26 @@ $cell-padding:           $gutter-w;
 
     .cell-link-wrapper {
       display: flex;
-      justify-content: space-between;
-      align-items: center;
-      :not(.fk-link) {
-        flex-grow: 1;
+
+      .cell-link-text {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
     }
 
     &.text-right {
       .cell-link-wrapper {
         justify-content: flex-end;
-        text-align: right;
+
+        &:has(i.fk-link)::after {
+          content: '';
+          flex: 0 1000000000 1.4rem;
+        }
+      }
+
+      &.foreign-key .null-value {
+        margin-right: 1.4rem;
       }
     }
   }
@@ -350,19 +365,25 @@ $cell-padding:           $gutter-w;
   i.fk-link {
     display:none;
     position: absolute;
-    right: 5px;
-    background: var(--table-bg);
+    top: 50%;
+    right: 0.4rem;
+    padding: 0.29rem;
+    border-radius: 0.29rem;
+    transform: translateY(-50%);
     cursor: pointer;
     color: var(--text-muted);
-    font-size: 14px;
+    font-size: 1rem;
   }
   &:hover {
-    .tabulator-cell.text-right > .cell-link-wrapper:has(i.fk-link) {
-      padding-right: 16px;
+    .tabulator-cell > .cell-link-wrapper:has(i.fk-link)::after {
+      content: '';
+      flex: 0 0 1.4rem;
     }
+
     i.fk-link {
       display: inline-block;
       &:hover {
+        background: var(--table-cell-bg-hover);
         color: var(--text);
       }
     }

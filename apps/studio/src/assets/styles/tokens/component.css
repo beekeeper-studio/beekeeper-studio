@@ -219,7 +219,7 @@
   /* ===== Statusbar ===== */
 
   --statusbar-bg: var(--gray-2);
-  --statusbar-fg: var(--gray-11);
+  --statusbar-fg: var(--text-contrast);
   --statusbar-fg-inverse: var(--gray-1);
 
   /* ===== Tabs ===== */
