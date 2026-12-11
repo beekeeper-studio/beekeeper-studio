@@ -5,14 +5,20 @@
 //
 // Layout: logo + heading, a compact grid of paid features (the one the user
 // clicked moves to the top and is tinted), a rotating quote, the upsell
-// buttons and a two-item assurance footer. Honey (the logo yellow) is the only
-// accent; everything else comes from the theme's gray scale so custom themes
-// carry over.
+// buttons and a two-item assurance footer. The theme's accent (--primary-*,
+// from --base-accent: honey in the default theme) is the only accent;
+// everything else comes from the theme's gray scale and hues, so every theme
+// carries over.
 
 .upgrade-panel {
   // One theme hue per feature row, so light/dark and custom themes carry
   // over. Cloud is a blue/green mix (teal) until themes define one.
-  --upgrade-honey: var(--yellow-text);
+  // The theme's accent: honey (the logo yellow) in the default theme.
+  --upgrade-honey: var(--primary-text);
+  --upgrade-tint: color-mix(in srgb, var(--primary-solid-bg) 7%, transparent);
+  // The surface the panel sits on. Elements that must cover what's under
+  // them with an opaque fill use it, so they match in a modal and in a card.
+  --upgrade-surface: var(--panel-bg);
   --upgrade-icon-ai: var(--purple-text);
   --upgrade-icon-import-export: var(--green-text);
   --upgrade-icon-editable-results: var(--blue-text);
@@ -117,7 +123,7 @@
       align-items: center;
       gap: 0.2rem;
       padding: 0 0.75rem 0 0.625rem;
-      background: color-mix(in srgb, var(--text) 4%, var(--panel-bg));
+      background: color-mix(in srgb, var(--text) 4%, var(--upgrade-surface));
       font-size: 0.75rem;
       color: var(--text);
       opacity: 0;
@@ -162,7 +168,7 @@
 
     // The row whose clip is showing.
     &.upgrade-feature--playing {
-      background: color-mix(in srgb, var(--yellow-solid-bg) 7%, transparent);
+      background: var(--upgrade-tint);
       .upgrade-feature-blurb {
         color: var(--text);
       }
@@ -176,7 +182,7 @@
 
     // The feature the user tried to use.
     &.upgrade-feature--selected {
-      background: color-mix(in srgb, var(--yellow-solid-bg) 7%, transparent);
+      background: var(--upgrade-tint);
       .upgrade-feature-blurb {
         color: var(--text);
       }
@@ -426,10 +432,11 @@
   // Standalone (inline in a tab, or on the connection screen): the panel
   // supplies the card surface a modal would otherwise provide.
   &.upgrade-panel--standalone {
+    --upgrade-surface: var(--bg-subtle);
     max-width: 560px;
     margin: 1.5rem auto;
-    background: var(--bg-subtle);
-    border-radius: 8px;
+    background: var(--upgrade-surface);
+    border-radius: var(--panel-border-radius);
     overflow: hidden; // clips the footer to the card's corners
     @include card-shadow;
 

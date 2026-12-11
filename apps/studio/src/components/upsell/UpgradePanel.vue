@@ -326,13 +326,6 @@ export default Vue.extend({
     descriptionText(): string {
       if (this.description) return this.description
       if (!this.showFeatures) return 'Not included in the Community Edition.'
-      // Rows only reveal "Demo" on hover, so the subtitle says they're
-      // clickable.
-      if (this.featureVideos) {
-        return this.featureName
-          ? 'You’ll also unlock these other snazzy features. Click one to see it in action.'
-          : 'Unlock a full suite of power tools. Click one to see it in action.'
-      }
       return this.featureName
         ? 'You’ll also unlock these other snazzy features…'
         : 'Unlock a full suite of power tools, including…'

@@ -9,7 +9,7 @@
   box-sizing: border-box;
   margin: 1rem auto 0;
   background: var(--bg-subtle);
-  border-radius: 8px;
+  border-radius: var(--panel-border-radius);
   color: var(--text);
   @include card-shadow;
   transition: transform 0.2s ease;
@@ -68,16 +68,18 @@
   // The expanded panel: its footer runs to the card's edges, so round the
   // card's bottom corners onto it.
   .upgrade-panel .upgrade-assurances {
-    border-radius: 0 0 8px 8px;
+    border-radius: 0 0 var(--panel-border-radius) var(--panel-border-radius);
   }
 
   // Anchor the clip's side panel to the whole card, not just the expanded
   // panel under the header, so it runs the card's full height.
   .upgrade-panel {
     position: static;
+    // The card's surface, for the Demo label's opaque fill.
+    --upgrade-surface: var(--bg-subtle);
   }
   .upgrade-panel:not(.upgrade-panel--video-inline) .upgrade-video-panel {
-    border-radius: 0 8px 8px 0;
+    border-radius: 0 var(--panel-border-radius) var(--panel-border-radius) 0;
   }
 
   @media (prefers-reduced-motion: reduce) {
