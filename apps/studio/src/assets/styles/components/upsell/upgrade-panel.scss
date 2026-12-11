@@ -11,19 +11,19 @@
 // carries over.
 
 .upgrade-panel {
-  // One theme hue per feature row, so light/dark and custom themes carry
-  // over. Cloud is a blue/green mix (teal) until themes define one.
   // The theme's accent: honey (the logo yellow) in the default theme.
   --upgrade-honey: var(--primary-text);
   --upgrade-tint: color-mix(in srgb, var(--primary-solid-bg) 7%, transparent);
   // The surface the panel sits on. Elements that must cover what's under
   // them with an opaque fill use it, so they match in a modal and in a card.
   --upgrade-surface: var(--panel-bg);
+  // One named theme colour per feature row, straight from the theme's
+  // tokens, so every theme recolours them.
   --upgrade-icon-ai: var(--purple-text);
   --upgrade-icon-import-export: var(--green-text);
   --upgrade-icon-editable-results: var(--blue-text);
-  --upgrade-icon-json: color-mix(in srgb, var(--orange-text) 70%, var(--text));
-  --upgrade-icon-cloud: color-mix(in srgb, color-mix(in srgb, var(--blue-text), var(--green-text)) 70%, var(--text));
+  --upgrade-icon-json: var(--orange-text);
+  --upgrade-icon-cloud: var(--pink-text);
   --upgrade-icon-enterprise: var(--yellow-text);
 
   position: relative; // anchors the feature video side panel
@@ -459,4 +459,36 @@
   align-items: safe center;
   justify-content: center;
   padding: 0 1.5rem;
+}
+
+// SQL AI shell tab: the standalone panel with its clip open beside it.
+.ai-shell-upsell {
+  width: 100%;
+  transition: transform 0.2s ease;
+
+  // The clip hangs outside the card, so the card can't clip its children:
+  // round the footer onto the card's corners instead.
+  .upgrade-panel--standalone {
+    overflow: visible;
+    .upgrade-assurances {
+      border-radius: 0 0 var(--panel-border-radius) var(--panel-border-radius);
+    }
+  }
+  .upgrade-panel:not(.upgrade-panel--video-inline) .upgrade-video-panel {
+    border-radius: 0 var(--panel-border-radius) var(--panel-border-radius) 0;
+  }
+
+  // Clip open beside the card: shift left by half the clip's width so the
+  // two sit centred together, and square off the corners where they meet.
+  &.ai-shell-upsell--video-side {
+    transform: translateX(-140px);
+    .upgrade-panel--standalone {
+      border-top-right-radius: 0;
+      border-bottom-right-radius: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
 }
