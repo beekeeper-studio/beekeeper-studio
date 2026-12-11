@@ -68,6 +68,15 @@
     border-radius: 0 0 8px 8px;
   }
 
+  // Anchor the clip's side panel to the whole card, not just the expanded
+  // panel under the header, so it runs the card's full height.
+  .upgrade-panel {
+    position: static;
+  }
+  .upgrade-panel:not(.upgrade-panel--video-inline) .upgrade-video-panel {
+    border-radius: 0 8px 8px 0;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     transition: none;
     .connection-upsell-toggle .material-icons {

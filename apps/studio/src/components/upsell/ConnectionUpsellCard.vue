@@ -3,7 +3,7 @@
     class="connection-upsell"
     :class="{
       'connection-upsell--open': open,
-      'connection-upsell--video-side': videoOpen && videoPlacement === 'side',
+      'connection-upsell--video-side': open && videoOpen && videoPlacement === 'side',
     }"
   >
     <div class="connection-upsell-header">
@@ -109,6 +109,12 @@ export default Vue.extend({
       if (this.onTrial) return 'You have full access to the JSON Sidebar, AI Shell, Import/Export, and more...'
       if (this.trialAvailable) return 'JSON Sidebar, SSO DB auth, AI Shell, and more.'
       return 'JSON Sidebar, AI Shell, SSO DB Auth, and more'
+    },
+  },
+  watch: {
+    // Collapsing the card removes the panel, and its clip with it.
+    open(isOpen: boolean) {
+      if (!isOpen) this.videoOpen = false
     },
   },
   mounted() {
