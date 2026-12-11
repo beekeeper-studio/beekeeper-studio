@@ -26,6 +26,9 @@ El AI Shell integra tu agente directamente dentro de Beekeeper Studio. Tiene pro
 5. Obtiene resultados
 6. Haz mas preguntas
 
+!!! tip "Atajo predeterminado"
+    `Ctrl/Cmd + Shift + L` abre una nueva pestana del AI Shell desde el teclado. Puedes cambiarlo en tu configuracion con `[keybindings.plugins.bks-ai-shell]` y `new-tab-dropdown-item = <tu-atajo>`.
+
 ## Precios del AI Shell
 
 El AI Shell **esta incluido en todas las versiones de pago de Beekeeper Studio**, sin cargo adicional. Ten en cuenta que eres responsable de los costos incurridos con tu proveedor de IA, ya que Beekeeper no actua como intermediario de ninguna manera.

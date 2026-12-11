@@ -361,6 +361,7 @@ import PluginShell from './TabPluginShell.vue'
 import PluginBase from './TabPluginBase.vue'
 import { AppEvent } from '../common/AppEvent'
 import { managePluginsItem, noPluginsItem, openPluginManager } from '@/lib/menu/pluginMenuItems'
+import { RecentTabCycle } from '@/lib/tabs/RecentTabCycle'
 import { mapActions, mapGetters, mapState } from 'vuex'
 import Draggable from 'vuedraggable'
 import ShortcutHints from './editor/ShortcutHints.vue'
@@ -414,6 +415,8 @@ export default Vue.extend({
   },
   data() {
     return {
+      // a walk through recently used tabs, while the modifier key is held
+      recentTabCycle: null as RecentTabCycle<TransportOpenTab> | null,
       showExportModal: false,
       tableExportOptions: null,
       dragOptions: {
@@ -559,8 +562,8 @@ export default Vue.extend({
     },
     keymap() {
       const result = this.$vHotkeyKeymap({
-        'tab.nextTab': this.nextTab,
-        'tab.previousTab': this.previousTab,
+        'tab.nextTab': this.switchToNextTab,
+        'tab.previousTab': this.switchToPreviousTab,
         'tab.reopenLastClosedTab': this.reopenLastClosedTab,
         'tab.switchTab1': this.handleSwitchTab.bind(this, 0),
         'tab.switchTab2': this.handleSwitchTab.bind(this, 1),
@@ -778,6 +781,33 @@ export default Vue.extend({
       } else {
         this.setActiveTab(this.tabItems[this.activeIdx - 1])
       }
+    },
+    // The tab shortcuts. nextTab and previousTab always follow the tab bar.
+    switchToNextTab() {
+      if (this.switchesByRecentUse()) this.cycleRecentTabs(1)
+      else this.nextTab()
+    },
+    switchToPreviousTab() {
+      if (this.switchesByRecentUse()) this.cycleRecentTabs(-1)
+      else this.previousTab()
+    },
+    switchesByRecentUse() {
+      return this.$bksConfig.ui.tabs.switchingOrder === 'recent'
+    },
+    cycleRecentTabs(direction: 1 | -1) {
+      if (!this.activeTab) return
+      if (!this.recentTabCycle?.covers(this.tabItems)) {
+        this.recentTabCycle = new RecentTabCycle(this.tabItems, this.activeTab)
+      }
+      this.setActiveTab(this.recentTabCycle.step(direction))
+    },
+    endRecentTabCycle(event?: Event) {
+      if (!this.recentTabCycle) return
+      const key = event as KeyboardEvent
+      if (event?.type === 'keyup' && (key.ctrlKey || key.metaKey || key.altKey)) return
+      const passed = this.recentTabCycle.passedThrough(this.activeTab)
+      this.recentTabCycle = null
+      if (passed.length) this.$store.dispatch('tabs/restoreLastActive', passed)
     },
     closeCurrentTab(_id?:number, options?: CloseTabOptions) {
       if (this.activeTab) this.close(this.activeTab, options)
@@ -1319,11 +1349,16 @@ export default Vue.extend({
   },
   beforeDestroy() {
     this.unregisterHandlers(this.rootBindings)
+    window.removeEventListener('keyup', this.endRecentTabCycle, true)
+    window.removeEventListener('blur', this.endRecentTabCycle)
     this.$bks.removeWindowListener('close', this.handleWindowClose)
   },
 
   async mounted() {
     this.registerHandlers(this.rootBindings)
+    // Releasing the modifier key ends a walk through recently used tabs
+    window.addEventListener('keyup', this.endRecentTabCycle, true)
+    window.addEventListener('blur', this.endRecentTabCycle)
   }
 })
 </script>

@@ -4,6 +4,7 @@ import { openMenu, MenuItem, DividerItem } from "@beekeeperstudio/ui-kit"
 import { IConnection } from "@/common/interfaces/IConnection"
 import { ConnectionType } from "@/lib/db/types"
 import { isBksInternalColumn } from "@/common/utils"
+import { uniqueColumnNames } from "@shared/lib/uniqueColumnNames"
 import store from '@/store'
 import TimeAgo from "javascript-time-ago"
 import { pluralize } from "@/vendor/pluralize"
@@ -106,8 +107,25 @@ export const BeekeeperPlugin = {
       targetElement: args.elementId,
     })
   },
-  buildConnectionName(config: IConnection) {
-    return config.name || this.simpleConnectionString(config)
+  /**
+   * The connection's custom name, or a short connection string. Pass the active
+   * database to have it included: after a custom name, or in place of the
+   * default database in the connection string.
+   */
+  buildConnectionName(config: IConnection, database?: string | null): string {
+    if (database === undefined) return config.name || this.simpleConnectionString(config)
+
+    if (config.name) {
+      // For file databases the "database" is the file's full path
+      const isFile = config.connectionType?.match(/sqlite|libsql|duckdb/)
+      return database && !isFile ? `${config.name} (${database})` : config.name
+    }
+
+    const result = this.simpleConnectionString({ ...config, defaultDatabase: database })
+    // URLs and socket paths don't include the database
+    const missing = database && database !== config.defaultDatabase &&
+      result === this.simpleConnectionString(config)
+    return missing ? `${result} (${database})` : result
   },
   dynamoConnectionLabel(config: IConnection): string {
     const endpoint = config.dynamoDbOptions?.endpoint
@@ -167,16 +185,21 @@ export const BeekeeperPlugin = {
     return connectionString
   },
 
-  cleanData(data: any, columns: {title: string, field: string}[] = []) {
+  /** Output key for each data field: its column's title, made unique so
+   * columns that share a title don't overwrite each other. Rows of one result
+   * share their fields, so build this once and pass it to cleanData. */
+  jsonKeys(fields: string[], columns: {title: string, field: string}[] = []): Map<string, string> {
+    // internal table fields used just for us
+    const keys = fields.filter((key) => !isBksInternalColumn(key))
+    const titleByField = new Map(columns.map((c) => [c.field, c.title]))
+    const names = uniqueColumnNames(keys.map((key) => titleByField.get(key) ?? key))
+    return new Map(keys.map((key, idx) => [key, names[idx]]))
+  },
+
+  cleanData(data: any, columns: {title: string, field: string}[] = [], keys?: Map<string, string>) {
     const fixed = {}
-    Object.keys(data).forEach((key) => {
-      const v = data[key]
-      // internal table fields used just for us
-      if (!isBksInternalColumn(key)) {
-        const column = columns.find((c) => c.field === key)
-        const nuKey = column ? column.title : key
-        fixed[nuKey] = v
-      }
+    ;(keys ?? BeekeeperPlugin.jsonKeys(Object.keys(data), columns)).forEach((nuKey, key) => {
+      if (key in data) fixed[nuKey] = data[key]
     })
     return fixed
   },

@@ -145,6 +145,7 @@ export default Vue.extend({
     ...mapGetters({
       'isTrial': 'isTrial',
       'isUltimate': 'isUltimate',
+      'licenseDaysLeft': 'licenses/licenseDaysLeft',
     }),
     editorFontSize() {
       return this.$store.state.settings?.settings?.editorFontSize?.value || 14
@@ -215,7 +216,9 @@ export default Vue.extend({
   methods: {
     notifyFreeTrial() {
       Noty.closeAll('trial')
-      if (this.isTrial && this.isUltimate) {
+      // On the trial's first day the connection screen's trial card already
+      // says it has started, so skip the expiry warning.
+      if (this.isTrial && this.isUltimate && this.licenseDaysLeft < globals.freeTrialDays) {
         const ta = new TimeAgo('en-US')
         const validUntil = this.status.license.validUntil
         const options = {

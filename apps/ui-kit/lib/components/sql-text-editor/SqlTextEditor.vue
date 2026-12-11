@@ -57,6 +57,7 @@ export default Vue.extend({
         quoteCharacter: this.quoteCharacter,
         disableKeywordCompletion: this.disableKeywordCompletion,
         disableSchemaCompletion: this.disableSchemaCompletion,
+        activateOnTyping: this.activateOnTyping,
         onQuerySelectionChange: (params) => {
           this.selectedQuery = params.selectedQuery.text;
           this.$emit("bks-query-selection-change", params)

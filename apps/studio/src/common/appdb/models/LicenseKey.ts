@@ -117,6 +117,19 @@ export class LicenseKey extends ApplicationEntity {
     return this.validUntil && this.validUntil > new Date()
   }
 
+  /**
+   * Starts the free trial for anyone who has never had one, on every app
+   * start: fresh installs, and existing Community users who never clicked
+   * "Start free trial". Does nothing once a trial exists (even an expired
+   * one) or when any other license is saved.
+   * Returns true when a trial was started.
+   */
+  public static async startTrialIfNeverStarted(): Promise<boolean> {
+    if ((await LicenseKey.count()) !== 0) return false
+    await LicenseKey.createTrialLicense()
+    return true
+  }
+
   public static async createTrialLicense(validUntil = daysInFuture(globals.freeTrialDays), supportUntil = validUntil) {
     if ((await LicenseKey.count()) !== 0) {
       throw new Error("Not allowed");

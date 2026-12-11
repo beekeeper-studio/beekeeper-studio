@@ -158,6 +158,34 @@ Test files are organized in `apps/studio/tests/`:
 3. **Run tests**: `pnpm test:unit` before committing
 4. **Build**: `pnpm bks:build` for production build
 
+## Running the App to Check a Change (Agents)
+
+Check a UI change in the real app, not only in unit tests:
+
+- **Build and launch headless**: `pnpm build` in `apps/studio`, then launch
+  `dist/main.js` with Playwright's `_electron` (as `e2e/helpers/launchElectron.ts`
+  does), with `TEST_MODE=1`, under `xvfb-run -a` when there is no display.
+  Run the script from `apps/studio` so it resolves `playwright`.
+- **A database without Docker**: SQLite. Click `new-connection`, then
+  `connection-type-sqlite`, then `connection-type-picker-next` (test ids), fill
+  `#Database` with a file path and click Connect.
+- **Clipboard**: read it in the main process,
+  `app.evaluate(({ clipboard }) => clipboard.readText())`.
+- **Downloads** ("Download as ..."): in the main process, add a `will-download`
+  listener on `session.defaultSession` that calls `item.setSavePath(...)`.
+- **Paid features** (Query to File, export, JSON sidebar, ...): click
+  **Start free trial** in any upgrade prompt, e.g. the one Run ▸ "Run All to
+  File" opens in the free version. The trial is local, with no network call. It
+  persists in the app's data across launches, and the title bar then reads
+  "Free Trial (14 days left)".
+- **Export modal**: its Output Directory opens a native dialog. Set
+  `localStorage['export/directory']` to the folder you want before opening the
+  modal, and it starts there.
+- **Install in a Claude Code cloud session**: some dependencies are GitHub
+  tarballs from other `beekeeper-studio/*` repos (xel, noty, ini,
+  cassandra-knex, node-sqlanywhere, vue-web-component-wrapper). The proxy
+  refuses them (403) until those repos are attached to the session, read-only.
+
 ## UI Copy Style
 
 User-facing strings (button labels, tooltips, alerts, helper text, form hints) should be written as **neutral statements**, not first-person plural narration.
