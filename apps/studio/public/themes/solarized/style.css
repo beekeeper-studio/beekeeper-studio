@@ -135,6 +135,10 @@
   --editor-vim-panel-replace-fg: var(--base-red);
   --editor-vim-panel-border: 1px solid var(--base02);
 
+  /* ===== Table ===== */
+
+  --table-cell-readonly-fg: var(--base01);
+
   /* ===== Color Syntax ===== */
 
   --syntax-comment: var(--base01);
