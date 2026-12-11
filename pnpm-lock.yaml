@@ -329,6 +329,9 @@ importers:
       bcryptjs:
         specifier: ^3.0.2
         version: 3.0.3
+      better-db2:
+        specifier: git+https://github.com/rathboma/db2-node.git#7fa63bc474ceb309a7ff257329ce71521e050649
+        version: https://codeload.github.com/rathboma/db2-node/tar.gz/7fa63bc474ceb309a7ff257329ce71521e050649
       better-sqlite3:
         specifier: ^13.0.3
         version: 13.0.3
@@ -374,9 +377,6 @@ importers:
       dateformat:
         specifier: ^3.0.3
         version: 3.0.3
-      db2-node:
-        specifier: git+https://github.com/rathboma/db2-node.git#a747ecaf5e5ee18e1be2054b128627ebf0a51e9b
-        version: https://codeload.github.com/rathboma/db2-node/tar.gz/a747ecaf5e5ee18e1be2054b128627ebf0a51e9b
       devicon:
         specifier: ^2.17.0
         version: 2.17.0
@@ -3578,6 +3578,11 @@ packages:
   before-after-hook@3.0.2:
     resolution: {integrity: sha512-Nik3Sc0ncrMK4UUdXQmAnRtzmNQTAAXmXIopizwZ1W1t8QmfJj+zL4OA2I7XPTPW5z5TDqv4hRo/JzouDJnX3A==}
 
+  better-db2@https://codeload.github.com/rathboma/db2-node/tar.gz/7fa63bc474ceb309a7ff257329ce71521e050649:
+    resolution: {gitHosted: true, integrity: sha512-9Wty8MUjzmQqecNQFTgS4CFjIucmJFKZQg0Z7dGPSo57c60Drb/GjCJBIpz2lqK8qv/TbyYPhBH3RcE1xS4UDQ==, tarball: https://codeload.github.com/rathboma/db2-node/tar.gz/7fa63bc474ceb309a7ff257329ce71521e050649}
+    version: 0.0.0
+    engines: {node: '>=22'}
+
   better-sqlite3@13.0.3:
     resolution: {integrity: sha512-RbOBxmLBG8uvFUc15X9+9SFemKcQ0WBuISBVkpuiaUB2qblC8UWlHEjdWVoZ8AdhSwmoEgsiXKfopX0CQxaACQ==}
     engines: {node: '>=22'}
@@ -4011,11 +4016,6 @@ packages:
 
   dayjs@1.11.21:
     resolution: {integrity: sha512-98IT+HOahAisibz/yjKbzuOBwYcjJ7BCLPzARyHiyEBmRz4fatF+KPJszEHXsGYjUG234aH/cOjW1wwTbKUZlA==}
-
-  db2-node@https://codeload.github.com/rathboma/db2-node/tar.gz/a747ecaf5e5ee18e1be2054b128627ebf0a51e9b:
-    resolution: {gitHosted: true, integrity: sha512-O1upC/2KUE7PEn1Hwlm0ptii7v4VvVAjVIJ0LWRyn5eL9R8xnv0t2zHgLjDcCiNC0kYmOZfKb0BLdZx6Euu53Q==, tarball: https://codeload.github.com/rathboma/db2-node/tar.gz/a747ecaf5e5ee18e1be2054b128627ebf0a51e9b}
-    version: 0.0.0
-    engines: {node: '>=22'}
 
   de-indent@1.0.2:
     resolution: {integrity: sha512-e/1zu3xH5MQryN2zdVaF0OrdNLUbvWxzMbi+iNA6Bky7l1RoP8a2fIbRocyHclXt/arDrrR6lL3TqFD9pMQTsg==}
@@ -4610,6 +4610,10 @@ packages:
   fs-extra@10.1.0:
     resolution: {integrity: sha512-oRXApq54ETRj4eMiFzGnHWGy+zo5raudjuxN0b8H7s/RU2oW0Wvsx9O0ACRN/kRq9E8Vu/ReskGB5o3ji+FzHQ==}
     engines: {node: '>=12'}
+
+  fs-extra@11.3.1:
+    resolution: {integrity: sha512-eXvGGwZ5CL17ZSwHWd3bbgk7UUpF6IFHtP57NYYakPvHOs8GDgDe5KJI36jIJzDkJ6eJjuzRA8eBQb6SkKue0g==}
+    engines: {node: '>=14.14'}
 
   fs-extra@11.3.5:
     resolution: {integrity: sha512-eKpRKAovdpZtR1WopLHxlBWvAgPny3c4gX1G5Jhwmmw4XJj0ifSD5qB5TOo8hmA0wlRKDAOAhEE1yVPgs6Fgcg==}
@@ -6280,8 +6284,8 @@ packages:
   proto-list@1.2.4:
     resolution: {integrity: sha512-vtK/94akxsTMhe0/cbfpR+syPuszcuwhqVjJq26CuNDgFGj682oRBXOP5MJpv2r7JtE8MsiepGIqvvOTBwn2vA==}
 
-  protobufjs@7.6.5:
-    resolution: {integrity: sha512-/FPD0nUc9jH6rfFjji9IBqOz4pcSE3CsT1m7Ep6Mdb0LxSUMj8hgl6GomOvZzpNpAqqGaXA0P3VSrZLFzIhQrw==}
+  protobufjs@7.6.6:
+    resolution: {integrity: sha512-dYDWdjSl5RNb7SgPxGQcRU+GtvP7s2fpkrY0r432PcOIaZ0/rBcxEZnQN67iJhFuQiVw754JDoPruPCNdGsbjg==}
     engines: {node: '>=12.0.0'}
 
   proxy-addr@2.0.8:
@@ -7336,8 +7340,8 @@ packages:
   unzip-crx-3@0.2.0:
     resolution: {integrity: sha512-0+JiUq/z7faJ6oifVB5nSwt589v1KCduqIJupNVDoWSXZtWDmjDGO3RAEOvwJ07w90aoXoP4enKsR7ecMrJtWQ==}
 
-  unzipper@0.12.3:
-    resolution: {integrity: sha512-PZ8hTS+AqcGxsaQntl3IRBw65QrBI6lxzqDEL7IAo/XCEqRTKGfOX56Vea5TH9SZczRVxuzk1re04z/YjuYCJA==}
+  unzipper@0.12.5:
+    resolution: {integrity: sha512-tXYOi9R57Uj/2Z25SOs5RRSzq886MBQj2gY8dPL+xl/kv6s6SvByoKfAtvfVeEuhntWDgjd2o9p2lb4TVPAz0A==}
 
   update-browserslist-db@1.3.2:
     resolution: {integrity: sha512-UQ+MSxlhRm1bzjhU+DcuXfjFO1FzNtqhK5+9Yvlp90ItDLk5vT932A0rFu619nf7RVS+Y/VeaUW1jaRDqZ8VJw==}
@@ -9399,14 +9403,14 @@ snapshots:
     dependencies:
       lodash.camelcase: 4.3.0
       long: 5.3.2
-      protobufjs: 7.6.5
+      protobufjs: 7.6.6
       yargs: 17.7.3
 
   '@grpc/proto-loader@0.8.0':
     dependencies:
       lodash.camelcase: 4.3.0
       long: 5.3.2
-      protobufjs: 7.6.5
+      protobufjs: 7.6.6
       yargs: 17.7.3
 
   '@humanwhocodes/config-array@0.13.0(supports-color@8.1.1)':
@@ -11051,7 +11055,7 @@ snapshots:
       tar: 7.5.24
       temp-file: 3.4.0
       tiny-async-pool: 1.3.0
-      unzipper: 0.12.3
+      unzipper: 0.12.5
       which: 5.0.0
     transitivePeerDependencies:
       - supports-color
@@ -11227,6 +11231,8 @@ snapshots:
   bcryptjs@3.0.3: {}
 
   before-after-hook@3.0.2: {}
+
+  better-db2@https://codeload.github.com/rathboma/db2-node/tar.gz/7fa63bc474ceb309a7ff257329ce71521e050649: {}
 
   better-sqlite3@13.0.3:
     dependencies:
@@ -11682,8 +11688,6 @@ snapshots:
 
   dayjs@1.11.21: {}
 
-  db2-node@https://codeload.github.com/rathboma/db2-node/tar.gz/a747ecaf5e5ee18e1be2054b128627ebf0a51e9b: {}
-
   de-indent@1.0.2: {}
 
   debug@2.6.9(supports-color@8.1.1):
@@ -11807,7 +11811,7 @@ snapshots:
       '@grpc/grpc-js': 1.14.5
       '@grpc/proto-loader': 0.7.15
       docker-modem: 5.0.7(supports-color@8.1.1)
-      protobufjs: 7.6.5
+      protobufjs: 7.6.6
       tar-fs: 2.1.4
       uuid: 10.0.0
     transitivePeerDependencies:
@@ -12475,6 +12479,12 @@ snapshots:
   fs-constants@1.0.0: {}
 
   fs-extra@10.1.0:
+    dependencies:
+      graceful-fs: 4.2.11
+      jsonfile: 6.2.0
+      universalify: 2.0.1
+
+  fs-extra@11.3.1:
     dependencies:
       graceful-fs: 4.2.11
       jsonfile: 6.2.0
@@ -14162,7 +14172,7 @@ snapshots:
 
   proto-list@1.2.4: {}
 
-  protobufjs@7.6.5:
+  protobufjs@7.6.6:
     dependencies:
       '@protobufjs/aspromise': 1.1.2
       '@protobufjs/base64': 1.1.2
@@ -15332,11 +15342,11 @@ snapshots:
       mkdirp: 0.5.6
       yaku: 0.16.7
 
-  unzipper@0.12.3:
+  unzipper@0.12.5:
     dependencies:
       bluebird: 3.7.2
       duplexer2: 0.1.4
-      fs-extra: 11.3.5
+      fs-extra: 11.3.1
       graceful-fs: 4.2.11
       node-int64: 0.4.0
 

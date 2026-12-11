@@ -1,5 +1,5 @@
 import { BeeCursor, TableColumn } from "@/lib/db/models";
-import type { Connection, Cursor, Pool } from 'db2-node';
+import type { Connection, Cursor, Pool } from 'better-db2';
 import rawLog from '@bksLogger';
 
 const log = rawLog.scope('db2:cursor');

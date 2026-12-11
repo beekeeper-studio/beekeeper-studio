@@ -1,4 +1,4 @@
-// Knex client for IBM Db2 (LUW), backed by the pure TypeScript db2-node
+// Knex client for IBM Db2 (LUW), backed by the pure TypeScript better-db2
 // driver. Db2 SQL is close enough to Postgres (double-quoted identifiers,
 // ALTER COLUMN, standard joins) that the Postgres compilers are the base;
 // the Db2 classes override what differs.
@@ -45,7 +45,7 @@ class Client_Db2 extends Client_PG {
   _driver() {
     // Only loaded when knex is given a connection, which never happens in the
     // renderer: there knex only generates SQL.
-    return require('db2-node')
+    return require('better-db2')
   }
 
   // `?` markers stay as they are: Db2 takes them natively.
@@ -133,7 +133,7 @@ function escapeDb2String(str) {
 
 Object.assign(Client_Db2.prototype, {
   dialect: 'db2',
-  driverName: 'db2-node',
+  driverName: 'better-db2',
   canCancelQuery: true,
 
   _escapeBinding: makeEscape({

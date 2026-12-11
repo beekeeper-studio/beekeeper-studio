@@ -1,8 +1,8 @@
 import { readFileSync } from 'fs';
 import _ from 'lodash';
 import knexlib from 'knex';
-import { createPool } from 'db2-node';
-import type { ColumnDescriptor, ConnectOptions, Connection, Pool, QueryResult as Db2QueryResult } from 'db2-node';
+import { createPool } from 'better-db2';
+import type { ColumnDescriptor, ConnectOptions, Connection, Pool, QueryResult as Db2QueryResult } from 'better-db2';
 import { IDbConnectionServer } from '@/lib/db/backendTypes';
 import { BasicDatabaseClient, NoOpContextProvider } from '@/lib/db/clients/BasicDatabaseClient';
 import {

@@ -5,21 +5,28 @@
 //
 // Layout: logo + heading, a compact grid of paid features (the one the user
 // clicked moves to the top and is tinted), a rotating quote, the upsell
-// buttons and a two-item assurance footer. Honey (the logo yellow) is the only
-// accent; everything else comes from the theme's gray scale so custom themes
-// carry over.
+// buttons and a two-item assurance footer. The theme's accent (--primary-*,
+// from --base-accent: honey in the default theme) is the only accent;
+// everything else comes from the theme's gray scale and hues, so every theme
+// carries over.
 
 .upgrade-panel {
-  // One theme hue per feature row, so light/dark and custom themes carry
-  // over. Cloud is a blue/green mix (teal) until themes define one.
-  --upgrade-honey: var(--yellow-text);
+  // The theme's accent: honey (the logo yellow) in the default theme.
+  --upgrade-honey: var(--primary-text);
+  --upgrade-tint: color-mix(in srgb, var(--primary-solid-bg) 7%, transparent);
+  // The surface the panel sits on. Elements that must cover what's under
+  // them with an opaque fill use it, so they match in a modal and in a card.
+  --upgrade-surface: var(--panel-bg);
+  // One named theme colour per feature row, straight from the theme's
+  // tokens, so every theme recolours them.
   --upgrade-icon-ai: var(--purple-text);
   --upgrade-icon-import-export: var(--green-text);
   --upgrade-icon-editable-results: var(--blue-text);
-  --upgrade-icon-json: color-mix(in srgb, var(--orange-text) 70%, var(--text));
-  --upgrade-icon-cloud: color-mix(in srgb, color-mix(in srgb, var(--blue-text), var(--green-text)) 70%, var(--text));
+  --upgrade-icon-json: var(--orange-text);
+  --upgrade-icon-cloud: var(--pink-text);
   --upgrade-icon-enterprise: var(--yellow-text);
 
+  position: relative; // anchors the feature video side panel
   width: 100%;
   // Set explicitly: outside a modal the panel would otherwise inherit whatever
   // text color the surrounding tab pane happens to use.
@@ -100,10 +107,82 @@
       font-size: 15px;
       color: var(--upgrade-honey);
     }
+    // "Demo" label on rows with a clip: hidden at rest, shown on hover and
+    // focus, and as "Playing" in honey on the row whose clip is open.
+    // It sits over the end of the blurb rather than in its own column, so
+    // the blurbs keep their full width (one line each) and the modal stays
+    // short. Its solid background matches the row it sits on.
+    .upgrade-feature-demo {
+      position: absolute;
+      // 1px in from the top and right so it doesn't cover the list's
+      // inset border.
+      top: 1px;
+      bottom: 0;
+      right: 1px;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.2rem;
+      padding: 0 0.75rem 0 0.625rem;
+      background: color-mix(in srgb, var(--text) 4%, var(--upgrade-surface));
+      font-size: 0.75rem;
+      color: var(--text);
+      opacity: 0;
+      transition: opacity 0.12s ease;
+
+      .material-icons {
+        font-size: 15px;
+      }
+    }
+
+    // Rows with a demo clip are buttons that open the video side panel.
+    &.upgrade-feature--playable {
+      position: relative;
+      width: 100%;
+      margin: 0;
+      border-top: 0;
+      border-left: 0;
+      border-right: 0;
+      border-radius: 0;
+      background: transparent;
+      font: inherit;
+      font-size: 0.875rem;
+      color: inherit;
+      text-align: left;
+      text-transform: none;
+      cursor: pointer;
+
+      &:hover {
+        background: color-mix(in srgb, var(--text) 4%, transparent);
+      }
+      &:hover,
+      &:focus-visible {
+        .upgrade-feature-demo {
+          opacity: 1;
+        }
+      }
+      &:focus-visible {
+        outline: 2px solid var(--upgrade-honey);
+        outline-offset: -2px;
+      }
+    }
+
+    // The row whose clip is showing.
+    &.upgrade-feature--playing {
+      background: var(--upgrade-tint);
+      .upgrade-feature-blurb {
+        color: var(--text);
+      }
+      .upgrade-feature-demo {
+        opacity: 1;
+        color: var(--upgrade-honey);
+        // The row's tint shows through, so the label doesn't read as a box.
+        background: transparent;
+      }
+    }
 
     // The feature the user tried to use.
     &.upgrade-feature--selected {
-      background: color-mix(in srgb, var(--yellow-solid-bg) 7%, transparent);
+      background: var(--upgrade-tint);
       .upgrade-feature-blurb {
         color: var(--text);
       }
@@ -115,6 +194,101 @@
     &--json .upgrade-feature-icon { color: var(--upgrade-icon-json); }
     &--cloud .upgrade-feature-icon { color: var(--upgrade-icon-cloud); }
     &--enterprise .upgrade-feature-icon { color: var(--upgrade-icon-enterprise); }
+  }
+
+  // Experimental: a tall looping demo clip for the clicked feature, in a
+  // panel that slides out to the right of the modal. It matches the modal's
+  // height, so opening it never changes the modal's size.
+  .upgrade-video-panel {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 100%;
+    width: 280px;
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+    box-sizing: border-box;
+    padding: 0.875rem 1rem 1rem;
+    background: var(--bg-base);
+    border-left: 1px solid var(--border-subtle);
+    border-radius: 0 var(--panel-border-radius) var(--panel-border-radius) 0;
+    box-shadow: var(--panel-shadow);
+    // Keeps the shadow from darkening the modal along the seam.
+    clip-path: inset(-40px -40px -40px 0);
+  }
+
+  .upgrade-video-header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 32px;
+
+    .upgrade-feature-icon {
+      font-size: 17px;
+    }
+  }
+
+  .upgrade-video-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--text-contrast);
+  }
+
+  .upgrade-video-close {
+    opacity: 0.5;
+    &:hover {
+      opacity: 1;
+    }
+  }
+
+  .upgrade-video-icon--ai { color: var(--upgrade-icon-ai); }
+  .upgrade-video-icon--import-export { color: var(--upgrade-icon-import-export); }
+  .upgrade-video-icon--editable-results { color: var(--upgrade-icon-editable-results); }
+  .upgrade-video-icon--json { color: var(--upgrade-icon-json); }
+  .upgrade-video-icon--cloud { color: var(--upgrade-icon-cloud); }
+  .upgrade-video-icon--enterprise { color: var(--upgrade-icon-enterprise); }
+
+  // Takes whatever height is left under the header. The clip scales to fit
+  // inside it whole (never cropped), so nothing at its edges is lost.
+  .upgrade-video-frame {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+  }
+
+  .upgrade-video {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 100%;
+    border-radius: 6px;
+    background: var(--background);
+    box-shadow: 0 0 0 1px var(--border-subtle);
+  }
+
+  .upgrade-video-enter-active,
+  .upgrade-video-leave-active {
+    transition: transform 0.2s ease, opacity 0.2s ease;
+  }
+  .upgrade-video-enter,
+  .upgrade-video-leave-to {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .upgrade-video-enter-active,
+    .upgrade-video-leave-active {
+      transition: none;
+    }
   }
 
   .upgrade-feature-more {
@@ -229,13 +403,40 @@
     }
   }
 
+  // The expanded body of a card with its own heading: no header, so the
+  // feature list starts at the top.
+  &.upgrade-panel--embedded .upgrade-panel-body {
+    padding-top: 0;
+  }
+
+  // No room to the right of the panel: the clip opens below the feature
+  // list instead, inside the panel, above the buttons and footer.
+  &.upgrade-panel--video-inline {
+    display: flex;
+    flex-direction: column;
+    > * { order: 2; }
+    > .upgrade-panel-body { order: 0; }
+    > .upgrade-video-panel { order: 1; }
+  }
+  &.upgrade-panel--video-inline .upgrade-video-panel {
+    position: static;
+    width: auto;
+    height: 420px;
+    margin: 1rem 1.5rem 0;
+    border-left: 0;
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 1px var(--border-subtle);
+    clip-path: none;
+  }
+
   // Standalone (inline in a tab, or on the connection screen): the panel
   // supplies the card surface a modal would otherwise provide.
   &.upgrade-panel--standalone {
+    --upgrade-surface: var(--bg-subtle);
     max-width: 560px;
     margin: 1.5rem auto;
-    background: var(--bg-subtle);
-    border-radius: 8px;
+    background: var(--upgrade-surface);
+    border-radius: var(--panel-border-radius);
     overflow: hidden; // clips the footer to the card's corners
     @include card-shadow;
 
@@ -258,4 +459,36 @@
   align-items: safe center;
   justify-content: center;
   padding: 0 1.5rem;
+}
+
+// SQL AI shell tab: the standalone panel with its clip open beside it.
+.ai-shell-upsell {
+  width: 100%;
+  transition: transform 0.2s ease;
+
+  // The clip hangs outside the card, so the card can't clip its children:
+  // round the footer onto the card's corners instead.
+  .upgrade-panel--standalone {
+    overflow: visible;
+    .upgrade-assurances {
+      border-radius: 0 0 var(--panel-border-radius) var(--panel-border-radius);
+    }
+  }
+  .upgrade-panel:not(.upgrade-panel--video-inline) .upgrade-video-panel {
+    border-radius: 0 var(--panel-border-radius) var(--panel-border-radius) 0;
+  }
+
+  // Clip open beside the card: shift left by half the clip's width so the
+  // two sit centred together, and square off the corners where they meet.
+  &.ai-shell-upsell--video-side {
+    transform: translateX(-140px);
+    .upgrade-panel--standalone {
+      border-top-right-radius: 0;
+      border-bottom-right-radius: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
 }
