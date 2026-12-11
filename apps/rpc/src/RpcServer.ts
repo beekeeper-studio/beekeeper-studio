@@ -86,8 +86,6 @@ export interface RpcServerHooks {
 
 export interface HandleRequestOptions {
   signal?: AbortSignal;
-  /** Answers this request in place of the method's own handler, after the same hooks. */
-  handler?: Method;
   /** Added to the context that hooks and the handler get. Nothing a caller sends ends up here. */
   context?: object;
 }
@@ -95,7 +93,6 @@ export interface HandleRequestOptions {
 interface RespondOptions {
   context: RequestContext;
   controller: AbortController;
-  handler?: Method;
 }
 
 /** Handles requests from RpcClient over a message port. */
@@ -238,12 +235,11 @@ export class RpcServer<
         () => cancelled.reject(options.controller.signal.reason),
         { once: true },
       );
-      const registered = this.handlers.get(request.method as keyof MethodMap);
-      if (!registered) {
+      const handler = this.handlers.get(request.method as keyof MethodMap);
+      if (!handler) {
         const methods = [...this.handlers.keys()].map(String);
         throw new UnknownMethodError(request.method, methods);
       }
-      const handler = options.handler ?? registered;
       const result = await Promise.race([
         handler(request.params, options.context),
         cancelled.promise,
@@ -286,7 +282,6 @@ export class RpcServer<
       const response = await this.server.receive(request, {
         context,
         controller,
-        handler: options.handler,
       });
       for (const hook of this.hooks.afterReceive) {
         await hook(context, response);

@@ -33,9 +33,9 @@ export default {
     /** Sent to AI agents when they connect, to explain how to use the tools. */
     instructions: [
       "These tools work with the database connections that are open in the Beekeeper Studio desktop app.",
-      "Call request_access before using a connection, so the user can approve it in the app. If it reports APPROVAL_PENDING, ask the user to answer the request in Beekeeper Studio, then call it again.",
+      "Call request_access before using a connection, so the user can approve it in the app. It waits for the user to answer. If it reports APPROVAL_PENDING, another request is open in Beekeeper Studio: ask the user to answer it, then call it again.",
       "The user chooses what this client may read and run. A call outside that fails with NOT_PERMITTED; don't retry it.",
-      "With several connections open, pass `connection` with a name or id from list_open_connections.",
+      "With several connections open, pass `connection` with an id from list_open_connections.",
       "Some calls wait for the user to confirm them in the app, so they can take a while.",
     ].join("\n"),
   },

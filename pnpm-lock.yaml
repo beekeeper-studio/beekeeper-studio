@@ -209,7 +209,7 @@ importers:
         version: 5.8.3
       vitest:
         specifier: ~4.1.11
-        version: 4.1.11(@types/node@22.19.11)(happy-dom@21.0.4)(jsdom@27.4.0(@noble/hashes@2.2.0)(supports-color@8.1.1))(vite@8.3.5(@types/node@22.19.11)(esbuild@0.27.2)(jiti@2.6.1)(sass-embedded@1.97.3)(sass@1.77.8)(tsx@4.21.0)(yaml@2.9.1))
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@22.19.11)(happy-dom@21.0.4)(jsdom@27.4.0(@noble/hashes@2.2.0)(supports-color@8.1.1))(vite@8.3.5(@types/node@22.19.11)(esbuild@0.27.2)(jiti@2.6.1)(sass-embedded@1.97.3)(sass@1.77.8)(tsx@4.21.0)(yaml@2.9.1))
 
   apps/studio:
     dependencies:
@@ -299,7 +299,7 @@ importers:
         version: 2.5.0
       '@mongosh/browser-runtime-electron':
         specifier: ^5.3.4
-        version: 5.3.4(@aws-sdk/credential-providers@3.1030.0)(@mongodb-js/oidc-plugin@2.0.8(supports-color@8.1.1))(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(mongodb-log-writer@2.5.16(bson@7.2.0))(mongodb@6.21.0(@aws-sdk/credential-providers@3.1030.0)(kerberos@2.2.2)(socks@2.8.7))(socks@2.8.7)(supports-color@8.1.1)(zod@3.25.76)
+        version: 5.3.4(@aws-sdk/credential-providers@3.1030.0)(@mongodb-js/oidc-plugin@2.0.8(supports-color@8.1.1))(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(mongodb-log-writer@2.5.16(bson@7.2.0))(mongodb@6.21.0(@aws-sdk/credential-providers@3.1030.0)(kerberos@2.2.2)(socks@2.8.7))(socks@2.8.7)(supports-color@8.1.1)(zod@4.6.7)
       '@mongosh/service-provider-node-driver':
         specifier: ^5.0.8
         version: 5.0.8(mongodb-log-writer@2.5.16(bson@7.2.0))(supports-color@8.1.1)
@@ -663,6 +663,9 @@ importers:
       yargs-parser:
         specifier: ^21.0.0
         version: 21.1.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@aws-sdk/types':
         specifier: ^3.127.0
@@ -977,7 +980,7 @@ importers:
         version: 1.0.0(vite@8.3.5(@types/node@25.2.0)(esbuild@0.27.2)(jiti@2.6.1)(sass-embedded@1.97.3)(sass@1.77.8)(tsx@4.21.0)(yaml@2.9.1))(vue@2.7.16)
       vitest:
         specifier: ~4.1.11
-        version: 4.1.11(@types/node@25.2.0)(happy-dom@21.0.4)(jsdom@27.4.0(@noble/hashes@2.2.0)(supports-color@8.1.1))(vite@8.3.5(@types/node@25.2.0)(esbuild@0.27.2)(jiti@2.6.1)(sass-embedded@1.97.3)(sass@1.77.8)(tsx@4.21.0)(yaml@2.9.1))
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@25.2.0)(happy-dom@21.0.4)(jsdom@27.4.0(@noble/hashes@2.2.0)(supports-color@8.1.1))(vite@8.3.5(@types/node@25.2.0)(esbuild@0.27.2)(jiti@2.6.1)(sass-embedded@1.97.3)(sass@1.77.8)(tsx@4.21.0)(yaml@2.9.1))
       vscode-uri:
         specifier: ^3.0.8
         version: 3.0.8
@@ -7650,9 +7653,6 @@ packages:
     resolution: {integrity: sha512-zK7YHHz4ZXpW89AHXUPbQVGKI7uvkd3hzusTdotCg1UxyaVtg0zFJSTfW/Dq5f7OBBVnq6cZIaC8Ti4hb6dtCA==}
     engines: {node: '>= 14'}
 
-  zod@3.25.76:
-    resolution: {integrity: sha512-gzUt/qt81nXsFGKIFcC3YnfEAx5NkunCfnDlvuBSSFS02bcXu4Lmea0AFIUwbLWxWPx3d9p8S5QoaujKcNQxcQ==}
-
   zod@4.6.7:
     resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
 
@@ -9253,10 +9253,10 @@ snapshots:
       bson: 7.2.0
       semver: 7.7.4
 
-  '@mongodb-js/mongodb-ts-autocomplete@0.6.8(@aws-sdk/credential-providers@3.1030.0)(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)(zod@3.25.76)':
+  '@mongodb-js/mongodb-ts-autocomplete@0.6.8(@aws-sdk/credential-providers@3.1030.0)(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)(zod@4.6.7)':
     dependencies:
       '@mongodb-js/ts-autocomplete': 0.5.8(supports-color@8.1.1)
-      '@mongosh/shell-api': 5.1.6(@aws-sdk/credential-providers@3.1030.0)(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)(zod@3.25.76)
+      '@mongosh/shell-api': 5.1.6(@aws-sdk/credential-providers@3.1030.0)(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)(zod@4.6.7)
       debug: 4.4.3(supports-color@8.1.1)
       lodash: 4.18.1
       mongodb-schema: 12.7.0(@aws-sdk/credential-providers@3.1030.0)(kerberos@2.2.2)(socks@2.8.7)
@@ -9301,13 +9301,13 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@mongosh/arg-parser@5.0.2(zod@3.25.76)':
+  '@mongosh/arg-parser@5.0.2(zod@4.6.7)':
     dependencies:
       '@mongosh/errors': 2.4.6
       '@mongosh/i18n': 2.20.2
       mongodb-connection-string-url: 7.0.1
       yargs-parser: 20.2.9
-      zod: 3.25.76
+      zod: 4.6.7
 
   '@mongosh/async-rewriter2@2.4.15(supports-color@8.1.1)':
     dependencies:
@@ -9319,11 +9319,11 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@mongosh/autocomplete@5.1.6(@aws-sdk/credential-providers@3.1030.0)(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)(zod@3.25.76)':
+  '@mongosh/autocomplete@5.1.6(@aws-sdk/credential-providers@3.1030.0)(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)(zod@4.6.7)':
     dependencies:
       '@mongodb-js/mongodb-constants': 0.20.2(bson@7.2.0)
-      '@mongodb-js/mongodb-ts-autocomplete': 0.6.8(@aws-sdk/credential-providers@3.1030.0)(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)(zod@3.25.76)
-      '@mongosh/shell-api': 5.1.6(@aws-sdk/credential-providers@3.1030.0)(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)(zod@3.25.76)
+      '@mongodb-js/mongodb-ts-autocomplete': 0.6.8(@aws-sdk/credential-providers@3.1030.0)(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)(zod@4.6.7)
+      '@mongosh/shell-api': 5.1.6(@aws-sdk/credential-providers@3.1030.0)(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)(zod@4.6.7)
       semver: 7.7.4
     transitivePeerDependencies:
       - '@aws-sdk/credential-providers'
@@ -9337,12 +9337,12 @@ snapshots:
       - supports-color
       - zod
 
-  '@mongosh/browser-runtime-core@5.3.4(@aws-sdk/credential-providers@3.1030.0)(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)(zod@3.25.76)':
+  '@mongosh/browser-runtime-core@5.3.4(@aws-sdk/credential-providers@3.1030.0)(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)(zod@4.6.7)':
     dependencies:
-      '@mongosh/autocomplete': 5.1.6(@aws-sdk/credential-providers@3.1030.0)(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)(zod@3.25.76)
+      '@mongosh/autocomplete': 5.1.6(@aws-sdk/credential-providers@3.1030.0)(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)(zod@4.6.7)
       '@mongosh/service-provider-core': 5.0.3(@aws-sdk/credential-providers@3.1030.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)
-      '@mongosh/shell-api': 5.1.6(@aws-sdk/credential-providers@3.1030.0)(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)(zod@3.25.76)
-      '@mongosh/shell-evaluator': 5.1.6(@aws-sdk/credential-providers@3.1030.0)(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)(zod@3.25.76)
+      '@mongosh/shell-api': 5.1.6(@aws-sdk/credential-providers@3.1030.0)(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)(zod@4.6.7)
+      '@mongosh/shell-evaluator': 5.1.6(@aws-sdk/credential-providers@3.1030.0)(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)(zod@4.6.7)
     transitivePeerDependencies:
       - '@aws-sdk/credential-providers'
       - '@mongodb-js/zstd'
@@ -9355,9 +9355,9 @@ snapshots:
       - supports-color
       - zod
 
-  '@mongosh/browser-runtime-electron@5.3.4(@aws-sdk/credential-providers@3.1030.0)(@mongodb-js/oidc-plugin@2.0.8(supports-color@8.1.1))(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(mongodb-log-writer@2.5.16(bson@7.2.0))(mongodb@6.21.0(@aws-sdk/credential-providers@3.1030.0)(kerberos@2.2.2)(socks@2.8.7))(socks@2.8.7)(supports-color@8.1.1)(zod@3.25.76)':
+  '@mongosh/browser-runtime-electron@5.3.4(@aws-sdk/credential-providers@3.1030.0)(@mongodb-js/oidc-plugin@2.0.8(supports-color@8.1.1))(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(mongodb-log-writer@2.5.16(bson@7.2.0))(mongodb@6.21.0(@aws-sdk/credential-providers@3.1030.0)(kerberos@2.2.2)(socks@2.8.7))(socks@2.8.7)(supports-color@8.1.1)(zod@4.6.7)':
     dependencies:
-      '@mongosh/browser-runtime-core': 5.3.4(@aws-sdk/credential-providers@3.1030.0)(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)(zod@3.25.76)
+      '@mongosh/browser-runtime-core': 5.3.4(@aws-sdk/credential-providers@3.1030.0)(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)(zod@4.6.7)
       '@mongosh/service-provider-core': 5.0.3(@aws-sdk/credential-providers@3.1030.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)
       '@mongosh/types': 5.0.3(@mongodb-js/oidc-plugin@2.0.8(supports-color@8.1.1))(mongodb-log-writer@2.5.16(bson@7.2.0))(mongodb@6.21.0(@aws-sdk/credential-providers@3.1030.0)(kerberos@2.2.2)(socks@2.8.7))(supports-color@8.1.1)
     transitivePeerDependencies:
@@ -9439,9 +9439,9 @@ snapshots:
       - snappy
       - supports-color
 
-  '@mongosh/shell-api@5.1.6(@aws-sdk/credential-providers@3.1030.0)(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)(zod@3.25.76)':
+  '@mongosh/shell-api@5.1.6(@aws-sdk/credential-providers@3.1030.0)(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)(zod@4.6.7)':
     dependencies:
-      '@mongosh/arg-parser': 5.0.2(zod@3.25.76)
+      '@mongosh/arg-parser': 5.0.2(zod@4.6.7)
       '@mongosh/errors': 2.4.6
       '@mongosh/i18n': 2.20.2
       '@mongosh/service-provider-core': 5.0.3(@aws-sdk/credential-providers@3.1030.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)
@@ -9465,10 +9465,10 @@ snapshots:
       '@mongosh/errors': 2.4.6
       bson: 7.2.0
 
-  '@mongosh/shell-evaluator@5.1.6(@aws-sdk/credential-providers@3.1030.0)(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)(zod@3.25.76)':
+  '@mongosh/shell-evaluator@5.1.6(@aws-sdk/credential-providers@3.1030.0)(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)(zod@4.6.7)':
     dependencies:
       '@mongosh/async-rewriter2': 2.4.15(supports-color@8.1.1)
-      '@mongosh/shell-api': 5.1.6(@aws-sdk/credential-providers@3.1030.0)(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)(zod@3.25.76)
+      '@mongosh/shell-api': 5.1.6(@aws-sdk/credential-providers@3.1030.0)(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)(zod@4.6.7)
       mongodb-redact: 1.4.5
     transitivePeerDependencies:
       - '@aws-sdk/credential-providers'
@@ -15006,7 +15006,7 @@ snapshots:
     transitivePeerDependencies:
       - msw
 
-  vitest@4.1.11(@types/node@22.19.11)(happy-dom@21.0.4)(jsdom@27.4.0(@noble/hashes@2.2.0)(supports-color@8.1.1))(vite@8.3.5(@types/node@22.19.11)(esbuild@0.27.2)(jiti@2.6.1)(sass-embedded@1.97.3)(sass@1.77.8)(tsx@4.21.0)(yaml@2.9.1)):
+  vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@22.19.11)(happy-dom@21.0.4)(jsdom@27.4.0(@noble/hashes@2.2.0)(supports-color@8.1.1))(vite@8.3.5(@types/node@22.19.11)(esbuild@0.27.2)(jiti@2.6.1)(sass-embedded@1.97.3)(sass@1.77.8)(tsx@4.21.0)(yaml@2.9.1)):
     dependencies:
       '@vitest/expect': 4.1.11
       '@vitest/mocker': 4.1.11(vite@8.3.5(@types/node@22.19.11)(esbuild@0.27.2)(jiti@2.6.1)(sass-embedded@1.97.3)(sass@1.77.8)(tsx@4.21.0)(yaml@2.9.1))
@@ -15029,13 +15029,14 @@ snapshots:
       vite: 8.3.5(@types/node@22.19.11)(esbuild@0.27.2)(jiti@2.6.1)(sass-embedded@1.97.3)(sass@1.77.8)(tsx@4.21.0)(yaml@2.9.1)
       why-is-node-running: 2.3.0
     optionalDependencies:
+      '@opentelemetry/api': 1.9.1
       '@types/node': 22.19.11
       happy-dom: 21.0.4
       jsdom: 27.4.0(@noble/hashes@2.2.0)(supports-color@8.1.1)
     transitivePeerDependencies:
       - msw
 
-  vitest@4.1.11(@types/node@25.2.0)(happy-dom@21.0.4)(jsdom@27.4.0(@noble/hashes@2.2.0)(supports-color@8.1.1))(vite@8.3.5(@types/node@25.2.0)(esbuild@0.27.2)(jiti@2.6.1)(sass-embedded@1.97.3)(sass@1.77.8)(tsx@4.21.0)(yaml@2.9.1)):
+  vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@25.2.0)(happy-dom@21.0.4)(jsdom@27.4.0(@noble/hashes@2.2.0)(supports-color@8.1.1))(vite@8.3.5(@types/node@25.2.0)(esbuild@0.27.2)(jiti@2.6.1)(sass-embedded@1.97.3)(sass@1.77.8)(tsx@4.21.0)(yaml@2.9.1)):
     dependencies:
       '@vitest/expect': 4.1.11
       '@vitest/mocker': 4.1.11(vite@8.3.5(@types/node@25.2.0)(esbuild@0.27.2)(jiti@2.6.1)(sass-embedded@1.97.3)(sass@1.77.8)(tsx@4.21.0)(yaml@2.9.1))
@@ -15058,6 +15059,7 @@ snapshots:
       vite: 8.3.5(@types/node@25.2.0)(esbuild@0.27.2)(jiti@2.6.1)(sass-embedded@1.97.3)(sass@1.77.8)(tsx@4.21.0)(yaml@2.9.1)
       why-is-node-running: 2.3.0
     optionalDependencies:
+      '@opentelemetry/api': 1.9.1
       '@types/node': 25.2.0
       happy-dom: 21.0.4
       jsdom: 27.4.0(@noble/hashes@2.2.0)(supports-color@8.1.1)
@@ -15375,7 +15377,5 @@ snapshots:
       archiver-utils: 5.0.2
       compress-commons: 6.0.2
       readable-stream: 4.7.0
-
-  zod@3.25.76: {}
 
   zod@4.6.7: {}

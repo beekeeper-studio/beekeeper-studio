@@ -2,11 +2,11 @@ import type { TableParams, IndexesResult } from "@beekeeperstudio/rpc";
 import type { CliRequestContext } from "../types";
 import { findTable } from "../helpers";
 
+import { z } from "zod";
 import {
-  simpleMcpTool,
+  type McpTool,
   READ_ONLY,
   tableProperties,
-  tableTarget,
 } from "../mcp/toolShared";
 
 export async function listTableIndexes(
@@ -25,17 +25,10 @@ export async function listTableIndexes(
   return { ...table, indexes };
 }
 
-export const listTableIndexesTool = simpleMcpTool({
+export const listTableIndexesTool: McpTool = {
   name: "list_table_indexes",
   title: "List table indexes",
   description: "List the indexes of a table. Views have none.",
-  inputSchema: {
-    type: "object",
-    properties: tableProperties,
-    required: ["name"],
-    additionalProperties: false,
-  },
+  inputSchema: z.strictObject(tableProperties),
   annotations: { ...READ_ONLY, title: "List table indexes" },
-  handle: (args, context) =>
-    listTableIndexes({ ...args, ...tableTarget(args) }, context),
-});
+};

@@ -1,7 +1,8 @@
 import { CliError, type SwitchTabParams } from "@beekeeperstudio/rpc";
 import type { CliRequestContext } from "../types";
 
-import { simpleMcpTool, connectionProperty } from "../mcp/toolShared";
+import { z } from "zod";
+import { type McpTool, connectionProperty } from "../mcp/toolShared";
 
 export async function switchTab(
   params: SwitchTabParams,
@@ -15,20 +16,15 @@ export async function switchTab(
   });
 }
 
-export const switchTabTool = simpleMcpTool({
+export const switchTabTool: McpTool = {
   name: "switch_tab",
   title: "Switch tab",
   description:
     "Switch Beekeeper Studio to an open tab, by the id open_tab returned.",
-  inputSchema: {
-    type: "object",
-    properties: {
-      connection: connectionProperty,
-      tab_id: { type: "integer", minimum: 1, description: "Id of the tab." },
-    },
-    required: ["tab_id"],
-    additionalProperties: false,
-  },
+  inputSchema: z.strictObject({
+    connection: connectionProperty,
+    tabId: z.int().min(1).describe("Id of the tab."),
+  }),
   annotations: {
     readOnlyHint: false,
     destructiveHint: false,
@@ -36,6 +32,4 @@ export const switchTabTool = simpleMcpTool({
     openWorldHint: false,
     title: "Switch tab",
   },
-  handle: (args, context) =>
-    switchTab({ ...args, tabId: args.tab_id }, context),
-});
+};

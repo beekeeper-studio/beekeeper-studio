@@ -1,5 +1,8 @@
 import type { QueryResult } from "@beekeeperstudio/rpc";
 
+/** Rows per statement that execute_query returns when the call doesn't say. */
+export const DEFAULT_MAX_ROWS = 100;
+
 /** Longest text kept in one value of a query result. A single large value can fill a model's context on its own. */
 const MAX_VALUE_LENGTH = 1_000;
 
@@ -19,7 +22,10 @@ function shorten(value: unknown): unknown {
 }
 
 /** The result with at most `maxRows` rows per statement, and long values cut. */
-export function limitQuery(result: QueryResult, maxRows: number): QueryResult {
+export function limitQuery(
+  result: QueryResult,
+  maxRows = DEFAULT_MAX_ROWS,
+): QueryResult {
   return {
     ...result,
     results: (result.results || []).map((statement) => {

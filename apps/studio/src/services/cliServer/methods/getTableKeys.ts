@@ -3,11 +3,11 @@ import _ from "lodash";
 import type { CliRequestContext } from "../types";
 import { findTable } from "../helpers";
 
+import { z } from "zod";
 import {
-  simpleMcpTool,
+  type McpTool,
   READ_ONLY,
   tableProperties,
-  tableTarget,
 } from "../mcp/toolShared";
 
 export async function getTableKeys(
@@ -34,18 +34,11 @@ export async function getTableKeys(
   };
 }
 
-export const getTableKeysTool = simpleMcpTool({
+export const getTableKeysTool: McpTool = {
   name: "get_table_keys",
   title: "Get table keys",
   description:
     "Get the primary key and the foreign keys of a table. Views have none.",
-  inputSchema: {
-    type: "object",
-    properties: tableProperties,
-    required: ["name"],
-    additionalProperties: false,
-  },
+  inputSchema: z.strictObject(tableProperties),
   annotations: { ...READ_ONLY, title: "Get table keys" },
-  handle: (args, context) =>
-    getTableKeys({ ...args, ...tableTarget(args) }, context),
-});
+};

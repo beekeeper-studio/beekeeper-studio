@@ -33,9 +33,6 @@ export interface McpClientSnapshot extends CliClientSnapshot {
 
 export interface PendingClient {
   name: string;
-  mcpId?: string;
-  /** Settles when the user answers, so an MCP client's later calls can wait for the same prompt. */
-  approval?: Promise<unknown>;
 }
 
 /** The MCP client a tool call came from. */
@@ -43,8 +40,6 @@ export interface McpCaller {
   /** One per socket. */
   id: string;
   name: string;
-  /** Aborted when the client disconnects. */
-  closed: AbortSignal;
 }
 
 export interface CliServerOptions {
@@ -54,6 +49,4 @@ export interface CliServerOptions {
   log?: LogFunctions;
   /** Reported to MCP clients as the server's version. */
   appVersion: string;
-  /** How long `request_access` waits for the user to answer. 30 seconds when left out. */
-  approvalWaitMs?: number;
 }

@@ -6,7 +6,8 @@ import {
 } from "@beekeeperstudio/rpc";
 import type { CliRequestContext } from "../types";
 
-import { simpleMcpTool, connectionProperty } from "../mcp/toolShared";
+import { z } from "zod";
+import { type McpTool, connectionProperty } from "../mcp/toolShared";
 
 export async function openTab(
   params: OpenTabParams,
@@ -25,31 +26,20 @@ export async function openTab(
   return { tabId };
 }
 
-export const openTabTool = simpleMcpTool({
+export const openTabTool: McpTool = {
   name: "open_tab",
   title: "Open a tab",
   description:
     "Open a new query tab in Beekeeper Studio and switch to it, prefilled with SQL for the user to review and run. The SQL is not run.",
-  inputSchema: {
-    type: "object",
-    properties: {
-      connection: connectionProperty,
-      tab: {
-        type: "string",
-        enum: [...TAB_TYPES],
-        description: "Type of tab. query when left out.",
-      },
-      sql: { type: "string", description: "SQL to put in the tab." },
-    },
-    required: [],
-    additionalProperties: false,
-  },
+  inputSchema: z.strictObject({
+    connection: connectionProperty,
+    tab: z.enum(TAB_TYPES).describe("Type of tab."),
+    sql: z.string().describe("SQL to put in the tab.").optional(),
+  }),
   annotations: {
     readOnlyHint: false,
     destructiveHint: false,
     openWorldHint: false,
     title: "Open a tab",
   },
-  handle: (args, context) =>
-    openTab({ ...args, tab: args.tab ?? "query" }, context),
-});
+};

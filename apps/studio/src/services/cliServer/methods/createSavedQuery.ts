@@ -11,11 +11,8 @@ import {
   EXCERPT_LENGTH,
 } from "../helpers";
 
-import {
-  simpleMcpTool,
-  connectionProperty,
-  sqlProperty,
-} from "../mcp/toolShared";
+import { z } from "zod";
+import { type McpTool, connectionProperty } from "../mcp/toolShared";
 
 export async function createSavedQuery(
   params: CreateSavedQueryParams,
@@ -40,24 +37,15 @@ export async function createSavedQuery(
   return { savedQuery: await loadSavedQuery(query.id) };
 }
 
-export const createSavedQueryTool = simpleMcpTool({
+export const createSavedQueryTool: McpTool = {
   name: "create_saved_query",
   title: "Save a query",
   description: "Save a new query in Beekeeper Studio.",
-  inputSchema: {
-    type: "object",
-    properties: {
-      connection: connectionProperty,
-      title: {
-        type: "string",
-        minLength: 1,
-        description: "Title of the query.",
-      },
-      sql: { ...sqlProperty, description: "SQL to save." },
-    },
-    required: ["title", "sql"],
-    additionalProperties: false,
-  },
+  inputSchema: z.strictObject({
+    connection: connectionProperty,
+    title: z.string().min(1).describe("Title of the query."),
+    text: z.string().min(1).describe("SQL to save."),
+  }),
   annotations: {
     readOnlyHint: false,
     destructiveHint: false,
@@ -65,6 +53,4 @@ export const createSavedQueryTool = simpleMcpTool({
     openWorldHint: false,
     title: "Save a query",
   },
-  handle: (args, context) =>
-    createSavedQuery({ ...args, text: args.sql }, context),
-});
+};

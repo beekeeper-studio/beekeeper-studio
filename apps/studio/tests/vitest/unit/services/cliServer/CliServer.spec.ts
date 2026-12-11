@@ -368,7 +368,6 @@ describe("CliServer", () => {
         port: socket,
         log: { info: (entry: any) => auditLog.push(entry) } as any,
         appVersion: "1.2.3",
-        approvalWaitMs: 500,
       });
       server.initialize();
       client = await createClient();
@@ -425,6 +424,24 @@ describe("CliServer", () => {
       expect(methods).not.toContain("initialize");
     });
 
+    it("returns at most max_rows rows of a query", async () => {
+      connection.connection.query = async () => ({
+        execute: async () => [{ rows: [{ n: 1 }, { n: 2 }, { n: 3 }] }],
+        cancel: Promise.resolve,
+      });
+      await client.callTool({ name: "request_access" });
+
+      const result = await client.callTool({
+        name: "execute_query",
+        arguments: { sql: "select n from numbers", max_rows: 2 },
+      });
+
+      expect(JSON.parse(text(result)).results[0]).toMatchObject({
+        rows: [{ n: 1 }, { n: 2 }],
+        truncated: true,
+      });
+    });
+
     it("only asks for access through request_access, and not again once approved", async () => {
       const refused = await client.callTool({ name: "list_tables" });
       expect(text(refused)).toContain("NOT_APPROVED");
@@ -438,20 +455,6 @@ describe("CliServer", () => {
       expect(text(allowed)).toContain("users");
     });
 
-    it("keeps the prompt open when the user is slow to approve", async () => {
-      disableAutoApprove();
-
-      const now = await client.callTool({ name: "request_access" });
-      expect(text(now)).toContain("APPROVAL_PENDING");
-
-      approve();
-
-      await client.callTool({ name: "request_access" });
-      const later = await client.callTool({ name: "list_tables" });
-      expect(text(later)).toContain("users");
-      expect(asked).toHaveLength(1);
-    });
-
     it("doesn't run what the user didn't permit", async () => {
       await client.callTool({ name: "request_access" });
       connection.cliClients[0].access.listTables = "deny";
@@ -461,16 +464,6 @@ describe("CliServer", () => {
 
       expect(text(result)).toContain("NOT_PERMITTED");
       expect(listTables).not.toHaveBeenCalled();
-    });
-
-    it("shares one prompt between calls made at the same time", async () => {
-      const results = await Promise.all([
-        client.callTool({ name: "request_access" }),
-        client.callTool({ name: "request_access" }),
-      ]);
-      expect(text(results[0])).toContain("is approved");
-      expect(text(results[1])).toContain("is approved");
-      expect(asked).toHaveLength(1);
     });
 
     it("doesn't let one client use access approved for another", async () => {
@@ -536,14 +529,15 @@ describe("CliServer", () => {
         versionNegotiation: { mode: { pin: "2026-07-28" } },
       });
       const result = await modernClient.callTool({ name: "request_access" });
-      expect(text(result)).toContain("is approved");
+      expect(text(result)).toBe("Done.");
       expect(asked[0].clientName).toBe("test-agent");
     });
 
     it("withdraws the approval request when the client disconnects", async () => {
       disableAutoApprove();
 
-      await client.callTool({ name: "request_access" })
+      const call = client.callTool({ name: "request_access" });
+      call.catch(() => {});
       await vi.waitFor(() => expect(asked).toHaveLength(1));
       expect(server.pendingClients.has("sid-mcp")).toBe(true);
 

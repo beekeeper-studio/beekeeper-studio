@@ -12,11 +12,11 @@ import {
   EXCERPT_LENGTH,
 } from "../helpers";
 
+import { z } from "zod";
 import {
-  simpleMcpTool,
+  type McpTool,
   connectionProperty,
   savedQueryIdProperty,
-  sqlProperty,
 } from "../mcp/toolShared";
 
 export async function updateSavedQuery(
@@ -51,21 +51,16 @@ export async function updateSavedQuery(
   return { savedQuery: await loadSavedQuery(id) };
 }
 
-export const updateSavedQueryTool = simpleMcpTool({
+export const updateSavedQueryTool: McpTool = {
   name: "update_saved_query",
   title: "Update a saved query",
   description: "Change the title, the SQL, or both, of a saved query.",
-  inputSchema: {
-    type: "object",
-    properties: {
-      connection: connectionProperty,
-      id: savedQueryIdProperty,
-      title: { type: "string", minLength: 1, description: "New title." },
-      sql: { ...sqlProperty, description: "New SQL." },
-    },
-    required: ["id"],
-    additionalProperties: false,
-  },
+  inputSchema: z.strictObject({
+    connection: connectionProperty,
+    id: savedQueryIdProperty,
+    title: z.string().min(1).describe("New title.").optional(),
+    text: z.string().min(1).describe("New SQL.").optional(),
+  }),
   annotations: {
     readOnlyHint: false,
     destructiveHint: true,
@@ -73,6 +68,4 @@ export const updateSavedQueryTool = simpleMcpTool({
     openWorldHint: false,
     title: "Update a saved query",
   },
-  handle: (args, context) =>
-    updateSavedQuery({ ...args, text: args.sql }, context),
-});
+};

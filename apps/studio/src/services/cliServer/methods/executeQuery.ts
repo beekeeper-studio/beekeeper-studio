@@ -22,15 +22,9 @@ import {
   QueryPermissionError,
 } from "@/lib/db/sql_tools";
 import { CHANGE_ACCESS_HINTS, confirm } from "../helpers";
-import {
-  simpleMcpTool,
-  connectionProperty,
-  sqlProperty,
-} from "../mcp/toolShared";
-import { limitQuery } from "../mcp/limitQuery";
-
-/** Rows per statement that execute_query returns when the call doesn't say. */
-const DEFAULT_MAX_ROWS = 100;
+import { z } from "zod";
+import { type McpTool, connectionProperty } from "../mcp/toolShared";
+import { DEFAULT_MAX_ROWS } from "../mcp/limitQuery";
 
 const READ_ONLY_HINT =
   "The connection is in read only mode, so only statements that read data run. " +
@@ -211,7 +205,7 @@ export async function executeQuery(
   };
 }
 
-export const executeQueryTool = simpleMcpTool({
+export const executeQueryTool: McpTool = {
   name: "execute_query",
   title: "Execute a query",
   description: [
@@ -219,24 +213,16 @@ export const executeQueryTool = simpleMcpTool({
     "Runs only the statement types the user approved for this client; anything else fails with NOT_PERMITTED and nothing runs.",
     "Some statements first wait for the user to confirm them in Beekeeper Studio, where the user can also edit the SQL. The result then shows the SQL that ran.",
   ].join(" "),
-  inputSchema: {
-    type: "object",
-    properties: {
-      connection: connectionProperty,
-      sql: {
-        ...sqlProperty,
-        description: "SQL to run. May hold several statements.",
-      },
-      max_rows: {
-        type: "integer",
-        minimum: 1,
-        maximum: MAX_QUERY_ROWS,
-        description: `Rows to return per statement. ${DEFAULT_MAX_ROWS} when left out.`,
-      },
-    },
-    required: ["sql"],
-    additionalProperties: false,
-  },
+  inputSchema: z.strictObject({
+    connection: connectionProperty,
+    sql: z.string().min(1).describe("SQL to run. May hold several statements."),
+    max_rows: z
+      .int()
+      .min(1)
+      .max(MAX_QUERY_ROWS)
+      .describe(`Rows to return per statement. ${DEFAULT_MAX_ROWS} when left out.`)
+      .optional(),
+  }),
   annotations: {
     readOnlyHint: false,
     destructiveHint: true,
@@ -244,9 +230,4 @@ export const executeQueryTool = simpleMcpTool({
     openWorldHint: false,
     title: "Execute a query",
   },
-  handle: async (args, context) =>
-    limitQuery(
-      await executeQuery(args, context),
-      args.max_rows ?? DEFAULT_MAX_ROWS,
-    ),
-});
+};

@@ -184,7 +184,8 @@
     "ws": "^8.23.0",
     "xel": "git+https://github.com/beekeeper-studio/xel.git#fed8526aa0130cb6a5bf82f9857864bd615254c1",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
-    "yargs-parser": "^21.0.0"
+    "yargs-parser": "^21.0.0",
+    "zod": "^4.6.7"
   },
   "optionalDependencies": {
     "kerberos": "^2.0.1",

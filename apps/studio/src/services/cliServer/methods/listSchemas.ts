@@ -1,7 +1,8 @@
 import type { SchemasParams, SchemasResult } from "@beekeeperstudio/rpc";
 import type { CliRequestContext } from "../types";
 
-import { simpleMcpTool, READ_ONLY, connectionProperty } from "../mcp/toolShared";
+import { z } from "zod";
+import { type McpTool, READ_ONLY, connectionProperty } from "../mcp/toolShared";
 
 export async function listSchemas(
   _params: SchemasParams,
@@ -11,16 +12,12 @@ export async function listSchemas(
   return { schemas: schemas || [] };
 }
 
-export const listSchemasTool = simpleMcpTool({
+export const listSchemasTool: McpTool = {
   name: "list_schemas",
   title: "List schemas",
   description: "List the schemas in the database.",
-  inputSchema: {
-    type: "object",
-    properties: { connection: connectionProperty },
-    required: [],
-    additionalProperties: false,
-  },
+  inputSchema: z.strictObject({
+    connection: connectionProperty,
+  }),
   annotations: { ...READ_ONLY, title: "List schemas" },
-  handle: listSchemas,
-});
+};

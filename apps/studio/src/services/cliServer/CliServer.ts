@@ -11,8 +11,13 @@ import {
   type RequestAccessParams,
   type RequestAccessResult,
   type RevokeTokenParams,
+  RequestOptions,
 } from "@beekeeperstudio/rpc";
-import { JSONRPC, type JSONRPCResponse } from "json-rpc-2.0";
+import {
+  JSONRPC,
+  type JSONRPCRequest,
+  type JSONRPCResponse,
+} from "json-rpc-2.0";
 import globals from "@/common/globals";
 import icon from "../../../public/icons/png/64x64.png?inline";
 import { getConnectedStates, state } from "@/handlers/handlerState";
@@ -59,11 +64,7 @@ import {
   updateSavedQuery,
   updateSavedQueryTool,
 } from "./methods/updateSavedQuery";
-import {
-  CHANGE_ACCESS_HINTS,
-  confirm,
-  connectionDisplayName,
-} from "./helpers";
+import { CHANGE_ACCESS_HINTS, confirm } from "./helpers";
 import { buildEndedEntry, buildStartedEntry, hashToken } from "./auditLog";
 import { redactMessage } from "@/lib/log/redact";
 import {
@@ -77,18 +78,13 @@ import rawLog, { type LogFunctions } from "@bksLogger";
 import type {
   CliClientSnapshot,
   CliServerOptions,
-  McpCaller,
   McpClientSnapshot,
   PendingClient,
 } from "./types";
-import { waitForApproval } from "./mcp/approval";
+import { requestAccessTool, revokeAccessTool } from "./mcp/accessTools";
 import { errorResult, mcpError } from "./mcp/errors";
-import {
-  READ_ONLY,
-  connectionProperty,
-  simpleMcpTool,
-  type McpTool,
-} from "./mcp/toolShared";
+import { limitQuery } from "./mcp/limitQuery";
+import type { McpTool } from "./mcp/toolShared";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import {
   CLIENT_INFO_META_KEY,
@@ -136,92 +132,6 @@ export class CliServer extends RpcServer {
   /** The tools MCP clients get, by the method whose permission and log name they use. */
   private readonly tools = new Map<MethodName, McpTool>();
 
-  private readonly requestAccessTool = simpleMcpTool({
-    name: "request_access",
-    title: "Request access",
-    description:
-      "Ask the user to approve access to a connection. Other tools need this first. After the user denied or revoked access, only ask again if they want to.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        connection: {
-          type: "string",
-          description:
-            "Name or id of an open connection, from list_open_connections. Can be left out when only one connection is open.",
-        },
-      },
-      required: [],
-      additionalProperties: false,
-    },
-    annotations: {
-      ...READ_ONLY,
-      idempotentHint: true,
-      title: "Request access",
-    },
-    handle: async (params, context) => {
-      const connection = await this.selectConnection(params, context);
-
-      if (!this.findMcpClient(connection.id, context.mcp.id)) {
-        const pending = this.pendingClients.get(connection.id);
-        let approval =
-          pending?.mcpId === context.mcp.id ? pending.approval : null;
-        if (!approval) {
-          // The prompt outlives this call, so later calls can wait for the same answer.
-          approval = this.requestAccess(
-            { connection: connection.id, clientName: context.mcp.name },
-            { ...context, signal: context.mcp.closed },
-          );
-          if (!pending) {
-            this.pendingClients.set(connection.id, {
-              name: normalizeClientName(context.mcp.name),
-              mcpId: context.mcp.id,
-              approval,
-            });
-            approval = approval.finally(() =>
-              this.pendingClients.delete(connection.id),
-            );
-          }
-        }
-        await waitForApproval(
-          approval,
-          connection,
-          context.signal,
-          this.options.approvalWaitMs,
-        );
-      }
-
-      context.client = this.findMcpClient(connection.id, context.mcp.id);
-
-      return [
-        `Access to "${connection.name}" (${connection.connectionType}) is approved.`,
-        "The user chose what this client may read and run. Calls outside that fail with NOT_PERMITTED.",
-      ].join("\n");
-    },
-  });
-
-  private readonly revokeAccessTool = simpleMcpTool({
-    name: "revoke_access",
-    title: "Revoke access",
-    description:
-      "Give up this client's access to a connection. Later calls on it fail until request_access asks the user again.",
-    inputSchema: {
-      type: "object",
-      properties: { connection: connectionProperty },
-      required: [],
-      additionalProperties: false,
-    },
-    annotations: {
-      readOnlyHint: false,
-      destructiveHint: false,
-      openWorldHint: false,
-      title: "Revoke access",
-    },
-    handle: async (_params, context) => {
-      await this.revokeToken({ token: context.client.token }, context);
-      return `Access to "${connectionDisplayName(context.state)}" is revoked.`;
-    },
-  });
-
   constructor(options: CliServerOptions) {
     super(options.port);
 
@@ -235,7 +145,7 @@ export class CliServer extends RpcServer {
     this.validateRequest = this.validateRequest.bind(this);
     this.requestAccess = this.requestAccess.bind(this);
     this.revokeToken = this.revokeToken.bind(this);
-    this.handleMcpStream = this.handleMcpStream.bind(this);
+    this.createMcpBridge = this.createMcpBridge.bind(this);
   }
 
   initialize(): void {
@@ -244,6 +154,7 @@ export class CliServer extends RpcServer {
     this.on("beforeReceive", this.identifyClient);
     this.on("beforeReceive", this.logActivityStarted);
     this.on("afterReceive", this.logActivityEnded);
+    this.on("afterReceive", this.limitMcpResult);
     this.on("beforeInvocation", this.validateRequest);
     this.on("beforeInvocation", this.requirePermission);
 
@@ -284,20 +195,18 @@ export class CliServer extends RpcServer {
     this.tools.set("getSavedQuery", getSavedQueryTool);
     this.tools.set("createSavedQuery", createSavedQueryTool);
     this.tools.set("updateSavedQuery", updateSavedQueryTool);
-    this.tools.set("requestAccess", this.requestAccessTool);
-    this.tools.set("revokeToken", this.revokeAccessTool);
+    this.tools.set("requestAccess", requestAccessTool);
+    this.tools.set("revokeToken", revokeAccessTool);
 
     if (this.port instanceof SocketServerPort) {
-      this.port.onStream(isMcpRequest, this.handleMcpStream);
+      this.port.onStream(isMcpRequest, this.createMcpBridge);
     }
   }
 
-  private handleMcpStream(socket: net.Socket, received: string): void {
+  private createMcpBridge(socket: net.Socket, received: string): void {
     const id = crypto.randomUUID();
-    const closed = new AbortController();
 
     socket.once("close", () => {
-      closed.abort();
       for (const connectionState of getConnectedStates()) {
         const client = this.findMcpClient(connectionState.id, id);
         if (client) {
@@ -323,38 +232,38 @@ export class CliServer extends RpcServer {
           },
         );
 
-        for (const [method, tool] of this.tools) {
+        for (const [method, { name, ...config }] of this.tools) {
           server.registerTool(
-            tool.name,
-            tool.config,
-            async (args: any, ctx: ServerContext): Promise<CallToolResult> => {
+            name,
+            config,
+            async (
+              args: unknown,
+              ctx: ServerContext,
+            ): Promise<CallToolResult> => {
               const client =
                 ctx.mcpReq.envelope?.[CLIENT_INFO_META_KEY] ??
                 // For clients older than 2026-07-28
                 server.server.getClientVersion();
               try {
-                const response = await this.handleRequest(
-                  {
-                    jsonrpc: JSONRPC,
-                    id: `mcp_${crypto.randomUUID()}`,
-                    method,
-                    params: args,
+                const request: JSONRPCRequest = {
+                  jsonrpc: JSONRPC,
+                  id: `mcp_${crypto.randomUUID()}`,
+                  method,
+                  params: args,
+                };
+                const context: Partial<CliRequestContext> = {
+                  mcp: {
+                    id,
+                    name:
+                      client?.title?.trim() ||
+                      client?.name?.trim() ||
+                      "MCP client",
                   },
-                  {
-                    signal: ctx.mcpReq.signal,
-                    handler: tool.handle,
-                    context: {
-                      mcp: {
-                        id,
-                        name:
-                          client?.title?.trim() ||
-                          client?.name?.trim() ||
-                          "MCP client",
-                        closed: closed.signal,
-                      } satisfies McpCaller,
-                    },
-                  },
-                );
+                };
+                const response = await this.handleRequest(request, {
+                  signal: ctx.mcpReq.signal,
+                  context,
+                });
                 if (isErrorResponse(response)) {
                   throw fromErrorObject(response.id, response.error);
                 }
@@ -436,12 +345,29 @@ export class CliServer extends RpcServer {
   }
 
   private identifyClient(context: CliRequestContext): void {
+    if (context.mcp) {
+      const connectionId = context.request.params?.["connection"];
+      const approved = getConnectedStates().filter(
+        (connectionState) =>
+          (!connectionId || connectionState.id === connectionId) &&
+          this.findMcpClient(connectionState.id, context.mcp.id),
+      );
+
+      if (approved.length === 1) {
+        context.state = approved[0];
+        context.client = this.findMcpClient(approved[0].id, context.mcp.id);
+      }
+      return;
+    }
+
     const token = context.request.params?.["token"];
-    const client = context.mcp
-      ? this.identifyMcpClient(context.mcp, context.request.params)
-      : getConnectedStates()
-        .flatMap((connectionState) => connectionState.cliClients)
-        .find((client) => client.token === token);
+    if (token == null) {
+      return;
+    }
+
+    const client = getConnectedStates()
+      .flatMap((connectionState) => connectionState.cliClients)
+      .find((client) => client.token === token);
 
     if (!client) {
       return;
@@ -449,24 +375,6 @@ export class CliServer extends RpcServer {
 
     context.client = client;
     context.state = state(client.connectionId);
-  }
-
-  /** The MCP client's approval on the connection it named, or its only one when it named none. */
-  private identifyMcpClient(
-    caller: McpCaller,
-    params: { connection?: string },
-  ): McpClientSnapshot | undefined {
-    const nameOrId = params?.connection?.trim();
-    const states = getConnectedStates().filter((connectionState) =>
-      nameOrId
-        ? connectionState.id === nameOrId ||
-          connectionDisplayName(connectionState).toLowerCase() ===
-            nameOrId.toLowerCase()
-        : this.findMcpClient(connectionState.id, caller.id),
-    );
-    return states.length === 1
-      ? this.findMcpClient(states[0].id, caller.id)
-      : undefined;
   }
 
   private logActivityStarted(context: CliRequestContext): void {
@@ -486,6 +394,23 @@ export class CliServer extends RpcServer {
     } as any).data;
     context.state?.rendererClient.notify("cli/activityEnded", entry);
     this.log?.info(entry);
+  }
+
+  /** Keeps a query result small enough for a model's context. */
+  private limitMcpResult(
+    context: CliRequestContext,
+    response: JSONRPCResponse,
+  ): void {
+    if (
+      context.mcp &&
+      context.request.method === "executeQuery" &&
+      !isErrorResponse(response)
+    ) {
+      response.result = limitQuery(
+        response.result,
+        context.request.params["max_rows"],
+      );
+    }
   }
 
   private async requirePermission(
@@ -543,7 +468,7 @@ export class CliServer extends RpcServer {
       const matches = all.filter(
         (item) =>
           item.id === params.connection.trim() ||
-          item.name.toLowerCase() === needle,
+          (!context.mcp && item.name.toLowerCase() === needle),
       );
       if (matches.length === 0) {
         throw new CliError(
@@ -554,8 +479,7 @@ export class CliServer extends RpcServer {
               "Pass --connection with the exact name or id " +
               "of one of the open connections below.",
             mcpHint:
-              "Pass `connection` with the exact name or id " +
-              "of one of the open connections below.",
+              "Pass `connection` with the id of one of the open connections below.",
             details,
           },
         );
@@ -566,8 +490,6 @@ export class CliServer extends RpcServer {
           `${matches.length} open connections are named "${params.connection}".`,
           {
             hint: "Pass --connection with the id of one of the open connections below.",
-            mcpHint:
-              "Pass `connection` with the id of one of the open connections below.",
             details,
           },
         );
@@ -584,8 +506,7 @@ export class CliServer extends RpcServer {
             "Pass --connection with the name or id " +
             "of one of the open connections below.",
           mcpHint:
-            "Pass `connection` with the name or id " +
-            "of one of the open connections below.",
+            "Pass `connection` with the id of one of the open connections below.",
           details,
         },
       );
@@ -601,9 +522,16 @@ export class CliServer extends RpcServer {
   ): Promise<RequestAccessResult> {
     const selected = await this.selectConnection(params, context);
 
+    if (context.mcp) {
+      context.client = this.findMcpClient(selected.id, context.mcp.id);
+
+      if (context.client) {
+        return null;
+      }
+    }
+
     const pending = this.pendingClients.get(selected.id);
-    const isOwn = context.mcp && pending?.mcpId === context.mcp.id;
-    if (pending && !isOwn) {
+    if (pending) {
       throw new CliError(
         "APPROVAL_PENDING",
         `${pending.name} is already waiting for approval on "${selected.name}".`,
@@ -615,7 +543,9 @@ export class CliServer extends RpcServer {
     }
 
     const token = `bks_${crypto.randomUUID()}`;
-    const clientName = normalizeClientName(params.clientName);
+    const clientName = normalizeClientName(
+      context.mcp?.name ?? params.clientName,
+    );
     const requester: ApprovalRequester = {
       token,
       clientName,
@@ -623,9 +553,7 @@ export class CliServer extends RpcServer {
       readOnlyMode: selected.readOnlyMode,
     };
 
-    if (!isOwn) {
-      this.pendingClients.set(selected.id, { name: clientName });
-    }
+    this.pendingClients.set(selected.id, { name: clientName });
     let reply: Access | false;
     try {
       reply = await state(selected.id).rendererClient.request(
@@ -640,9 +568,7 @@ export class CliServer extends RpcServer {
         throw error;
       }
     } finally {
-      if (!isOwn) {
-        this.pendingClients.delete(selected.id);
-      }
+      this.pendingClients.delete(selected.id);
     }
 
     if (!reply) {
@@ -680,14 +606,15 @@ export class CliServer extends RpcServer {
       "cli/clientsChanged",
       connectionState.cliClients,
     );
-    return { token };
+    // An MCP client is recognized by its socket and must not see the token.
+    return context.mcp ? null : { token };
   }
 
   private async revokeToken(
-    params: RevokeTokenParams,
-    _context: CliRequestContext,
+    _params: RevokeTokenParams,
+    context: CliRequestContext,
   ): Promise<void> {
-    this.revokeClient(params.token);
+    this.revokeClient(context.client.token);
   }
 
   /** Removes the client's approval on every connection. */

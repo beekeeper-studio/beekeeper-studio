@@ -4,8 +4,9 @@ import type {
 } from "@beekeeperstudio/rpc";
 import type { CliRequestContext } from "../types";
 
+import { z } from "zod";
 import {
-  simpleMcpTool,
+  type McpTool,
   READ_ONLY,
   connectionProperty,
   schemaProperty,
@@ -27,16 +28,13 @@ export async function listMaterializedViews(
   };
 }
 
-export const listMaterializedViewsTool = simpleMcpTool({
+export const listMaterializedViewsTool: McpTool = {
   name: "list_materialized_views",
   title: "List materialized views",
   description: "List the materialized views in the database.",
-  inputSchema: {
-    type: "object",
-    properties: { connection: connectionProperty, schema: schemaProperty },
-    required: [],
-    additionalProperties: false,
-  },
+  inputSchema: z.strictObject({
+    connection: connectionProperty,
+    schema: schemaProperty,
+  }),
   annotations: { ...READ_ONLY, title: "List materialized views" },
-  handle: listMaterializedViews,
-});
+};
