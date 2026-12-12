@@ -5,6 +5,7 @@ import { URL } from 'url'
 import rawLog from '@bksLogger'
 import platformInfo from '@/common/platform_info'
 import bksConfig from "@/common/bksConfig";
+import { ThemeProtocol } from "./ThemeProtocol";
 
 const log = rawLog.scope('ProtocolBuilder')
 
@@ -24,6 +25,8 @@ function mimeTypeOf(pathName: string) {
     return 'application/wasm'
   } else if (extension === '.map') {
     return 'application/json'
+  } else if (extension === '.mp4') {
+    return 'video/mp4'
   }
 }
 
@@ -137,5 +140,8 @@ export const ProtocolBuilder = {
         respond(response);
       })
     });
-  }
-}
+  },
+  createThemeProtocol: () => {
+    new ThemeProtocol().register();
+  },
+};

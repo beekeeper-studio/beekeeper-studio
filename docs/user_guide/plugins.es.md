@@ -34,6 +34,17 @@ El plugin AI Shell trae inteligencia artificial directamente a tu flujo de traba
 
 El AI Shell aparece como un nuevo tipo de pestana que puedes abrir junto a tus pestanas de consulta regulares, con un visor de resultados integrado para cualquier consulta que ejecute.
 
+## Atajos de teclado de plugins
+
+Los plugins que agregan elementos al menu desplegable de nueva pestana o al menu Herramientas tambien pueden responder a un atajo de teclado. Los usuarios asignan el atajo en la [configuracion ini](./configuration.md) bajo `[keybindings.plugins.<plugin-id>]`, usando el comando del elemento de menu como clave:
+
+```ini
+[keybindings.plugins.bks-ai-shell]
+new-tab-dropdown-item = ctrlOrCmd+shift+l
+```
+
+El AI Shell incluye ese atajo `Ctrl/Cmd+Shift+L` por defecto.
+
 ## Instalar plugins
 
 1. Ve a Herramientas > Administrar plugins

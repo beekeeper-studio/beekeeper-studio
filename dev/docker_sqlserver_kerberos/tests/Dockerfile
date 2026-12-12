@@ -1,4 +1,4 @@
-# Self-contained Jest runner for the SQL Server Kerberos integration test. Carries the
+# Self-contained Vitest runner for the SQL Server Kerberos integration test. Carries the
 # Microsoft ODBC Driver 18 (the GSSAPI/Kerberos client path msnodesqlv8 uses), the MIT
 # Kerberos client, and Electron's runtime shared libraries (the test harness launches
 # `electron` with ELECTRON_RUN_AS_NODE). Source and node_modules are mounted at runtime
@@ -26,8 +26,9 @@ RUN set -eux; \
 
 ENV PATH="/opt/mssql-tools18/bin:${PATH}"
 
-# yarn 1.x ships with the node image; corepack is a belt-and-suspenders fallback.
-RUN corepack enable
+RUN curl -fsSL https://mise.run | MISE_INSTALL_PATH=/usr/local/bin/mise sh
+ENV MISE_TRUSTED_CONFIG_PATHS=/app \
+    PATH="/root/.local/share/mise/shims:${PATH}"
 
 COPY tests/entrypoint.sh /usr/local/bin/run-kerberos-tests.sh
 RUN chmod +x /usr/local/bin/run-kerberos-tests.sh

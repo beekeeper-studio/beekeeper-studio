@@ -80,7 +80,7 @@
   import { FieldDescriptor, FieldEditData, FieldReadOnlyReasonStr, NgQueryResult, TableUpdate } from '@/lib/db/models'
   import { CellComponent, RangeComponent, RowComponent } from 'tabulator-tables'
   import { PropType } from 'vue'
-  import { safeSqlFormat, stringToTypedArray, stringifyRangeData } from '@/common/utils'
+  import { isBksInternalColumn, safeSqlFormat, stringToTypedArray } from '@/common/utils'
 
   const log = rawLog.scope('ResultTable');
 
@@ -884,8 +884,9 @@
       },
       dataToJson(rawData, firstObjectOnly) {
         const rows = _.isArray(rawData) ? rawData : [rawData]
+        const keys = this.$bks.jsonKeys(Object.keys(rows[0] ?? {}), this.tableColumns)
         const result = rows.map((data) => {
-          return this.$bks.cleanData(data, this.tableColumns)
+          return this.$bks.cleanData(data, this.tableColumns, keys)
         })
         return firstObjectOnly ? result[0] : result
       },
@@ -1101,27 +1102,32 @@
           return
         }
 
-        const result = this.dataToJson(allRows, false)
-        const stringified = stringifyRangeData(result)
+        // Read cells by field so columns that share a title are all kept.
+        const columns = this.tableColumns.filter((c) => !isBksInternalColumn(c.field))
+        const header = columns.map((c) => c.title)
+        const rows = allRows.map((row) => columns.map((c) => row[c.field]))
 
         if (format === 'md') {
           const mdContent = [
-            Object.keys(stringified[0]),
-            ...stringified
-                .map((row) =>
-                  Object.values(row).map(v =>
-                    v === null ? '' : v
-                  )
-                )
+            header,
+            ...rows.map((row) =>
+              row.map(v => (typeof v === 'object') ? JSON.stringify(v) : v)
+            )
           ];
           await this.$native.clipboard.writeText(markdownTable(mdContent))
         } else if (format === 'json') {
+          const result = this.dataToJson(allRows, false)
           await this.$native.clipboard.writeText(JSON.stringify(result))
         } else {
           await this.$native.clipboard.writeText(
             Papa.unparse(
-              stringified,
-              { header: true, delimiter: "\t", quotes: true, escapeFormulae: true }
+              {
+                fields: header,
+                data: rows.map((row) =>
+                  row.map((v) => (v && typeof v === 'object' ? JSON.stringify(v) : v))
+                )
+              },
+              { delimiter: "\t", quotes: true, escapeFormulae: true }
             )
           )
         }
@@ -1254,7 +1260,7 @@
     right: 1.5rem;
     z-index: 10;
     align-items: center;
-    background: var(--editor-bg);
+    background: var(--table-filter-bg);
     border: 1px solid var(--border-subtle);
     border-radius: 0.5rem;
     @include card-shadow;

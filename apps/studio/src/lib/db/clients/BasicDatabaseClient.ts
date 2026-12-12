@@ -8,6 +8,7 @@ import { ConnectionType, DatabaseElement, IBasicDatabaseClient, IDbConnectionDat
 import rawLog from "@bksLogger";
 import { IDbConnectionServer } from '../backendTypes';
 import { Dialect as IdentifierDialect, IdentifyResult } from 'sql-query-identifier/lib/defines';
+import { Options } from 'sql-query-identifier';
 import { Transcoder } from '../serialization/transcoders';
 import { DatabaseConnector, NoopConnector } from './DatabaseConnector';
 import { ColumnReference, TableReference } from 'sql-query-identifier/lib/defines';
@@ -128,6 +129,11 @@ export abstract class BasicDatabaseClient<RawResultType extends BaseQueryResult,
       // terminate any previous lost connection for this DB
       if (this.database.connected) {
         await this.disconnect();
+      } else if (this.connector.isConnected && !(this.connector instanceof NoopConnector)) {
+        // Not every client sets database.connected. Without this a reconnect returns early
+        // from connector.connect() and keeps the old pool and its credentials, so it should
+        // build them again the way a fresh connect does (#5128).
+        await this.connector.disconnect();
       }
 
       await this.connector.connect({ signal });
@@ -669,8 +675,8 @@ export abstract class BasicDatabaseClient<RawResultType extends BaseQueryResult,
     return !isAllowedReadOnlyQuery(statements, this.readOnlyMode || options.forceReadOnly) && !options.overrideReadonly
   }
 
-  protected identifyCommands(queryText: string): IdentifyResult[] {
-    const { queries: commands, error } = safelyIdentify(queryText, { dialect: this.dialect });
+  protected identifyCommands(queryText: string, identifyOptions: Partial<Options> = {}): IdentifyResult[] {
+    const { queries: commands, error } = safelyIdentify(queryText, { dialect: this.dialect, ...identifyOptions });
 
     if (error) {
       log.error('Was not able to properly identify query: ', error.message);
@@ -679,7 +685,7 @@ export abstract class BasicDatabaseClient<RawResultType extends BaseQueryResult,
     return commands;
   }
 
-  async driverExecuteSingle(q: string, options: PluginExecuteOptions & Record<string, any> = {}): Promise<RawResultType> {
+  protected readOnlyCheck(q: string, options: any): IdentifyResult[] {
     const { queries: statements, error } = safelyIdentify(q, { dialect: this.dialect });
 
     if (error) {
@@ -689,7 +695,11 @@ export abstract class BasicDatabaseClient<RawResultType extends BaseQueryResult,
     if (this.violatesReadOnly(statements, options)) {
       throw new Error(errorMessages.readOnly);
     }
+    return statements
+  }
 
+  async driverExecuteSingle(q: string, options: PluginExecuteOptions & Record<string, any> = {}): Promise<RawResultType> {
+    const statements = this.readOnlyCheck(q, options);
     const logOptions: QueryLogOptions = { options, status: 'completed'}
     // force rawExecuteQuery to return a single result
     options['multiple'] = false
@@ -719,16 +729,7 @@ export abstract class BasicDatabaseClient<RawResultType extends BaseQueryResult,
   }
 
   async driverExecuteMultiple(q: string, options: any = {}): Promise<RawResultType[]> {
-    const { queries: statements, error } = safelyIdentify(q, { dialect: this.dialect });
-
-    if (error) {
-      log.warn('Was not able to correctly identify query: ', error.message);
-    }
-
-    if (this.violatesReadOnly(statements, options)) {
-      throw new Error(errorMessages.readOnly);
-    }
-
+    const statements = this.readOnlyCheck(q, options)
     const logOptions: QueryLogOptions = { options, status: 'completed' }
     // force rawExecuteQuery to return an array
     options['multiple'] = true;
@@ -794,9 +795,8 @@ export abstract class BasicDatabaseClient<RawResultType extends BaseQueryResult,
       queryBuilder = this.knex.where(filter.field, filter.type, filter.value);
     }
 
-    return queryBuilder.toString()
-      .split("where")[1]
-      .trim();
+    const query = queryBuilder.toString();
+    return query.slice(query.indexOf("where") + "where".length).trim();
   }
 
   // Manual transaction management

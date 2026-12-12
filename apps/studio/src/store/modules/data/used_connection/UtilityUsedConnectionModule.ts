@@ -27,6 +27,7 @@ export const UtilUsedConnectionModule: DataStore<IConnection, State> = {
         const items = await Vue.prototype.$util.send(`appdb/used/find`, { options: { where: { workspaceId: context.rootState.workspaceId } } });
         context.commit('set', items);
       })
+      await context.dispatch('data/connections/loadLinkedSavedConnections', null, { root: true })
     }
   }),
   getters: {

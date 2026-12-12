@@ -2,7 +2,7 @@
   <div class="interface connection-interface">
     <privacy-banner class="privacyBanner" :privacy-mode="privacyMode" />
     <div class="interface-wrap row">
-      <sidebar class="connection-sidebar" ref="sidebar" v-show="sidebarShown">
+      <sidebar class="connection-sidebar primary-sidebar" ref="sidebar" v-show="sidebarShown">
         <connection-sidebar
           :selected-config="config"
           @remove="remove"
@@ -19,13 +19,13 @@
           </div>
           <div
             v-else-if="!config.connectionType"
-            class="empty-state"
+            class="empty-state welcome"
           >
-            <h3>Welcome to Beekeeper Studio</h3>
+            <h3 class="welcome-title">Welcome to Beekeeper Studio</h3>
             <p>Start by adding new connection.</p>
             <p>Or connection from a URL.</p>
             <div class="actions">
-              <button class="btn btn-primary" @click="create">
+              <button class="btn btn-primary new-connection-btn" @click="create">
                 <i class="material-icons">add</i>
                 New Connection
               </button>
@@ -34,7 +34,7 @@
               </ImportButton>
             </div>
           </div>
-          <div class="card-flat padding" :class="determineLabelColor" v-else>
+          <div class="connection-form-card card-flat padding" :class="determineLabelColor" v-else>
             <div class="connection-heading">
               <h3 class="card-title">
                 {{ pageTitle }}
@@ -225,7 +225,7 @@
                     </button>
                     <button
                       :disabled="testing || connecting"
-                      class="btn btn-primary"
+                      class="btn btn-primary btn-connect"
                       type="submit"
                       @click.prevent="submit"
                     >
@@ -257,19 +257,12 @@
           <upgrade-panel
             v-if="shouldUpsell"
             :feature-name="friendlyConnectionType"
+            connection
             standalone
             class="connection-upgrade-panel"
           />
           <template v-if="!config.connectionType">
-            <div class="pitch" v-if="!isUltimate">
-              🌟 <strong>Upgrade</strong> to access the JSON sidebar, AI shell, robust import/export and much more!
-              <a href="https://beekeeperstudio.io/pricing" class="">Upgrade</a>.
-            </div>
-            <div class="pitch" v-else-if="isTrial">
-              🌟 <strong>Trial expires {{ $bks.timeAgo(trialLicense.validUntil) }}</strong> Upgrade now to make sure you
-              don't lose access.
-              <a href="https://beekeeperstudio.io/pricing" class="">Upgrade</a>.
-            </div>
+            <connection-upsell-card v-if="!isUltimate || isTrial" />
             <div class="pitch" v-else>
               🌟 <strong>Make Your Own Plugins!</strong> - Add your own functionality to the app and share it with the community!
               <a href="https://www.beekeeperstudio.io/features/plugins">Learn more</a>
@@ -322,6 +315,7 @@ import { escapeHtml } from '@shared/lib/tabulator'
 import { findClient } from '@/lib/db/clients'
 import { AzureAuthType } from '@/lib/db/types'
 import UpgradePanel from '@/components/upsell/UpgradePanel.vue'
+import ConnectionUpsellCard from '@/components/upsell/ConnectionUpsellCard.vue'
 import Vue from 'vue'
 import { AppEvent } from '@/common/AppEvent'
 import { isUltimateType } from '@/common/interfaces/IConnection'
@@ -335,7 +329,7 @@ const log = rawLog.scope('ConnectionInterface')
 // import ImportUrlForm from './connection/ImportUrlForm';
 
 export default Vue.extend({
-  components: { ConnectionSidebar, MysqlForm, BedrockForm, PostgresForm, RedshiftForm, CassandraForm, Sidebar, SqliteForm, SqlServerForm, SaveConnectionForm, ImportButton, ErrorAlert, OracleForm, BigQueryForm, FirebirdForm, UpgradePanel, LibSqlForm: LibSQLForm, LoadingSsoModal: LoadingSSOModal, ClickHouseForm, TrinoForm, MongoDbForm, DuckDbForm, SqlAnywhereForm, RedisForm, DynamoDbForm, ContentPlaceholderHeading, SurrealDbForm, PrivacyBanner, SnowflakeForm,
+  components: { ConnectionSidebar, MysqlForm, BedrockForm, PostgresForm, RedshiftForm, CassandraForm, Sidebar, SqliteForm, SqlServerForm, SaveConnectionForm, ImportButton, ErrorAlert, OracleForm, BigQueryForm, FirebirdForm, UpgradePanel, ConnectionUpsellCard, LibSqlForm: LibSQLForm, LoadingSsoModal: LoadingSSOModal, ClickHouseForm, TrinoForm, MongoDbForm, DuckDbForm, SqlAnywhereForm, RedisForm, DynamoDbForm, ContentPlaceholderHeading, SurrealDbForm, PrivacyBanner, SnowflakeForm,
     DatabaseIcon,
   },
 
@@ -655,8 +649,8 @@ export default Vue.extend({
         if (!this.config.name) {
           throw new Error("Name is required")
         }
-        // create token cache for azure auth
-        if (this.config.azureAuthOptions?.azureAuthEnabled && !this.config.authId) {
+        // Cloud connections do this at connect
+        if (!this.isCloud && this.config.azureAuthOptions?.azureAuthEnabled && !this.config.authId) {
           const cacheId = await this.$util.send('appdb/cache/new');
           this.config.authId = cacheId;
         }

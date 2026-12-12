@@ -92,6 +92,8 @@ export interface ExtensionConfiguration {
   foldGutters?: boolean;
   indentationMarkers?: boolean;
   actionsKeymap?: any[];
+  /** Open completions while typing, not only when asked to. Defaults to true. */
+  activateOnTyping?: boolean;
 }
 
 export type LanguageId = "json" | "html" | "javascript" | "redis";
