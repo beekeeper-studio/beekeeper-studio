@@ -3,8 +3,11 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { Client, isConnectError } from "../src";
-import { CliError } from "../src";
-import { RpcServer, SocketServerPort } from "../src/internal";
+import {
+  CliError,
+  RpcServer,
+  SocketServerPort,
+} from "@beekeeperstudio/rpc";
 
 // Client is a dead simple wrapper of RpcClient. Most of it is already tested by rpc.spec.ts.
 describe("Client communication", () => {

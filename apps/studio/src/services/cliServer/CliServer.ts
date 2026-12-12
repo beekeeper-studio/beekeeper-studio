@@ -9,6 +9,7 @@ import {
   type RequestAccessResult,
   type OpenConnection,
   type RevokeTokenParams,
+  RpcServer,
 } from "@beekeeperstudio/rpc";
 import type { JSONRPCResponse } from "json-rpc-2.0";
 import { getConnectedStates, state } from "@/handlers/handlerState";
@@ -34,7 +35,6 @@ import { updateSavedQuery } from "./methods/updateSavedQuery";
 import { CHANGE_ACCESS_HINT, confirm } from "./helpers";
 import { buildEndedEntry, buildStartedEntry, hashToken } from "./auditLog";
 import { redactMessage } from "@/lib/log/redact";
-import { RpcServer } from "@beekeeperstudio/rpc/internal";
 import type { LogFunctions } from "@bksLogger";
 import type { CliServerOptions, PendingClient } from "./types";
 

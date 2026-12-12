@@ -13,26 +13,7 @@
 
 ## About
 
-`@beekeeperstudio/rpc` is the client for the Beekeeper Studio CLI socket. It talks to a connection that is **already open in the app**, over a local socket, so scripts and AI coding agents can inspect a database without being given its credentials.
-
-## Example usage
-
-```ts
-import { Client } from "@beekeeperstudio/rpc";
-
-const client = new Client({ clientName: "My Script" });
-await client.request("requestAccess", {});
-
-const connectionsResult = await client.request("listOpenConnections", {});
-console.log(connectionsResult.connections);
-
-const queryResult = await client.request(
-  "executeQuery",
-  { sql: "select id, email from users limit 5" },
-  { signal: AbortSignal.timeout(10_000) },
-);
-console.log(queryResult.results);
-```
+`@beekeeperstudio/rpc` is the JSON-RPC layer behind the Beekeeper Studio CLI socket: the wire protocol and its types, `RpcClient` and `RpcServer`, the socket ports and the socket path. Scripts should use [`@beekeeperstudio/client`](../client/README.md) instead.
 
 ## Contributing
 

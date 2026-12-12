@@ -1,9 +1,12 @@
 import { JSONRPCErrorCode, JSONRPCErrorException } from "json-rpc-2.0";
-import { CliError, RpcErrorCode } from "./protocol";
-import type { Methods, RequestOptions } from "./protocol";
-import { RpcClient } from "./RpcClient";
-import { SocketClientPort } from "./SocketClientPort";
-import { defaultCliSocketPath } from "./socketPath";
+import {
+  CliError,
+  RpcClient,
+  RpcErrorCode,
+  SocketClientPort,
+  defaultCliSocketPath,
+} from "@beekeeperstudio/rpc";
+import type { Methods, RequestOptions } from "@beekeeperstudio/rpc";
 
 export const CLI_EXIT_OK = 0;
 export const CLI_EXIT_ERROR = 1;

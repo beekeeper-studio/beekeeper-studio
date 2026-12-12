@@ -192,6 +192,25 @@ importers:
         specifier: ^3.0.0
         version: 3.0.0
 
+  apps/client:
+    dependencies:
+      '@beekeeperstudio/rpc':
+        specifier: workspace:*
+        version: link:../rpc
+      json-rpc-2.0:
+        specifier: ^1.8.1
+        version: 1.8.1
+    devDependencies:
+      '@types/node':
+        specifier: ^22.13.4
+        version: 22.19.11
+      typescript:
+        specifier: ~5.8.3
+        version: 5.8.3
+      vitest:
+        specifier: ~4.1.11
+        version: 4.1.11(@types/node@22.19.11)(happy-dom@21.0.4)(jsdom@27.4.0(@noble/hashes@2.2.0)(supports-color@8.1.1))(vite@8.3.5(@types/node@22.19.11)(esbuild@0.27.2)(jiti@2.6.1)(sass-embedded@1.97.3)(sass@1.77.8)(tsx@4.21.0)(yaml@2.9.1))
+
   apps/rpc:
     dependencies:
       json-rpc-2.0:
@@ -240,6 +259,9 @@ importers:
       '@beekeeperstudio/bks-er-diagram':
         specifier: ^1.1.2
         version: 1.1.2
+      '@beekeeperstudio/client':
+        specifier: workspace:*
+        version: link:../client
       '@beekeeperstudio/knex-snowflake-dialect':
         specifier: ^0.5.1
         version: 0.5.1(knex@2.5.1(better-sqlite3@13.0.3)(mysql2@3.23.1(@types/node@22.19.11))(pg@8.18.0)(supports-color@8.1.1)(tedious@19.2.1(@azure/core-client@1.10.1(supports-color@8.1.1))(supports-color@8.1.1)))(snowflake-sdk@3.4.1(asn1.js@5.4.1)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1))

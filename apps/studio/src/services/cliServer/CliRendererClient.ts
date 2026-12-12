@@ -3,7 +3,7 @@ import {
   type Port,
   type RequestOptions,
 } from "@beekeeperstudio/rpc";
-import { RpcClient } from "@beekeeperstudio/rpc/internal";
+import { RpcClient } from "@beekeeperstudio/rpc";
 import { JSONRPCErrorException } from "json-rpc-2.0";
 import type { State } from "@/handlers/handlerState";
 import type {

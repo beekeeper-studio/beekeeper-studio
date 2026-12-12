@@ -35,7 +35,7 @@ import { ThemeRenderer } from "@/lib/theme/ThemeRenderer";
 import { HeaderSortTabulatorModule } from '@/plugins/HeaderSortTabulatorModule'
 import { KeyListenerTabulatorModule } from '@/plugins/KeyListenerTabulatorModule'
 import { UtilityConnection } from '@/lib/utility/UtilityConnection'
-import { RpcServer } from '@beekeeperstudio/rpc/internal'
+import { RpcServer } from '@beekeeperstudio/rpc'
 import { RendererMethodsMixin } from '@/mixins/RendererMethodsMixin'
 import type { RendererMethods, RendererNotifications } from '@/lib/utility/RendererMethods'
 import { VueKeyboardTrapDirectivePlugin } from '@pdanpdan/vue-keyboard-trap';

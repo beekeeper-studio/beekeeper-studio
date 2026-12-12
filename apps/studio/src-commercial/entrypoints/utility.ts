@@ -45,11 +45,12 @@ import {
   LicenseModule,
 } from '@/services/plugin/modules';
 import { ExtensionRegistryErrorCode, ExtensionRepositoryErrorCode, PluginErrorCode, PluginSystemErrorCode, ThemeSystemErrorCode } from '@/lib/errors';
-import { isMessage, isResponse } from '@beekeeperstudio/rpc';
 import {
+  isMessage,
+  isResponse,
   SocketServerPort,
   SocketServerPortError,
-} from '@beekeeperstudio/rpc/internal';
+} from '@beekeeperstudio/rpc';
 
 import * as sms from 'source-map-support'
 import { WorkspaceHandlers } from '@/handlers/workspaceHandlers';

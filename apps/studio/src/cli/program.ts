@@ -19,7 +19,7 @@ import {
   failRuntime,
   notRunningMessage,
 } from "./helpers";
-import { Client } from "@beekeeperstudio/rpc";
+import { Client } from "@beekeeperstudio/client";
 import { toMarkdown } from "./markdown";
 
 /**
