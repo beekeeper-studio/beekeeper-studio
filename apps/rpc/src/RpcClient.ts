@@ -2,37 +2,15 @@ import {
   JSONRPCClient,
   JSONRPCErrorException,
   createJSONRPCRequest,
-  type JSONRPCError,
-  type JSONRPCID,
   type JSONRPCResponse,
 } from "json-rpc-2.0";
-import {
-  CancelError,
-  CliError,
-  RpcErrorCode,
-  isErrorResponse,
-  isResponse,
-} from "./protocol";
+import { isErrorResponse, isResponse } from "./protocol";
 import type {
   BuiltinMethodMap,
   Method,
   Port,
   RequestOptions,
 } from "./protocol";
-
-/** The error a request rejects with for a JSON-RPC error object. */
-function fromErrorObject(id: JSONRPCID, error: JSONRPCError): Error {
-  if (error.code === RpcErrorCode.RequestCancelled) {
-    return new CancelError(id, error.message);
-  }
-  if (error.data?.name === "CliError" && error.data?.code) {
-    return new CliError(error.data.code as CliError["code"], error.message, {
-      hint: error.data.hint,
-      details: error.data.details,
-    });
-  }
-  return new JSONRPCErrorException(error.message, error.code, error.data);
-}
 
 /**
  * Calls the methods a RpcServer registered, over any port that reaches
@@ -87,7 +65,8 @@ export class RpcClient<
     const request = createJSONRPCRequest(id, method, params);
     const response = await this.client.requestAdvanced(request);
     if (isErrorResponse(response)) {
-      throw fromErrorObject(id, response.error);
+      const error = response.error;
+      throw new JSONRPCErrorException(error.message, error.code, error.data);
     }
     return response.result;
   }

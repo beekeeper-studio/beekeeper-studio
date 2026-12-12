@@ -12,7 +12,7 @@ import {
   type JSONRPCResponse,
 } from "json-rpc-2.0";
 import type { ZodType } from "zod";
-import { CancelError, RpcErrorCode, isCliError, isMessage } from "./protocol";
+import { RpcErrorCode, isMessage } from "./protocol";
 import type {
   Disposable,
   ErrorData,
@@ -33,17 +33,9 @@ export function errorResponse(id: JSONRPCID, e: any): JSONRPCErrorResponse {
   }
   if (typeof e?.hint === "string") data.hint = e.hint;
   if (e?.details !== undefined) data.details = e.details;
-  let code: number;
-  if (e instanceof CancelError || e?.name === "CancelError") {
-    code = RpcErrorCode.RequestCancelled;
-  } else if (isCliError(e)) {
-    code = RpcErrorCode.CliError;
-  } else {
-    code = JSONRPCErrorCode.InternalError;
-  }
   return createJSONRPCErrorResponse(
     id,
-    code,
+    JSONRPCErrorCode.InternalError,
     e?.message ?? String(e),
     data,
   );
@@ -92,10 +84,10 @@ export class RpcServer<
   private readonly hooks: {
     [K in keyof RpcServerHooks]: RpcServerHooks[K][];
   } = {
-      beforeInvocation: [],
-      beforeReceive: [],
-      afterReceive: [],
-    };
+    beforeInvocation: [],
+    beforeReceive: [],
+    afterReceive: [],
+  };
 
   private readonly server = new JSONRPCServer<ServerParams>({
     errorListener() {
@@ -155,12 +147,20 @@ export class RpcServer<
   }
 
   cancel(id: JSONRPCID): void {
-    this.runningRequests.get(id)?.abort(new CancelError(id));
+    const error = new JSONRPCErrorException(
+      "The request was cancelled.",
+      RpcErrorCode.RequestCancelled,
+    );
+    this.runningRequests.get(id)?.abort(error);
   }
 
   cancelAll(message?: string): void {
-    for (const [id, controller] of this.runningRequests) {
-      controller.abort(new CancelError(id, message));
+    for (const controller of this.runningRequests.values()) {
+      const error = new JSONRPCErrorException(
+        message ?? "The request was cancelled.",
+        RpcErrorCode.RequestCancelled,
+      );
+      controller.abort(error);
     }
   }
 
@@ -301,7 +301,11 @@ export class RpcServer<
       signal: controller.signal,
     };
     const signal = serverParams.signal;
-    const onCallerAbort = () => controller.abort(new CancelError(request.id));
+    const cancelled = new JSONRPCErrorException(
+      "The request was cancelled.",
+      RpcErrorCode.RequestCancelled,
+    );
+    const onCallerAbort = () => controller.abort(cancelled);
 
     if (signal?.aborted) {
       onCallerAbort();
@@ -318,7 +322,8 @@ export class RpcServer<
         const options: RespondOptions = { signal, context, controller };
         response = await next(request, options);
       } catch (e) {
-        response = request.id === undefined ? null : errorResponse(request.id, e);
+        response =
+          request.id === undefined ? null : errorResponse(request.id, e);
       }
 
       for (const hook of this.hooks.afterReceive) {

@@ -59,7 +59,7 @@ export class Client extends RpcClient<Methods> {
 
   /**
    * Tells the app to stop the request. Only a notification: the request
-   * rejects with CancelError once the app replies.
+   * rejects with a RequestCancelled error once the app replies.
    */
   cancel(id: string): void {
     this.notify("$/cancelRequest", { id });

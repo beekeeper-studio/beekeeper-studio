@@ -1,5 +1,5 @@
-import { CliError } from "@beekeeperstudio/rpc";
 import {
+  CliError,
   type ActionAnswer,
   type ActionRequest,
   type SavedQuery,

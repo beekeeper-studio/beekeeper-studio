@@ -1,5 +1,6 @@
-import { CliError, RpcServer } from "@beekeeperstudio/rpc";
+import { RpcServer } from "@beekeeperstudio/rpc";
 import {
+  CliError,
   QUERY_ACCESS_EXECUTION_TYPES,
   WRITE_EXECUTION_TYPES,
   type Access,
@@ -341,7 +342,8 @@ export class CliServer extends RpcServer {
         { signal: context.signal },
       );
     } catch (error) {
-      if (error.code === "CONNECTION_CLOSED" || error.code === "APP_CLOSED") {
+      const code = error.data?.code;
+      if (code === "CONNECTION_CLOSED" || code === "APP_CLOSED") {
         throw error;
       }
       reply = false;

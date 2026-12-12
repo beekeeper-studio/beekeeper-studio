@@ -1,5 +1,5 @@
-import { CliError } from "@beekeeperstudio/rpc";
 import {
+  CliError,
   QUERY_ACCESS_EXECUTION_TYPES,
   MAX_QUERY_ROWS,
   type Access,

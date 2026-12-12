@@ -1,3 +1,4 @@
+import { JSONRPCErrorException } from "json-rpc-2.0";
 import type { ExecutionType } from "sql-query-identifier";
 
 /** Hard cap on the number of rows a single `executeQuery` result returns. */
@@ -411,4 +412,60 @@ export interface Trigger {
   condition: string | null;
   table: string;
   schema?: string;
+}
+
+export type ErrorCode =
+  | "NOT_RUNNING"
+  | "CLI_DISABLED"
+  | "NO_OPEN_CONNECTIONS"
+  | "NOT_APPROVED"
+  | "INVALID_TOKEN"
+  | "APPROVAL_DENIED"
+  | "APPROVAL_PENDING"
+  | "CONNECTION_CLOSED"
+  | "APP_CLOSED"
+  | "ACTION_DENIED"
+  | "NOT_PERMITTED"
+  | "UNKNOWN_CONNECTION"
+  | "AMBIGUOUS_CONNECTION"
+  | "NOT_FOUND"
+  | "AMBIGUOUS_ENTITY"
+  | "READ_ONLY"
+  | "QUERY_FAILED"
+  | "INTERNAL";
+
+export const CLI_ERROR_CODE = -32000;
+
+/** What a CliError's `data` holds. */
+export interface CliErrorData {
+  code: ErrorCode;
+  /** What to do about it. Written for whoever (or whatever) reads the terminal. */
+  hint?: string;
+  details?: unknown;
+}
+
+export class CliError extends JSONRPCErrorException {
+  declare data: CliErrorData;
+
+  constructor(
+    code: ErrorCode,
+    message: string,
+    options: { hint?: string; details?: unknown } = {},
+  ) {
+    super(message, CLI_ERROR_CODE, {
+      code,
+      hint: options.hint,
+      details: options.details,
+    });
+    // json-rpc-2.0 resets the prototype, which breaks instanceof CliError
+    Object.setPrototypeOf(this, CliError.prototype);
+    this.name = "CliError";
+  }
+}
+
+/** Whether `error` is a CliError, thrown here or received from the app. */
+export function isCliError(error: unknown): error is CliError {
+  return (
+    error instanceof JSONRPCErrorException && error.code === CLI_ERROR_CODE
+  );
 }

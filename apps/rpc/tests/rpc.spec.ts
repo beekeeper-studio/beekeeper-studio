@@ -1,6 +1,6 @@
 import { JSONRPCErrorCode, JSONRPCErrorException } from "json-rpc-2.0";
 import { RpcClient } from "../src/RpcClient";
-import { CancelError, CliError, RpcErrorCode } from "../src/protocol";
+import { RpcErrorCode } from "../src/protocol";
 import type { RequestContext } from "../src/protocol";
 import { RpcServer } from "../src/RpcServer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -111,12 +111,10 @@ describe("Basic RPC Tests", () => {
       });
     });
 
-    it("throws CliError with details", async () => {
+    it("throws JSONRPCErrorException with its code and data", async () => {
       const handler = vi.fn();
-      const error = new CliError("NOT_FOUND", "nope", {
-        hint: "look elsewhere",
-        details: { tried: 1 },
-      });
+      const data = { hint: "look elsewhere", details: { tried: 1 } };
+      const error = new JSONRPCErrorException("nope", -32000, data);
 
       server.on("beforeReceive", (context) => {
         if (context.request.method === "beforeReceive") throw error;
@@ -135,23 +133,20 @@ describe("Basic RPC Tests", () => {
       const beforeInvocation = client.request("beforeInvocation");
       const method = client.request("method");
 
-      const expected = {
-        code: "NOT_FOUND",
-        message: "nope",
-        hint: "look elsewhere",
-        details: { tried: 1 },
-      };
+      const expected = { code: -32000, message: "nope", data };
 
-      await expect(beforeReceive).rejects.toBeInstanceOf(CliError);
+      await expect(beforeReceive).rejects.toBeInstanceOf(JSONRPCErrorException);
       await expect(beforeReceive).rejects.toMatchObject(expected);
-      await expect(beforeInvocation).rejects.toBeInstanceOf(CliError);
+      await expect(beforeInvocation).rejects.toBeInstanceOf(
+        JSONRPCErrorException,
+      );
       await expect(beforeInvocation).rejects.toMatchObject(expected);
-      await expect(method).rejects.toBeInstanceOf(CliError);
+      await expect(method).rejects.toBeInstanceOf(JSONRPCErrorException);
       await expect(method).rejects.toMatchObject(expected);
       expect(handler).not.toHaveBeenCalled();
     });
 
-    it("throws internal error if it's not CliError", async () => {
+    it("throws internal error if it's not JSONRPCErrorException", async () => {
       const handler = vi.fn();
       const error = "something broke";
 
@@ -199,7 +194,9 @@ describe("Basic RPC Tests", () => {
 
       const promise = client.request("ping", {}, { id: "id-123" });
       client.notify("$/cancelRequest", { id: "id-123" });
-      await expect(promise).rejects.toBeInstanceOf(CancelError);
+      await expect(promise).rejects.toMatchObject({
+        code: RpcErrorCode.RequestCancelled,
+      });
     });
 
     // The use case for this is when the process exits and there are
@@ -216,9 +213,13 @@ describe("Basic RPC Tests", () => {
       await vi.waitFor(() => expect(started).toBe(2));
       server.cancelAll("The window was closed.");
 
-      await expect(requests[0]).rejects.toBeInstanceOf(CancelError);
+      await expect(requests[0]).rejects.toMatchObject({
+        code: RpcErrorCode.RequestCancelled,
+      });
       await expect(requests[0]).rejects.toThrow("The window was closed.");
-      await expect(requests[1]).rejects.toBeInstanceOf(CancelError);
+      await expect(requests[1]).rejects.toMatchObject({
+        code: RpcErrorCode.RequestCancelled,
+      });
       await expect(requests[1]).rejects.toThrow("The window was closed.");
     });
 

@@ -1,5 +1,10 @@
-import { CliError, type Port, type RequestOptions } from "@beekeeperstudio/rpc";
-import { RpcClient } from "@beekeeperstudio/rpc";
+import { CliError } from "@beekeeperstudio/client";
+import {
+  RpcClient,
+  isCancelError,
+  type Port,
+  type RequestOptions,
+} from "@beekeeperstudio/rpc";
 import { JSONRPCErrorException } from "json-rpc-2.0";
 import type { State } from "@/handlers/handlerState";
 import type { RendererMethods } from "@/lib/utility/RendererMethods";
@@ -39,7 +44,7 @@ export class CliRendererClient extends RpcClient<RendererMethods> {
         );
       }
       // The window cancels what it was asked when it closes, which is not the client giving up.
-      if (error.name === "CancelError" && !signal?.aborted) {
+      if (isCancelError(error) && !signal?.aborted) {
         throw new CliError("APP_CLOSED", error.message, {
           hint: "Run the command again once Beekeeper Studio is open and connected.",
         });

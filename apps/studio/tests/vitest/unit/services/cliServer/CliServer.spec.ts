@@ -107,7 +107,7 @@ describe("CliServer", () => {
 
       const testClient = new RpcClient(clientPort);
       await expect(testClient.request("test")).rejects.toMatchObject({
-        code: "CLI_DISABLED",
+        data: { code: "CLI_DISABLED" },
       });
       expect(mockFunc).not.toHaveBeenCalled();
     });
@@ -151,7 +151,7 @@ describe("CliServer", () => {
       await expect(
         clientB.request("whoami", { token: "bks_mine" }),
       ).rejects.toMatchObject({
-        code: "INVALID_TOKEN",
+        data: { code: "INVALID_TOKEN" },
       });
     });
 
@@ -164,12 +164,12 @@ describe("CliServer", () => {
         });
 
       await expect(clientA.request("requestAccess", {})).rejects.toMatchObject({
-        code: "APPROVAL_DENIED",
+        data: { code: "APPROVAL_DENIED" },
       });
       await expect(
         clientB.request("whoami", { token: asked[0].token }),
       ).rejects.toMatchObject({
-        code: "INVALID_TOKEN",
+        data: { code: "INVALID_TOKEN" },
       });
     });
 
@@ -181,13 +181,13 @@ describe("CliServer", () => {
       await expect(
         clientB.request("whoami", { token: result.token }),
       ).rejects.toMatchObject({
-        code: "INVALID_TOKEN",
+        data: { code: "INVALID_TOKEN" },
       });
     });
 
     it("refuses to revoke a token it didn't make", async () => {
       const request = clientA.request("revokeToken", { token: "bks_mine" });
-      await expect(request).rejects.toMatchObject({ code: "INVALID_TOKEN" });
+      await expect(request).rejects.toMatchObject({ data: { code: "INVALID_TOKEN" } });
     });
   });
 
@@ -248,7 +248,7 @@ describe("CliServer", () => {
         await vi.waitFor(() => expect(asked).toHaveLength(1));
         await expect(
           server["requestAccess"]({ connection: "Dev" }, context),
-        ).rejects.toMatchObject({ code: "APPROVAL_PENDING" });
+        ).rejects.toMatchObject({ data: { code: "APPROVAL_PENDING" } });
         released.resolve();
         await first;
 
@@ -263,7 +263,7 @@ describe("CliServer", () => {
         dev.cliRequestsAbort.abort();
 
         await expect(waiting).rejects.toMatchObject({
-          code: "CONNECTION_CLOSED",
+          data: { code: "CONNECTION_CLOSED" },
         });
         expect(server.pendingClients.has("sid-dev")).toBe(false);
       });

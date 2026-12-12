@@ -2,9 +2,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { Client, isConnectError } from "../src";
+import { CliError, Client, isCliError, isConnectError } from "../src";
 import { JSONRPCErrorCode, JSONRPCErrorException } from "json-rpc-2.0";
-import { CliError, RpcServer, SocketServerPort } from "@beekeeperstudio/rpc";
+import { RpcServer, SocketServerPort } from "@beekeeperstudio/rpc";
 
 // Client is a dead simple wrapper of RpcClient. Most of it is already tested by rpc.spec.ts.
 describe("Client communication", () => {
@@ -60,9 +60,14 @@ describe("Client communication", () => {
     app.addMethod("listOpenConnections", () => {
       throw new CliError("NOT_APPROVED", "Not approved.");
     });
-    await expect(
-      new Client().request("listOpenConnections", {}),
-    ).rejects.toBeInstanceOf(CliError);
+    const error = await new Client()
+      .request("listOpenConnections", {})
+      .catch((e) => e);
+    expect(isCliError(error)).toBe(true);
+    expect(error).toMatchObject({
+      message: "Not approved.",
+      data: { code: "NOT_APPROVED" },
+    });
   });
 
   it("reports an unknown method as a usage error", async () => {

@@ -7,8 +7,12 @@ import {
   InvalidArgumentError,
   Option,
 } from "@commander-js/extra-typings";
-import { CancelError, ErrorPayload, isCliError } from "@beekeeperstudio/rpc";
-import { isUsageError } from "@beekeeperstudio/client";
+import {
+  isCliError,
+  isUsageError,
+  isCancelError,
+  type CliError,
+} from "@beekeeperstudio/client";
 
 export function savedQueryId(value: string): number {
   const id = Number(value);
@@ -155,12 +159,12 @@ export function notRunningMessage(socketPath: string): string {
   ].join("\n");
 }
 
-export function formatErrorPayload(error: ErrorPayload): string {
-  const lines = [`Error (${error.code}): ${error.message}`];
-  if (error.hint) {
-    lines.push(error.hint);
+export function formatCliError(error: CliError): string {
+  const lines = [`Error (${error.data.code}): ${error.message}`];
+  if (error.data.hint) {
+    lines.push(error.data.hint);
   }
-  const connections = (error.details as any)?.connections;
+  const connections = (error.data.details as any)?.connections;
   if (Array.isArray(connections) && connections.length > 0) {
     lines.push("Open connections:");
     for (const c of connections) {
@@ -200,9 +204,9 @@ export async function send(
       command.error(lines.join("\n"));
     }
     if (isCliError(error)) {
-      failRuntime(command, formatErrorPayload(error.toPayload()));
+      failRuntime(command, formatCliError(error));
     }
-    if (error instanceof CancelError) {
+    if (isCancelError(error)) {
       // 130 is what shells report for a command stopped with Ctrl+C
       failRuntime(command, `error: ${error.message}`, { exitCode: 130 });
     }

@@ -196,7 +196,6 @@ describe("SocketServerPort", () => {
         "id-123",
         RpcErrorCode.RequestCancelled,
         "The request was cancelled.",
-        { name: "CancelError" },
       ),
     );
   });

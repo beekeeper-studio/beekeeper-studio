@@ -1,5 +1,6 @@
 import {
   JSONRPC,
+  JSONRPCErrorException,
   type JSONRPCErrorResponse,
   type JSONRPCID,
   type JSONRPCRequest,
@@ -69,47 +70,17 @@ export interface CancelNotification extends JSONRPCRequest {
 }
 
 export const RpcErrorCode = {
-  /** The method failed with a CliError. */
-  CliError: -32000,
   /** The client could not reach the server or read its response. */
   TransportError: -32001,
   /** The request was cancelled before it finished. */
   RequestCancelled: -32800,
 } as const;
 
-export type ErrorCode =
-  | "NOT_RUNNING"
-  | "CLI_DISABLED"
-  | "NO_OPEN_CONNECTIONS"
-  | "NOT_APPROVED"
-  | "INVALID_TOKEN"
-  | "APPROVAL_DENIED"
-  | "APPROVAL_PENDING"
-  | "CONNECTION_CLOSED"
-  | "APP_CLOSED"
-  | "ACTION_DENIED"
-  | "NOT_PERMITTED"
-  | "UNKNOWN_CONNECTION"
-  | "AMBIGUOUS_CONNECTION"
-  | "NOT_FOUND"
-  | "AMBIGUOUS_ENTITY"
-  | "READ_ONLY"
-  | "QUERY_FAILED"
-  | "INTERNAL";
-
-export interface ErrorPayload {
-  code: ErrorCode;
-  message: string;
-  /** What to do about it. Written for whoever (or whatever) reads the terminal. */
-  hint?: string;
-  details?: unknown;
-}
-
 /** What a JSON-RPC error object's `data` holds. */
 export interface ErrorData {
-  /** The name of the error the method threw, such as "CliError". */
+  /** The name of the error the method threw, such as "TypeError". */
   name?: string;
-  /** A CliError's code, or the `code` of another error, such as "ENOENT". */
+  /** The `code` of the error the method threw, such as "ENOENT". */
   code?: string;
   hint?: string;
   details?: unknown;
@@ -121,43 +92,9 @@ export function isErrorResponse(
   return "error" in response;
 }
 
-/** Thrown when a request was cancelled before it finished. */
-export class CancelError extends Error {
-  constructor(
-    readonly requestId: JSONRPCID,
-    message = "The request was cancelled.",
-  ) {
-    super(message);
-    this.name = "CancelError";
-  }
-}
-
-export class CliError extends Error {
-  code: ErrorCode;
-  hint?: string;
-  details?: unknown;
-
-  constructor(
-    code: ErrorCode,
-    message: string,
-    options: { hint?: string; details?: unknown } = {},
-  ) {
-    super(message);
-    this.name = "CliError";
-    this.code = code;
-    this.hint = options.hint;
-    this.details = options.details;
-  }
-
-  toPayload(): ErrorPayload {
-    const payload: ErrorPayload = { code: this.code, message: this.message };
-    if (this.hint) payload.hint = this.hint;
-    if (this.details !== undefined) payload.details = this.details;
-    return payload;
-  }
-}
-
-/** Whether `value` is a CliError. */
-export function isCliError(value: unknown): value is CliError {
-  return value instanceof CliError || (value as any)?.name === "CliError";
+export function isCancelError(error: unknown): error is JSONRPCErrorException {
+  return (
+    error instanceof JSONRPCErrorException &&
+    error.code === RpcErrorCode.RequestCancelled
+  );
 }
