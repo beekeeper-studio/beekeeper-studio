@@ -6,6 +6,7 @@ import {
   type JSONRPCResponse,
 } from "json-rpc-2.0";
 import { RpcErrorCode, isResponse, type ErrorData } from "./protocol";
+import { defaultCliSocketPath } from "./socketPath";
 
 function ignoreError(): void { }
 
@@ -130,7 +131,7 @@ class SocketExchange {
 export class SocketClientPort extends EventEmitter<{
   message: (event: { data: JSONRPCResponse }) => void;
 }> {
-  constructor(private readonly socketPath: string) {
+  constructor(private readonly socketPath: string = defaultCliSocketPath()) {
     super();
   }
 

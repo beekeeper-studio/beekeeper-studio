@@ -1,5 +1,6 @@
 import {
   JSONRPC,
+  JSONRPCErrorCode,
   JSONRPCErrorException,
   type JSONRPCErrorResponse,
   type JSONRPCID,
@@ -96,5 +97,33 @@ export function isCancelError(error: unknown): error is JSONRPCErrorException {
   return (
     error instanceof JSONRPCErrorException &&
     error.code === RpcErrorCode.RequestCancelled
+  );
+}
+
+const CONNECT_ERROR_CODE =
+  /^(ENOENT|ECONNREFUSED|EACCES|ENOTSOCK|EPIPE|ECONNRESET)$/;
+
+/** Whether `error` is a failure to reach the app's socket at all. */
+export function isConnectError(error: unknown): boolean {
+  return (
+    error instanceof JSONRPCErrorException &&
+    error.code === RpcErrorCode.TransportError &&
+    CONNECT_ERROR_CODE.test(error.data?.code ?? "")
+  );
+}
+
+/** JSON-RPC errors that mean the request itself was wrong, which the CLI reports as usage errors. */
+const USAGE_RPC_CODES: readonly number[] = [
+  JSONRPCErrorCode.ParseError,
+  JSONRPCErrorCode.InvalidRequest,
+  JSONRPCErrorCode.MethodNotFound,
+  JSONRPCErrorCode.InvalidParams,
+];
+
+/** Whether `error` means the request itself was wrong, such as invalid params. */
+export function isUsageError(error: unknown): boolean {
+  return (
+    error instanceof JSONRPCErrorException &&
+    USAGE_RPC_CODES.includes(error.code)
   );
 }

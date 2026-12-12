@@ -1,3 +1,7 @@
 export * from "./protocol";
 export * from "./Client";
-export { isCancelError } from "@beekeeperstudio/rpc";
+export {
+  isCancelError,
+  isConnectError,
+  isUsageError,
+} from "@beekeeperstudio/rpc";

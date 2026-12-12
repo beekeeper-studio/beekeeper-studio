@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import {
   JSONRPCErrorCode,
   JSONRPCErrorException,
@@ -10,7 +10,7 @@ import os from "os";
 import path from "path";
 import { RpcClient } from "../src/RpcClient";
 import { SocketClientPort } from "../src/SocketClientPort";
-import { RpcErrorCode } from "../src/protocol";
+import { RpcErrorCode, isConnectError } from "../src/protocol";
 
 let server: net.Server | null = null;
 let dir: string | null = null;
@@ -89,6 +89,19 @@ describe("SocketClientPort", () => {
       code: RpcErrorCode.TransportError,
       data: { code: "ENOENT" },
     });
+  });
+
+  it("calls onConnectError when the app is not running", async () => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "bks-rpc-port-"));
+    const socketPath = path.join(dir, "missing.sock");
+    const onConnectError = vi.fn();
+    const client = new RpcClient(new SocketClientPort(socketPath), {
+      onConnectError,
+    });
+
+    const error = await client.request("ping").catch((e) => e);
+    expect(isConnectError(error)).toBe(true);
+    expect(onConnectError).toHaveBeenCalledWith(error);
   });
 
   it("rejects with a transport error when the app closes without replying", async () => {

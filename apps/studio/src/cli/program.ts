@@ -20,6 +20,7 @@ import {
   notRunningMessage,
 } from "./helpers";
 import { Client } from "@beekeeperstudio/client";
+import { defaultCliSocketPath } from "@beekeeperstudio/rpc";
 import { toMarkdown } from "./markdown";
 
 /**
@@ -58,7 +59,8 @@ export function createProgram(options: {
     client = new Client({
       socketPath: program.opts().socket,
       onConnectError: () => {
-        failRuntime(program, notRunningMessage(client.socketPath));
+        const socketPath = program.opts().socket ?? defaultCliSocketPath();
+        failRuntime(program, notRunningMessage(socketPath));
       },
     });
   });

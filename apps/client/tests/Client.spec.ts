@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { CliError, Client, isCliError, isConnectError } from "../src";
+import { CliError, Client, isCliError } from "../src";
 import { JSONRPCErrorCode, JSONRPCErrorException } from "json-rpc-2.0";
 import { RpcServer, SocketServerPort } from "@beekeeperstudio/rpc";
 
@@ -93,16 +93,5 @@ describe("Client communication", () => {
       code: JSONRPCErrorCode.InternalError,
       message: "boom",
     });
-  });
-
-  it("calls onConnectError when nothing listens on the socket", async () => {
-    const onConnectError = vi.fn();
-    const client = new Client({
-      socketPath: path.join(tmpDir, "missing.sock"),
-      onConnectError,
-    });
-    const error = await client.request("listOpenConnections", {}).catch((e) => e);
-    expect(isConnectError(error)).toBe(true);
-    expect(onConnectError).toHaveBeenCalledWith(error);
   });
 });

@@ -4,13 +4,18 @@ import {
   createJSONRPCRequest,
   type JSONRPCResponse,
 } from "json-rpc-2.0";
-import { isErrorResponse, isResponse } from "./protocol";
+import { isConnectError, isErrorResponse, isResponse } from "./protocol";
 import type {
   BuiltinMethodMap,
   Method,
   Port,
   RequestOptions,
 } from "./protocol";
+
+export interface RpcClientOptions {
+  /** Called when the socket can't be reached, before the request rejects. */
+  onConnectError?: (error: unknown) => void;
+}
 
 /**
  * Calls the methods a RpcServer registered, over any port that reaches
@@ -22,7 +27,10 @@ export class RpcClient<
   private listenerCount = 0;
   private readonly client: JSONRPCClient;
 
-  constructor(private readonly port: Port) {
+  constructor(
+    private readonly port: Port,
+    private readonly options: RpcClientOptions = {},
+  ) {
     this.client = new JSONRPCClient((payload) =>
       this.port.postMessage(payload),
     );
@@ -65,8 +73,15 @@ export class RpcClient<
     const request = createJSONRPCRequest(id, method, params);
     const response = await this.client.requestAdvanced(request);
     if (isErrorResponse(response)) {
-      const error = response.error;
-      throw new JSONRPCErrorException(error.message, error.code, error.data);
+      const error = new JSONRPCErrorException(
+        response.error.message,
+        response.error.code,
+        response.error.data,
+      );
+      if (isConnectError(error)) {
+        this.options.onConnectError?.(error);
+      }
+      throw error;
     }
     return response.result;
   }
