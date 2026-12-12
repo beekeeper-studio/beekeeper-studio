@@ -69,6 +69,12 @@ function resolveIncludePattern(pattern: string, includeRoot: string): string {
   return path.isAbsolute(expanded) ? expanded : path.join(includeRoot, expanded);
 }
 
+// ssh_config(5): HostName accepts the %% and %h tokens, where %h is the host
+// name as given (e.g. `HostName %h.corp.example.com`).
+function expandHostNameTokens(hostname: string, host: string): string {
+  return hostname.replace(/%([%h])/g, (_, token) => (token === "h" ? host : "%"));
+}
+
 // Display ~/.ssh/config instead of the absolute path when it's under home.
 function tildify(p: string): string {
   const home = os.homedir();
@@ -173,7 +179,7 @@ export function readSshConfig(
     );
 
     if (result.hostname) {
-      endResult.host = result.hostname as string;
+      endResult.host = expandHostNameTokens(result.hostname as string, host);
     }
     if (result.port) {
       endResult.port = Number(result.port);
