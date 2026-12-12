@@ -220,7 +220,7 @@ importers:
         specifier: ^1.8.1
         version: 1.8.1
       zod:
-        specifier: ^4.6.7
+        specifier: ^4.2.0
         version: 4.6.7
     devDependencies:
       '@types/node':
@@ -686,7 +686,7 @@ importers:
         specifier: ^21.0.0
         version: 21.1.1
       zod:
-        specifier: ^4.6.7
+        specifier: ^4.2.0
         version: 4.6.7
     devDependencies:
       '@aws-sdk/types':
