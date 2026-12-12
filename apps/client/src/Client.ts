@@ -1,6 +1,5 @@
 import { JSONRPCErrorCode, JSONRPCErrorException } from "json-rpc-2.0";
 import {
-  CliError,
   RpcClient,
   RpcErrorCode,
   SocketClientPort,
@@ -74,18 +73,10 @@ export class Client extends RpcClient<Methods> {
     try {
       return await super.request(method, params, options);
     } catch (error) {
-      if (!(error instanceof JSONRPCErrorException)) {
-        throw error;
-      }
       if (isConnectError(error)) {
         this.options.onConnectError?.(error);
-        // Keep the socket's code (ENOENT, ...) for callers without onConnectError.
-        throw error;
       }
-      if (isUsageError(error)) {
-        throw error;
-      }
-      throw new CliError("INTERNAL", error.message);
+      throw error;
     }
   }
 }

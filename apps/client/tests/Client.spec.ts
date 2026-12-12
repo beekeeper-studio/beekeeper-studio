@@ -76,13 +76,18 @@ describe("Client communication", () => {
     });
   });
 
-  it("reports any other error as an internal CliError", async () => {
+  it("rejects with an internal error when the app throws a plain Error", async () => {
     app.addMethod("listOpenConnections", () => {
       throw new Error("boom");
     });
-    await expect(
-      new Client().request("listOpenConnections", {}),
-    ).rejects.toMatchObject({ name: "CliError", code: "INTERNAL", message: "boom" });
+    const error = await new Client()
+      .request("listOpenConnections", {})
+      .catch((e) => e);
+    expect(error).toBeInstanceOf(JSONRPCErrorException);
+    expect(error).toMatchObject({
+      code: JSONRPCErrorCode.InternalError,
+      message: "boom",
+    });
   });
 
   it("calls onConnectError when nothing listens on the socket", async () => {

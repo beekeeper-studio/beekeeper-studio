@@ -294,7 +294,7 @@ describe("bks", () => {
       });
       rendererServer.addMethod("coreTabs/switchTab", async ({ tabId }) => {
         if (tabId > created.length) {
-          throw new CliError("NOT_FOUND", `No open tab with id ${tabId}.`);
+          throw new Error(`No open tab with id ${tabId}.`);
         }
       });
       token = (await shell("bks r")).json().token;
@@ -433,7 +433,7 @@ describe("bks", () => {
       expect(result.out).toBe("");
       const missing = await shell(`bks switch-tab 999 -t ${token}`);
       expect(missing.error?.message).toContain(
-        "Error (NOT_FOUND): No open tab with id 999.",
+        "Error (INTERNAL): No open tab with id 999.",
       );
     });
 

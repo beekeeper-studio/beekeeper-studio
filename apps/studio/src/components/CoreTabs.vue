@@ -390,7 +390,6 @@ import { safeSqlFormat as safeFormat } from '@/common/utils';
 import { TabTypeConfig, TransportOpenTab, TransportPluginTab, setFilters, matches, duplicate } from '@/common/transport/TransportOpenTab'
 import { wait } from '@/shared/lib/wait'
 import rawLog from '@bksLogger'
-import { CliError } from '@beekeeperstudio/rpc'
 import type { OpenTabParams, SwitchTabParams } from '@/lib/utility/RendererMethods'
 
 const log = rawLog.scope('CoreTabs.vue')
@@ -1354,7 +1353,7 @@ export default Vue.extend({
     async switchTabFromCli(params: SwitchTabParams) {
       const tab = this.tabItems.find((t) => t.id === params.tabId)
       if (!tab) {
-        throw new CliError("NOT_FOUND", `No open tab with id ${params.tabId}.`)
+        throw new Error(`No open tab with id ${params.tabId}.`)
       }
       await this.setActiveTab(tab)
     },

@@ -210,7 +210,7 @@ export async function send(
   }
   if (typeof output === "string") {
     command.configureOutput().writeOut(output + "\n");
-  } else if (output !== undefined) {
+  } else if (output !== undefined && output !== null) {
     const json = JSON.stringify(output);
     command.configureOutput().writeOut(json + "\n");
   }
