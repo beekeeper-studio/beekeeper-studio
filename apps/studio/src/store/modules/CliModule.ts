@@ -7,13 +7,12 @@ import type {
   CliActivityStarted,
 } from "@/services/cliServer/auditLog";
 import type { JSONRPCID } from "json-rpc-2.0";
-import { CliError } from "@beekeeperstudio/rpc";
-import type { Access } from "@beekeeperstudio/rpc";
+import type { Access } from "@beekeeperstudio/client";
 import type {
   ActionAnswer,
   ActionRequest,
   ApprovalRequester,
-} from "@beekeeperstudio/rpc";
+} from "@beekeeperstudio/client";
 
 /** One CLI call, as seen through its activity entries. */
 export interface CliActivity {
@@ -130,9 +129,7 @@ export const CliModule: Module<State, RootState> = {
       );
     },
     denyPending(context) {
-      context.state.approvalResolvers.reject(
-        new CliError("APPROVAL_DENIED", "Approval was denied."),
-      );
+      context.state.approvalResolvers.reject();
     },
     allowReviewingAction(context) {
       context.state.reviewingAction.resolvers.resolve({ allowed: true });

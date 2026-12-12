@@ -17,7 +17,7 @@
 
 <script lang="ts">
 import Vue, { PropType } from "vue";
-import type { Permission } from "@beekeeperstudio/rpc";
+import type { Permission } from "@beekeeperstudio/client";
 
 export default Vue.extend({
   props: {

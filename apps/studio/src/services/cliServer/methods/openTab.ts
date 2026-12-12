@@ -2,7 +2,7 @@ import {
   TAB_TYPES,
   type OpenTabParams,
   type OpenTabResult,
-} from "@beekeeperstudio/rpc";
+} from "@beekeeperstudio/client";
 import { z } from "zod";
 import type { CliRequestContext } from "../types";
 

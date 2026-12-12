@@ -27,12 +27,8 @@ vi.mock("../../../../../rpc/src/process", () => ({
   listProcessAncestry: () => [],
   findBksProcess: () => ({ pid: 1000, name: "Test Runner" }),
 }));
-import {
-  ActionAnswer,
-  CliError,
-  SocketServerPort,
-  RpcServer,
-} from "@beekeeperstudio/rpc";
+import { CliError, SocketServerPort, RpcServer } from "@beekeeperstudio/rpc";
+import { ActionAnswer } from "@beekeeperstudio/client";
 import { getDialectData } from "@shared/lib/dialects";
 
 const socketPath =

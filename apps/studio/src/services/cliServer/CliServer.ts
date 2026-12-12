@@ -1,6 +1,6 @@
+import { CliError, RpcServer } from "@beekeeperstudio/rpc";
 import {
   QUERY_ACCESS_EXECUTION_TYPES,
-  CliError,
   WRITE_EXECUTION_TYPES,
   type Access,
   type MethodName,
@@ -9,8 +9,7 @@ import {
   type RequestAccessResult,
   type OpenConnection,
   type RevokeTokenParams,
-  RpcServer,
-} from "@beekeeperstudio/rpc";
+} from "@beekeeperstudio/client";
 import type { JSONRPCResponse } from "json-rpc-2.0";
 import { getConnectedStates, state } from "@/handlers/handlerState";
 import _ from "lodash";
@@ -342,11 +341,10 @@ export class CliServer extends RpcServer {
         { signal: context.signal },
       );
     } catch (error) {
-      if (context.signal?.aborted || error.code === "APPROVAL_DENIED") {
-        reply = false;
-      } else {
+      if (error.code === "CONNECTION_CLOSED" || error.code === "APP_CLOSED") {
         throw error;
       }
+      reply = false;
     } finally {
       this.pendingClients.delete(selected.id);
     }

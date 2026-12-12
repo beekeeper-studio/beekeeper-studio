@@ -1,13 +1,12 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type { RendererMethods } from "@/lib/utility/RendererMethods";
+import { RpcClient, RpcServer } from "@beekeeperstudio/rpc";
 import {
-  RpcClient,
-  RpcServer,
   type Access,
   type ApprovalRequester,
   type Methods,
-} from "@beekeeperstudio/rpc";
+} from "@beekeeperstudio/client";
 import { CliServer } from "@/services/cliServer/CliServer";
 import { CliRendererClient } from "@/services/cliServer/CliRendererClient";
 import { listSchemas } from "@/services/cliServer/methods/listSchemas";

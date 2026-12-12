@@ -6,7 +6,8 @@ import {
   SocketClientPort,
   defaultCliSocketPath,
 } from "@beekeeperstudio/rpc";
-import type { Methods, RequestOptions } from "@beekeeperstudio/rpc";
+import type { RequestOptions } from "@beekeeperstudio/rpc";
+import type { Methods } from "./protocol";
 
 export const CLI_EXIT_OK = 0;
 export const CLI_EXIT_ERROR = 1;

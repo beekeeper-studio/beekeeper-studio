@@ -1,4 +1,8 @@
-import type { Column, TableParams, ColumnsResult } from "@beekeeperstudio/rpc";
+import type {
+  Column,
+  TableParams,
+  ColumnsResult,
+} from "@beekeeperstudio/client";
 import { z } from "zod";
 import _ from "lodash";
 import type { ExtendedTableColumn } from "@/lib/db/models";

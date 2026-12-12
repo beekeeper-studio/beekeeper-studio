@@ -237,7 +237,7 @@
 
 <script lang="ts">
 import Vue, { PropType } from "vue";
-import type { Access } from "@beekeeperstudio/rpc";
+import type { Access } from "@beekeeperstudio/client";
 import ControlRow from "@/components/common/ControlRow.vue";
 import PermissionSelect from "@/components/common/modals/config/pages/cli/PermissionSelect.vue";
 

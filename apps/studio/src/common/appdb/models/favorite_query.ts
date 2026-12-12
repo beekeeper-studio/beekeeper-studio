@@ -4,7 +4,7 @@ import { ApplicationEntity  } from './application_entity'
 import { QueryLike } from './base'
 import { QueryFolder } from './QueryFolder'
 import { QueryAudit } from './QueryAudit';
-import type { SavedQuerySummary } from '@beekeeperstudio/rpc';
+import type { SavedQuerySummary } from '@beekeeperstudio/client';
 
 @Entity({ name: 'favorite_query' })
 export class FavoriteQuery extends ApplicationEntity implements QueryLike {

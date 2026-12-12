@@ -1,4 +1,4 @@
-import type { TableParams, IndexesResult } from "@beekeeperstudio/rpc";
+import type { TableParams, IndexesResult } from "@beekeeperstudio/client";
 import { z } from "zod";
 import type { CliRequestContext } from "../types";
 import { findTable } from "../helpers";

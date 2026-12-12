@@ -4,7 +4,7 @@ import _ from 'lodash'
 import Vue from 'vue'
 import { Module } from 'vuex'
 import config from "@/config";
-import type { Access } from "@beekeeperstudio/rpc";
+import type { Access } from "@beekeeperstudio/client";
 
 interface State {
   settings: IGroupedUserSettings,

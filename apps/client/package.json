@@ -15,7 +15,8 @@
   },
   "dependencies": {
     "@beekeeperstudio/rpc": "workspace:*",
-    "json-rpc-2.0": "^1.8.1"
+    "json-rpc-2.0": "^1.8.1",
+    "sql-query-identifier": "^3.3.0"
   },
   "devDependencies": {
     "@types/node": "^22.13.4",

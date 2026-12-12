@@ -74,12 +74,12 @@
   import PrivacyBanner from '@/components/PrivacyBanner.vue'
   import { mapGetters, mapActions, mapState, mapMutations } from 'vuex'
   import _ from "lodash"
-  import type { Access } from "@beekeeperstudio/rpc";
+  import type { Access } from "@beekeeperstudio/client";
   import type {
-    ActionAnswer,
-    ActionRequest,
-    ApprovalRequester,
-  } from "@beekeeperstudio/rpc";
+  ActionAnswer,
+  ActionRequest,
+  ApprovalRequester,
+} from "@beekeeperstudio/client";
   import type { RequestContext } from "@beekeeperstudio/rpc";
   import type {
     CliActivityEnded,

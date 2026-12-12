@@ -1,4 +1,4 @@
-import type { TableParams, KeysResult } from "@beekeeperstudio/rpc";
+import type { TableParams, KeysResult } from "@beekeeperstudio/client";
 import { z } from "zod";
 import _ from "lodash";
 import type { CliRequestContext } from "../types";

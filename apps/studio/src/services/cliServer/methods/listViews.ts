@@ -1,4 +1,4 @@
-import type { ViewsParams, ViewsResult } from "@beekeeperstudio/rpc";
+import type { ViewsParams, ViewsResult } from "@beekeeperstudio/client";
 import type { CliRequestContext } from "../types";
 
 export async function listViews(

@@ -3,12 +3,13 @@ import type {
   CliActivityStarted,
 } from "@/services/cliServer/auditLog";
 import type { ApprovedClientSnapshot } from "@/services/cliServer/types";
-import type { Access, RequestContext, TabType } from "@beekeeperstudio/rpc";
+import type { RequestContext } from "@beekeeperstudio/rpc";
+import type { Access, TabType } from "@beekeeperstudio/client";
 import type {
   ActionAnswer,
   ActionRequest,
   ApprovalRequester,
-} from "@beekeeperstudio/rpc";
+} from "@beekeeperstudio/client";
 
 /** What the renderer is asked to open. */
 export interface OpenTabParams {

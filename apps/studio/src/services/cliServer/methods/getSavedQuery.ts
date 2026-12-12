@@ -1,4 +1,7 @@
-import type { SavedQueryParams, SavedQueryResult } from "@beekeeperstudio/rpc";
+import type {
+  SavedQueryParams,
+  SavedQueryResult,
+} from "@beekeeperstudio/client";
 import { z } from "zod";
 import type { CliRequestContext } from "../types";
 import { loadSavedQuery } from "../helpers";

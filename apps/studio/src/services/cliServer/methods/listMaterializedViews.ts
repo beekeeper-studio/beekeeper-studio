@@ -1,7 +1,7 @@
 import type {
   MaterializedViewsParams,
   MaterializedViewsResult,
-} from "@beekeeperstudio/rpc";
+} from "@beekeeperstudio/client";
 import type { CliRequestContext } from "../types";
 
 export async function listMaterializedViews(

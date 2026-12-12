@@ -1,4 +1,4 @@
-import type { TablesParams, TablesResult } from "@beekeeperstudio/rpc";
+import type { TablesParams, TablesResult } from "@beekeeperstudio/client";
 import type { CliRequestContext } from "../types";
 
 export async function listTables(

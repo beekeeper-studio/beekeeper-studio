@@ -1,4 +1,4 @@
-import type { RoutinesParams, RoutinesResult } from "@beekeeperstudio/rpc";
+import type { RoutinesParams, RoutinesResult } from "@beekeeperstudio/client";
 import type { CliRequestContext } from "../types";
 
 export async function listRoutines(

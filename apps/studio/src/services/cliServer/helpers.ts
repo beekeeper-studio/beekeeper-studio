@@ -1,12 +1,12 @@
+import { CliError } from "@beekeeperstudio/rpc";
 import {
-  CliError,
   type ActionAnswer,
   type ActionRequest,
   type SavedQuery,
   type Entity,
   type TableParams,
   type TableResult,
-} from "@beekeeperstudio/rpc";
+} from "@beekeeperstudio/client";
 import { FavoriteQuery } from "@/common/appdb/models/favorite_query";
 import type { State } from "@/handlers/handlerState";
 import _ from "lodash";

@@ -1,7 +1,7 @@
 import type {
   ConnectionsParams,
   ConnectionsResult,
-} from "@beekeeperstudio/rpc";
+} from "@beekeeperstudio/client";
 import { getConnectedStates } from "@/handlers/handlerState";
 import type { CliRequestContext } from "../types";
 import { connectionDisplayName } from "../helpers";

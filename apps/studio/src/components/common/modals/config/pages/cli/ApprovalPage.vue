@@ -126,7 +126,7 @@ import type { ConfigPageFooter } from "@/components/common/modals/config/ConfigP
 import ExpandableControlRow from "@/components/common/ExpandableControlRow.vue";
 import AccessForm from "@/components/common/modals/config/pages/cli/AccessForm.vue";
 import UpgradeAlert from "@/components/upsell/UpgradeAlert.vue";
-import type { Access } from "@beekeeperstudio/rpc";
+import type { Access } from "@beekeeperstudio/client";
 
 export default Vue.extend({
   components: {

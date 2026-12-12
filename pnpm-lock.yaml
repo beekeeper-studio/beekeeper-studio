@@ -200,6 +200,9 @@ importers:
       json-rpc-2.0:
         specifier: ^1.8.1
         version: 1.8.1
+      sql-query-identifier:
+        specifier: ^3.3.0
+        version: 3.3.0
     devDependencies:
       '@types/node':
         specifier: ^22.13.4
@@ -216,9 +219,6 @@ importers:
       json-rpc-2.0:
         specifier: ^1.8.1
         version: 1.8.1
-      sql-query-identifier:
-        specifier: ^3.2.0
-        version: 3.3.0
       zod:
         specifier: ^4.6.7
         version: 4.6.7

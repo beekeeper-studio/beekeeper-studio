@@ -1,7 +1,7 @@
+import { CliError } from "@beekeeperstudio/rpc";
 import {
   QUERY_ACCESS_EXECUTION_TYPES,
   MAX_QUERY_ROWS,
-  CliError,
   type Access,
   type Permission,
   type QueryAccessKey,
@@ -9,7 +9,7 @@ import {
   type StatementResult,
   type QueryParams,
   type QueryResult,
-} from "@beekeeperstudio/rpc";
+} from "@beekeeperstudio/client";
 import { z } from "zod";
 import _ from "lodash";
 import { errorMessages as clientErrorMessages } from "@/lib/db/clients/utils";

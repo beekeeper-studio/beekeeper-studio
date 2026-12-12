@@ -14,7 +14,7 @@ import type {
   IndexesResult,
   TriggersResult,
   TableResult,
-} from "@beekeeperstudio/rpc";
+} from "@beekeeperstudio/client";
 
 function entityList(entities: Entity[] = [], empty: string): string {
   if (entities.length === 0) {

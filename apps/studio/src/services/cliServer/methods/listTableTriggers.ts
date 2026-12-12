@@ -1,4 +1,4 @@
-import type { TableParams, TriggersResult } from "@beekeeperstudio/rpc";
+import type { TableParams, TriggersResult } from "@beekeeperstudio/client";
 import { z } from "zod";
 import type { CliRequestContext } from "../types";
 import { findTable } from "../helpers";

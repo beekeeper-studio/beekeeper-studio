@@ -1,4 +1,4 @@
-import type { SchemasParams, SchemasResult } from "@beekeeperstudio/rpc";
+import type { SchemasParams, SchemasResult } from "@beekeeperstudio/client";
 import type { CliRequestContext } from "../types";
 
 export async function listSchemas(

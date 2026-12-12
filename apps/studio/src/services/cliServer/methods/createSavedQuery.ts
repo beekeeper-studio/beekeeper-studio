@@ -1,7 +1,7 @@
 import type {
   CreateSavedQueryParams,
   SavedQueryResult,
-} from "@beekeeperstudio/rpc";
+} from "@beekeeperstudio/client";
 import { z } from "zod";
 import { FavoriteQuery } from "@/common/appdb/models/favorite_query";
 import type { CliRequestContext } from "../types";
