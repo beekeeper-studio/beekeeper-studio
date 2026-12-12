@@ -51,7 +51,7 @@ describe("Client communication", () => {
         readOnlyMode: false,
       },
     ];
-    app.onRequest("listOpenConnections", () => ({ connections }));
+    app.addMethod("listOpenConnections", () => ({ connections }));
     await expect(
       new Client().request("listOpenConnections", {}),
     ).resolves.toEqual({
@@ -60,7 +60,7 @@ describe("Client communication", () => {
   });
 
   it("rejects with the error the app threw", async () => {
-    app.onRequest("listOpenConnections", () => {
+    app.addMethod("listOpenConnections", () => {
       throw new CliError("NOT_APPROVED", "Not approved.");
     });
     await expect(
@@ -77,7 +77,7 @@ describe("Client communication", () => {
   });
 
   it("reports any other error as an internal CliError", async () => {
-    app.onRequest("listOpenConnections", () => {
+    app.addMethod("listOpenConnections", () => {
       throw new Error("boom");
     });
     await expect(

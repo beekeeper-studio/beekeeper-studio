@@ -93,25 +93,25 @@ export class CliServer extends RpcServer {
     this.on("beforeInvocation", this.validateRequest);
     this.on("beforeInvocation", this.requirePermission);
 
-    this.onRequest("listOpenConnections", listOpenConnections);
-    this.onRequest("listSchemas", listSchemas);
-    this.onRequest("listTables", listTables);
-    this.onRequest("listViews", listViews);
-    this.onRequest("listMaterializedViews", listMaterializedViews);
-    this.onRequest("listRoutines", listRoutines);
-    this.onRequest("listTableColumns", listTableColumns);
-    this.onRequest("getTableKeys", getTableKeys);
-    this.onRequest("listTableIndexes", listTableIndexes);
-    this.onRequest("listTableTriggers", listTableTriggers);
-    this.onRequest("executeQuery", executeQuery);
-    this.onRequest("openTab", openTab);
-    this.onRequest("switchTab", switchTab);
-    this.onRequest("listSavedQueries", listSavedQueries);
-    this.onRequest("getSavedQuery", getSavedQuery);
-    this.onRequest("createSavedQuery", createSavedQuery);
-    this.onRequest("updateSavedQuery", updateSavedQuery);
-    this.onRequest("requestAccess", this.requestAccess);
-    this.onRequest("revokeToken", this.revokeToken);
+    this.addMethod("listOpenConnections", listOpenConnections);
+    this.addMethod("listSchemas", listSchemas);
+    this.addMethod("listTables", listTables);
+    this.addMethod("listViews", listViews);
+    this.addMethod("listMaterializedViews", listMaterializedViews);
+    this.addMethod("listRoutines", listRoutines);
+    this.addMethod("listTableColumns", listTableColumns);
+    this.addMethod("getTableKeys", getTableKeys);
+    this.addMethod("listTableIndexes", listTableIndexes);
+    this.addMethod("listTableTriggers", listTableTriggers);
+    this.addMethod("executeQuery", executeQuery);
+    this.addMethod("openTab", openTab);
+    this.addMethod("switchTab", switchTab);
+    this.addMethod("listSavedQueries", listSavedQueries);
+    this.addMethod("getSavedQuery", getSavedQuery);
+    this.addMethod("createSavedQuery", createSavedQuery);
+    this.addMethod("updateSavedQuery", updateSavedQuery);
+    this.addMethod("requestAccess", this.requestAccess);
+    this.addMethod("revokeToken", this.revokeToken);
   }
 
   private async validateRequest(params: unknown, context: CliRequestContext) {

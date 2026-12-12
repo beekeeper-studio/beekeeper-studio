@@ -13,7 +13,7 @@ export const RendererMethodsMixin = {
     const disposables: Disposable[] = [];
     for (const methods of rendererMethods) {
       for (const [name, handler] of Object.entries(methods)) {
-        disposables.push(this.$rendererServer.onRequest(name, handler));
+        disposables.push(this.$rendererServer.addMethod(name, handler));
       }
     }
     for (const notifications of rendererNotifications) {

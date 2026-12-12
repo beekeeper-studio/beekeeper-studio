@@ -30,7 +30,7 @@ function openConnection(id: string, name: string): State {
   const channel = new MessageChannel();
   const renderer = new RpcServer<RendererMethods>(channel.port1);
   renderer.initialize();
-  renderer.onRequest("cli/requestAccess", async (request) => {
+  renderer.addMethod("cli/requestAccess", async (request) => {
     asked.push(request);
     if (hold) {
       await hold;
@@ -104,7 +104,7 @@ describe("CliServer", () => {
 
     it("refuses calls without running them", async () => {
       const mockFunc = vi.fn();
-      server.onRequest("test", mockFunc);
+      server.addMethod("test", mockFunc);
 
       const testClient = new RpcClient(clientPort);
       await expect(testClient.request("test")).rejects.toMatchObject({
@@ -127,7 +127,7 @@ describe("CliServer", () => {
         port: serverPort,
       });
       server.initialize();
-      server.onRequest(
+      server.addMethod(
         "whoami",
         (_args: unknown, context: CliRequestContext) => context.client?.name,
       );
@@ -159,7 +159,7 @@ describe("CliServer", () => {
     it("keeps no token when approval is denied", async () => {
       renderers
         .get("sid-test")
-        .onRequest("cli/requestAccess", async (request) => {
+        .addMethod("cli/requestAccess", async (request) => {
           asked.push(request);
           throw Object.assign(new Error("Denied"), { code: "APPROVAL_DENIED" });
         });

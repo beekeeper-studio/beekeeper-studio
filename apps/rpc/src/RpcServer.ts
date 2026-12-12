@@ -140,7 +140,7 @@ export class RpcServer<
   }
 
   /** Handles requests for `name`. Call `dispose` on the result to stop. */
-  onRequest<K extends keyof MethodMap>(
+  addMethod<K extends keyof MethodMap>(
     name: K,
     handler: MethodMap[K],
   ): Disposable {

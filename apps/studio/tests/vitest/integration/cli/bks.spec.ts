@@ -145,7 +145,7 @@ describe("bks", () => {
 
   describe("approval", () => {
     it("works with approval", async () => {
-      rendererServer.onRequest("cli/requestAccess", async () => ({
+      rendererServer.addMethod("cli/requestAccess", async () => ({
         listSchemas: "allow",
         listTables: "allow",
         listViews: "allow",
@@ -177,7 +177,7 @@ describe("bks", () => {
 
     it("prints the token and stops working once revoked", async () => {
       // @ts-expect-error only the token matters here
-      rendererServer.onRequest("cli/requestAccess", async () => ({}));
+      rendererServer.addMethod("cli/requestAccess", async () => ({}));
 
       const approved = await shell("bks r");
       token = approved.json().token;
@@ -204,7 +204,7 @@ describe("bks", () => {
     });
 
     it("fails when the user denies", async () => {
-      rendererServer.onRequest("cli/requestAccess", async () => {
+      rendererServer.addMethod("cli/requestAccess", async () => {
         throw new CliError("APPROVAL_DENIED", "Denied.");
       });
       const result = await shell("bks request-access");
@@ -225,7 +225,7 @@ describe("bks", () => {
       listenersBefore = process.listeners("SIGINT");
       vi.spyOn(process.stderr, "write").mockImplementation(() => true);
       vi.spyOn(process, "exit").mockImplementation(() => undefined as never);
-      rendererServer.onRequest(
+      rendererServer.addMethod(
         "cli/requestAccess",
         () => new Promise<never>(() => undefined),
       );
@@ -270,7 +270,7 @@ describe("bks", () => {
     const created: RendererOpenTabParams[] = [];
 
     beforeEach(async () => {
-      rendererServer.onRequest("cli/requestAccess", async () => ({
+      rendererServer.addMethod("cli/requestAccess", async () => ({
         listSchemas: "allow",
         listTables: "allow",
         listViews: "allow",
@@ -292,11 +292,11 @@ describe("bks", () => {
         createSavedQuery: "deny",
         updateSavedQuery: "deny",
       }));
-      rendererServer.onRequest("coreTabs/openTab", async (params) => {
+      rendererServer.addMethod("coreTabs/openTab", async (params) => {
         created.push(params);
         return created.length;
       });
-      rendererServer.onRequest("coreTabs/switchTab", async ({ tabId }) => {
+      rendererServer.addMethod("coreTabs/switchTab", async ({ tabId }) => {
         if (tabId > created.length) {
           throw new CliError("NOT_FOUND", `No open tab with id ${tabId}.`);
         }
@@ -551,12 +551,12 @@ describe("bks", () => {
 
     beforeEach(async () => {
       // @ts-expect-error we just need a few permissions
-      rendererServer.onRequest("cli/requestAccess", async () => ({
+      rendererServer.addMethod("cli/requestAccess", async () => ({
         executeQueryListing: "allow",
         executeQueryInformation: "always-ask",
         executeQueryModification: "deny",
       }));
-      rendererServer.onRequest("cli/confirmAction", async () => {
+      rendererServer.addMethod("cli/confirmAction", async () => {
         resolvers = Promise.withResolvers();
         return await resolvers.promise;
       });
