@@ -12,5 +12,7 @@ export async function switchTab(
 }
 
 export const switchTabParamsSchema = z.object({
-  tabId: z.number({ error: "switch-tab needs the id of a tab." }),
+  tabId: z
+    .number({ error: "switch-tab needs the id of a tab." })
+    .describe("Id of the tab."),
 });

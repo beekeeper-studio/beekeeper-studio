@@ -24,5 +24,5 @@ export const openTabParamsSchema = z.object({
       error: (issue) => `Unknown tab type "${issue.input}".`,
       params: { hint: `Tab types: ${TAB_TYPES.join(", ")}.` },
     },
-  ),
+  ).describe("Type of tab."),
 });

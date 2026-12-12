@@ -39,16 +39,18 @@ export const updateSavedQueryParamsSchema = z
         error: (issue) => `"${issue.input}" is not a saved query id.`,
         params: { hint: "Run `bks saved-queries list` to see the ids." },
       },
-    ),
+    ).describe("Id of the saved query, from list_saved_queries."),
     title: z
       .string()
       .trim()
       .min(1, { error: "A saved query title cannot be empty." })
+      .describe("New title.")
       .optional(),
     text: z
       .string()
       .trim()
       .min(1, { error: "A saved query cannot be emptied." })
+      .describe("New SQL.")
       .optional(),
   })
   .refine((params) => params.title !== undefined || params.text !== undefined, {

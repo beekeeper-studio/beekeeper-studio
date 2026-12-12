@@ -29,5 +29,8 @@ export async function getTableKeys(
 }
 
 export const getTableKeysParamsSchema = z.object({
-  name: z.string().min(1, { error: "A table or view name is needed." }),
+  name: z
+    .string()
+    .min(1, { error: "A table or view name is needed." })
+    .describe("Table or view name."),
 });

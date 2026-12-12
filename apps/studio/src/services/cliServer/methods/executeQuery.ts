@@ -200,5 +200,9 @@ export async function executeQuery(
 }
 
 export const executeQueryParamsSchema = z.object({
-  sql: z.string().trim().min(1, { error: "No SQL was given to run." }),
+  sql: z
+    .string()
+    .trim()
+    .min(1, { error: "No SQL was given to run." })
+    .describe("SQL to run. May hold several statements."),
 });

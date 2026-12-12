@@ -20,5 +20,8 @@ export async function listTableTriggers(
 }
 
 export const listTableTriggersParamsSchema = z.object({
-  name: z.string().min(1, { error: "A table or view name is needed." }),
+  name: z
+    .string()
+    .min(1, { error: "A table or view name is needed." })
+    .describe("Table or view name."),
 });

@@ -29,6 +29,14 @@ export async function createSavedQuery(
 }
 
 export const createSavedQueryParamsSchema = z.object({
-  title: z.string().trim().min(1, { error: "A saved query needs a title." }),
-  text: z.string().trim().min(1, { error: "A saved query needs SQL text." }),
+  title: z
+    .string()
+    .trim()
+    .min(1, { error: "A saved query needs a title." })
+    .describe("Title of the query."),
+  text: z
+    .string()
+    .trim()
+    .min(1, { error: "A saved query needs SQL text." })
+    .describe("SQL to save."),
 });

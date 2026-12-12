@@ -20,5 +20,5 @@ export const getSavedQueryParamsSchema = z.object({
       error: (issue) => `"${issue.input}" is not a saved query id.`,
       params: { hint: "Run `bks saved-queries list` to see the ids." },
     },
-  ),
+  ).describe("Id of the saved query, from list_saved_queries."),
 });
