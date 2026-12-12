@@ -3,34 +3,13 @@ import fs from "fs";
 import net from "net";
 import { isWindowsPipePath } from "./socketPath";
 import {
-  JSONRPC,
   JSONRPCErrorCode,
   createJSONRPCErrorResponse,
-  createJSONRPCNotification,
-  isJSONRPCID,
-  type JSONRPCID,
-  type JSONRPCRequest,
   type JSONRPCResponse,
 } from "json-rpc-2.0";
-import {
-  isErrorResponse,
-  isMessage,
-  isRequest,
-  isResponse,
-  type Disposable,
-} from "./protocol";
+import { isErrorResponse } from "./protocol";
 
 const DEFAULT_MAX_REQUEST_BYTES = 16 * 1024 * 1024;
-
-/** What the port reports after answering one request. */
-export interface RequestHandledEvent {
-  /** Null when the message was not a valid request. */
-  request: JSONRPCRequest | null;
-  response: JSONRPCResponse;
-  durationMs: number;
-  /** The size of this response, without the brackets and commas of a batch. */
-  responseBytes: number;
-}
 
 export interface Logger {
   info(...args: unknown[]): void;
@@ -47,54 +26,16 @@ function serializeBigInt(_key: string, value: unknown): unknown {
   return value;
 }
 
-/**
- * Takes over a connection whose first message a StreamMatcher picked, such as
- * an MCP client piped through `bks mcp`. `received` is everything read so
- * far, first line included, as utf8 text. The socket is paused: pipe() or
- * resume() it to read the rest.
- */
-export type StreamHandler = (socket: net.Socket, received: string) => void;
-
-/** Picks the connections a StreamHandler takes over, by their first message. */
-export type StreamMatcher = (message: JSONRPCRequest) => boolean;
-
-/** Why `message` is not a valid JSON-RPC 2.0 request or notification, or null when it is. */
-function invalidReason(message: unknown): string | null {
-  if (!message || typeof message !== "object" || Array.isArray(message)) {
-    return "Invalid request: expected a request object.";
-  }
-  const object = message as Record<string, unknown>;
-  if (object.jsonrpc !== JSONRPC) {
-    return 'Invalid request: "jsonrpc" must be "2.0".';
-  }
-  if (typeof object.method !== "string") {
-    return 'Invalid request: "method" must be a string.';
-  }
-  if ("id" in object && !isJSONRPCID(object.id)) {
-    return 'Invalid request: "id" must be a string, a number or null.';
-  }
-  if (
-    "params" in object &&
-    (object.params === null || typeof object.params !== "object")
-  ) {
-    return 'Invalid request: "params" must be an object or an array.';
-  }
-  return null;
-}
-
-/** The id to answer an invalid message with: its own when it can be read, null otherwise. */
-function idOf(message: unknown): JSONRPCID {
-  const id = (message as { id?: unknown } | null)?.id;
-  return isJSONRPCID(id) ? id : null;
-}
-
-type Parsed = { ok: true; value: unknown } | { ok: false };
-
-function parseLine(line: string): Parsed {
+function serialize(response: JSONRPCResponse): string {
   try {
-    return { ok: true, value: JSON.parse(line) };
-  } catch {
-    return { ok: false };
+    return JSON.stringify(response, serializeBigInt);
+  } catch (error) {
+    const failed = createJSONRPCErrorResponse(
+      response.id,
+      JSONRPCErrorCode.InternalError,
+      `Could not serialize the response: ${error?.message ?? error}`,
+    );
+    return JSON.stringify(failed);
   }
 }
 
@@ -118,25 +59,13 @@ export class SocketServerPortError extends Error {
   }
 }
 
-/**
- * What one request line asked: a single message, or a batch. It is answered
- * once, when every request in it has its response.
- */
-interface Exchange {
-  socket: net.Socket;
-  batch: boolean;
-  /** Serialized responses, in the order they were ready. */
-  responses: string[];
-  /** Requests still running. */
-  waiting: Set<PendingRequest>;
-  finished: boolean;
-  hangUp: () => void;
-}
-
-interface PendingRequest {
-  exchange: Exchange;
-  request: JSONRPCRequest;
-  started: number;
+/** One parsed request line, for RpcServer to answer through `reply`. */
+export interface SocketMessageEvent {
+  data: unknown;
+  /** Null when there is nothing to send back, as for notifications. */
+  reply(response: JSONRPCResponse | JSONRPCResponse[] | null): void;
+  /** Aborts when the client hangs up before the reply. */
+  signal: AbortSignal;
 }
 
 /** Resolves true when something is listening at the path, false when nothing answers. */
@@ -160,15 +89,11 @@ export function probeSocket(
 
 /** A port adapter that lets RpcServer serve requests over a local socket. */
 export class SocketServerPort extends EventEmitter<{
-  message: (event: { data: JSONRPCRequest }) => void;
-  requestHandled: (event: RequestHandledEvent) => void;
+  message: (event: SocketMessageEvent) => void;
 }> {
   private server: net.Server | null = null;
   private started = false;
   private readonly sockets = new Set<net.Socket>();
-  private readonly pending = new Map<JSONRPCID, PendingRequest>();
-  private stream: { match: StreamMatcher; handler: StreamHandler } | null =
-    null;
   private readonly maxRequestBytes: number;
   private readonly log: Logger;
 
@@ -269,44 +194,8 @@ export class SocketServerPort extends EventEmitter<{
     this.removeSocketFile();
   }
 
-  /**
-   * Hands connections whose first message `match` picks to `handler`, instead
-   * of answering them here. The handler owns the socket from then on, and
-   * stop() still closes it. A batch is never handed over.
-   */
-  onStream(match: StreamMatcher, handler: StreamHandler): Disposable {
-    const stream = { match, handler };
-    this.stream = stream;
-    return {
-      dispose: () => {
-        if (this.stream === stream) {
-          this.stream = null;
-        }
-      },
-    };
-  }
-
-  /** Called by RpcServer with each response. */
-  postMessage(message: unknown): void {
-    if (!isResponse(message)) {
-      return;
-    }
-    const pending = this.pending.get(message.id);
-    if (!pending) {
-      return;
-    }
-    this.pending.delete(message.id);
-    pending.exchange.waiting.delete(pending);
-
-    if (
-      isErrorResponse(message) &&
-      message.error.code === JSONRPCErrorCode.InternalError
-    ) {
-      this.log.error("CLI request failed", message.error.message);
-    }
-    this.addResponse(pending.exchange, pending.request, message, pending.started);
-    this.finishIfDone(pending.exchange);
-  }
+  /** Replies go back through each message's `reply`, which knows its socket. */
+  postMessage(): void {}
 
   private async listen(server: net.Server): Promise<void> {
     const socketPath = this.options.socketPath;
@@ -382,11 +271,12 @@ export class SocketServerPort extends EventEmitter<{
       buffer += chunk;
       if (buffer.length > this.maxRequestBytes) {
         handled = true;
-        this.respondError(
-          socket,
+        const response = createJSONRPCErrorResponse(
+          null,
           JSONRPCErrorCode.InvalidRequest,
           `Request is larger than ${this.maxRequestBytes} bytes.`,
         );
+        this.send(socket, response);
         return;
       }
       const newline = buffer.indexOf("\n");
@@ -394,22 +284,7 @@ export class SocketServerPort extends EventEmitter<{
         return;
       }
       handled = true;
-      const parsed = parseLine(buffer.slice(0, newline));
-      const stream = this.stream;
-      if (
-        stream &&
-        parsed.ok &&
-        isMessage(parsed.value) &&
-        stream.match(parsed.value)
-      ) {
-        socket.off("data", onData);
-        socket.off("end", onEnd);
-        // Paused until the handler reads: pipe() resumes it.
-        socket.pause();
-        stream.handler(socket, buffer);
-        return;
-      }
-      this.handleParsed(socket, parsed);
+      this.receive(socket, buffer.slice(0, newline));
     };
 
     // A client that half-closes without a trailing newline still gets an answer.
@@ -419,7 +294,7 @@ export class SocketServerPort extends EventEmitter<{
       }
       handled = true;
       if (buffer.trim()) {
-        this.handleParsed(socket, parseLine(buffer));
+        this.receive(socket, buffer);
       } else {
         socket.end();
       }
@@ -429,163 +304,62 @@ export class SocketServerPort extends EventEmitter<{
     socket.on("end", onEnd);
   }
 
-  private handleParsed(socket: net.Socket, parsed: Parsed): void {
-    if (!parsed.ok) {
-      this.respondError(
-        socket,
+  private receive(socket: net.Socket, text: string): void {
+    let data: unknown;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      const response = createJSONRPCErrorResponse(
+        null,
         JSONRPCErrorCode.ParseError,
-        "Parse error: expected one JSON-RPC message per line.",
+        "Parse error",
       );
+      this.send(socket, response);
       return;
     }
-    const value = parsed.value;
-    if (Array.isArray(value)) {
-      if (value.length === 0) {
-        this.respondError(
-          socket,
-          JSONRPCErrorCode.InvalidRequest,
-          "Invalid request: the batch is empty.",
-        );
-        return;
-      }
-      this.handleMessages(socket, value, true);
-    } else {
-      this.handleMessages(socket, [value], false);
+    const hangUp = new AbortController();
+    const abort = () => hangUp.abort();
+    // A client that half-closed to mark the end of its request is still listening.
+    if (!socket.readableEnded) {
+      socket.once("end", abort);
     }
-  }
-
-  private handleMessages(
-    socket: net.Socket,
-    messages: unknown[],
-    batch: boolean,
-  ): void {
-    const exchange = this.createExchange(socket, batch);
-    const accepted: JSONRPCRequest[] = [];
-
-    for (const message of messages) {
-      const problem = invalidReason(message);
-      if (problem) {
-        const response = createJSONRPCErrorResponse(
-          idOf(message),
-          JSONRPCErrorCode.InvalidRequest,
-          problem,
-        );
-        this.addResponse(exchange, null, response, Date.now());
-        continue;
-      }
-      const valid = message as JSONRPCRequest;
-      if (isRequest(valid)) {
-        if (this.pending.has(valid.id)) {
-          const response = createJSONRPCErrorResponse(
-            valid.id,
-            JSONRPCErrorCode.InvalidRequest,
-            `A request with id ${JSON.stringify(valid.id)} is already running.`,
-          );
-          this.addResponse(exchange, valid, response, Date.now());
-          continue;
-        }
-        const pending = { exchange, request: valid, started: Date.now() };
-        exchange.waiting.add(pending);
-        this.pending.set(valid.id, pending);
-      }
-      accepted.push(valid);
-    }
-
-    if (exchange.waiting.size > 0) {
-      // A client that half-closed to mark the end of its request is still listening.
-      if (!socket.readableEnded) {
-        socket.once("end", exchange.hangUp);
-      }
-      socket.once("close", exchange.hangUp);
-    }
-
-    // Answers what needs no waiting, such as a batch of notifications, before
-    // the requests run, so their responses can't arrive first.
-    this.finishIfDone(exchange);
-
-    for (const message of accepted) {
-      this.emit("message", { data: message });
-    }
-  }
-
-  private createExchange(socket: net.Socket, batch: boolean): Exchange {
-    const exchange: Exchange = {
-      socket,
-      batch,
-      responses: [],
-      waiting: new Set(),
-      finished: false,
-      hangUp: () => {
-        for (const pending of [...exchange.waiting]) {
-          const cancel = createJSONRPCNotification("$/cancelRequest", {
-            id: pending.request.id,
-          });
-          this.emit("message", { data: cancel });
-        }
+    socket.once("close", abort);
+    this.emit("message", {
+      data,
+      reply: (response) => {
+        socket.off("end", abort);
+        socket.off("close", abort);
+        this.send(socket, response);
       },
-    };
-    return exchange;
+      signal: hangUp.signal,
+    });
   }
 
-  private respondError(socket: net.Socket, code: number, message: string): void {
-    const exchange = this.createExchange(socket, false);
-    const response = createJSONRPCErrorResponse(null, code, message);
-    this.addResponse(exchange, null, response, Date.now());
-    this.finishIfDone(exchange);
-  }
-
-  /** Serializes `response` into the exchange, and reports it. */
-  private addResponse(
-    exchange: Exchange,
-    request: JSONRPCRequest | null,
-    response: JSONRPCResponse,
-    started: number,
+  private send(
+    socket: net.Socket,
+    response: JSONRPCResponse | JSONRPCResponse[] | null,
   ): void {
-    let sent = response;
-    let payload: string;
-    try {
-      payload = JSON.stringify(response, serializeBigInt);
-    } catch (error) {
-      sent = createJSONRPCErrorResponse(
-        response.id,
-        JSONRPCErrorCode.InternalError,
-        `Could not serialize the response: ${error?.message ?? error}`,
-      );
-      payload = JSON.stringify(sent);
-    }
-    exchange.responses.push(payload);
-    const event: RequestHandledEvent = {
-      request,
-      response: sent,
-      durationMs: Date.now() - started,
-      responseBytes: Buffer.byteLength(payload),
-    };
-    try {
-      this.emit("requestHandled", event);
-    } catch (error) {
-      this.log.warn("CLI request observer failed", error);
-    }
-  }
-
-  /** Sends the exchange's responses once no request in it is running. */
-  private finishIfDone(exchange: Exchange): void {
-    if (exchange.finished || exchange.waiting.size > 0) {
-      return;
-    }
-    exchange.finished = true;
-    const socket = exchange.socket;
-    socket.off("end", exchange.hangUp);
-    socket.off("close", exchange.hangUp);
     if (socket.destroyed) {
       return;
     }
-    if (exchange.responses.length === 0) {
-      // Only notifications: JSON-RPC sends nothing back.
+    if (response === null) {
       socket.end();
-    } else if (exchange.batch) {
-      socket.end(`[${exchange.responses.join(",")}]\n`);
+      return;
+    }
+    const responses = Array.isArray(response) ? response : [response];
+    for (const item of responses) {
+      if (
+        isErrorResponse(item) &&
+        item.error.code === JSONRPCErrorCode.InternalError
+      ) {
+        this.log.error("CLI request failed", item.error.message);
+      }
+    }
+    const payloads = responses.map(serialize);
+    if (Array.isArray(response)) {
+      socket.end(`[${payloads.join(",")}]\n`);
     } else {
-      socket.end(exchange.responses[0] + "\n");
+      socket.end(payloads[0] + "\n");
     }
   }
 }

@@ -37,7 +37,7 @@ import { KeyListenerTabulatorModule } from '@/plugins/KeyListenerTabulatorModule
 import { UtilityConnection } from '@/lib/utility/UtilityConnection'
 import { RpcServer } from '@beekeeperstudio/rpc'
 import { RendererMethodsMixin } from '@/mixins/RendererMethodsMixin'
-import type { RendererMethods, RendererNotifications } from '@/lib/utility/RendererMethods'
+import type { RendererMethods } from '@/lib/utility/RendererMethods'
 import { VueKeyboardTrapDirectivePlugin } from '@pdanpdan/vue-keyboard-trap';
 import App from '@/App.vue'
 import { ForeignCacheTabulatorModule } from '@/plugins/ForeignCacheTabulatorModule'
@@ -227,7 +227,7 @@ import ClipboardRangeModule from '@/plugins/ClipboardRangeModule'
         log.log('Received port in renderer with sId: ', sId);
 
         Vue.prototype.$util.setPort(port, sId);
-        const rendererServer = new RpcServer<RendererMethods, RendererNotifications>(port);
+        const rendererServer = new RpcServer<RendererMethods>(port);
         rendererServer.initialize();
         // A closing window must not leave a bks command waiting forever
         window.addEventListener("beforeunload", () => {

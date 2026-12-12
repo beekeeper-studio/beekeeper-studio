@@ -14,7 +14,7 @@ import {
   isResponse,
 } from "./protocol";
 import type {
-  BuiltinNotificationMap,
+  BuiltinMethodMap,
   Method,
   Port,
   RequestOptions,
@@ -25,7 +25,7 @@ function fromErrorObject(id: JSONRPCID, error: JSONRPCError): Error {
   if (error.code === RpcErrorCode.RequestCancelled) {
     return new CancelError(id, error.message);
   }
-  if (error.code === RpcErrorCode.CliError && error.data?.code) {
+  if (error.data?.name === "CliError" && error.data?.code) {
     return new CliError(error.data.code as CliError["code"], error.message, {
       hint: error.data.hint,
       details: error.data.details,
@@ -40,10 +40,6 @@ function fromErrorObject(id: JSONRPCID, error: JSONRPCError): Error {
  */
 export class RpcClient<
   MethodMap extends Record<keyof MethodMap, Method> = Record<string, Method>,
-  NotificationMap extends Record<keyof NotificationMap, Method> = Record<
-    string,
-    Method
-  >,
 > {
   private listenerCount = 0;
   private readonly client: JSONRPCClient;
@@ -96,9 +92,9 @@ export class RpcClient<
     return response.result;
   }
 
-  notify<K extends keyof (NotificationMap & BuiltinNotificationMap) & string>(
+  notify<K extends keyof (MethodMap & BuiltinMethodMap) & string>(
     method: K,
-    params: Parameters<(NotificationMap & BuiltinNotificationMap)[K]>[0],
+    params: Parameters<(MethodMap & BuiltinMethodMap)[K]>[0],
   ): void {
     this.client.notify(method, params);
   }

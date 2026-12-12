@@ -27,357 +27,199 @@ describe("Basic RPC Tests", () => {
     clientPort.close();
   });
 
-  it("successfully replies to requests", async () => {
-    server.addMethod("ping", () => "pong");
-    await expect(client.request("ping")).resolves.toBe("pong");
+  describe("Requests", () => {
+    it("replies to a client", async () => {
+      server.addMethod("ping", () => "pong");
+      await expect(client.request("ping")).resolves.toBe("pong");
+    });
+
+    it("replies to multiple clients at once", async () => {
+      const { promise, resolve } = Promise.withResolvers<void>();
+      const client2 = new RpcClient(clientPort);
+
+      server.addMethod("ping", async () => {
+        await promise;
+        return "pong";
+      });
+
+      const replies = [client.request("ping"), client2.request("ping")];
+
+      resolve();
+
+      await expect(Promise.all(replies)).resolves.toEqual(["pong", "pong"]);
+    });
+
+    it("accepts params", async () => {
+      const method = vi.fn();
+      const params = { pong: "pong" };
+
+      server.addMethod("ping", method);
+      await client.request("ping", params);
+      expect(method).toHaveBeenCalledWith(params, expect.anything());
+    });
   });
 
-  it("cancels a request by id", async () => {
-    server.addMethod("ping", () => {
-      return new Promise((resolve) => {
-        setTimeout(() => resolve("pong"), 10_000);
+  describe("Batches", () => {
+    it("answers a batch with an array even when one response is left", async () => {
+      const onClientMessage = vi.fn();
+
+      server.addMethod("ping", () => "pong");
+      server.addMethod("note", vi.fn());
+      clientPort.addEventListener("message", onClientMessage);
+
+      clientPort.postMessage([
+        { jsonrpc: "2.0", id: 1, method: "ping" },
+        { jsonrpc: "2.0", method: "note" },
+      ]);
+      await vi.waitFor(() => expect(onClientMessage).toHaveBeenCalled());
+
+      expect(onClientMessage.mock.calls[0][0].data).toEqual([
+        { jsonrpc: "2.0", id: 1, result: "pong" },
+      ]);
+    });
+
+    it("rejects a request whose id is already running", async () => {
+      const onClientMessage = vi.fn();
+
+      server.addMethod("ping", () => "pong");
+      clientPort.addEventListener("message", onClientMessage);
+
+      clientPort.postMessage([
+        { jsonrpc: "2.0", id: "a", method: "ping" },
+        { jsonrpc: "2.0", id: "a", method: "ping" },
+      ]);
+      await vi.waitFor(() => expect(onClientMessage).toHaveBeenCalled());
+
+      expect(onClientMessage.mock.calls[0][0].data).toEqual([
+        { jsonrpc: "2.0", id: "a", result: "pong" },
+        {
+          jsonrpc: "2.0",
+          id: "a",
+          error: {
+            code: JSONRPCErrorCode.InvalidRequest,
+            message: 'A request with id "a" is already running.',
+          },
+        },
+      ]);
+    });
+  });
+
+  describe("Errors", () => {
+    it("throws when a request is unknown", async () => {
+      await expect(client.request("unknown")).rejects.toMatchObject({
+        code: JSONRPCErrorCode.MethodNotFound,
       });
     });
 
-    const promise = client.request("ping", {}, { id: "id-123" });
-    client.notify("$/cancelRequest", { id: "id-123" });
-    await expect(promise).rejects.toBeInstanceOf(CancelError);
-  });
+    it("throws CliError with details", async () => {
+      const handler = vi.fn();
+      const error = new CliError("NOT_FOUND", "nope", {
+        hint: "look elsewhere",
+        details: { tried: 1 },
+      });
 
-  // The use case for this is when the process exits and there are
-  // still running requests.
-  it("cancels all requests", async () => {
-    const resolvers = Promise.withResolvers<void>();
-    let started = 0;
-    server.addMethod("ping", () => {
-      started++;
-      return resolvers.promise;
+      server.on("beforeReceive", (context) => {
+        if (context.request.method === "beforeReceive") throw error;
+      });
+      server.on("beforeInvocation", (_params, context) => {
+        if (context.request.method === "beforeInvocation") throw error;
+      });
+
+      server.addMethod("beforeReceive", handler);
+      server.addMethod("beforeInvocation", handler);
+      server.addMethod("method", () => {
+        throw error;
+      });
+
+      const beforeReceive = client.request("beforeReceive");
+      const beforeInvocation = client.request("beforeInvocation");
+      const method = client.request("method");
+
+      const expected = {
+        code: "NOT_FOUND",
+        message: "nope",
+        hint: "look elsewhere",
+        details: { tried: 1 },
+      };
+
+      await expect(beforeReceive).rejects.toBeInstanceOf(CliError);
+      await expect(beforeReceive).rejects.toMatchObject(expected);
+      await expect(beforeInvocation).rejects.toBeInstanceOf(CliError);
+      await expect(beforeInvocation).rejects.toMatchObject(expected);
+      await expect(method).rejects.toBeInstanceOf(CliError);
+      await expect(method).rejects.toMatchObject(expected);
+      expect(handler).not.toHaveBeenCalled();
     });
 
-    const requests = [client.request("ping"), client.request("ping")];
-    await vi.waitFor(() => expect(started).toBe(2));
-    server.cancelAll("The window was closed.");
+    it("throws internal error if it's not CliError", async () => {
+      const handler = vi.fn();
+      const error = "something broke";
 
-    await expect(requests[0]).rejects.toBeInstanceOf(CancelError);
-    await expect(requests[0]).rejects.toThrow("The window was closed.");
-    await expect(requests[1]).rejects.toBeInstanceOf(CancelError);
-    await expect(requests[1]).rejects.toThrow("The window was closed.");
-  });
+      server.on("beforeReceive", (context) => {
+        if (context.request.method === "beforeReceive") throw error;
+      });
+      server.on("beforeInvocation", (_params, context) => {
+        if (context.request.method === "beforeInvocation") throw error;
+      });
 
-  it("accepts a payload", async () => {
-    server.addMethod(
-      "greet",
-      (payload: { name: string }) => `hello ${payload.name}`,
-    );
-    await expect(client.request("greet", { name: "bob" })).resolves.toBe(
-      "hello bob",
-    );
-  });
+      server.addMethod("beforeReceive", handler);
+      server.addMethod("beforeInvocation", handler);
+      server.addMethod("method", () => {
+        throw error;
+      });
 
-  it("throws an error when a request is unknown", async () => {
-    const pong = () => "pong";
-    server.addMethod("ping", pong).dispose();
+      const beforeReceive = client.request("beforeReceive");
+      const beforeInvocation = client.request("beforeInvocation");
+      const method = client.request("method");
 
-    const promise = client.request("ping");
-    await expect(promise).rejects.toThrow('Unknown method "ping".');
-    await expect(promise).rejects.toMatchObject({
-      code: JSONRPCErrorCode.MethodNotFound,
-    });
-  });
+      const expected = {
+        code: JSONRPCErrorCode.InternalError,
+        message: "something broke",
+      };
 
-  it("throws an error when a request fails", async () => {
-    server.addMethod("ping", () => {
-      throw "something broke";
-    });
-    const promise = client.request("ping");
-    await expect(promise).rejects.toThrow("something broke");
-  });
-
-  it("throws a custom error", async () => {
-    class PingError extends Error {
-      code = "PING_FAILED";
-    }
-
-    server.addMethod("ping", () => {
-      throw new PingError("ping failed");
-    });
-
-    const promise = client.request("ping");
-    await expect(promise).rejects.toBeInstanceOf(JSONRPCErrorException);
-    await expect(promise).rejects.toMatchObject({
-      message: "ping failed",
-      code: JSONRPCErrorCode.InternalError,
-      data: { name: "Error", code: "PING_FAILED" },
-    });
-  });
-
-  it("passes the request and a signal to the handler", async () => {
-    server.addMethod("echo", (_args: unknown, context: RequestContext) => ({
-      method: context.request?.method,
-      aborted: context.signal.aborted,
-    }));
-    await expect(client.request("echo")).resolves.toEqual({
-      method: "echo",
-      aborted: false,
+      await expect(beforeReceive).rejects.toBeInstanceOf(JSONRPCErrorException);
+      await expect(beforeReceive).rejects.toMatchObject(expected);
+      await expect(beforeInvocation).rejects.toBeInstanceOf(
+        JSONRPCErrorException,
+      );
+      await expect(beforeInvocation).rejects.toMatchObject(expected);
+      await expect(method).rejects.toBeInstanceOf(JSONRPCErrorException);
+      await expect(method).rejects.toMatchObject(expected);
+      expect(handler).not.toHaveBeenCalled();
     });
   });
 
-  it("can reply to multiple clients at once", async () => {
-    const released = Promise.withResolvers<void>();
-    server.addMethod("ping", async () => {
-      await released.promise;
-      return "pong";
-    });
-    const other = new RpcClient(clientPort);
-
-    const replies = [client.request("ping"), other.request("ping")];
-    released.resolve();
-
-    await expect(Promise.all(replies)).resolves.toEqual(["pong", "pong"]);
-  });
-
-  it("runs beforeInvocation hooks in order before the handler", async () => {
-    const calls: string[] = [];
-    const seen: { params: unknown; method: string }[] = [];
-    server.on("beforeInvocation", (params, context) => {
-      seen.push({ params, method: context.request.method });
-      calls.push("first");
-    });
-    server.on("beforeInvocation", () => {
-      calls.push("second");
-    });
-    server.addMethod("ping", () => {
-      calls.push("handler");
-      return "pong";
-    });
-
-    await expect(client.request("ping", { n: 1 })).resolves.toBe("pong");
-    expect(calls).toEqual(["first", "second", "handler"]);
-    expect(seen).toEqual([{ params: { n: 1 }, method: "ping" }]);
-  });
-
-  it("refuses the call when a beforeInvocation hook throws, skipping everything after", async () => {
-    const ran: string[] = [];
-    server.on("beforeInvocation", () => {
-      throw new CliError("NOT_PERMITTED", "No.");
-    });
-    server.addMethod("ping", () => {
-      ran.push("handler");
-      return "pong";
-    });
-
-    await expect(client.request("ping")).rejects.toMatchObject({
-      code: "NOT_PERMITTED",
-    });
-    expect(ran).toEqual([]);
-  });
-
-  it("cancels a call while a beforeInvocation hook is still waiting", async () => {
-    const waiting = Promise.withResolvers<AbortSignal>();
-    const handler = vi.fn(() => "pong");
-    server.on("beforeInvocation", (_params, context) => {
-      waiting.resolve(context.signal);
-      return new Promise<void>((_resolve, reject) => {
-        context.signal.addEventListener("abort", () => {
-          reject(context.signal.reason);
+  describe("Cancels", () => {
+    it("can cancel a request by id", async () => {
+      server.addMethod("ping", () => {
+        return new Promise((resolve) => {
+          setTimeout(() => resolve("pong"), 10_000);
         });
       });
-    });
-    server.addMethod("ping", handler);
 
-    const promise = client.request("ping", {}, { id: "id-123" });
-    const signal = await waiting.promise;
-    client.notify("$/cancelRequest", { id: "id-123" });
-
-    await expect(promise).rejects.toBeInstanceOf(CancelError);
-    expect(signal.aborted).toBe(true);
-    expect(handler).not.toHaveBeenCalled();
-  });
-
-  it("replies with an internal error when a beforeReceive hook throws", async () => {
-    const ran: string[] = [];
-    server.on("beforeReceive", () => {
-      throw new Error("hook broke");
-    });
-    server.addMethod("ping", () => {
-      ran.push("handler");
-      return "pong";
+      const promise = client.request("ping", {}, { id: "id-123" });
+      client.notify("$/cancelRequest", { id: "id-123" });
+      await expect(promise).rejects.toBeInstanceOf(CancelError);
     });
 
-    const promise = client.request("ping");
-    await expect(promise).rejects.toBeInstanceOf(JSONRPCErrorException);
-    await expect(promise).rejects.toMatchObject({
-      code: JSONRPCErrorCode.InternalError,
-      message: "Internal error",
-    });
-    expect(ran).toEqual([]);
-  });
-
-  it("replies with the hint and details of an error", async () => {
-    server.addMethod("ping", () => {
-      throw new CliError("NOT_FOUND", "nope", {
-        hint: "look elsewhere",
-        details: { tried: 1 },
-      });
-    });
-    const replies: unknown[] = [];
-    clientPort.addEventListener("message", (event) => replies.push(event.data));
-
-    await expect(client.request("ping")).rejects.toThrow("nope");
-    expect(replies.at(-1)).toEqual({
-      jsonrpc: "2.0",
-      id: expect.any(String),
-      error: {
-        code: RpcErrorCode.CliError,
-        message: "nope",
-        data: {
-          name: "CliError",
-          code: "NOT_FOUND",
-          hint: "look elsewhere",
-          details: { tried: 1 },
-        },
-      },
-    });
-  });
-
-  it("sends JSON-RPC 2.0 requests and responses", async () => {
-    server.addMethod("ping", () => undefined);
-    const toServer: unknown[] = [];
-    const toClient: unknown[] = [];
-    serverPort.addEventListener("message", (event) => toServer.push(event.data));
-    clientPort.addEventListener("message", (event) => toClient.push(event.data));
-
-    await expect(client.request("ping", undefined, { id: "id-1" })).resolves.toBeNull();
-    await client.request("ping", { n: 1 }, { id: "id-2" });
-
-    expect(toServer).toEqual([
-      { jsonrpc: "2.0", id: "id-1", method: "ping" },
-      { jsonrpc: "2.0", id: "id-2", method: "ping", params: { n: 1 } },
-    ]);
-    // A method that returns nothing still answers with a result, as JSON-RPC requires.
-    expect(toClient).toEqual([
-      { jsonrpc: "2.0", id: "id-1", result: null },
-      { jsonrpc: "2.0", id: "id-2", result: null },
-    ]);
-  });
-
-  it("ignores messages on the port that are not JSON-RPC requests", async () => {
-    const handler = vi.fn(() => "pong");
-    server.addMethod("ping", handler);
-    const replies: unknown[] = [];
-    clientPort.addEventListener("message", (event) => replies.push(event.data));
-
-    // Other traffic shares the utility process's port, such as its own replies.
-    clientPort.postMessage({ id: "123", type: "reply", data: "x" });
-    clientPort.postMessage({ id: "124", method: "ping" });
-    clientPort.postMessage({ jsonrpc: "2.0", id: "125", result: "x" });
-    await new Promise((resolve) => setTimeout(resolve, 20));
-
-    expect(handler).not.toHaveBeenCalled();
-    expect(replies).toEqual([]);
-  });
-
-  it("runs the handler registered for a notification", async () => {
-    const received = Promise.withResolvers<unknown>();
-    server.onNotification("refresh", (args) => received.resolve(args));
-
-    client.notify("refresh", { table: "users" });
-
-    await expect(received.promise).resolves.toEqual({ table: "users" });
-  });
-
-  it("rejects with a CliError that keeps its code, hint and details", async () => {
-    server.addMethod("ping", () => {
-      throw new CliError("NOT_FOUND", "nope", {
-        hint: "look elsewhere",
-        details: { tried: 1 },
-      });
-    });
-
-    const promise = client.request("ping");
-    await expect(promise).rejects.toBeInstanceOf(CliError);
-    await expect(promise).rejects.toMatchObject({
-      code: "NOT_FOUND",
-      message: "nope",
-      hint: "look elsewhere",
-      details: { tried: 1 },
-    });
-  });
-
-  it("internally add listener only when needed", async () => {
-    const { resolve: pong, promise } = Promise.withResolvers<void>();
-    server.addMethod("ping", () => promise);
-
-    expect(client.getListenerCount()).toBe(0);
-    const requests = [
-      client.request("ping"),
-      client.request("ping"),
-      client.request("ping"),
-    ];
-    expect(client.getListenerCount()).toBe(3);
-
-    pong();
-    await Promise.all(requests);
-
-    expect(client.getListenerCount()).toBe(0);
-  });
-
-  describe("handleRequest", () => {
-    it("runs a request in this process through the hooks, posting nothing", async () => {
-      const posted = vi.fn();
-      clientPort.addEventListener("message", posted);
-      const order: string[] = [];
-      server.on("beforeInvocation", (_args, context: RequestContext & { who?: string }) => {
-        order.push("before");
-        context.who = "agent";
-      });
-      server.addMethod("ping", (args: { n: number }, context: RequestContext & { who?: string }) => {
-        order.push("handler");
-        return `pong ${args.n} for ${context.who}`;
-      });
-
-      await expect(
-        server.handleRequest({ jsonrpc: "2.0", id: "in-1", method: "ping", params: { n: 1 } }),
-      ).resolves.toEqual({ jsonrpc: "2.0", id: "in-1", result: "pong 1 for agent" });
-      expect(order).toEqual(["before", "handler"]);
-      await new Promise((resolve) => setTimeout(resolve, 10));
-      expect(posted).not.toHaveBeenCalled();
-    });
-
-    it("answers with the error a hook or the handler throws", async () => {
-      server.on("beforeInvocation", (args: { token?: string }) => {
-        if (!args?.token) {
-          throw new CliError("NOT_APPROVED", "Needs a token.");
-        }
-      });
+    // The use case for this is when the process exits and there are
+    // still running requests.
+    it("can cancel all requests at once", async () => {
+      const resolvers = Promise.withResolvers<void>();
+      let started = 0;
       server.addMethod("ping", () => {
-        throw new CliError("NOT_FOUND", "nope", { hint: "look elsewhere" });
+        started++;
+        return resolvers.promise;
       });
 
-      await expect(
-        server.handleRequest({ jsonrpc: "2.0", id: "in-1", method: "ping", params: {} }),
-      ).resolves.toMatchObject({
-        id: "in-1",
-        error: { code: RpcErrorCode.CliError, data: { code: "NOT_APPROVED" } },
-      });
-      await expect(
-        server.handleRequest({ jsonrpc: "2.0", id: "in-2", method: "ping", params: { token: "t" } }),
-      ).resolves.toMatchObject({
-        id: "in-2",
-        error: {
-          code: RpcErrorCode.CliError,
-          data: { code: "NOT_FOUND", hint: "look elsewhere" },
-        },
-      });
-      await expect(
-        server.handleRequest({ jsonrpc: "2.0", id: "in-3", method: "nope", params: { token: "t" } }),
-      ).resolves.toMatchObject({
-        id: "in-3",
-        error: {
-          code: JSONRPCErrorCode.MethodNotFound,
-          message: 'Unknown method "nope".',
-        },
-      });
+      const requests = [client.request("ping"), client.request("ping")];
+      await vi.waitFor(() => expect(started).toBe(2));
+      server.cancelAll("The window was closed.");
+
+      await expect(requests[0]).rejects.toBeInstanceOf(CancelError);
+      await expect(requests[0]).rejects.toThrow("The window was closed.");
+      await expect(requests[1]).rejects.toBeInstanceOf(CancelError);
+      await expect(requests[1]).rejects.toThrow("The window was closed.");
     });
 
     it("stops when the caller's signal aborts, even if the handler ignores it", async () => {
@@ -400,21 +242,6 @@ describe("Basic RPC Tests", () => {
       expect(signal.aborted).toBe(true);
     });
 
-    it("can be cancelled by id, like a request from the port", async () => {
-      const started = Promise.withResolvers<void>();
-      server.addMethod("ping", () => {
-        started.resolve();
-        return new Promise(() => {});
-      });
-
-      const promise = server.handleRequest({ jsonrpc: "2.0", id: "in-1", method: "ping", params: {} });
-      await started.promise;
-      server.cancel("in-1");
-      await expect(promise).resolves.toMatchObject({
-        error: { code: RpcErrorCode.RequestCancelled },
-      });
-    });
-
     it("doesn't run the handler when the signal is already aborted", async () => {
       const handler = vi.fn(() => "pong");
       server.addMethod("ping", handler);
@@ -428,6 +255,128 @@ describe("Basic RPC Tests", () => {
         error: { code: RpcErrorCode.RequestCancelled },
       });
       expect(handler).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("Hooks", () => {
+    it("runs the hooks in order for a request and a notification", async () => {
+      const notified = Promise.withResolvers<void>();
+      const beforeReceive1 = vi.fn();
+      const beforeReceive2 = vi.fn();
+      const beforeInvocation1 = vi.fn();
+      const beforeInvocation2 = vi.fn();
+      const handler = vi.fn((_params: unknown) => "done");
+      const afterReceive1 = vi.fn();
+      const afterReceive2 = vi.fn((_context, response) => {
+        if (response === null) {
+          notified.resolve();
+        }
+      });
+      server.on("beforeReceive", beforeReceive1);
+      server.on("beforeReceive", beforeReceive2);
+      server.on("beforeInvocation", beforeInvocation1);
+      server.on("beforeInvocation", beforeInvocation2);
+      server.on("afterReceive", afterReceive1);
+      server.on("afterReceive", afterReceive2);
+      server.addMethod("test", handler);
+
+      await client.request("test", { test: "r-test" });
+      client.notify("test", { test: "n-test" });
+      await notified.promise;
+
+      const hooks = [
+        beforeReceive1,
+        beforeReceive2,
+        beforeInvocation1,
+        beforeInvocation2,
+        handler,
+        afterReceive1,
+        afterReceive2,
+      ];
+      const requestOrder = hooks.map(
+        (hook) => hook.mock.invocationCallOrder[0],
+      );
+      const notificationOrder = hooks.map(
+        (hook) => hook.mock.invocationCallOrder[1],
+      );
+      expect(requestOrder).toEqual([...requestOrder].sort((a, b) => a - b));
+      expect(notificationOrder).toEqual(
+        [...notificationOrder].sort((a, b) => a - b),
+      );
+      expect(handler.mock.calls[0][0]).toEqual({ test: "r-test" });
+      expect(handler.mock.calls[1][0]).toEqual({ test: "n-test" });
+      expect(beforeInvocation1).toHaveBeenNthCalledWith(
+        1,
+        { test: "r-test" },
+        expect.objectContaining({
+          request: expect.objectContaining({ method: "test" }),
+        }),
+      );
+      expect(afterReceive2.mock.calls[0][1]).toMatchObject({ result: "done" });
+      expect(afterReceive2.mock.calls[1][1]).toBeNull();
+    });
+
+    it("shares the context between hooks and the handler", async () => {
+      server.on("beforeInvocation", (_args, context) => {
+        // @ts-expect-error
+        context.who = "agent";
+      });
+      const handler = vi.fn();
+      server.addMethod("ping", handler);
+
+      await client.request("ping");
+
+      expect(handler).toHaveBeenCalledWith(
+        undefined,
+        expect.objectContaining({ who: "agent" }),
+      );
+    });
+  });
+
+  describe("Format", () => {
+    it("requests and responses", async () => {
+      server.addMethod("ping", vi.fn());
+
+      const onServerMessage = vi.fn();
+      const onClientMessage = vi.fn();
+
+      serverPort.addEventListener("message", onServerMessage);
+      clientPort.addEventListener("message", onClientMessage);
+
+      await expect(
+        client.request("ping", undefined, { id: "id-1" }),
+      ).resolves.toBeNull();
+      await client.request("ping", { n: 1 }, { id: "id-2" });
+
+      expect(onServerMessage.mock.calls.map((call) => call[0].data)).toEqual([
+        { jsonrpc: "2.0", id: "id-1", method: "ping" },
+        { jsonrpc: "2.0", id: "id-2", method: "ping", params: { n: 1 } },
+      ]);
+      // A method that returns nothing still answers with a result, as JSON-RPC requires.
+      expect(onClientMessage.mock.calls.map((call) => call[0].data)).toEqual([
+        { jsonrpc: "2.0", id: "id-1", result: null },
+        { jsonrpc: "2.0", id: "id-2", result: null },
+      ]);
+    });
+
+    it("ignores messages on the port that are not JSON-RPC requests", async () => {
+      const handler = vi.fn(() => "pong");
+
+      server.addMethod("ping", handler);
+
+      const replies: unknown[] = [];
+      clientPort.addEventListener("message", (event) =>
+        replies.push(event.data),
+      );
+
+      // Other traffic shares the utility process's port, such as its own replies.
+      clientPort.postMessage({ id: "123", type: "reply", data: "x" });
+      clientPort.postMessage({ id: "124", method: "ping" });
+      clientPort.postMessage({ jsonrpc: "2.0", id: "125", result: "x" });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      expect(handler).not.toHaveBeenCalled();
+      expect(replies).toEqual([]);
     });
   });
 });

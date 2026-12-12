@@ -1,8 +1,8 @@
-import {
-  CliError,
-  type CreateSavedQueryParams,
-  type SavedQueryResult,
+import type {
+  CreateSavedQueryParams,
+  SavedQueryResult,
 } from "@beekeeperstudio/rpc";
+import { z } from "zod";
 import { FavoriteQuery } from "@/common/appdb/models/favorite_query";
 import type { CliRequestContext } from "../types";
 import {
@@ -15,13 +15,7 @@ export async function createSavedQuery(
   params: CreateSavedQueryParams,
   context: CliRequestContext,
 ): Promise<SavedQueryResult> {
-  const title = params.title?.trim();
-  if (!title) {
-    throw new CliError("USAGE", "A saved query needs a title.");
-  }
-  if (!params.text?.trim()) {
-    throw new CliError("USAGE", "A saved query needs SQL text.");
-  }
+  const title = params.title.trim();
   const { state } = context;
   const query = new FavoriteQuery().withProps({
     title,
@@ -33,3 +27,8 @@ export async function createSavedQuery(
   notifySavedQueryChanged(state, query.id);
   return { savedQuery: await loadSavedQuery(query.id) };
 }
+
+export const createSavedQueryParamsSchema = z.object({
+  title: z.string().trim().min(1, { error: "A saved query needs a title." }),
+  text: z.string().trim().min(1, { error: "A saved query needs SQL text." }),
+});

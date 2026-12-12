@@ -128,21 +128,22 @@ export function buildStartedEntry(
 
 export function buildEndedEntry(
   call: AuditedCall,
-  response: JSONRPCResponse,
+  response: JSONRPCResponse | null,
   now: Date = new Date(),
 ): CliActivityEnded {
+  const failed = response !== null && "error" in response;
   const entry: CliActivityEnded = {
     ...buildStartedEntry(call, now),
     event: "ended",
-    ok: !("error" in response),
+    ok: !failed,
     durationMs: Math.max(0, now.getTime() - call.startedAt),
   };
-  if ("error" in response) {
+  if (failed) {
     entry.error = {
       code: response.error.data?.code ?? "INTERNAL",
       message: response.error.message ?? "",
     };
-  } else {
+  } else if (response) {
     entry.result = summarizeResult(entry.method, response.result);
   }
   return entry;

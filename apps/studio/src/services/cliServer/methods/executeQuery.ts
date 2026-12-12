@@ -10,6 +10,7 @@ import {
   type QueryParams,
   type QueryResult,
 } from "@beekeeperstudio/rpc";
+import { z } from "zod";
 import _ from "lodash";
 import { errorMessages as clientErrorMessages } from "@/lib/db/clients/utils";
 import type { CancelableQuery, NgQueryResult } from "@/lib/db/models";
@@ -106,9 +107,6 @@ export async function executeQuery(
   params: QueryParams,
   context: CliRequestContext,
 ): Promise<QueryResult> {
-  if (!params.sql || !params.sql.trim()) {
-    throw new CliError("USAGE", "No SQL was given to run.");
-  }
   const { state } = context;
   const access = context.client.access;
   const allowed = executionTypesWith(access, "allow");
@@ -200,3 +198,7 @@ export async function executeQuery(
     editedSql,
   };
 }
+
+export const executeQueryParamsSchema = z.object({
+  sql: z.string().trim().min(1, { error: "No SQL was given to run." }),
+});

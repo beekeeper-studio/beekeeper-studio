@@ -1,4 +1,5 @@
 import type { TableParams, TriggersResult } from "@beekeeperstudio/rpc";
+import { z } from "zod";
 import type { CliRequestContext } from "../types";
 import { findTable } from "../helpers";
 
@@ -17,3 +18,7 @@ export async function listTableTriggers(
   );
   return { ...table, triggers };
 }
+
+export const listTableTriggersParamsSchema = z.object({
+  name: z.string().min(1, { error: "A table or view name is needed." }),
+});

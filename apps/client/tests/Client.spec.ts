@@ -3,11 +3,8 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { Client, isConnectError } from "../src";
-import {
-  CliError,
-  RpcServer,
-  SocketServerPort,
-} from "@beekeeperstudio/rpc";
+import { JSONRPCErrorCode, JSONRPCErrorException } from "json-rpc-2.0";
+import { CliError, RpcServer, SocketServerPort } from "@beekeeperstudio/rpc";
 
 // Client is a dead simple wrapper of RpcClient. Most of it is already tested by rpc.spec.ts.
 describe("Client communication", () => {
@@ -72,8 +69,11 @@ describe("Client communication", () => {
     const error = await new Client()
       .request("listSchemas" as any, { token: "t" })
       .catch((e) => e);
-    expect(error).toBeInstanceOf(CliError);
-    expect(error).toMatchObject({ code: "USAGE", message: 'Unknown method "listSchemas".' });
+    expect(error).toBeInstanceOf(JSONRPCErrorException);
+    expect(error).toMatchObject({
+      code: JSONRPCErrorCode.MethodNotFound,
+      message: 'Unknown method "listSchemas".',
+    });
   });
 
   it("reports any other error as an internal CliError", async () => {

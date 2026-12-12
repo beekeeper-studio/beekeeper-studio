@@ -380,7 +380,7 @@ export interface CancelParams {
   id: JSONRPCID;
 }
 
-export interface BuiltinNotificationMap {
+export interface BuiltinMethodMap {
   "$/cancelRequest": (params: CancelParams) => void;
 }
 
@@ -399,7 +399,6 @@ export const RpcErrorCode = {
 } as const;
 
 export type ErrorCode =
-  | "USAGE"
   | "NOT_RUNNING"
   | "CLI_DISABLED"
   | "NO_OPEN_CONNECTIONS"

@@ -1,4 +1,5 @@
 import type { Column, TableParams, ColumnsResult } from "@beekeeperstudio/rpc";
+import { z } from "zod";
 import _ from "lodash";
 import type { ExtendedTableColumn } from "@/lib/db/models";
 import type { CliRequestContext } from "../types";
@@ -33,3 +34,7 @@ export async function listTableColumns(
   });
   return { ...table, columns: mapped };
 }
+
+export const listTableColumnsParamsSchema = z.object({
+  name: z.string().min(1, { error: "A table or view name is needed." }),
+});

@@ -7,11 +7,8 @@ import {
   InvalidArgumentError,
   Option,
 } from "@commander-js/extra-typings";
-import {
-  CancelError,
-  ErrorPayload,
-  isCliError,
-} from "@beekeeperstudio/rpc";
+import { CancelError, ErrorPayload, isCliError } from "@beekeeperstudio/rpc";
+import { isUsageError } from "@beekeeperstudio/client";
 
 export function savedQueryId(value: string): number {
   const id = Number(value);
@@ -195,12 +192,15 @@ export async function send(
   try {
     output = await request();
   } catch (error) {
-    if (isCliError(error)) {
-      const payload = error.toPayload();
-      if (payload.code === "USAGE") {
-        command.error(formatErrorPayload(payload));
+    if (isUsageError(error)) {
+      const lines = [`error: ${error.message}`];
+      if (error.data?.hint) {
+        lines.push(error.data.hint);
       }
-      failRuntime(command, formatErrorPayload(payload));
+      command.error(lines.join("\n"));
+    }
+    if (isCliError(error)) {
+      failRuntime(command, formatErrorPayload(error.toPayload()));
     }
     if (error instanceof CancelError) {
       // 130 is what shells report for a command stopped with Ctrl+C

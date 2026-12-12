@@ -1,4 +1,5 @@
 import type { TableParams, KeysResult } from "@beekeeperstudio/rpc";
+import { z } from "zod";
 import _ from "lodash";
 import type { CliRequestContext } from "../types";
 import { findTable } from "../helpers";
@@ -26,3 +27,7 @@ export async function getTableKeys(
     foreignKeys,
   };
 }
+
+export const getTableKeysParamsSchema = z.object({
+  name: z.string().min(1, { error: "A table or view name is needed." }),
+});

@@ -1,22 +1,12 @@
-import {
-  CliError,
-  type Port,
-  type RequestOptions,
-} from "@beekeeperstudio/rpc";
+import { CliError, type Port, type RequestOptions } from "@beekeeperstudio/rpc";
 import { RpcClient } from "@beekeeperstudio/rpc";
 import { JSONRPCErrorException } from "json-rpc-2.0";
 import type { State } from "@/handlers/handlerState";
-import type {
-  RendererMethods,
-  RendererNotifications,
-} from "@/lib/utility/RendererMethods";
+import type { RendererMethods } from "@/lib/utility/RendererMethods";
 import { connectionDisplayName } from "./helpers";
 
 /** Asks a connection's window on behalf of a CLI request. Fails with a CliError the CLI can show. */
-export class CliRendererClient extends RpcClient<
-  RendererMethods,
-  RendererNotifications
-> {
+export class CliRendererClient extends RpcClient<RendererMethods> {
   constructor(
     port: Port,
     private readonly state: State,

@@ -21,17 +21,32 @@ import { listTables } from "./methods/listTables";
 import { listViews } from "./methods/listViews";
 import { listMaterializedViews } from "./methods/listMaterializedViews";
 import { listRoutines } from "./methods/listRoutines";
-import { listTableColumns } from "./methods/listTableColumns";
-import { getTableKeys } from "./methods/getTableKeys";
-import { listTableIndexes } from "./methods/listTableIndexes";
-import { listTableTriggers } from "./methods/listTableTriggers";
-import { executeQuery } from "./methods/executeQuery";
-import { openTab } from "./methods/openTab";
-import { switchTab } from "./methods/switchTab";
+import {
+  listTableColumns,
+  listTableColumnsParamsSchema,
+} from "./methods/listTableColumns";
+import { getTableKeys, getTableKeysParamsSchema } from "./methods/getTableKeys";
+import {
+  listTableIndexes,
+  listTableIndexesParamsSchema,
+} from "./methods/listTableIndexes";
+import {
+  listTableTriggers,
+  listTableTriggersParamsSchema,
+} from "./methods/listTableTriggers";
+import { executeQuery, executeQueryParamsSchema } from "./methods/executeQuery";
+import { openTab, openTabParamsSchema } from "./methods/openTab";
+import { switchTab, switchTabParamsSchema } from "./methods/switchTab";
 import { listSavedQueries } from "./methods/listSavedQueries";
-import { getSavedQuery } from "./methods/getSavedQuery";
-import { createSavedQuery } from "./methods/createSavedQuery";
-import { updateSavedQuery } from "./methods/updateSavedQuery";
+import { getSavedQuery, getSavedQueryParamsSchema } from "./methods/getSavedQuery";
+import {
+  createSavedQuery,
+  createSavedQueryParamsSchema,
+} from "./methods/createSavedQuery";
+import {
+  updateSavedQuery,
+  updateSavedQueryParamsSchema,
+} from "./methods/updateSavedQuery";
 import { CHANGE_ACCESS_HINT, confirm } from "./helpers";
 import { buildEndedEntry, buildStartedEntry, hashToken } from "./auditLog";
 import { redactMessage } from "@/lib/log/redact";
@@ -99,17 +114,37 @@ export class CliServer extends RpcServer {
     this.addMethod("listViews", listViews);
     this.addMethod("listMaterializedViews", listMaterializedViews);
     this.addMethod("listRoutines", listRoutines);
-    this.addMethod("listTableColumns", listTableColumns);
-    this.addMethod("getTableKeys", getTableKeys);
-    this.addMethod("listTableIndexes", listTableIndexes);
-    this.addMethod("listTableTriggers", listTableTriggers);
-    this.addMethod("executeQuery", executeQuery);
-    this.addMethod("openTab", openTab);
-    this.addMethod("switchTab", switchTab);
+    this.addMethod("listTableColumns", listTableColumns, {
+      paramsSchema: listTableColumnsParamsSchema,
+    });
+    this.addMethod("getTableKeys", getTableKeys, {
+      paramsSchema: getTableKeysParamsSchema,
+    });
+    this.addMethod("listTableIndexes", listTableIndexes, {
+      paramsSchema: listTableIndexesParamsSchema,
+    });
+    this.addMethod("listTableTriggers", listTableTriggers, {
+      paramsSchema: listTableTriggersParamsSchema,
+    });
+    this.addMethod("executeQuery", executeQuery, {
+      paramsSchema: executeQueryParamsSchema,
+    });
+    this.addMethod("openTab", openTab, {
+      paramsSchema: openTabParamsSchema,
+    });
+    this.addMethod("switchTab", switchTab, {
+      paramsSchema: switchTabParamsSchema,
+    });
     this.addMethod("listSavedQueries", listSavedQueries);
-    this.addMethod("getSavedQuery", getSavedQuery);
-    this.addMethod("createSavedQuery", createSavedQuery);
-    this.addMethod("updateSavedQuery", updateSavedQuery);
+    this.addMethod("getSavedQuery", getSavedQuery, {
+      paramsSchema: getSavedQueryParamsSchema,
+    });
+    this.addMethod("createSavedQuery", createSavedQuery, {
+      paramsSchema: createSavedQueryParamsSchema,
+    });
+    this.addMethod("updateSavedQuery", updateSavedQuery, {
+      paramsSchema: updateSavedQueryParamsSchema,
+    });
     this.addMethod("requestAccess", this.requestAccess);
     this.addMethod("revokeToken", this.revokeToken);
   }
@@ -177,7 +212,7 @@ export class CliServer extends RpcServer {
 
   private logActivityEnded(
     context: CliRequestContext,
-    response: JSONRPCResponse,
+    response: JSONRPCResponse | null,
   ): void {
     const [entry] = redactMessage({
       data: [buildEndedEntry(context, response)],

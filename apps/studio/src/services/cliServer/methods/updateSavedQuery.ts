@@ -1,11 +1,10 @@
-import {
-  CliError,
-  type SavedQueryResult,
-  type UpdateSavedQueryParams,
+import type {
+  SavedQueryResult,
+  UpdateSavedQueryParams,
 } from "@beekeeperstudio/rpc";
+import { z } from "zod";
 import type { CliRequestContext } from "../types";
 import {
-  savedQueryId,
   findSavedQuery,
   loadSavedQuery,
   notifySavedQueryChanged,
@@ -16,20 +15,8 @@ export async function updateSavedQuery(
   params: UpdateSavedQueryParams,
   context: CliRequestContext,
 ): Promise<SavedQueryResult> {
-  const id = savedQueryId(params.id);
+  const id = Number(params.id);
   const title = params.title?.trim();
-  if (params.title !== undefined && !title) {
-    throw new CliError("USAGE", "A saved query title cannot be empty.");
-  }
-  if (params.text !== undefined && !params.text.trim()) {
-    throw new CliError("USAGE", "A saved query cannot be emptied.");
-  }
-  if (title === undefined && params.text === undefined) {
-    throw new CliError(
-      "USAGE",
-      "Nothing to update: pass a new title, new SQL, or both.",
-    );
-  }
   const { state } = context;
   const query = await findSavedQuery(id);
   if (title !== undefined) {
@@ -43,3 +30,27 @@ export async function updateSavedQuery(
   notifySavedQueryChanged(state, id);
   return { savedQuery: await loadSavedQuery(id) };
 }
+
+export const updateSavedQueryParamsSchema = z
+  .object({
+    id: z.unknown().refine(
+      (id) => Number.isInteger(Number(id)) && Number(id) > 0,
+      {
+        error: (issue) => `"${issue.input}" is not a saved query id.`,
+        params: { hint: "Run `bks saved-queries list` to see the ids." },
+      },
+    ),
+    title: z
+      .string()
+      .trim()
+      .min(1, { error: "A saved query title cannot be empty." })
+      .optional(),
+    text: z
+      .string()
+      .trim()
+      .min(1, { error: "A saved query cannot be emptied." })
+      .optional(),
+  })
+  .refine((params) => params.title !== undefined || params.text !== undefined, {
+    error: "Nothing to update: pass a new title, new SQL, or both.",
+  });

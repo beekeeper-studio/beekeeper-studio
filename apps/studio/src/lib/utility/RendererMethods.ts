@@ -38,10 +38,6 @@ export interface RendererMethods {
     params: ActionRequest,
     context: RequestContext,
   ) => Promise<ActionAnswer>;
-}
-
-/** Notifications a renderer handles, for the utility process to send without waiting for an answer. */
-export interface RendererNotifications {
   "cli/activityStarted": (entry: CliActivityStarted) => void;
   "cli/activityEnded": (entry: CliActivityEnded) => void;
   "cli/clientsChanged": (clients: ApprovedClientSnapshot[]) => void;

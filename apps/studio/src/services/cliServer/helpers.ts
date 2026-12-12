@@ -25,9 +25,6 @@ export async function findTable(
   context: CliRequestContext,
 ): Promise<TableResult> {
   const { state } = context;
-  if (!params.name) {
-    throw new CliError("USAGE", "A table or view name is needed.");
-  }
   const found = await findEntity(state.connection, params.name, params.schema);
   return {
     schema: found.schema,
@@ -121,16 +118,6 @@ export async function confirm(
     );
   }
   return answer;
-}
-
-export function savedQueryId(raw: unknown): number {
-  const id = Number(raw);
-  if (!Number.isInteger(id) || id < 1) {
-    throw new CliError("USAGE", `"${raw}" is not a saved query id.`, {
-      hint: "Run `bks saved-queries list` to see the ids.",
-    });
-  }
-  return id;
 }
 
 export async function findSavedQuery(id: number): Promise<FavoriteQuery> {

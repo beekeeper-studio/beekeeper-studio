@@ -32,12 +32,12 @@ export function isConnectError(error: unknown): boolean {
   );
 }
 
-/** A CliError for any other JSON-RPC error, so the CLI has one kind of error to report. */
-function toCliError(error: JSONRPCErrorException): CliError {
-  if (USAGE_RPC_CODES.includes(error.code)) {
-    return new CliError("USAGE", error.message);
-  }
-  return new CliError("INTERNAL", error.message);
+/** Whether `error` means the request itself was wrong, such as invalid params. */
+export function isUsageError(error: unknown): boolean {
+  return (
+    error instanceof JSONRPCErrorException &&
+    USAGE_RPC_CODES.includes(error.code)
+  );
 }
 
 export interface ClientOptions {
@@ -81,7 +81,10 @@ export class Client extends RpcClient<Methods> {
         // Keep the socket's code (ENOENT, ...) for callers without onConnectError.
         throw error;
       }
-      throw toCliError(error);
+      if (isUsageError(error)) {
+        throw error;
+      }
+      throw new CliError("INTERNAL", error.message);
     }
   }
 }

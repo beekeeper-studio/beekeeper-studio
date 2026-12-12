@@ -150,10 +150,6 @@
         return [
           { "cli/requestAccess": this.requestCliAccess },
           { "cli/confirmAction": this.confirmCliAction },
-        ];
-      },
-      rendererNotifications() {
-        return [
           { "cli/activityStarted": this.onCliActivityStarted },
           { "cli/activityEnded": this.onCliActivityEnded },
         ];

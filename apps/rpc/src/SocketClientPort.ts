@@ -5,11 +5,7 @@ import {
   type JSONRPCRequest,
   type JSONRPCResponse,
 } from "json-rpc-2.0";
-import {
-  RpcErrorCode,
-  isResponse,
-  type ErrorData,
-} from "./protocol";
+import { RpcErrorCode, isResponse, type ErrorData } from "./protocol";
 
 function ignoreError(): void { }
 
