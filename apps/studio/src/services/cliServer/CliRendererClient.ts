@@ -37,16 +37,19 @@ export class CliRendererClient extends RpcClient<RendererMethods> {
         throw new CliError(
           "CONNECTION_CLOSED",
           `The connection "${connectionDisplayName(this.state)}" was closed ` +
-            "in Beekeeper Studio before the request was answered. " +
-            "Connect again, then retry.",
+            "in Beekeeper Studio before the request was answered.",
+          {
+            hint: "Connect again in Beekeeper Studio, then run the command again.",
+            mcpHint: "Connect again in Beekeeper Studio, then call the tool again.",
+          },
         );
       }
       // The window cancels what it was asked when it closes, which is not the client giving up.
       if (isCancelError(error) && !signal?.aborted) {
-        throw new CliError(
-          "APP_CLOSED",
-          `${error.message} Retry once Beekeeper Studio is open and connected.`,
-        );
+        throw new CliError("APP_CLOSED", error.message, {
+          hint: "Run the command again once Beekeeper Studio is open and connected.",
+          mcpHint: "Call the tool again once Beekeeper Studio is open and connected.",
+        });
       }
       // A JSON-RPC error keeps the thrown error's own code in data.code.
       const code = error instanceof JSONRPCErrorException ? error.data?.code : error.code;

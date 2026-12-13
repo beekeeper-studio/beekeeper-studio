@@ -5,6 +5,12 @@ import type {
 import { z } from "zod";
 import { tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
+import { z } from "zod";
+import type { McpTool } from "@beekeeperstudio/rpc";
+import {
+  READ_ONLY,
+  connectionProperty,
+} from "../mcp/toolShared";
 
 export const listSavedQueriesParamsSchema = z.object({ token: tokenProp });
 
@@ -17,3 +23,14 @@ export async function listSavedQueries(
   });
   return { savedQueries: queries.map((query) => query.toSummary()) };
 }
+
+export const listSavedQueriesTool: McpTool = {
+  name: "list_saved_queries",
+  title: "List saved queries",
+  description:
+    "List the queries saved in Beekeeper Studio, with the start of each one's SQL.",
+  inputSchema: z.strictObject({
+    connection: connectionProperty,
+  }),
+  annotations: { ...READ_ONLY, title: "List saved queries" },
+};

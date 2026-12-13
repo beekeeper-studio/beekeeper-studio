@@ -3,7 +3,7 @@ import type {
   CliActivityStarted,
 } from "@/services/cliServer/auditLog";
 import type { CliClientSnapshot } from "@/services/cliServer/types";
-import type { RequestContext } from "@/lib/rpc";
+import type { RequestContext } from "@beekeeperstudio/rpc";
 import type {
   Access,
   OpenableTabType,
@@ -126,5 +126,5 @@ export interface RendererMethods {
   ) => Promise<ActionAnswer>;
   "cli/activityStarted": (entry: CliActivityStarted) => void;
   "cli/activityEnded": (entry: CliActivityEnded) => void;
-  "cli/setClients": (clients: CliClientSnapshot[]) => void;
+  "cli/clientsChanged": (clients: CliClientSnapshot[]) => void;
 }

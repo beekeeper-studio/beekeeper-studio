@@ -4,8 +4,8 @@
       You can connect your CLI agent to your database. Beekeeper Studio keeps your
       database credentials private, and only perform actions you approve.
     </p>
-    <p>To get started, copy this prompt and paste it into your agent:</p>
-    <pre class="prompt" v-text="prompt" />
+    <p>To get started, add Beekeeper Studio to Claude Code as an MCP server:</p>
+    <pre class="command" v-text="command" />
     <p>
       <button type="button" class="btn btn-primary" @click.prevent="copy">
         <i class="material-icons">content_copy</i>
@@ -22,28 +22,29 @@ import ConfigPage from "@/components/common/modals/config/ConfigPage.vue";
 export default Vue.extend({
   components: { ConfigPage },
   computed: {
-    prompt() {
-      const bks = window.platformInfo.isDevelopment
-        ? `"${window.platformInfo.bksPath}" --dev`
-        : `"${window.platformInfo.bksPath}"`;
+    command() {
+      if (window.platformInfo.isDevelopment) {
+        return (
+          "claude mcp add beekeeper-studio-dev -- " +
+          `"${window.platformInfo.bksPath}" --dev mcp`
+        );
+      }
       return (
-        `Use \`${bks}\` to work with my database through Beekeeper ` +
-        `Studio. Run \`${bks} --help\` to see the commands, then run ` +
-        `\`${bks} r -n <client-name>\` and wait for me to approve it. ` +
-        "Pass the token it prints with -t to every later command."
+        "claude mcp add beekeeper-studio -- " +
+        `"${window.platformInfo.bksPath}" mcp`
       );
     },
   },
   methods: {
     async copy() {
-      await this.$native.clipboard.writeText(this.prompt);
+      await this.$native.clipboard.writeText(this.command);
     },
   },
 });
 </script>
 
 <style lang="scss" scoped>
-.prompt {
+.command {
   white-space: pre-wrap;
   padding: 0.75rem;
   border: 1px solid var(--border-color);

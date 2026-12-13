@@ -6,6 +6,12 @@ import _ from "lodash";
 import { z } from "zod";
 import { schemaProp, tableProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
+import { findTable } from "../helpers";
+import type { McpTool } from "@beekeeperstudio/rpc";
+import {
+  READ_ONLY,
+  connectionProperty,
+} from "../mcp/toolShared";
 
 export const getTableKeysParamsSchema = z.object({
   token: tokenProp,
@@ -31,3 +37,22 @@ export async function getTableKeys(
     foreignKeys,
   };
 }
+
+export const getTableKeysParamsSchema = z.object({
+  name: z
+    .string()
+    .min(1, { error: "A table or view name is needed." })
+    .describe("Table or view name."),
+  schema: z.string().describe("Schema of the table or view.").optional(),
+});
+
+export const getTableKeysTool: McpTool = {
+  name: "get_table_keys",
+  title: "Get table keys",
+  description:
+    "Get the primary key and the foreign keys of a table. Views have none.",
+  inputSchema: getTableKeysParamsSchema
+    .safeExtend({ connection: connectionProperty })
+    .strict(),
+  annotations: { ...READ_ONLY, title: "Get table keys" },
+};

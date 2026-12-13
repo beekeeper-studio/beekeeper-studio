@@ -2,6 +2,12 @@ import type { TableParams, TriggersResult } from "@/cli/protocol";
 import { z } from "zod";
 import { schemaProp, tableProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
+import { findTable } from "../helpers";
+import type { McpTool } from "@beekeeperstudio/rpc";
+import {
+  READ_ONLY,
+  connectionProperty,
+} from "../mcp/toolShared";
 
 export const listTableTriggersParamsSchema = z.object({
   token: tokenProp,
@@ -20,3 +26,21 @@ export async function listTableTriggers(
   );
   return { triggers };
 }
+
+export const listTableTriggersParamsSchema = z.object({
+  name: z
+    .string()
+    .min(1, { error: "A table or view name is needed." })
+    .describe("Table or view name."),
+  schema: z.string().describe("Schema of the table or view.").optional(),
+});
+
+export const listTableTriggersTool: McpTool = {
+  name: "list_table_triggers",
+  title: "List table triggers",
+  description: "List the triggers of a table. Views have none.",
+  inputSchema: listTableTriggersParamsSchema
+    .safeExtend({ connection: connectionProperty })
+    .strict(),
+  annotations: { ...READ_ONLY, title: "List table triggers" },
+};

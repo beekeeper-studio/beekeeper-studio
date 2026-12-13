@@ -2,6 +2,13 @@ import type { RoutinesParams, RoutinesResult } from "@/cli/protocol";
 import { z } from "zod";
 import { schemaProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
+import { z } from "zod";
+import type { McpTool } from "@beekeeperstudio/rpc";
+import {
+  READ_ONLY,
+  connectionProperty,
+  schemaProperty,
+} from "../mcp/toolShared";
 
 export const listRoutinesParamsSchema = z.object({
   token: tokenProp,
@@ -17,3 +24,14 @@ export async function listRoutines(
   });
   return { routines };
 }
+
+export const listRoutinesTool: McpTool = {
+  name: "list_routines",
+  title: "List routines",
+  description: "List the functions and procedures in the database.",
+  inputSchema: z.strictObject({
+    connection: connectionProperty,
+    schema: schemaProperty,
+  }),
+  annotations: { ...READ_ONLY, title: "List routines" },
+};

@@ -6,6 +6,15 @@ import { z } from "zod";
 import { tokenProp } from "@/cli/params";
 import globals from "@/common/globals";
 import type { CliRequestContext } from "../types";
+import {
+  loadSavedQuery,
+  notifySavedQueryChanged,
+  EXCERPT_LENGTH,
+} from "../helpers";
+import type { McpTool } from "@beekeeperstudio/rpc";
+import {
+  connectionProperty,
+} from "../mcp/toolShared";
 
 export const createSavedQueryParamsSchema = z.object({
   token: tokenProp,
@@ -35,3 +44,33 @@ export async function createSavedQuery(
   context.state.rendererClient.notify("appdb/query/saved", { obj: query });
   return { savedQuery: { ...query.toSummary(), text: query.text } };
 }
+
+export const createSavedQueryParamsSchema = z.object({
+  token: tokenProp,
+  title: z
+    .string()
+    .trim()
+    .min(1, { error: "A saved query needs a title." })
+    .describe("Title of the query."),
+  text: z
+    .string()
+    .trim()
+    .min(1, { error: "A saved query needs SQL text." })
+    .describe("SQL to save."),
+});
+
+export const createSavedQueryTool: McpTool = {
+  name: "create_saved_query",
+  title: "Save a query",
+  description: "Save a new query in Beekeeper Studio.",
+  inputSchema: createSavedQueryParamsSchema
+    .safeExtend({ connection: connectionProperty })
+    .strict(),
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: false,
+    openWorldHint: false,
+    title: "Save a query",
+  },
+};

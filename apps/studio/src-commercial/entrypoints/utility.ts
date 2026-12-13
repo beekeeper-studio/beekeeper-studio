@@ -7,6 +7,7 @@ import { MessagePortMain } from 'electron';
 import { CliRendererClient } from '@/services/cliServer/CliRendererClient';
 import ORMConnection from '@/common/appdb/Connection'
 import platformInfo from '@/common/platform_info';
+import icon from '../../public/icons/png/64x64.png?inline';
 import { AppDbHandlers } from '@/handlers/appDbHandlers';
 import { ConnHandlers } from '../backend/handlers/connHandlers';
 import { FileHandlers } from '@/handlers/fileHandlers';
@@ -286,7 +287,19 @@ async function init() {
   const cliServer = new CliServer({
     bksConfig: BksConfig,
     port: cliSocket,
-    logger: cliLog,
+    log: cliLog,
+    mcp: {
+      serverInfo: {
+        name: "beekeeper-studio",
+        title: "Beekeeper Studio",
+        description: globals.cli.mcp.description,
+        version: platformInfo.appVersion,
+        websiteUrl: "https://beekeeperstudio.io",
+        icons: [{ src: icon, mimeType: "image/png", sizes: ["64x64"] }],
+      },
+      instructions: globals.cli.mcp.instructions,
+      logger: rawLog.scope("CliServer"),
+    },
   });
   cliServer.initialize();
 

@@ -3,6 +3,12 @@ import { z } from "zod";
 import type { ExtendedTableColumn } from "@/lib/db/models";
 import { schemaProp, tableProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
+import { findTable } from "../helpers";
+import type { McpTool } from "@beekeeperstudio/rpc";
+import {
+  READ_ONLY,
+  connectionProperty,
+} from "../mcp/toolShared";
 
 export const listTableColumnsParamsSchema = z.object({
   token: tokenProp,
@@ -35,3 +41,21 @@ export async function listTableColumns(
   }
   return { columns };
 }
+
+export const listTableColumnsParamsSchema = z.object({
+  name: z
+    .string()
+    .min(1, { error: "A table or view name is needed." })
+    .describe("Table or view name."),
+  schema: z.string().describe("Schema of the table or view.").optional(),
+});
+
+export const listTableColumnsTool: McpTool = {
+  name: "list_table_columns",
+  title: "List table columns",
+  description: "List the columns of a table or view, with their types.",
+  inputSchema: listTableColumnsParamsSchema
+    .safeExtend({ connection: connectionProperty })
+    .strict(),
+  annotations: { ...READ_ONLY, title: "List table columns" },
+};
