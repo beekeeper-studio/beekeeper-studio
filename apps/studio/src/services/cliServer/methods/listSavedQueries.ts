@@ -6,10 +6,7 @@ import { FavoriteQuery } from "@/common/appdb/models/favorite_query";
 import type { CliRequestContext } from "../types";
 import { z } from "zod";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import {
-  READ_ONLY,
-  connectionProperty,
-} from "../mcp/toolShared";
+import { READ_ONLY, connectionProp } from "../mcp/toolShared";
 
 export async function listSavedQueries(
   _params: SavedQueriesParams,
@@ -25,7 +22,7 @@ export const listSavedQueriesTool: McpTool = {
   description:
     "List the queries saved in Beekeeper Studio, with the start of each one's SQL.",
   inputSchema: z.strictObject({
-    connection: connectionProperty,
+    connection: connectionProp,
   }),
   annotations: { ...READ_ONLY, title: "List saved queries" },
 };

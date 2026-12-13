@@ -10,6 +10,8 @@ import { z } from "zod";
 import _ from "lodash";
 import type { CliRequestContext } from "../types";
 import { findTable, tableNameSchema } from "../helpers";
+import type { McpTool } from "@beekeeperstudio/rpc";
+import { connectionProp } from "../mcp/toolShared";
 
 const FILTER_HINT =
   "Pass a raw condition such as \"name like 'A%'\", or a list of " +
@@ -182,3 +184,26 @@ export const openTableTabParamsSchema = z.object({
   name: tableNameSchema,
   filters: tableFiltersSchema.optional(),
 });
+
+export const openTableTabTool: McpTool = {
+  name: "open_table_tab",
+  title: "Open a table tab",
+  description:
+    "Open a table or view in a tab in Beekeeper Studio and switch to it, optionally with a filter applied, so the user can browse its rows.",
+  inputSchema: openTableTabParamsSchema
+    .safeExtend({
+      schema: z.string().describe("Schema of the table or view.").optional(),
+      filters: z
+        .union([z.string().min(1), filterRowsSchema])
+        .describe(tableFiltersSchema.description)
+        .optional(),
+      connection: connectionProp,
+    })
+    .strict(),
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    openWorldHint: false,
+    title: "Open a table tab",
+  },
+};

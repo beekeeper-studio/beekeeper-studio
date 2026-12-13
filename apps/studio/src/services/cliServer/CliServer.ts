@@ -84,38 +84,57 @@ import {
   getSavedQueryParamsSchema,
   getSavedQueryTool,
 } from "./methods/getSavedQuery";
-import { listTabs } from "./methods/listTabs";
-import { getTab, getTabParamsSchema } from "./methods/getTab";
+import { listTabs, listTabsTool } from "./methods/listTabs";
+import { getTab, getTabParamsSchema, getTabTool } from "./methods/getTab";
 import {
   openTableTab,
   openTableTabParamsSchema,
+  openTableTabTool,
 } from "./methods/openTableTab";
 import {
   openTableStructureTab,
   openTableStructureTabParamsSchema,
+  openTableStructureTabTool,
 } from "./methods/openTableStructureTab";
 import {
   openSavedQueryTab,
   openSavedQueryTabParamsSchema,
+  openSavedQueryTabTool,
 } from "./methods/openSavedQueryTab";
-import { updateTab, updateTabParamsSchema } from "./methods/updateTab";
-import { runQueryTab, runQueryTabParamsSchema } from "./methods/runQueryTab";
-import { closeTab, closeTabParamsSchema } from "./methods/closeTab";
+import {
+  updateTab,
+  updateTabParamsSchema,
+  updateTabTool,
+} from "./methods/updateTab";
+import {
+  runQueryTab,
+  runQueryTabParamsSchema,
+  runQueryTabTool,
+} from "./methods/runQueryTab";
+import {
+  closeTab,
+  closeTabParamsSchema,
+  closeTabTool,
+} from "./methods/closeTab";
 import {
   getQueryTabResult,
   getQueryTabResultParamsSchema,
+  getQueryTabResultTool,
 } from "./methods/getQueryTabResult";
 import {
   selectQueryTabResult,
   selectQueryTabResultParamsSchema,
+  selectQueryTabResultTool,
 } from "./methods/selectQueryTabResult";
 import {
   getTableTabData,
   getTableTabDataParamsSchema,
+  getTableTabDataTool,
 } from "./methods/getTableTabData";
 import {
   selectTableTabData,
   selectTableTabDataParamsSchema,
+  selectTableTabDataTool,
 } from "./methods/selectTableTabData";
 import {
   createSavedQuery,
@@ -130,6 +149,7 @@ import {
 import {
   deleteSavedQuery,
   deleteSavedQueryParamsSchema,
+  deleteSavedQueryTool,
 } from "./methods/deleteSavedQuery";
 import { CHANGE_ACCESS_HINTS, confirm } from "./helpers";
 import { buildEndedEntry, buildStartedEntry, hashToken } from "./auditLog";
@@ -254,40 +274,53 @@ export class CliServer extends RpcServer {
       paramsSchema: switchTabParamsSchema,
       mcpTool: switchTabTool,
     });
-    this.addMethod("listSavedQueries", listSavedQueries, {
-      mcpTool: listSavedQueriesTool,
+    this.addMethod("listTabs", listTabs, { mcpTool: listTabsTool });
+    this.addMethod("getTab", getTab, {
+      paramsSchema: getTabParamsSchema,
+      mcpTool: getTabTool,
     });
-    this.addMethod("listTabs", listTabs);
-    this.addMethod("getTab", getTab, { paramsSchema: getTabParamsSchema });
     this.addMethod("openTableTab", openTableTab, {
       paramsSchema: openTableTabParamsSchema,
+      mcpTool: openTableTabTool,
     });
     this.addMethod("openTableStructureTab", openTableStructureTab, {
       paramsSchema: openTableStructureTabParamsSchema,
+      mcpTool: openTableStructureTabTool,
     });
     this.addMethod("openSavedQueryTab", openSavedQueryTab, {
       paramsSchema: openSavedQueryTabParamsSchema,
+      mcpTool: openSavedQueryTabTool,
     });
     this.addMethod("updateTab", updateTab, {
       paramsSchema: updateTabParamsSchema,
+      mcpTool: updateTabTool,
     });
     this.addMethod("runQueryTab", runQueryTab, {
       paramsSchema: runQueryTabParamsSchema,
+      mcpTool: runQueryTabTool,
     });
     this.addMethod("closeTab", closeTab, {
       paramsSchema: closeTabParamsSchema,
+      mcpTool: closeTabTool,
     });
     this.addMethod("getQueryTabResult", getQueryTabResult, {
       paramsSchema: getQueryTabResultParamsSchema,
+      mcpTool: getQueryTabResultTool,
     });
     this.addMethod("selectQueryTabResult", selectQueryTabResult, {
       paramsSchema: selectQueryTabResultParamsSchema,
+      mcpTool: selectQueryTabResultTool,
     });
     this.addMethod("getTableTabData", getTableTabData, {
       paramsSchema: getTableTabDataParamsSchema,
+      mcpTool: getTableTabDataTool,
     });
     this.addMethod("selectTableTabData", selectTableTabData, {
       paramsSchema: selectTableTabDataParamsSchema,
+      mcpTool: selectTableTabDataTool,
+    });
+    this.addMethod("listSavedQueries", listSavedQueries, {
+      mcpTool: listSavedQueriesTool,
     });
     this.addMethod("getSavedQuery", getSavedQuery, {
       paramsSchema: getSavedQueryParamsSchema,
@@ -301,14 +334,15 @@ export class CliServer extends RpcServer {
       paramsSchema: updateSavedQueryParamsSchema,
       mcpTool: updateSavedQueryTool,
     });
+    this.addMethod("deleteSavedQuery", deleteSavedQuery, {
+      paramsSchema: deleteSavedQueryParamsSchema,
+      mcpTool: deleteSavedQueryTool,
+    });
     this.addMethod("requestAccess", this.requestAccess, {
       mcpTool: requestAccessTool,
     });
     this.addMethod("revokeToken", this.revokeToken, {
       mcpTool: revokeAccessTool,
-    });
-    this.addMethod("deleteSavedQuery", deleteSavedQuery, {
-      paramsSchema: deleteSavedQueryParamsSchema,
     });
   }
 

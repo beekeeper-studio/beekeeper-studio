@@ -24,9 +24,7 @@ import {
 } from "@/lib/db/sql_tools";
 import { CHANGE_ACCESS_HINTS, confirm } from "../helpers";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import {
-  connectionProperty,
-} from "../mcp/toolShared";
+import { connectionProp } from "../mcp/toolShared";
 import { DEFAULT_MAX_ROWS } from "../mcp/limitQuery";
 
 const log = rawLog.scope("UtilityApi");
@@ -240,7 +238,7 @@ export const executeQueryTool: McpTool = {
   ].join(" "),
   inputSchema: executeQueryParamsSchema
     .safeExtend({
-      connection: connectionProperty,
+      connection: connectionProp,
       max_rows: z
         .int()
         .min(1)

@@ -2,9 +2,7 @@ import type { SwitchTabParams } from "@beekeeperstudio/client";
 import { z } from "zod";
 import type { CliRequestContext } from "../types";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import {
-  connectionProperty,
-} from "../mcp/toolShared";
+import { connectionProp } from "../mcp/toolShared";
 
 export async function switchTab(
   params: SwitchTabParams,
@@ -27,7 +25,7 @@ export const switchTabTool: McpTool = {
   description:
     "Switch Beekeeper Studio to an open tab, by the id open_tab returned.",
   inputSchema: switchTabParamsSchema
-    .safeExtend({ connection: connectionProperty })
+    .safeExtend({ connection: connectionProp })
     .strict(),
   annotations: {
     readOnlyHint: false,

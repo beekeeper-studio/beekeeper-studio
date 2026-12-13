@@ -6,9 +6,7 @@ import {
 import { z } from "zod";
 import type { CliRequestContext } from "../types";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import {
-  connectionProperty,
-} from "../mcp/toolShared";
+import { connectionProp } from "../mcp/toolShared";
 
 export async function openTab(
   params: OpenTabParams,
@@ -37,7 +35,7 @@ export const openTabTool: McpTool = {
   description:
     "Open a new query tab in Beekeeper Studio and switch to it, prefilled with SQL for the user to review and run. The SQL is not run.",
   inputSchema: openTabParamsSchema
-    .safeExtend({ connection: connectionProperty })
+    .safeExtend({ connection: connectionProp })
     .strict(),
   annotations: {
     readOnlyHint: false,

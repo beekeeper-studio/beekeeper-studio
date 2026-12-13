@@ -8,6 +8,8 @@ import _ from "lodash";
 import type { CliRequestContext } from "../types";
 import { findQueryTab, tabIdSchema } from "../helpers";
 import { authorizeQuery } from "./executeQuery";
+import type { McpTool } from "@beekeeperstudio/rpc";
+import { connectionProp, tabIdProp } from "../mcp/toolShared";
 
 /**
  * Runs a query tab in the app, so the user sees the results there. The client
@@ -38,3 +40,19 @@ export async function runQueryTab(
 }
 
 export const runQueryTabParamsSchema = z.object({ tabId: tabIdSchema });
+
+export const runQueryTabTool: McpTool = {
+  name: "run_query_tab",
+  title: "Run a query tab",
+  description:
+    "Run the SQL in an open query tab, so the user sees the results in Beekeeper Studio. Returns how the run went, not the rows. Runs only the statement types this client was approved for.",
+  inputSchema: runQueryTabParamsSchema
+    .safeExtend({ tabId: tabIdProp, connection: connectionProp })
+    .strict(),
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: true,
+    openWorldHint: false,
+    title: "Run a query tab",
+  },
+};

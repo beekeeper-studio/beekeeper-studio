@@ -2,11 +2,7 @@ import type { ViewsParams, ViewsResult } from "@beekeeperstudio/client";
 import type { CliRequestContext } from "../types";
 import { z } from "zod";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import {
-  READ_ONLY,
-  connectionProperty,
-  schemaProperty,
-} from "../mcp/toolShared";
+import { READ_ONLY, connectionProp, schemaProp } from "../mcp/toolShared";
 
 export async function listViews(
   params: ViewsParams,
@@ -29,8 +25,8 @@ export const listViewsTool: McpTool = {
   title: "List views",
   description: "List the views in the database.",
   inputSchema: z.strictObject({
-    connection: connectionProperty,
-    schema: schemaProperty,
+    connection: connectionProp,
+    schema: schemaProp,
   }),
   annotations: { ...READ_ONLY, title: "List views" },
 };

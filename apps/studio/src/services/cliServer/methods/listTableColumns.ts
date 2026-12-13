@@ -9,10 +9,7 @@ import type { ExtendedTableColumn } from "@/lib/db/models";
 import type { CliRequestContext } from "../types";
 import { findTable } from "../helpers";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import {
-  READ_ONLY,
-  connectionProperty,
-} from "../mcp/toolShared";
+import { READ_ONLY, connectionProp } from "../mcp/toolShared";
 
 export async function listTableColumns(
   params: TableParams,
@@ -57,7 +54,7 @@ export const listTableColumnsTool: McpTool = {
   title: "List table columns",
   description: "List the columns of a table or view, with their types.",
   inputSchema: listTableColumnsParamsSchema
-    .safeExtend({ connection: connectionProperty })
+    .safeExtend({ connection: connectionProp })
     .strict(),
   annotations: { ...READ_ONLY, title: "List table columns" },
 };

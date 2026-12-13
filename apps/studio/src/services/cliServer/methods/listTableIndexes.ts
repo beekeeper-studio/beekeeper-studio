@@ -3,10 +3,7 @@ import { z } from "zod";
 import type { CliRequestContext } from "../types";
 import { findTable } from "../helpers";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import {
-  READ_ONLY,
-  connectionProperty,
-} from "../mcp/toolShared";
+import { READ_ONLY, connectionProp } from "../mcp/toolShared";
 
 export async function listTableIndexes(
   params: TableParams,
@@ -37,7 +34,7 @@ export const listTableIndexesTool: McpTool = {
   title: "List table indexes",
   description: "List the indexes of a table. Views have none.",
   inputSchema: listTableIndexesParamsSchema
-    .safeExtend({ connection: connectionProperty })
+    .safeExtend({ connection: connectionProp })
     .strict(),
   annotations: { ...READ_ONLY, title: "List table indexes" },
 };

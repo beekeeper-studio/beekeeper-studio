@@ -2,6 +2,8 @@ import type { CloseTabResult, TabParams } from "@beekeeperstudio/client";
 import { z } from "zod";
 import type { CliRequestContext } from "../types";
 import { findOpenTab, tabIdSchema } from "../helpers";
+import type { McpTool } from "@beekeeperstudio/rpc";
+import { connectionProp, tabIdProp } from "../mcp/toolShared";
 
 export async function closeTab(
   params: TabParams,
@@ -16,3 +18,18 @@ export async function closeTab(
 }
 
 export const closeTabParamsSchema = z.object({ tabId: tabIdSchema });
+
+export const closeTabTool: McpTool = {
+  name: "close_tab",
+  title: "Close a tab",
+  description: "Close an open tab in Beekeeper Studio.",
+  inputSchema: closeTabParamsSchema
+    .safeExtend({ tabId: tabIdProp, connection: connectionProp })
+    .strict(),
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: true,
+    openWorldHint: false,
+    title: "Close a tab",
+  },
+};

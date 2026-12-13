@@ -1,6 +1,9 @@
 import type { TabsParams, TabsResult } from "@beekeeperstudio/client";
+import { z } from "zod";
 import type { CliRequestContext } from "../types";
 import { toTabSummary } from "../helpers";
+import type { McpTool } from "@beekeeperstudio/rpc";
+import { READ_ONLY, connectionProp } from "../mcp/toolShared";
 
 export async function listTabs(
   _params: TabsParams,
@@ -13,3 +16,14 @@ export async function listTabs(
   );
   return { tabs: tabs.map(toTabSummary) };
 }
+
+export const listTabsTool: McpTool = {
+  name: "list_tabs",
+  title: "List tabs",
+  description:
+    "List the tabs open in Beekeeper Studio on this connection, with each one's id, type and title. Use get_tab for a tab's SQL and filters.",
+  inputSchema: z.strictObject({
+    connection: connectionProp,
+  }),
+  annotations: { ...READ_ONLY, title: "List tabs" },
+};

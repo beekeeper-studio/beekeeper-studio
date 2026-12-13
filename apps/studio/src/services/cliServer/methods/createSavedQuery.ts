@@ -11,9 +11,7 @@ import {
   EXCERPT_LENGTH,
 } from "../helpers";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import {
-  connectionProperty,
-} from "../mcp/toolShared";
+import { connectionProp } from "../mcp/toolShared";
 
 export async function createSavedQuery(
   params: CreateSavedQueryParams,
@@ -50,7 +48,7 @@ export const createSavedQueryTool: McpTool = {
   title: "Save a query",
   description: "Save a new query in Beekeeper Studio.",
   inputSchema: createSavedQueryParamsSchema
-    .safeExtend({ connection: connectionProperty })
+    .safeExtend({ connection: connectionProp })
     .strict(),
   annotations: {
     readOnlyHint: false,

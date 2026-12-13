@@ -6,6 +6,8 @@ import { z } from "zod";
 import type { CliRequestContext } from "../types";
 import { findQueryTab, tabIdSchema } from "../helpers";
 import { toJsonValue } from "./executeQuery";
+import type { McpTool } from "@beekeeperstudio/rpc";
+import { connectionProp, tabIdProp } from "../mcp/toolShared";
 
 /** Selects cells in a query tab's shown result, and returns them. */
 export async function selectQueryTabResult(
@@ -38,3 +40,31 @@ export const selectQueryTabResultParamsSchema = z.object({
   toRow: z.int().min(1),
   columns: z.array(z.string()).min(1).optional(),
 });
+
+export const selectQueryTabResultTool: McpTool = {
+  name: "select_query_tab_result",
+  title: "Select cells in a query tab's result",
+  description:
+    "Select rows and columns in a query tab's shown result, so the user sees them highlighted. Replaces the user's selection and returns the selected cells.",
+  inputSchema: selectQueryTabResultParamsSchema
+    .safeExtend({
+      tabId: tabIdProp,
+      fromRow: z.int().min(1).describe("1-based position of the first row."),
+      toRow: z.int().min(1).describe("1-based position of the last row."),
+      columns: z
+        .array(z.string())
+        .min(1)
+        .describe(
+          "Column names. The selection spans from the first to the last. Every column when left out.",
+        )
+        .optional(),
+      connection: connectionProp,
+    })
+    .strict(),
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    openWorldHint: false,
+    title: "Select cells in a query tab's result",
+  },
+};
