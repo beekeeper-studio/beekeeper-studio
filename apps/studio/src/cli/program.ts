@@ -682,5 +682,22 @@ export function createProgram(options: {
       );
     });
 
+  savedQueries
+    .command("delete")
+    .description("Delete a saved query")
+    .addArgument(
+      new Argument("<id>", "Id of the saved query").argParser(savedQueryId),
+    )
+    .addOption(tokenOption)
+    .action(async (id, opts, command) => {
+      await send(command, () =>
+        client.request(
+          "deleteSavedQuery",
+          { token: opts.token, id },
+          requestOptions,
+        ),
+      );
+    });
+
   return program;
 }

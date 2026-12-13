@@ -128,6 +128,7 @@ const SettingStoreModule: Module<State, any> = {
         getSavedQuery: "deny",
         createSavedQuery: "deny",
         updateSavedQuery: "deny",
+        deleteSavedQuery: "deny",
         openTab: "deny",
         switchTab: "deny",
         listTabs: "deny",

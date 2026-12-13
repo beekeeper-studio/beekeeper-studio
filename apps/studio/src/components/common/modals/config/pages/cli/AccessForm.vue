@@ -212,6 +212,17 @@
     </control-row>
 
     <control-row
+      v-if="!hideOptions.includes('deleteSavedQuery')"
+      title="Delete saved queries"
+    >
+      <permission-select
+        :value="value.deleteSavedQuery"
+        :disabled="disabled"
+        @input="update({ deleteSavedQuery: $event })"
+      />
+    </control-row>
+
+    <control-row
       v-if="!hideOptions.includes('openTab')"
       title="Open query tabs"
     >

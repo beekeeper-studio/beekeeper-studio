@@ -132,6 +132,7 @@ In **Custom**, each option can be **Allow**, **Always ask** or **Deny**:
 | Read saved queries | Full SQL of one saved query |
 | Create saved queries | |
 | Edit saved queries | |
+| Delete saved queries | |
 | Open query tabs | `tab create query` |
 | Switch tabs | `tab switch` |
 | List tabs | Titles and types of the open tabs |
@@ -412,13 +413,14 @@ bks revoke <token>
 
 ### `saved-queries`
 
-Reads and writes the queries saved in the app. `list` needs **List saved queries**, `get` needs **Read saved queries**, `create` needs **Create saved queries** and `update` needs **Edit saved queries**. Saved queries can't be deleted from the CLI.
+Reads and writes the queries saved in the app. `list` needs **List saved queries**, `get` needs **Read saved queries**, `create` needs **Create saved queries**, `update` needs **Edit saved queries** and `delete` needs **Delete saved queries**.
 
 ```bash
 bks saved-queries list [options]
 bks saved-queries get <id> [options]
 bks saved-queries create <title> [sql] [options]
 bks saved-queries update <id> [sql] [--title <title>] [options]
+bks saved-queries delete <id> [options]
 ```
 
 `list` prints each query's id, title and the start of its SQL; `get` prints the full SQL. `create` and `update` take the SQL as an argument, with `--file`, or as `-` to read stdin.
@@ -555,4 +557,5 @@ bks tab create structure users -t bks_3f9a...
 # Save a query, then change its SQL
 bks saved-queries create "Big orders" "select * from orders where total > 1000" -t bks_3f9a...
 bks saved-queries update 12 "select * from orders where total > 5000" -t bks_3f9a...
+bks saved-queries delete 12 -t bks_3f9a...
 ```

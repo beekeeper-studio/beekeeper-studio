@@ -53,6 +53,7 @@ function openConnection(id: string, name: string): State {
       getSavedQuery: "deny",
       createSavedQuery: "deny",
       updateSavedQuery: "deny",
+      deleteSavedQuery: "deny",
       openTab: "deny",
       switchTab: "deny",
       listTabs: "deny",

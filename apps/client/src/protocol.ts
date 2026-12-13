@@ -31,6 +31,7 @@ export const METHODS = [
   "getSavedQuery",
   "createSavedQuery",
   "updateSavedQuery",
+  "deleteSavedQuery",
   "requestAccess",
   "revokeToken",
 ] as const;
@@ -143,6 +144,7 @@ export interface Access {
   getSavedQuery: Permission;
   createSavedQuery: Permission;
   updateSavedQuery: Permission;
+  deleteSavedQuery: Permission;
   openTab: Permission;
   switchTab: Permission;
   listTabs: Permission;
@@ -454,6 +456,11 @@ export interface CreateSavedQueryParams {
   text: string;
 }
 
+export interface DeleteSavedQueryResult {
+  /** Id of the deleted saved query. */
+  deleted: number;
+}
+
 export interface UpdateSavedQueryParams {
   token: string;
   id: number;
@@ -491,6 +498,7 @@ export interface Methods {
   getSavedQuery: (params: SavedQueryParams) => SavedQueryResult;
   createSavedQuery: (params: CreateSavedQueryParams) => SavedQueryResult;
   updateSavedQuery: (params: UpdateSavedQueryParams) => void;
+  deleteSavedQuery: (params: SavedQueryParams) => DeleteSavedQueryResult;
   requestAccess: (params: RequestAccessParams) => RequestAccessResult;
   revokeToken: (params: RevokeTokenParams) => void;
 }

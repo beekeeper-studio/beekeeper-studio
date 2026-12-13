@@ -177,6 +177,7 @@ describe("bks", () => {
         getSavedQuery: "deny",
         createSavedQuery: "deny",
         updateSavedQuery: "deny",
+        deleteSavedQuery: "deny",
       }));
 
       token = (await shell("bks r")).json().token;
@@ -311,6 +312,7 @@ describe("bks", () => {
         getSavedQuery: "deny",
         createSavedQuery: "deny",
         updateSavedQuery: "deny",
+        deleteSavedQuery: "deny",
       }));
       rendererServer.addMethod("coreTabs/openTab", async (params) => {
         created.push(params);
@@ -413,6 +415,13 @@ describe("bks", () => {
       expect(result.sent).toBe(false);
       const invalidId = await shell(`bks saved-queries get abc -t ${token}`);
       expect(invalidId.sent).toBe(false);
+    });
+
+    it("needs a valid id for saved-queries delete", async () => {
+      const invalidId = await shell(`bks saved-queries delete abc -t ${token}`);
+      expect(invalidId.sent).toBe(false);
+      const missingId = await shell(`bks saved-queries delete -t ${token}`);
+      expect(missingId.sent).toBe(false);
     });
 
     it("rejects sql given both ways", async () => {

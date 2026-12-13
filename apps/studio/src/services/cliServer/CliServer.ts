@@ -68,6 +68,10 @@ import {
   updateSavedQuery,
   updateSavedQueryParamsSchema,
 } from "./methods/updateSavedQuery";
+import {
+  deleteSavedQuery,
+  deleteSavedQueryParamsSchema,
+} from "./methods/deleteSavedQuery";
 import { CHANGE_ACCESS_HINT, confirm } from "./helpers";
 import { buildEndedEntry, buildStartedEntry, hashToken } from "./auditLog";
 import { redactMessage } from "@/lib/log/redact";
@@ -99,6 +103,7 @@ const PERMISSION_LABELS: Record<AccessKey, string> = {
   getSavedQuery: "read saved queries",
   createSavedQuery: "create saved queries",
   updateSavedQuery: "edit saved queries",
+  deleteSavedQuery: "delete saved queries",
 };
 
 const TOKENLESS_METHODS: readonly string[] = [
@@ -197,6 +202,9 @@ export class CliServer extends RpcServer {
     });
     this.addMethod("updateSavedQuery", updateSavedQuery, {
       paramsSchema: updateSavedQueryParamsSchema,
+    });
+    this.addMethod("deleteSavedQuery", deleteSavedQuery, {
+      paramsSchema: deleteSavedQueryParamsSchema,
     });
     this.addMethod("requestAccess", this.requestAccess);
     this.addMethod("revokeToken", this.revokeToken);
