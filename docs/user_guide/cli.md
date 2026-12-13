@@ -142,6 +142,7 @@ In **Custom**, each option can be **Allow**, **Always ask** or **Deny**:
 | Edit query tabs | Replaces the SQL in a query tab's editor |
 | Run query tabs | `tab run`. The results are shown in the app, not sent to the client. The SQL also needs the **Queries** options |
 | Close tabs | |
+| Read selected results | `tab selected-result`. The cells selected in a query tab's result table |
 
 !!! tip "Always ask"
     With **Always ask**, the app prompts you for each command that uses the option.
@@ -314,7 +315,7 @@ bks query <sql> [options]
 
 ### `tab`
 
-Works with the tabs open in the app. Each subcommand needs its own permission, named below. Tab ids come from `tab list` or from the `{ "tabId": ... }` that `tab create` prints.
+Works with the tabs open in the app. Each subcommand needs its own permission, named below. Tab ids come from `tab list` or from the `{ "tabId": ... }` that `tab create` prints. On a connection that isn't saved, tab ids are negative.
 
 ```bash
 bks tab list [options]
@@ -326,6 +327,7 @@ bks tab create saved-query <id> [options]
 bks tab switch <id> [options]
 bks tab update <id> [sql] [options]
 bks tab run <id> [options]
+bks tab selected-result <id> [options]
 bks tab close <id> [options]
 ```
 
@@ -340,6 +342,7 @@ bks tab close <id> [options]
 | `switch` | Switches the app to an open tab | **Switch tabs** |
 | `update` | Replaces the SQL in a query tab's editor. The SQL is not run or saved | **Edit query tabs** |
 | `run` | Runs a query tab in the app (see below) | **Run query tabs** |
+| `selected-result` | Prints the cells selected in a query tab's result table | **Read selected results** |
 | `close` | Closes a tab. With unsaved changes, the app asks first, and `closed` is `false` if the tab is kept | **Close tabs** |
 
 `create table` and `create structure` take the same `<name>` and `--schema` as [`columns`](#columns). If a tab for that table is already open, the app switches to it instead of opening another one.
@@ -364,7 +367,19 @@ bks tab create table orders --filters '[{"field":"status","type":"in","value":["
 { "tabId": 3, "status": "succeeded", "resultCount": 1 }
 ```
 
+The tab doesn't have to be the active one: it runs in the background and the app stays on the tab you are looking at.
+
 `status` is `succeeded`, `failed` (with `error`), or `needs-input` when the SQL has parameters and the app asks you for their values. Besides **Run query tabs**, the SQL has to pass the same **Queries** options as [`query`](#query); with **Always ask**, you review the SQL first.
+
+#### Reading the selected result
+
+`tab selected-result` prints the cells you selected in a query tab's result table, so you can point an agent at part of a result. Each selected range (drag, Shift+click, or Ctrl+click for another range) is one entry, with the column titles and one array of values per row:
+
+```json
+{ "tabId": 3, "resultIndex": 0, "ranges": [{ "columns": ["name", "email"], "rows": [["Andy", "andy@x"], ["Bob", "b@x"]] }] }
+```
+
+`ranges` is empty when nothing is selected or the tab has no results.
 
 | Option | Description |
 | ------ | ----------- |

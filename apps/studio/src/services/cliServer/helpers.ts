@@ -205,7 +205,8 @@ export async function findQueryTab(
 
 export const tabIdSchema = z
   .unknown()
-  .refine((id) => Number.isInteger(Number(id)) && Number(id) > 0, {
+  // Negative for tabs of a connection that isn't saved.
+  .refine((id) => id !== null && id !== "" && Number.isInteger(Number(id)) && Number(id) !== 0, {
     error: (issue) =>
       issue.input === undefined
         ? "The id of a tab is needed."

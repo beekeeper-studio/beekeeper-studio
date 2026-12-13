@@ -23,9 +23,10 @@ export function savedQueryId(value: string): number {
   return id;
 }
 
+/** Tab ids are negative for a connection that isn't saved. */
 export function tabId(value: string): number {
   const id = Number(value);
-  if (!Number.isInteger(id) || id < 1) {
+  if (!value.trim() || !Number.isInteger(id) || id === 0) {
     throw new InvalidArgumentError("Expected the id of a tab.");
   }
   return id;

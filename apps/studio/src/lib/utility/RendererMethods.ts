@@ -10,6 +10,7 @@ import type {
   TabType,
   TableFilterInput,
   RunQueryTabResult,
+  SelectedResult,
 } from "@beekeeperstudio/client";
 import type {
   ActionAnswer,
@@ -87,10 +88,16 @@ export interface RendererMethods {
     params: UpdateTabParams,
     context: RequestContext,
   ) => Promise<void>;
-  "coreTabs/runQueryTab": (
+  /** Handled by the query editor of the tab. */
+  "tabQueryEditor/runAll": (
     params: RunQueryTabParams,
     context: RequestContext,
   ) => Promise<Omit<RunQueryTabResult, "tabId" | "editedSql">>;
+  /** Handled by the query editor of the tab. */
+  "tabQueryEditor/getSelectedResult": (
+    params: TabIdParams,
+    context: RequestContext,
+  ) => Promise<Omit<SelectedResult, "tabId">>;
   "coreTabs/closeTab": (
     params: TabIdParams,
     context: RequestContext,

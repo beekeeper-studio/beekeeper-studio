@@ -45,6 +45,7 @@
               'updateTab',
               'runQueryTab',
               'closeTab',
+              'getSelectedResult',
             ]"
             disabled
             class="hide-permission-dropdowns"
@@ -186,6 +187,7 @@ export default Vue.extend({
         updateTab: "deny",
         runQueryTab: "deny",
         closeTab: "deny",
+        getSelectedResult: "deny",
       };
     },
     fullAccess(): Access {
@@ -218,6 +220,7 @@ export default Vue.extend({
         updateTab: "allow",
         runQueryTab: "allow",
         closeTab: "allow",
+        getSelectedResult: "allow",
       };
     },
     access(): Access {

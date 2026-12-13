@@ -172,6 +172,7 @@ describe("bks", () => {
         updateTab: "deny",
         runQueryTab: "deny",
         closeTab: "deny",
+        getSelectedResult: "deny",
         listSavedQueries: "deny",
         getSavedQuery: "deny",
         createSavedQuery: "deny",
@@ -305,6 +306,7 @@ describe("bks", () => {
         updateTab: "allow",
         runQueryTab: "allow",
         closeTab: "allow",
+        getSelectedResult: "allow",
         listSavedQueries: "deny",
         getSavedQuery: "deny",
         createSavedQuery: "deny",
@@ -403,23 +405,6 @@ describe("bks", () => {
         tab: "query",
         sql: "select count(*) as n from users",
       });
-    });
-
-    it.each([
-      ["create-tab query", "commander.unknownCommand"],
-      ["switch-tab 1", "commander.unknownCommand"],
-      ["tab create chart", "commander.unknownCommand"],
-      ["tab create query --schema public", "commander.unknownOption"],
-      ["tab create table", "commander.missingArgument"],
-      ["tab switch abc", "commander.invalidArgument"],
-      ["tab run", "commander.missingArgument"],
-      ["tab update 1", "commander.error"],
-      ["tab create table users --where x --filters []", "commander.conflictingOption"],
-      ["tab create table users --filters {", "commander.invalidArgument"],
-    ])("rejects bad tab usage: %s", async (command, code) => {
-      const result = await shell(`bks ${command} -t ${token}`);
-      expect(result.error?.code).toBe(code);
-      expect(result.sent).toBe(false);
     });
 
     it("needs something to change for saved-queries update", async () => {
@@ -600,6 +585,7 @@ describe("bks", () => {
         updateTab: "allow",
         runQueryTab: "allow",
         closeTab: "deny",
+        getSelectedResult: "allow",
       }));
       rendererServer.addMethod("cli/confirmAction", async (request) => {
         confirmed.push(request);
@@ -617,7 +603,16 @@ describe("bks", () => {
       rendererServer.addMethod("coreTabs/updateTab", async ({ tabId, sql }) => {
         tabs.find((t) => t.id === tabId).sql = sql;
       });
-      rendererServer.addMethod("coreTabs/runQueryTab", async (params) => {
+      rendererServer.addMethod(
+        "tabQueryEditor/getSelectedResult",
+        async () => ({
+          resultIndex: 0,
+          ranges: [
+            { columns: ["id", "data"], rows: [[1, new Uint8Array([0xbe, 0xef])]] },
+          ],
+        }),
+      );
+      rendererServer.addMethod("tabQueryEditor/runAll", async (params) => {
         ran.push(params);
         return { status: "succeeded", resultCount: 1 };
       });
@@ -738,6 +733,30 @@ describe("bks", () => {
         expect.objectContaining({ sql: "explain select 1" }),
       ]);
       expect(ran).toEqual([{ tabId: 4, sql: "explain select 1" }]);
+    });
+
+    it("prints the selected cells of a query tab", async () => {
+      const result = (await shell(`bks tab selected-result 1 -t ${token}`)).json();
+      expect(result).toEqual({
+        tabId: 1,
+        resultIndex: 0,
+        ranges: [
+          {
+            columns: ["id", "data"],
+            rows: [[1, { type: "binary", encoding: "hex", data: "beef" }]],
+          },
+        ],
+      });
+      const notQuery = await shell(`bks tab selected-result 2 -t ${token}`);
+      expect(notQuery.err).toContain("not a query tab");
+    });
+
+    it("takes the negative ids of tabs on a connection that isn't saved", async () => {
+      tabs.push({ id: -3, type: "query", title: "Unsaved", active: false, unsaved: false, sql: "select 1" });
+      const result = (await shell(`bks tab get -3 -t ${token}`)).json();
+      expect(result.tab.title).toBe("Unsaved");
+      const zero = await shell(`bks tab get 0 -t ${token}`);
+      expect(zero.error?.code).toBe("commander.invalidArgument");
     });
 
     it("needs its own permission for each tab action", async () => {

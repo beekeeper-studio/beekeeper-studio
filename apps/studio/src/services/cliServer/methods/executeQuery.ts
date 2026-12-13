@@ -49,6 +49,29 @@ function executionTypesWith(
     .map((key) => QUERY_ACCESS_EXECUTION_TYPES[key]);
 }
 
+/** JSON would otherwise write a Buffer as an array of bytes. */
+export function toJsonValue(value: unknown): unknown {
+  if (value instanceof ArrayBuffer) {
+    return {
+      type: "binary",
+      encoding: "hex",
+      data: Buffer.from(value).toString("hex"),
+    } satisfies BinaryValue;
+  }
+  if (ArrayBuffer.isView(value)) {
+    return {
+      type: "binary",
+      encoding: "hex",
+      data: Buffer.from(
+        value.buffer,
+        value.byteOffset,
+        value.byteLength,
+      ).toString("hex"),
+    } satisfies BinaryValue;
+  }
+  return value;
+}
+
 function formatQueryResult(result: NgQueryResult): StatementResult {
   const rows = result.rows || [];
   let fields = result.fields || [];
@@ -64,26 +87,7 @@ function formatQueryResult(result: NgQueryResult): StatementResult {
     const out: Record<string, unknown> = {};
     fields.forEach((field, index) => {
       const value = Array.isArray(row) ? row[index] : row[field.id];
-      // JSON would otherwise write a Buffer as an array of bytes.
-      if (value instanceof ArrayBuffer) {
-        out[columns[index]] = {
-          type: "binary",
-          encoding: "hex",
-          data: Buffer.from(value).toString("hex"),
-        } satisfies BinaryValue;
-      } else if (ArrayBuffer.isView(value)) {
-        out[columns[index]] = {
-          type: "binary",
-          encoding: "hex",
-          data: Buffer.from(
-            value.buffer,
-            value.byteOffset,
-            value.byteLength,
-          ).toString("hex"),
-        } satisfies BinaryValue;
-      } else {
-        out[columns[index]] = value;
-      }
+      out[columns[index]] = toJsonValue(value);
     });
     return out;
   });

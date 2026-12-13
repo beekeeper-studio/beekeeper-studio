@@ -325,6 +325,18 @@
         @input="update({ closeTab: $event })"
       />
     </control-row>
+
+    <control-row
+      v-if="!hideOptions.includes('getSelectedResult')"
+      title="Read selected results"
+      description="Cells selected in a query tab's result table."
+    >
+      <permission-select
+        :value="value.getSelectedResult"
+        :disabled="disabled"
+        @input="update({ getSelectedResult: $event })"
+      />
+    </control-row>
   </div>
 </template>
 

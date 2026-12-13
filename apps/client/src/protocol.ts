@@ -26,6 +26,7 @@ export const METHODS = [
   "updateTab",
   "runQueryTab",
   "closeTab",
+  "getSelectedResult",
   "listSavedQueries",
   "getSavedQuery",
   "createSavedQuery",
@@ -152,6 +153,7 @@ export interface Access {
   updateTab: Permission;
   runQueryTab: Permission;
   closeTab: Permission;
+  getSelectedResult: Permission;
 }
 
 /** What the notice for an "always-ask" permission shows. */
@@ -383,6 +385,22 @@ export interface RunQueryTabResult {
   editedSql?: string;
 }
 
+/** One block of cells the user selected in a result table. */
+export interface SelectedRange {
+  /** Titles of the selected columns, in order. */
+  columns: string[];
+  /** One array per selected row, with a value per column. */
+  rows: unknown[][];
+}
+
+export interface SelectedResult {
+  tabId: number;
+  /** Which result of the tab is shown, when it has several. Left out when the tab has no results. */
+  resultIndex?: number;
+  /** Empty when nothing is selected. */
+  ranges: SelectedRange[];
+}
+
 export interface CloseTabResult {
   /** False when the user kept the tab open, e.g. to keep unsaved changes. */
   closed: boolean;
@@ -468,6 +486,7 @@ export interface Methods {
   updateTab: (params: UpdateTabParams) => void;
   runQueryTab: (params: RunQueryTabParams) => RunQueryTabResult;
   closeTab: (params: TabParams) => CloseTabResult;
+  getSelectedResult: (params: TabParams) => SelectedResult;
   listSavedQueries: (params: SavedQueriesParams) => SavedQueriesResult;
   getSavedQuery: (params: SavedQueryParams) => SavedQueryResult;
   createSavedQuery: (params: CreateSavedQueryParams) => SavedQueryResult;

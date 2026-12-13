@@ -98,7 +98,6 @@
       >
         <QueryEditor
           v-if="tab.tabType === 'query'"
-          ref="queryEditors"
           :active="activeTab?.id === tab.id"
           :tab="tab"
           :tab-id="tab.id"
@@ -399,7 +398,6 @@ import type {
   OpenTableStructureTabParams,
   OpenSavedQueryTabParams,
   UpdateTabParams,
-  RunQueryTabParams,
 } from '@/lib/utility/RendererMethods'
 import type { Tab as CliTab } from '@beekeeperstudio/client'
 
@@ -545,7 +543,6 @@ export default Vue.extend({
         { "coreTabs/openTableStructureTab": this.openTableStructureTab },
         { "coreTabs/openSavedQueryTab": this.openSavedQueryTab },
         { "coreTabs/updateTab": this.updateQueryTab },
-        { "coreTabs/runQueryTab": this.runQueryTab },
         { "coreTabs/closeTab": this.closeTab },
       ];
     },
@@ -1394,17 +1391,6 @@ export default Vue.extend({
     },
     updateQueryTab(params: UpdateTabParams) {
       return this.$store.dispatch('tabs/setQueryText', params)
-    },
-    async runQueryTab(params: RunQueryTabParams) {
-      const tab = this.findTab(params.tabId)
-      await this.setActiveTab(tab)
-      await this.$nextTick()
-      const editors = [].concat(this.$refs.queryEditors ?? [])
-      const editor = editors.find((e) => e.tab?.id === params.tabId)
-      if (!editor) {
-        throw new Error(`Tab ${params.tabId} is not a query tab.`)
-      }
-      return await editor.runFromCli(params.sql)
     },
     async closeTab(params: TabIdParams) {
       const tab = this.findTab(params.tabId)

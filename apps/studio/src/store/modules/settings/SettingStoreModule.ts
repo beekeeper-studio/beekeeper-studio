@@ -138,6 +138,7 @@ const SettingStoreModule: Module<State, any> = {
         updateTab: "deny",
         runQueryTab: "deny",
         closeTab: "deny",
+        getSelectedResult: "deny",
         ...state.settings.cliCustomAccess?.value as Partial<Access>,
       };
     },

@@ -561,6 +561,23 @@ export function createProgram(options: {
     });
 
   tab
+    .command("selected-result")
+    .description(
+      "Print the cells selected in a query tab's result table, one entry per selected range",
+    )
+    .addArgument(new Argument("<id>", "Id of the tab").argParser(tabId))
+    .addOption(tokenOption)
+    .action(async (id, opts, command) => {
+      await send(command, () =>
+        client.request(
+          "getSelectedResult",
+          { token: opts.token, tabId: id },
+          requestOptions,
+        ),
+      );
+    });
+
+  tab
     .command("close")
     .description(
       "Close a tab. With unsaved changes, the app asks the user first",

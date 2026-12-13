@@ -628,6 +628,7 @@
   import { selectedCells, visibleCells } from '@/common/tabulator'
 import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
   import { wait } from '@/shared/lib/wait'
+  import type { RunQueryTabParams, TabIdParams } from '@/lib/utility/RendererMethods'
   import ISavedQuery from '@/common/interfaces/ISavedQuery'
 
   const log = rawlog.scope('query-editor')
@@ -738,6 +739,12 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
       ...mapState('settings', ['settings']),
       ...mapState('tabs', { 'activeTab': 'active' }),
       ...mapGetters('popupMenu', ['getExtraPopupMenu']),
+      sharedRendererMethods() {
+        return [
+          { "tabQueryEditor/runAll": this.runAll },
+          { "tabQueryEditor/getSelectedResult": this.getSelectedResult },
+        ]
+      },
       rootBindings() {
         return [
           { event: AppEvent.openQueryEditHistory, handler: this.handleOpenQueryEditHistory },
@@ -1744,17 +1751,12 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
         }
       },
       /**
-       * Runs `sql` in this tab for a CLI client, so the user sees the results
-       * here. Reports how it went, never the rows.
+       * Runs `sql` in this tab, so the user sees the results here. Reports how
+       * it went, never the rows. Returns undefined when the call is for
+       * another tab.
        */
-      async runFromCli(sql: string) {
-        // The tab loads its editor once it is shown.
-        for (let waited = 0; !this.initialized && waited < 10000; waited += 50) {
-          await wait(50)
-        }
-        if (!this.initialized) {
-          throw new Error(`Tab ${this.tab.id} did not finish loading.`)
-        }
+      async runAll({ tabId, sql }: RunQueryTabParams) {
+        if (tabId !== this.tab.id) return undefined
         this.runningType = 'everything'
         this.currentlySelectedQuery = null
         await this.submitQuery(sql)
@@ -1765,6 +1767,15 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
           return { status: 'needs-input' }
         }
         return { status: 'succeeded', resultCount: this.results.length }
+      },
+      /** The cells selected in the shown result. Returns undefined when the call is for another tab. */
+      getSelectedResult({ tabId }: TabIdParams) {
+        if (tabId !== this.tab.id) return undefined
+        if (!this.result) return { ranges: [] }
+        return {
+          resultIndex: this.selectedResult,
+          ranges: this.$refs.table?.selectedRanges() ?? [],
+        }
       },
       async maybeReserveConnection() {
         try {
