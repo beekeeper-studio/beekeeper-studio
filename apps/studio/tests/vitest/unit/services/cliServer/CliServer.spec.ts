@@ -16,11 +16,11 @@ import {
   SocketServerPort,
 } from "@beekeeperstudio/rpc";
 import {
-  type Access,
   type ApprovalRequester,
   type Methods,
 } from "@beekeeperstudio/client";
 import { CliServer } from "@/services/cliServer/CliServer";
+import globals from "@/common/globals";
 import { CliRendererClient } from "@/services/cliServer/CliRendererClient";
 import { listSchemas } from "@/services/cliServer/methods/listSchemas";
 import type { CliRequestContext } from "@/services/cliServer/types";
@@ -53,41 +53,7 @@ function openConnection(id: string, name: string): State {
     if (hold) {
       await hold;
     }
-    return {
-      listSchemas: "allow",
-      listTables: "allow",
-      listViews: "allow",
-      listMaterializedViews: "allow",
-      listRoutines: "allow",
-      listTableColumns: "allow",
-      getTableKeys: "allow",
-      listTableIndexes: "allow",
-      listTableTriggers: "allow",
-      executeQueryListing: "allow",
-      executeQueryInformation: "deny",
-      executeQueryModification: "deny",
-      executeQueryAnonBlock: "deny",
-      executeQueryUnknown: "deny",
-      listSavedQueries: "deny",
-      getSavedQuery: "deny",
-      createSavedQuery: "deny",
-      updateSavedQuery: "deny",
-      deleteSavedQuery: "deny",
-      openTab: "deny",
-      switchTab: "deny",
-      listTabs: "deny",
-      getTab: "deny",
-      openTableTab: "deny",
-      openTableStructureTab: "deny",
-      openSavedQueryTab: "deny",
-      updateTab: "deny",
-      runQueryTab: "deny",
-      closeTab: "deny",
-      getQueryTabResult: "deny",
-      selectQueryTabResult: "deny",
-      getTableTabData: "deny",
-      selectTableTabData: "deny",
-    } as Access;
+    return { ...globals.cli.readOnlyAccess, executeQueryInformation: "deny" };
   });
   renderers.set(id, renderer);
   connectionState.rendererClient = new CliRendererClient(

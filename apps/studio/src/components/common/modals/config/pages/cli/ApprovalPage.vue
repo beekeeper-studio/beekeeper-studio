@@ -140,6 +140,7 @@ import ExpandableControlRow from "@/components/common/ExpandableControlRow.vue";
 import AccessForm from "@/components/common/modals/config/pages/cli/AccessForm.vue";
 import UpgradeAlert from "@/components/upsell/UpgradeAlert.vue";
 import type { Access } from "@beekeeperstudio/client";
+import globals from "@/common/globals";
 
 export default Vue.extend({
   components: {
@@ -158,82 +159,14 @@ export default Vue.extend({
     ...mapState("cli", ["pendingApproval"]),
     ...mapGetters("settings", ["cliApprovalPreset", "cliCustomAccess"]),
     ...mapGetters(["isCommunity"]),
-    canApprove(): boolean {
-      return !this.isCommunity || this.preset === "read-only";
-    },
     readOnlyAccess(): Access {
-      return {
-        listSchemas: "allow",
-        listTables: "allow",
-        listViews: "allow",
-        listMaterializedViews: "allow",
-        listRoutines: "allow",
-        listTableColumns: "allow",
-        getTableKeys: "allow",
-        listTableIndexes: "allow",
-        listTableTriggers: "allow",
-        executeQueryListing: "allow",
-        executeQueryInformation: "allow",
-        executeQueryModification: "deny",
-        executeQueryAnonBlock: "deny",
-        executeQueryUnknown: "deny",
-        listSavedQueries: "deny",
-        getSavedQuery: "deny",
-        createSavedQuery: "deny",
-        updateSavedQuery: "deny",
-        deleteSavedQuery: "deny",
-        openTab: "deny",
-        switchTab: "deny",
-        listTabs: "deny",
-        getTab: "deny",
-        openTableTab: "deny",
-        openTableStructureTab: "deny",
-        openSavedQueryTab: "deny",
-        updateTab: "deny",
-        runQueryTab: "deny",
-        closeTab: "deny",
-        getQueryTabResult: "deny",
-        selectQueryTabResult: "deny",
-        getTableTabData: "deny",
-        selectTableTabData: "deny",
-      };
+      return globals.cli.readOnlyAccess;
     },
     fullAccess(): Access {
-      return {
-        listSchemas: "allow",
-        listTables: "allow",
-        listViews: "allow",
-        listMaterializedViews: "allow",
-        listRoutines: "allow",
-        listTableColumns: "allow",
-        getTableKeys: "allow",
-        listTableIndexes: "allow",
-        listTableTriggers: "allow",
-        executeQueryListing: "allow",
-        executeQueryInformation: "allow",
-        executeQueryModification: "allow",
-        executeQueryAnonBlock: "allow",
-        executeQueryUnknown: "allow",
-        listSavedQueries: "allow",
-        getSavedQuery: "allow",
-        createSavedQuery: "allow",
-        updateSavedQuery: "allow",
-        deleteSavedQuery: "allow",
-        openTab: "allow",
-        switchTab: "allow",
-        listTabs: "allow",
-        getTab: "allow",
-        openTableTab: "allow",
-        openTableStructureTab: "allow",
-        openSavedQueryTab: "allow",
-        updateTab: "allow",
-        runQueryTab: "allow",
-        closeTab: "allow",
-        getQueryTabResult: "allow",
-        selectQueryTabResult: "allow",
-        getTableTabData: "allow",
-        selectTableTabData: "allow",
-      };
+      return globals.cli.fullAccess;
+    },
+    canApprove(): boolean {
+      return !this.isCommunity || this.preset === "read-only";
     },
     access(): Access {
       if (this.preset === "read-only") {

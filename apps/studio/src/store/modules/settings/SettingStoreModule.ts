@@ -3,6 +3,7 @@ import { IGroupedUserSettings, TransportUserSetting, UserSettingValueType, setVa
 import _ from 'lodash'
 import Vue from 'vue'
 import { Module } from 'vuex'
+import globals from "@/common/globals";
 import config from "@/config";
 import type { Access } from "@beekeeperstudio/client";
 
@@ -72,7 +73,8 @@ const SettingStoreModule: Module<State, any> = {
     /** The keymap type to be used in text editor */
     userKeymap(state) {
       const value = state.settings.keymap?.value as string;
-      return value && config.defaults.keymapTypes.map((k) => k.value).includes(value)
+      const keymaps: string[] = config.defaults.keymapTypes.map((k) => k.value);
+      return value && keymaps.includes(value)
         ? value
         : "default";
     },
@@ -110,39 +112,7 @@ const SettingStoreModule: Module<State, any> = {
     },
     cliCustomAccess(state): Access {
       return {
-        listSchemas: "allow",
-        listTables: "allow",
-        listViews: "allow",
-        listMaterializedViews: "allow",
-        listRoutines: "allow",
-        listTableColumns: "allow",
-        getTableKeys: "allow",
-        listTableIndexes: "allow",
-        listTableTriggers: "allow",
-        executeQueryListing: "allow",
-        executeQueryInformation: "allow",
-        executeQueryModification: "deny",
-        executeQueryAnonBlock: "deny",
-        executeQueryUnknown: "deny",
-        listSavedQueries: "deny",
-        getSavedQuery: "deny",
-        createSavedQuery: "deny",
-        updateSavedQuery: "deny",
-        deleteSavedQuery: "deny",
-        openTab: "deny",
-        switchTab: "deny",
-        listTabs: "deny",
-        getTab: "deny",
-        openTableTab: "deny",
-        openTableStructureTab: "deny",
-        openSavedQueryTab: "deny",
-        updateTab: "deny",
-        runQueryTab: "deny",
-        closeTab: "deny",
-        getQueryTabResult: "deny",
-        selectQueryTabResult: "deny",
-        getTableTabData: "deny",
-        selectTableTabData: "deny",
+        ...globals.cli.readOnlyAccess,
         ...state.settings.cliCustomAccess?.value as Partial<Access>,
       };
     },

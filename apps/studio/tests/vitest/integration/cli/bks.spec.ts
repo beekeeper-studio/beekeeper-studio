@@ -14,6 +14,7 @@ import path from "path";
 import { Readable } from "stream";
 import { SqliteClient } from "@/lib/db/clients/sqlite";
 import { CliServer } from "@/services/cliServer/CliServer";
+import globals from "@/common/globals";
 import { CliRendererClient } from "@/services/cliServer/CliRendererClient";
 import {
   RendererMethods,
@@ -88,7 +89,7 @@ describe("bks", () => {
   beforeAll(async () => {
     // Start socket transport
     socket = new SocketServerPort({ socketPath });
-    socket.on("requestHandled", () => {
+    socket.on("message", () => {
       requests++;
     });
     await socket.start();
@@ -148,39 +149,8 @@ describe("bks", () => {
   describe("approval", () => {
     it("works with approval", async () => {
       rendererServer.addMethod("cli/requestAccess", async () => ({
-        listSchemas: "allow",
-        listTables: "allow",
-        listViews: "allow",
-        listMaterializedViews: "allow",
-        listRoutines: "allow",
-        listTableColumns: "allow",
-        getTableKeys: "allow",
-        listTableIndexes: "allow",
-        listTableTriggers: "allow",
-        executeQueryListing: "allow",
+        ...globals.cli.readOnlyAccess,
         executeQueryInformation: "deny",
-        executeQueryModification: "deny",
-        executeQueryAnonBlock: "deny",
-        executeQueryUnknown: "deny",
-        openTab: "deny",
-        switchTab: "deny",
-        listTabs: "deny",
-        getTab: "deny",
-        openTableTab: "deny",
-        openTableStructureTab: "deny",
-        openSavedQueryTab: "deny",
-        updateTab: "deny",
-        runQueryTab: "deny",
-        closeTab: "deny",
-        getQueryTabResult: "deny",
-        selectQueryTabResult: "deny",
-        getTableTabData: "deny",
-        selectTableTabData: "deny",
-        listSavedQueries: "deny",
-        getSavedQuery: "deny",
-        createSavedQuery: "deny",
-        updateSavedQuery: "deny",
-        deleteSavedQuery: "deny",
       }));
 
       token = (await shell("bks r")).json().token;
@@ -286,39 +256,11 @@ describe("bks", () => {
 
     beforeEach(async () => {
       rendererServer.addMethod("cli/requestAccess", async () => ({
-        listSchemas: "allow",
-        listTables: "allow",
-        listViews: "allow",
-        listMaterializedViews: "allow",
-        listRoutines: "allow",
-        listTableColumns: "allow",
-        getTableKeys: "allow",
-        listTableIndexes: "allow",
-        listTableTriggers: "allow",
-        executeQueryListing: "allow",
+        ...globals.cli.fullAccess,
         executeQueryInformation: "deny",
         executeQueryModification: "deny",
         executeQueryAnonBlock: "deny",
         executeQueryUnknown: "deny",
-        openTab: "allow",
-        switchTab: "allow",
-        listTabs: "allow",
-        getTab: "allow",
-        openTableTab: "allow",
-        openTableStructureTab: "allow",
-        openSavedQueryTab: "allow",
-        updateTab: "allow",
-        runQueryTab: "allow",
-        closeTab: "allow",
-        getQueryTabResult: "allow",
-        selectQueryTabResult: "allow",
-        getTableTabData: "allow",
-        selectTableTabData: "allow",
-        listSavedQueries: "deny",
-        getSavedQuery: "deny",
-        createSavedQuery: "deny",
-        updateSavedQuery: "deny",
-        deleteSavedQuery: "deny",
       }));
       rendererServer.addMethod("coreTabs/openTab", async (params) => {
         created.push(params);
