@@ -1,7 +1,7 @@
 import { spawn } from "child_process";
 import path from "path";
 import rawLog from '@bksLogger'
-import { extraToolSearchDirs } from "./cliHandlers";
+import { extraToolSearchDirs } from "@/lib/which";
 
 export interface IAwsHandlers {
   "aws/getProfiles": (args: { cliPath?: string }) => Promise<string[]>;

@@ -7,6 +7,7 @@ const log = rawLog.scope('AppEvent')
 export enum AppEvent {
   menuClick = 'menu-click',
   settingsChanged = "sc-refresh",
+  updateBksCommandPath = "update-bks-command-path",
   newTab = 'nt',
   /** Create a new custom tab. First argument is `TransportOpenTab`. */
   newCustomTab = 'nct',

@@ -179,15 +179,15 @@ export function menuItems(actionHandler: IMenuActionHandler, settings: IGroupedU
       label: 'Show User Config in Filesystem',
       click: actionHandler.showUserConfig
     },
-    installMacBksCommand: {
-      id: 'installMacBksCommand',
+    installBksCommandOnMac: {
+      id: "installBksCommandOnMac",
       label: "Install 'bks' Command in PATH",
-      click: actionHandler.installMacBksCommand
+      click: actionHandler.installBksCommandOnMac,
     },
-    uninstallMacBksCommand: {
-      id: 'uninstallMacBksCommand',
+    uninstallBksCommandOnMac: {
+      id: "uninstallBksCommandOnMac",
       label: "Uninstall 'bks' Command from PATH",
-      click: actionHandler.uninstallMacBksCommand
+      click: actionHandler.uninstallBksCommandOnMac,
     },
     reload: {
       id: 'reload-window',

@@ -127,6 +127,10 @@ assets/            # Styles, fonts, images
 - Paid features: Commercial EULA (code in `src-commercial/`)
 - Both editions share the same codebase
 
+### Vuex Store Initialization
+- A store module's `init` action is dispatched only from `initRootStates` in `apps/studio/src/store/index.ts`, never from components, mixins or other modules.
+- To update module state later, commit a mutation instead of dispatching `init` again (e.g. `AppEventHandler` commits `cli/setBksCommandPath`).
+
 ### Plugin System
 - Extensible architecture for third-party plugins
 - Plugin manager with install/update capabilities

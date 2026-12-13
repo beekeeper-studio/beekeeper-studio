@@ -66,8 +66,8 @@ export default class extends DefaultMenu {
         this.menuItems.addBeekeeper,
         this.menuItems.showUserConfig,
         ...(this.platformInfo.isMac ? [
-          this.menuItems.installMacBksCommand,
-          this.menuItems.uninstallMacBksCommand,
+          this.menuItems.installBksCommandOnMac,
+          this.menuItems.uninstallBksCommandOnMac,
         ] : []),
         this.menuItems.devtools,
         // Moved to Beekeeper Studio menu for mac

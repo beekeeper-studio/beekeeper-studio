@@ -150,7 +150,7 @@ export default class NativeMenuActionHandlers implements IMenuActionHandler {
     shell.showItemInFolder(filePath)
   }
 
-  async installMacBksCommand(): Promise<void> {
+  async installBksCommandOnMac(): Promise<void> {
     if (!fs.existsSync(platformInfo.bksPath)) {
       await dialog.showMessageBox({
         type: "error",
@@ -161,8 +161,8 @@ export default class NativeMenuActionHandlers implements IMenuActionHandler {
 
     let installedPath: string | null = null;
     try {
-      if (fs.lstatSync(globals.macBksCommandPath).isSymbolicLink()) {
-        installedPath = fs.realpathSync(globals.macBksCommandPath);
+      if (fs.lstatSync(globals.cli.bksCommandPathOnMac).isSymbolicLink()) {
+        installedPath = fs.realpathSync(globals.cli.bksCommandPathOnMac);
       }
     } catch (e) {
       if (e.code !== "ENOENT") {
@@ -182,7 +182,7 @@ export default class NativeMenuActionHandlers implements IMenuActionHandler {
       }
       try {
         const makeDir = "mkdir -p /usr/local/bin";
-        const makeLink = `ln -sf '${platformInfo.bksPath}' '${globals.macBksCommandPath}'`;
+        const makeLink = `ln -sf '${platformInfo.bksPath}' '${globals.cli.bksCommandPathOnMac}'`;
         await util.promisify(execFile)("osascript", [
           "-e",
           `do shell script "${makeDir} && ${makeLink}" with administrator privileges`,
@@ -191,15 +191,18 @@ export default class NativeMenuActionHandlers implements IMenuActionHandler {
         log.error("Failed to install the bks command", e);
         await dialog.showMessageBox({
           type: "error",
-          message: `Unable to install the shell command '${globals.macBksCommandPath}'.`,
+          message: `Unable to install the shell command '${globals.cli.bksCommandPathOnMac}'.`,
         });
         return;
       }
     }
 
     const menu = Menu.getApplicationMenu();
-    menu.getMenuItemById("installMacBksCommand").visible = false;
-    menu.getMenuItemById("uninstallMacBksCommand").visible = true;
+    menu.getMenuItemById("installBksCommandOnMac").visible = false;
+    menu.getMenuItemById("uninstallBksCommandOnMac").visible = true;
+    getActiveWindows().forEach((window) => {
+      window.send(AppEvent.updateBksCommandPath, globals.cli.bksCommandPathOnMac);
+    });
 
     await dialog.showMessageBox({
       type: "info",
@@ -207,7 +210,7 @@ export default class NativeMenuActionHandlers implements IMenuActionHandler {
     });
   }
 
-  async uninstallMacBksCommand(): Promise<void> {
+  async uninstallBksCommandOnMac(): Promise<void> {
     if (!fs.existsSync(platformInfo.bksPath)) {
       await dialog.showMessageBox({
         type: "error",
@@ -217,7 +220,7 @@ export default class NativeMenuActionHandlers implements IMenuActionHandler {
     }
 
     try {
-      fs.unlinkSync(globals.macBksCommandPath);
+      fs.unlinkSync(globals.cli.bksCommandPathOnMac);
     } catch (e) {
       if (e.code === "EACCES") {
         const answer = await dialog.showMessageBox({
@@ -231,13 +234,13 @@ export default class NativeMenuActionHandlers implements IMenuActionHandler {
         try {
           await util.promisify(execFile)("osascript", [
             "-e",
-            `do shell script "rm '${globals.macBksCommandPath}'" with administrator privileges`,
+            `do shell script "rm '${globals.cli.bksCommandPathOnMac}'" with administrator privileges`,
           ]);
         } catch (error) {
           log.error("Failed to uninstall the bks command", error);
           await dialog.showMessageBox({
             type: "error",
-            message: `Unable to uninstall the shell command '${globals.macBksCommandPath}'.`,
+            message: `Unable to uninstall the shell command '${globals.cli.bksCommandPathOnMac}'.`,
           });
           return;
         }
@@ -248,8 +251,11 @@ export default class NativeMenuActionHandlers implements IMenuActionHandler {
     }
 
     const menu = Menu.getApplicationMenu();
-    menu.getMenuItemById("installMacBksCommand").visible = true;
-    menu.getMenuItemById("uninstallMacBksCommand").visible = false;
+    menu.getMenuItemById("installBksCommandOnMac").visible = true;
+    menu.getMenuItemById("uninstallBksCommandOnMac").visible = false;
+    getActiveWindows().forEach((window) => {
+      window.send(AppEvent.updateBksCommandPath, null);
+    });
 
     await dialog.showMessageBox({
       type: "info",
