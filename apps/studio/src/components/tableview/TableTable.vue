@@ -204,6 +204,8 @@
           </span>
         </template>
 
+        <selection-stats :stats="selectionStats" />
+
         <!-- Actions -->
         <visualize-button
           menu-id="tableTable.statusbar"
@@ -337,6 +339,7 @@ import {AppEvent} from '../../common/AppEvent';
 import { vueEditor } from '@shared/lib/tabulator/helpers';
 import NullableInputEditorVue from '@shared/components/tabulator/NullableInputEditor.vue'
 import TableLength from '@/components/common/TableLength.vue'
+import SelectionStats from '@/components/common/SelectionStats.vue'
 import { mapGetters, mapState } from 'vuex';
 import { TableUpdate, TableUpdateResult, ExtendedTableColumn } from '@/lib/db/models';
 import { dialectFor, formatOptionsFor, TableKey } from '@shared/lib/dialects/models'
@@ -364,13 +367,14 @@ const nullComponent = {
 };
 
 export default Vue.extend({
-  components: { Statusbar, ColumnFilterModal, TableLength, RowFilterBuilder, EditorModal, LoadingSpinner, VisualizeButton },
+  components: { Statusbar, ColumnFilterModal, TableLength, RowFilterBuilder, EditorModal, LoadingSpinner, VisualizeButton, SelectionStats },
   mixins: [data_converter, DataMutators, FkLinkMixin],
   props: ["active", 'tab', 'table'],
   data() {
     return {
       addedCol: false,
       selectedCellCount: 0,
+      selectionStats: null,
       filters: [],
       tableFilters: [createTableFilter(this.table.columns?.[0]?.columnName)],
       headerFilter: true,
@@ -1262,7 +1266,10 @@ export default Vue.extend({
           scrollPageDown: false
         },
         onRangeChange: this.handleRangeChange,
-        onSelectedCellsChange: (cells) => { this.selectedCellCount = cells },
+        onSelectedCellsChange: (cells, stats) => {
+          this.selectedCellCount = cells
+          this.selectionStats = stats
+        },
       });
       this.tabulator.on('cellEdited', this.cellEdited)
       this.tabulator.on("rangeEdited", (range) => {

@@ -11,6 +11,7 @@ import {
 import { isBksInternalColumn, rowHeaderField } from "@/common/utils";
 import _ from "lodash";
 import rawLog from "@bksLogger";
+import { computeSelectionStats, type SelectionStats } from "@/common/selectionStats";
 
 const log = rawLog.scope("common/tabulator");
 
@@ -18,8 +19,11 @@ interface Options extends TabulatorOptions {
   table?: string;
   schema?: string;
   onRangeChange?: (ranges: RangeComponent[]) => void;
-  /** Called with the number of selected cells, or 0 when nothing is selected. */
-  onSelectedCellsChange?: (cells: number) => void;
+  /**
+   * Called with the number of selected cells, or 0 when nothing is selected,
+   * and the stats of their values (see {@link onSelectedCellsChange}).
+   */
+  onSelectedCellsChange?: (cells: number, stats: SelectionStats | null) => void;
 }
 
 export interface TabulatorFormatterParams {
@@ -176,23 +180,33 @@ export function visibleCells(tabulator: Tabulator): GridCells {
   return cellsOf(tabulator.getRows("active"), columns);
 }
 
+/** Larger selections report no stats, so selecting a whole big result stays responsive. */
+export const MAX_STATS_CELLS = 100_000;
+
 /**
  * Report the number of selected cells, or 0 without a selection, whenever a
  * range is added, resized or removed. Range events also fire when the
  * keyboard resizes a range (Shift+Arrow). Debounced: dragging fires on every
  * cell.
  */
-export function onSelectedCellsChange(tabulator: Tabulator, callback: (cells: number) => void) {
+export function onSelectedCellsChange(
+  tabulator: Tabulator,
+  callback: (cells: number, stats: SelectionStats | null) => void
+) {
   const report = _.debounce(() => {
     let cells = 0;
+    let stats: SelectionStats | null = null;
     try {
       const range = selectedRange(tabulator);
       cells = range ? rangeCellCount(range) : 0;
+      if (range && cells > 1 && cells <= MAX_STATS_CELLS) {
+        stats = computeSelectionStats(cellsOf(range.getRows(), range.getColumns()).value);
+      }
     } catch {
       // The table was destroyed (e.g. replaced by a new result) before this ran
       return;
     }
-    callback(cells);
+    callback(cells, stats);
   }, 50);
   for (const event of ["rangeAdded", "rangeChanged", "rangeRemoved", "dataProcessed"]) {
     tabulator.on(event, report);

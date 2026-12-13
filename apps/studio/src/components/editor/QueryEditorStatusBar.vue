@@ -40,6 +40,7 @@
             </select>
           </div>
         </span>
+        <selection-stats :stats="selectionStats" />
         <div
           class="statusbar-item row-counts"
           v-if="rowCount > 0"
@@ -239,6 +240,7 @@
 import humanizeDuration from 'humanize-duration';
 import Statusbar from '../common/StatusBar.vue';
 import VisualizeButton from '../plugins/VisualizeButton.vue';
+import SelectionStats from '../common/SelectionStats.vue';
 import { mapState, mapGetters } from 'vuex';
 import { AppEvent } from '@/common/AppEvent';
 import formatSeconds from "@/lib/time/formatSeconds";
@@ -260,8 +262,8 @@ const shortEnglishHumanizer = humanizeDuration.humanizer({
 });
 
 export default {
-  props: ['results', 'running', 'value', 'executeTime', 'wrapText', 'active', 'elapsedTime', 'editing', 'changesCount', 'changesString', 'resultEditable', 'selectedCells', 'explainResult'],
-  components: { Statusbar, VisualizeButton },
+  props: ['results', 'running', 'value', 'executeTime', 'wrapText', 'active', 'elapsedTime', 'editing', 'changesCount', 'changesString', 'resultEditable', 'selectedCells', 'selectionStats', 'explainResult'],
+  components: { Statusbar, VisualizeButton, SelectionStats },
   data() {
     return {
       showHint: false,

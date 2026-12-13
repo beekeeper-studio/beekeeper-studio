@@ -279,7 +279,7 @@
             columnHeaders: true
           },
           onRangeChange: this.handleRangeChange,
-          onSelectedCellsChange: (cells) => this.$emit('selectionChange', cells),
+          onSelectedCellsChange: (cells, stats) => this.$emit('selectionChange', cells, stats),
           rowFormatter: this.rowFormatter,
           rowHeader: {
             // @ts-ignore

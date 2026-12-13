@@ -87,18 +87,23 @@ describe('onSelectedCellsChange', () => {
       ranges = fakeTabulator([0, 1, ['c0', 'c1']]).getRanges()
       listeners.rangeChanged()
       vi.advanceTimersByTime(100)
-      expect(callback).toHaveBeenLastCalledWith(4)
+      expect(callback).toHaveBeenLastCalledWith(4, {
+        count: 4,
+        distinct: 4,
+        nulls: 0,
+        numeric: { count: 2, sum: 3, avg: 1.5, min: 1, max: 2 },
+      })
 
       // The cell under the cursor is not a selection
       ranges = fakeTabulator([0, 0, ['c0']]).getRanges()
       listeners.rangeChanged()
       vi.advanceTimersByTime(100)
-      expect(callback).toHaveBeenLastCalledWith(0)
+      expect(callback).toHaveBeenLastCalledWith(0, null)
 
       ranges = []
       listeners.rangeRemoved()
       vi.advanceTimersByTime(100)
-      expect(callback).toHaveBeenLastCalledWith(0)
+      expect(callback).toHaveBeenLastCalledWith(0, null)
 
       expect(Object.keys(listeners).sort()).toEqual(['dataProcessed', 'rangeAdded', 'rangeChanged', 'rangeRemoved'])
     } finally {

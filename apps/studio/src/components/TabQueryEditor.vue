@@ -342,7 +342,7 @@
         :tab="tab"
         :is-manual-commit="isManualCommit"
         :binary-encoding="$bksConfig.ui.general.binaryEncoding"
-        @selectionChange="resultSelectedCells = $event"
+        @selectionChange="onResultSelectionChange"
       />
       <div
         class="message"
@@ -386,6 +386,7 @@
         :changes-string="$refs.table?.pendingChangesString"
         :result-editable="resultEditable"
         :selected-cells="resultSelectedCells"
+        :selection-stats="resultSelectionStats"
         :explain-result="resultIsExplain"
         @visualize="openResultInPlugin"
         @editResults="editResults"
@@ -650,6 +651,7 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
         resultStatements: [],
         /** Cells selected in the result grid */
         resultSelectedCells: 0,
+        resultSelectionStats: null,
         running: false,
         runningCount: 1,
         runningType: 'current',
@@ -1107,6 +1109,7 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
       selectedResult() {
         this.editingResult = false
         this.resultSelectedCells = 0
+        this.resultSelectionStats = null
       },
       error() {
         this.errorMarker = null
@@ -1180,6 +1183,10 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
       }
     },
     methods: {
+      onResultSelectionChange(cells, stats) {
+        this.resultSelectedCells = cells
+        this.resultSelectionStats = stats
+      },
       scrollSecondaryActions(e: WheelEvent) {
         const el = e.currentTarget as HTMLElement
         if (!e.shiftKey || e.deltaX !== 0 || el.scrollWidth <= el.clientWidth) {
@@ -1764,6 +1771,7 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
         this.results = []
         this.resultStatements = []
         this.resultSelectedCells = 0
+        this.resultSelectionStats = null
         this.resultsEditData = []
         this.resultEditableMap = []
         this.editingResult = false
