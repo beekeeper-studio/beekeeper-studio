@@ -27,9 +27,22 @@
             <option>No clients</option>
           </select>
         </div>
+        <button
+          type="button"
+          class="btn btn-icon"
+          v-tooltip="'Clear'"
+          :disabled="!clearableCount"
+          @click.prevent="clear"
+        >
+          <i class="material-icons">delete_sweep</i>
+        </button>
       </div>
       <div v-show="!rows.length" class="empty-placeholder">
-        No activity since the app started
+        <p>No activity recorded</p>
+        <p class="empty-placeholder-sub">
+          See the full log in
+          <a href="#" @click.prevent="showFullLog">cli.log</a>
+        </p>
       </div>
       <div class="table-view-wrapper">
         <div ref="table" class="spreadsheet-table" />
@@ -60,14 +73,6 @@
         </div>
 
         <div class="col x4 statusbar-actions flex-right">
-          <button
-            type="button"
-            class="btn btn-flat"
-            :disabled="!clearableCount"
-            @click.prevent="clear"
-          >
-            Clear
-          </button>
           <span
             v-if="hiddenColumnCount"
             class="btn hidden-column-count statusbar-item"
@@ -119,8 +124,6 @@ import {
   commonColumnMenu,
   copyActionsMenu,
   createMenuItem,
-  resizeAllColumnsToFitContent,
-  resizeAllColumnsToFixedWidth,
 } from "@/lib/menu/tableMenu";
 import type { CliActivity } from "@/store/modules/CliModule";
 import type { CliClientSnapshot } from "@/services/cliServer/types";
@@ -499,6 +502,30 @@ export default Vue.extend({
 </script>
 
 <style lang="scss" scoped>
+.empty-placeholder {
+  z-index: 1;
+  text-align: center;
+  margin-top: 1.5rem;
+
+  p {
+    margin: 0;
+  }
+
+  p + p {
+    margin-top: 0.5rem;
+  }
+}
+
+.empty-placeholder-sub {
+  font-size: 1rem;
+  font-weight: normal;
+  color: var(--text-light);
+
+  a {
+    text-decoration: underline;
+  }
+}
+
 .cli-activity-header {
   display: flex;
   align-items: center;
