@@ -6,7 +6,10 @@ import { IDbConnectionPublicServer } from "@/lib/db/serverTypes";
 import { Export } from "@/lib/export";
 import ImportClass from "@/lib/import"
 import { SqlGenerator } from "@shared/lib/sql/SqlGenerator";
-import type { ApprovedClientSnapshot } from "@/services/cliServer/types";
+import type {
+  CliClientSnapshot,
+  McpClientSnapshot,
+} from "@/services/cliServer/types";
 import type { DialectData } from "@shared/lib/dialects/models";
 import { ChildProcessWithoutNullStreams } from "child_process";
 import { MessagePortMain } from "electron";
@@ -48,7 +51,7 @@ export class State {
   /** Set when connected. */
   dialectData: DialectData = null;
 
-  cliClients: ApprovedClientSnapshot[] = [];
+  cliClients: (CliClientSnapshot | McpClientSnapshot)[] = [];
   /** Aborted when the connection closes, so CLI requests waiting on its window end with it. */
   cliRequestsAbort: AbortController = new AbortController();
 
@@ -64,6 +67,13 @@ export class State {
 
   // temp files
   tempFiles: Map<string, TempFile> = new Map();
+
+  findMcpClient(mcpId: string): McpClientSnapshot | undefined {
+    return this.cliClients.find(
+      (client): client is McpClientSnapshot =>
+        "mcpId" in client && client.mcpId === mcpId,
+    );
+  }
 }
 
 /** State per renderer session, keyed by `sId` */

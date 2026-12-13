@@ -22,11 +22,12 @@ import {
   QueryPermissionChecker,
   QueryPermissionError,
 } from "@/lib/db/sql_tools";
-import { CHANGE_ACCESS_HINT, confirm } from "../helpers";
-
-const READ_ONLY_HINT =
-  "The connection is in read only mode, so only statements that read data run. " +
-  "Turn read only mode off in the connection settings to allow writes.";
+import { CHANGE_ACCESS_HINTS, confirm } from "../helpers";
+import type { McpTool } from "@beekeeperstudio/rpc";
+import {
+  connectionProperty,
+} from "../mcp/toolShared";
+import { DEFAULT_MAX_ROWS } from "../mcp/limitQuery";
 
 const log = rawLog.scope("UtilityApi");
 
@@ -135,13 +136,13 @@ export async function authorizeQuery(
           "and this client is not allowed to run unrecognised statements " +
           "on this connection."
         : error.message;
-      const hint = unrecognised
+      const typoHint = unrecognised
         ? "Check the SQL for typos first. " +
-          'If it is correct, it needs the "Queries: Unknown" permission. ' +
-          CHANGE_ACCESS_HINT
-        : CHANGE_ACCESS_HINT;
+          'If it is correct, it needs the "Queries: Unknown" permission. '
+        : "";
       throw new CliError("NOT_PERMITTED", message, {
-        hint,
+        hint: typoHint + CHANGE_ACCESS_HINTS.hint,
+        mcpHint: typoHint + CHANGE_ACCESS_HINTS.mcpHint,
         details: { statements: error.statements },
       });
     }
@@ -187,11 +188,21 @@ export async function executeQuery(
         "READ_ONLY",
         "This connection is in read only mode, so the statement was rejected.",
         {
-          hint: READ_ONLY_HINT,
+          hint:
+            "The connection is in read only mode, so only statements that read data run. " +
+            "Turn read only mode off in the connection settings to allow writes.",
         },
       );
     }
+    const mcpHint = [
+      error?.detail && `Detail: ${error.detail}`,
+      error?.hint && `Database hint: ${error.hint}`,
+      error?.position && `Position: ${error.position}`,
+    ]
+      .filter(Boolean)
+      .join("\n");
     throw new CliError("QUERY_FAILED", message, {
+      mcpHint: mcpHint || undefined,
       details: _.omitBy(
         {
           code: error?.code,
@@ -218,3 +229,33 @@ export const executeQueryParamsSchema = z.object({
     .min(1, { error: "No SQL was given to run." })
     .describe("SQL to run. May hold several statements."),
 });
+
+export const executeQueryTool: McpTool = {
+  name: "execute_query",
+  title: "Execute a query",
+  description: [
+    `Run SQL and return the results, at most \`max_rows\` rows per statement (${DEFAULT_MAX_ROWS} when left out). \`truncated\` is true when there were more.`,
+    "Runs only the statement types the user approved for this client; anything else fails with NOT_PERMITTED and nothing runs.",
+    "Some statements first wait for the user to confirm them in Beekeeper Studio, where the user can also edit the SQL. The result then shows the SQL that ran.",
+  ].join(" "),
+  inputSchema: executeQueryParamsSchema
+    .safeExtend({
+      connection: connectionProperty,
+      max_rows: z
+        .int()
+        .min(1)
+        .max(MAX_QUERY_ROWS)
+        .describe(
+          `Rows to return per statement. ${DEFAULT_MAX_ROWS} when left out.`,
+        )
+        .optional(),
+    })
+    .strict(),
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: false,
+    openWorldHint: false,
+    title: "Execute a query",
+  },
+};

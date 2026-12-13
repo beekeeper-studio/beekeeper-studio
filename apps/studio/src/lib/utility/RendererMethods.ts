@@ -2,7 +2,7 @@ import type {
   CliActivityEnded,
   CliActivityStarted,
 } from "@/services/cliServer/auditLog";
-import type { ApprovedClientSnapshot } from "@/services/cliServer/types";
+import type { CliClientSnapshot } from "@/services/cliServer/types";
 import type { RequestContext } from "@beekeeperstudio/rpc";
 import type {
   Access,
@@ -139,5 +139,5 @@ export interface RendererMethods {
   ) => Promise<ActionAnswer>;
   "cli/activityStarted": (entry: CliActivityStarted) => void;
   "cli/activityEnded": (entry: CliActivityEnded) => void;
-  "cli/clientsChanged": (clients: ApprovedClientSnapshot[]) => void;
+  "cli/clientsChanged": (clients: CliClientSnapshot[]) => void;
 }

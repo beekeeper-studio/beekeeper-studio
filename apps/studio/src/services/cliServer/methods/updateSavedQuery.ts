@@ -10,6 +10,11 @@ import {
   notifySavedQueryChanged,
   EXCERPT_LENGTH,
 } from "../helpers";
+import type { McpTool } from "@beekeeperstudio/rpc";
+import {
+  connectionProperty,
+  savedQueryIdProperty,
+} from "../mcp/toolShared";
 
 export async function updateSavedQuery(
   params: UpdateSavedQueryParams,
@@ -33,13 +38,7 @@ export async function updateSavedQuery(
 
 export const updateSavedQueryParamsSchema = z
   .object({
-    id: z.unknown().refine(
-      (id) => Number.isInteger(Number(id)) && Number(id) > 0,
-      {
-        error: (issue) => `"${issue.input}" is not a saved query id.`,
-        params: { hint: "Run `bks saved-queries list` to see the ids." },
-      },
-    ).describe("Id of the saved query, from list_saved_queries."),
+    id: savedQueryIdProperty,
     title: z
       .string()
       .trim()
@@ -56,3 +55,19 @@ export const updateSavedQueryParamsSchema = z
   .refine((params) => params.title !== undefined || params.text !== undefined, {
     error: "Nothing to update: pass a new title, new SQL, or both.",
   });
+
+export const updateSavedQueryTool: McpTool = {
+  name: "update_saved_query",
+  title: "Update a saved query",
+  description: "Change the title, the SQL, or both, of a saved query.",
+  inputSchema: updateSavedQueryParamsSchema
+    .safeExtend({ connection: connectionProperty })
+    .strict(),
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: true,
+    openWorldHint: false,
+    title: "Update a saved query",
+  },
+};

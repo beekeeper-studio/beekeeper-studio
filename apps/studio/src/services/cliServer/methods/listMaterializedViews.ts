@@ -3,6 +3,13 @@ import type {
   MaterializedViewsResult,
 } from "@beekeeperstudio/client";
 import type { CliRequestContext } from "../types";
+import { z } from "zod";
+import type { McpTool } from "@beekeeperstudio/rpc";
+import {
+  READ_ONLY,
+  connectionProperty,
+  schemaProperty,
+} from "../mcp/toolShared";
 
 export async function listMaterializedViews(
   params: MaterializedViewsParams,
@@ -19,3 +26,14 @@ export async function listMaterializedViews(
     })),
   };
 }
+
+export const listMaterializedViewsTool: McpTool = {
+  name: "list_materialized_views",
+  title: "List materialized views",
+  description: "List the materialized views in the database.",
+  inputSchema: z.strictObject({
+    connection: connectionProperty,
+    schema: schemaProperty,
+  }),
+  annotations: { ...READ_ONLY, title: "List materialized views" },
+};

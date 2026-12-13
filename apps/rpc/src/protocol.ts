@@ -7,6 +7,7 @@ import {
   type JSONRPCRequest,
   type JSONRPCResponse,
 } from "json-rpc-2.0";
+import type { McpCaller } from "./mcp";
 
 export interface RequestOptions {
   /** Id for this request, so it can be cancelled with cancel(). Generated when left out. */
@@ -25,7 +26,10 @@ export interface RequestContext {
   request: JSONRPCRequest;
   /** When the server received the request, in ms since the epoch. */
   startedAt: number;
+  /** Set for calls from an MCP client. Comes from its socket, never from the params. */
+  mcp?: McpCaller;
 }
+
 
 export interface NodeMessagePort {
   postMessage(message: unknown): void;

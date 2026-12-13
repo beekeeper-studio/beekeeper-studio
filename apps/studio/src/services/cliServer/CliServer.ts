@@ -1,4 +1,5 @@
-import { RpcServer } from "@beekeeperstudio/rpc";
+import { RpcServer, isErrorResponse } from "@beekeeperstudio/rpc";
+import { limitQuery } from "./mcp/limitQuery";
 import {
   CliError,
   QUERY_ACCESS_EXECUTION_TYPES,
@@ -15,28 +16,74 @@ import type { JSONRPCResponse } from "json-rpc-2.0";
 import { getConnectedStates, state } from "@/handlers/handlerState";
 import _ from "lodash";
 import type { AccessKey, CliRequestContext } from "./types";
-import { listOpenConnections } from "./methods/listOpenConnections";
-import { listSchemas } from "./methods/listSchemas";
-import { listTables } from "./methods/listTables";
-import { listViews } from "./methods/listViews";
-import { listMaterializedViews } from "./methods/listMaterializedViews";
-import { listRoutines } from "./methods/listRoutines";
+import {
+  listOpenConnections,
+  listOpenConnectionsTool,
+} from "./methods/listOpenConnections";
+import {
+  listSchemas,
+  listSchemasTool,
+} from "./methods/listSchemas";
+import {
+  listTables,
+  listTablesTool,
+} from "./methods/listTables";
+import {
+  listViews,
+  listViewsTool,
+} from "./methods/listViews";
+import {
+  listMaterializedViews,
+  listMaterializedViewsTool,
+} from "./methods/listMaterializedViews";
+import {
+  listRoutines,
+  listRoutinesTool,
+} from "./methods/listRoutines";
 import {
   listTableColumns,
   listTableColumnsParamsSchema,
+  listTableColumnsTool,
 } from "./methods/listTableColumns";
-import { getTableKeys, getTableKeysParamsSchema } from "./methods/getTableKeys";
+import {
+  getTableKeys,
+  getTableKeysParamsSchema,
+  getTableKeysTool,
+} from "./methods/getTableKeys";
 import {
   listTableIndexes,
   listTableIndexesParamsSchema,
+  listTableIndexesTool,
 } from "./methods/listTableIndexes";
 import {
   listTableTriggers,
   listTableTriggersParamsSchema,
+  listTableTriggersTool,
 } from "./methods/listTableTriggers";
-import { executeQuery, executeQueryParamsSchema } from "./methods/executeQuery";
-import { openTab, openTabParamsSchema } from "./methods/openTab";
-import { switchTab, switchTabParamsSchema } from "./methods/switchTab";
+import {
+  executeQuery,
+  executeQueryParamsSchema,
+  executeQueryTool,
+} from "./methods/executeQuery";
+import {
+  openTab,
+  openTabParamsSchema,
+  openTabTool,
+} from "./methods/openTab";
+import {
+  switchTab,
+  switchTabParamsSchema,
+  switchTabTool,
+} from "./methods/switchTab";
+import {
+  listSavedQueries,
+  listSavedQueriesTool,
+} from "./methods/listSavedQueries";
+import {
+  getSavedQuery,
+  getSavedQueryParamsSchema,
+  getSavedQueryTool,
+} from "./methods/getSavedQuery";
 import { listTabs } from "./methods/listTabs";
 import { getTab, getTabParamsSchema } from "./methods/getTab";
 import {
@@ -58,8 +105,6 @@ import {
   getQueryTabResult,
   getQueryTabResultParamsSchema,
 } from "./methods/getQueryTabResult";
-import { listSavedQueries } from "./methods/listSavedQueries";
-import { getSavedQuery, getSavedQueryParamsSchema } from "./methods/getSavedQuery";
 import {
   selectQueryTabResult,
   selectQueryTabResultParamsSchema,
@@ -75,20 +120,27 @@ import {
 import {
   createSavedQuery,
   createSavedQueryParamsSchema,
+  createSavedQueryTool,
 } from "./methods/createSavedQuery";
 import {
   updateSavedQuery,
   updateSavedQueryParamsSchema,
+  updateSavedQueryTool,
 } from "./methods/updateSavedQuery";
 import {
   deleteSavedQuery,
   deleteSavedQueryParamsSchema,
 } from "./methods/deleteSavedQuery";
-import { CHANGE_ACCESS_HINT, confirm } from "./helpers";
+import { CHANGE_ACCESS_HINTS, confirm } from "./helpers";
 import { buildEndedEntry, buildStartedEntry, hashToken } from "./auditLog";
 import { redactMessage } from "@/lib/log/redact";
 import type { LogFunctions } from "@bksLogger";
-import type { CliServerOptions, PendingClient } from "./types";
+import type {
+  CliClientSnapshot,
+  CliServerOptions,
+  PendingClient,
+} from "./types";
+import { requestAccessTool, revokeAccessTool } from "./mcp/tools";
 
 const PERMISSION_LABELS: Record<AccessKey, string> = {
   listSchemas: "list schemas",
@@ -138,7 +190,7 @@ export class CliServer extends RpcServer {
   readonly pendingClients = new Map<string, PendingClient>();
 
   constructor(options: CliServerOptions) {
-    super(options.port);
+    super(options.port, { mcp: options.mcp });
 
     this.bksConfig = options.bksConfig;
     this.log = options.log;
@@ -147,41 +199,66 @@ export class CliServer extends RpcServer {
     this.validateRequest = this.validateRequest.bind(this);
     this.requestAccess = this.requestAccess.bind(this);
     this.revokeToken = this.revokeToken.bind(this);
+    this.revokeMcpClient = this.revokeMcpClient.bind(this);
   }
 
   initialize(): void {
     this.on("beforeReceive", this.identifyClient);
     this.on("beforeReceive", this.logActivityStarted);
     this.on("afterReceive", this.logActivityEnded);
+    this.on("afterReceive", this.limitMcpResult);
+    this.on("mcpClosed", this.revokeMcpClient);
     this.on("beforeInvocation", this.validateRequest);
     this.on("beforeInvocation", this.requirePermission);
 
-    this.addMethod("listOpenConnections", listOpenConnections);
-    this.addMethod("listSchemas", listSchemas);
-    this.addMethod("listTables", listTables);
-    this.addMethod("listViews", listViews);
-    this.addMethod("listMaterializedViews", listMaterializedViews);
-    this.addMethod("listRoutines", listRoutines);
+    this.addMethod("listOpenConnections", listOpenConnections, {
+      mcpTool: listOpenConnectionsTool,
+    });
+    this.addMethod("listSchemas", listSchemas, {
+      mcpTool: listSchemasTool,
+    });
+    this.addMethod("listTables", listTables, {
+      mcpTool: listTablesTool,
+    });
+    this.addMethod("listViews", listViews, {
+      mcpTool: listViewsTool,
+    });
+    this.addMethod("listMaterializedViews", listMaterializedViews, {
+      mcpTool: listMaterializedViewsTool,
+    });
+    this.addMethod("listRoutines", listRoutines, {
+      mcpTool: listRoutinesTool,
+    });
     this.addMethod("listTableColumns", listTableColumns, {
       paramsSchema: listTableColumnsParamsSchema,
+      mcpTool: listTableColumnsTool,
     });
     this.addMethod("getTableKeys", getTableKeys, {
       paramsSchema: getTableKeysParamsSchema,
+      mcpTool: getTableKeysTool,
     });
     this.addMethod("listTableIndexes", listTableIndexes, {
       paramsSchema: listTableIndexesParamsSchema,
+      mcpTool: listTableIndexesTool,
     });
     this.addMethod("listTableTriggers", listTableTriggers, {
       paramsSchema: listTableTriggersParamsSchema,
+      mcpTool: listTableTriggersTool,
     });
     this.addMethod("executeQuery", executeQuery, {
       paramsSchema: executeQueryParamsSchema,
+      mcpTool: executeQueryTool,
     });
     this.addMethod("openTab", openTab, {
       paramsSchema: openTabParamsSchema,
+      mcpTool: openTabTool,
     });
     this.addMethod("switchTab", switchTab, {
       paramsSchema: switchTabParamsSchema,
+      mcpTool: switchTabTool,
+    });
+    this.addMethod("listSavedQueries", listSavedQueries, {
+      mcpTool: listSavedQueriesTool,
     });
     this.addMethod("listTabs", listTabs);
     this.addMethod("getTab", getTab, { paramsSchema: getTabParamsSchema });
@@ -215,21 +292,27 @@ export class CliServer extends RpcServer {
     this.addMethod("selectTableTabData", selectTableTabData, {
       paramsSchema: selectTableTabDataParamsSchema,
     });
-    this.addMethod("listSavedQueries", listSavedQueries);
     this.addMethod("getSavedQuery", getSavedQuery, {
       paramsSchema: getSavedQueryParamsSchema,
+      mcpTool: getSavedQueryTool,
     });
     this.addMethod("createSavedQuery", createSavedQuery, {
       paramsSchema: createSavedQueryParamsSchema,
+      mcpTool: createSavedQueryTool,
     });
     this.addMethod("updateSavedQuery", updateSavedQuery, {
       paramsSchema: updateSavedQueryParamsSchema,
+      mcpTool: updateSavedQueryTool,
+    });
+    this.addMethod("requestAccess", this.requestAccess, {
+      mcpTool: requestAccessTool,
+    });
+    this.addMethod("revokeToken", this.revokeToken, {
+      mcpTool: revokeAccessTool,
     });
     this.addMethod("deleteSavedQuery", deleteSavedQuery, {
       paramsSchema: deleteSavedQueryParamsSchema,
     });
-    this.addMethod("requestAccess", this.requestAccess);
-    this.addMethod("revokeToken", this.revokeToken);
   }
 
   private async validateRequest(params: unknown, context: CliRequestContext) {
@@ -252,7 +335,20 @@ export class CliServer extends RpcServer {
       return;
     }
 
-    if (token == null && !TOKENLESS_METHODS.includes(method)) {
+    if (context.mcp && !context.client) {
+      throw new CliError(
+        "NOT_APPROVED",
+        "This client has no access to the connection.",
+        {
+          hint:
+            "With several connections open, pass `connection` with an id from list_open_connections. " +
+            "Call `request_access` to ask the user for access. " +
+            "If they denied or revoked it, only ask again if they want to.",
+        },
+      );
+    }
+
+    if (token == null && !context.mcp) {
       throw new CliError("NOT_APPROVED", "This command needs a token.", {
         hint:
           "Run `bks request-access`, approve it in Beekeeper Studio, " +
@@ -268,7 +364,24 @@ export class CliServer extends RpcServer {
   }
 
   private identifyClient(context: CliRequestContext): void {
+    if (context.mcp) {
+      const connectionId = context.request.params?.["connection"];
+      const approved = getConnectedStates().filter(
+        (connectionState) =>
+          (!connectionId || connectionState.id === connectionId) &&
+          connectionState.findMcpClient(context.mcp.id),
+      );
+
+      if (approved.length === 1) {
+        context.state = approved[0];
+        context.client = approved[0].findMcpClient(context.mcp.id);
+      }
+
+      return;
+    }
+
     const token = context.request.params?.["token"];
+
     if (token == null) {
       return;
     }
@@ -304,6 +417,7 @@ export class CliServer extends RpcServer {
     this.log?.info(entry);
   }
 
+
   private async requirePermission(
     _params: unknown,
     context: CliRequestContext,
@@ -320,7 +434,7 @@ export class CliServer extends RpcServer {
       throw new CliError(
         "NOT_PERMITTED",
         `This client is not allowed to ${PERMISSION_LABELS[method]} on this connection.`,
-        { hint: CHANGE_ACCESS_HINT },
+        CHANGE_ACCESS_HINTS,
       );
     }
 
@@ -337,6 +451,14 @@ export class CliServer extends RpcServer {
     const result = await listOpenConnections({}, context);
     const all = result.connections;
     const details = { connections: all };
+    const pickOne =
+      "Pass `connection` with the id of one of these open connections:\n" +
+      all
+        .map(
+          (c) =>
+            `  - ${c.name} [${c.connectionType}] id=${c.id}${c.readOnlyMode ? " (read only)" : ""}`,
+        )
+        .join("\n");
 
     if (all.length === 0) {
       throw new CliError(
@@ -346,6 +468,9 @@ export class CliServer extends RpcServer {
           hint:
             "Connect to a database in the Beekeeper Studio app, " +
             "then run the command again.",
+          mcpHint:
+            "Ask the user to connect to a database in Beekeeper Studio, " +
+            "then call the tool again.",
         },
       );
     }
@@ -356,7 +481,7 @@ export class CliServer extends RpcServer {
       const matches = all.filter(
         (item) =>
           item.id === params.connection.trim() ||
-          item.name.toLowerCase() === needle,
+          (!context.mcp && item.name.toLowerCase() === needle),
       );
       if (matches.length === 0) {
         throw new CliError(
@@ -366,6 +491,7 @@ export class CliServer extends RpcServer {
             hint:
               "Pass --connection with the exact name or id " +
               "of one of the open connections below.",
+            mcpHint: pickOne,
             details,
           },
         );
@@ -376,6 +502,7 @@ export class CliServer extends RpcServer {
           `${matches.length} open connections are named "${params.connection}".`,
           {
             hint: "Pass --connection with the id of one of the open connections below.",
+            mcpHint: pickOne,
             details,
           },
         );
@@ -391,9 +518,18 @@ export class CliServer extends RpcServer {
           hint:
             "Pass --connection with the name or id " +
             "of one of the open connections below.",
+          mcpHint: pickOne,
           details,
         },
       );
+    }
+
+    if (context.mcp) {
+      context.client = state(selected.id).findMcpClient(context.mcp.id);
+
+      if (context.client) {
+        return null;
+      }
     }
 
     const pending = this.pendingClients.get(selected.id);
@@ -403,12 +539,15 @@ export class CliServer extends RpcServer {
         `${pending.name} is already waiting for approval on "${selected.name}".`,
         {
           hint: "Run `bks request-access` again once that request is answered.",
+          mcpHint: "Call the tool again once that request is answered.",
         },
       );
     }
 
     const token = `bks_${crypto.randomUUID()}`;
-    const clientName = normalizeClientName(params.clientName);
+    const clientName = normalizeClientName(
+      context.mcp?.name ?? params.clientName,
+    );
     const requester: ApprovalRequester = {
       token,
       clientName,
@@ -438,7 +577,11 @@ export class CliServer extends RpcServer {
       throw new CliError(
         "APPROVAL_DENIED",
         `Approval for "${selected.name}" was denied for ${clientName}.`,
-        { hint: "Run `bks request-access` again to ask again." },
+        {
+          hint: "Run `bks request-access` again to ask again.",
+          mcpHint:
+            "Don't ask again unless the user wants to. Then call `request_access`.",
+        },
       );
     }
 
@@ -449,7 +592,7 @@ export class CliServer extends RpcServer {
       }
     });
     const connectionState = state(selected.id);
-    const client = {
+    const client: CliClientSnapshot = {
       id: hashToken(token),
       token,
       name: clientName,
@@ -457,20 +600,50 @@ export class CliServer extends RpcServer {
       access,
       approvedAt: Date.now(),
     };
-    connectionState.cliClients.push(client);
+    connectionState.cliClients.push(
+      context.mcp ? { ...client, mcpId: context.mcp.id } : client,
+    );
     context.client = client;
     connectionState.rendererClient?.notify(
       "cli/clientsChanged",
       connectionState.cliClients,
     );
-    return { token };
+    // An MCP client is recognized by its socket and must not see the token.
+    return context.mcp ? null : { token };
   }
 
   private async revokeToken(
-    params: RevokeTokenParams,
-    _context: CliRequestContext,
+    _params: RevokeTokenParams,
+    context: CliRequestContext,
   ): Promise<void> {
-    this.revokeClient(params.token);
+    this.revokeClient(context.client.token);
+  }
+
+  /** Keeps a query result small enough for a model's context. */
+  private limitMcpResult(
+    context: CliRequestContext,
+    response: JSONRPCResponse | null,
+  ): void {
+    if (
+      context.mcp &&
+      context.request.method === "executeQuery" &&
+      response &&
+      !isErrorResponse(response)
+    ) {
+      response.result = limitQuery(
+        response.result,
+        context.request.params["max_rows"],
+      );
+    }
+  }
+
+  private revokeMcpClient(mcpId: string): void {
+    for (const connectionState of getConnectedStates()) {
+      const client = connectionState.findMcpClient(mcpId);
+      if (client) {
+        this.revokeClient(client.token);
+      }
+    }
   }
 
   /** Removes the client's approval on every connection. */

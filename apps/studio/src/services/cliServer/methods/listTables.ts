@@ -1,5 +1,12 @@
 import type { TablesParams, TablesResult } from "@beekeeperstudio/client";
 import type { CliRequestContext } from "../types";
+import { z } from "zod";
+import type { McpTool } from "@beekeeperstudio/rpc";
+import {
+  READ_ONLY,
+  connectionProperty,
+  schemaProperty,
+} from "../mcp/toolShared";
 
 export async function listTables(
   params: TablesParams,
@@ -16,3 +23,14 @@ export async function listTables(
     })),
   };
 }
+
+export const listTablesTool: McpTool = {
+  name: "list_tables",
+  title: "List tables",
+  description: "List the tables in the database.",
+  inputSchema: z.strictObject({
+    connection: connectionProperty,
+    schema: schemaProperty,
+  }),
+  annotations: { ...READ_ONLY, title: "List tables" },
+};

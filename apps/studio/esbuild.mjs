@@ -100,6 +100,23 @@ const aliasFor = (loggerFile) => ({
   '@bksLogger': path.resolve('./src/lib/log/' + loggerFile),
 })
 
+// Vite's `?inline` imports, for code that both vitest and esbuild load.
+function inlinePlugin() {
+  return {
+    name: 'inline-plugin',
+    setup(build) {
+      build.onResolve({ filter: /\?inline$/ }, (args) => ({
+        path: path.resolve(args.resolveDir, args.path.replace(/\?inline$/, '')),
+        namespace: 'inline',
+      }))
+      build.onLoad({ filter: /.*/, namespace: 'inline' }, async (args) => ({
+        contents: await fs.promises.readFile(args.path),
+        loader: 'dataurl',
+      }))
+    },
+  }
+}
+
 const mainArgs = {
   ...commonArgs,
   entryPoints: ['src-commercial/entrypoints/main.ts', 'src-commercial/entrypoints/preload.ts'],
@@ -111,7 +128,7 @@ const utilityArgs = {
   ...commonArgs,
   entryPoints: ['src-commercial/entrypoints/utility.ts'],
   alias: aliasFor('utilityLogger.ts'),
-  plugins: [getElectronPlugin("Utility")]
+  plugins: [inlinePlugin(), getElectronPlugin("Utility")]
 }
 
 // The bks command. It runs under plain node (or the app binary with

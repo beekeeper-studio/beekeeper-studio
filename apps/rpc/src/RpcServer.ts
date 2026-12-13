@@ -12,7 +12,30 @@ import {
   type JSONRPCResponse,
 } from "json-rpc-2.0";
 import type { ZodType } from "zod";
-import { RpcErrorCode, expandMethod, isMessage } from "./protocol";
+import {
+  CLIENT_INFO_META_KEY,
+  McpServer,
+  type CallToolResult,
+  type ServerContext,
+} from "@modelcontextprotocol/server";
+import { serveStdio } from "@modelcontextprotocol/server/stdio";
+import {
+  SocketServerTransport,
+  describeError,
+  type McpOptions,
+  type McpTool,
+} from "./mcp";
+import {
+  SocketServerPort,
+  serializeBigInt,
+  type StreamEvent,
+} from "./SocketServerPort";
+import {
+  RpcErrorCode,
+  expandMethod,
+  isErrorResponse,
+  isMessage,
+} from "./protocol";
 import type {
   Disposable,
   ErrorData,
@@ -51,10 +74,14 @@ export interface RpcServerHooks {
     context: RequestContext,
     response: JSONRPCResponse | null,
   ) => Promise<void> | void;
+  /** An MCP client disconnected. */
+  mcpClosed: (mcpId: string) => void;
 }
 
 interface ServerParams {
   signal?: AbortSignal;
+  /** Added to the context that hooks and the handler get. Nothing a caller sends ends up here. */
+  context?: object;
 }
 
 interface RespondOptions extends ServerParams {
@@ -64,8 +91,14 @@ interface RespondOptions extends ServerParams {
 
 type Reply = (response: JSONRPCResponse | JSONRPCResponse[] | null) => void;
 
+export interface RpcServerOptions {
+  /** Serves the methods that have an `mcpTool` to MCP clients, when the port is a SocketServerPort. */
+  mcp?: McpOptions;
+}
+
 export interface AddMethodOptions<Params> {
   paramsSchema?: ZodType<Params>;
+  mcpTool?: McpTool;
   /** Fills each `{name}` in the method, such as `{ tabId: 3 }`. */
   values?: Partial<Params>;
 }
@@ -76,6 +109,7 @@ export class RpcServer<
 > {
   private readonly handlers = new Map<string, MethodMap[keyof MethodMap]>();
   private readonly paramsSchemas = new Map<string, ZodType | undefined>();
+  private readonly tools = new Map<string, McpTool>();
   private readonly runningRequests = new Map<JSONRPCID, AbortController>();
   private readonly hooks: {
     [K in keyof RpcServerHooks]: RpcServerHooks[K][];
@@ -83,6 +117,7 @@ export class RpcServer<
     beforeInvocation: [],
     beforeReceive: [],
     afterReceive: [],
+    mcpClosed: [],
   };
 
   private readonly server = new JSONRPCServer<ServerParams>({
@@ -93,11 +128,16 @@ export class RpcServer<
 
   private port?: Port;
 
-  constructor(port?: Port) {
+  constructor(
+    port?: Port,
+    private readonly options: RpcServerOptions = {},
+  ) {
     this.handleMessage = this.handleMessage.bind(this);
     this.respond = this.respond.bind(this);
     this.receiveRequest = this.receiveRequest.bind(this);
     this.postResponse = this.postResponse.bind(this);
+    this.handleStreamForMcp = this.handleStreamForMcp.bind(this);
+
     this.server.applyMiddleware(this.receiveRequest);
     this.server.mapErrorToJSONRPCErrorResponse = errorResponse;
     // The library types this hook with its own generic, not the server's ServerParams
@@ -114,6 +154,61 @@ export class RpcServer<
     } else {
       port.on("message", this.handleMessage);
     }
+    if (this.options.mcp && this.port instanceof SocketServerPort) {
+      this.port.on("stream", this.handleStreamForMcp);
+    }
+  }
+
+  /** Serves MCP on a connection whose first request is for none of these methods, such as an MCP client's `initialize`. */
+  private handleStreamForMcp(event: StreamEvent): void {
+    const { message, socket, received } = event;
+    if (
+      !("id" in message) ||
+      this.handlers.has(message.method)
+    ) {
+      return;
+    }
+    event.preventDefault();
+
+    const mcp = this.options.mcp;
+    const id = crypto.randomUUID();
+
+    socket.once("close", () => {
+      for (const hook of this.hooks.mcpClosed) {
+        hook(id);
+      }
+    });
+
+    serveStdio(
+      () => {
+        const server = new McpServer(mcp.serverInfo, {
+          capabilities: { tools: { listChanged: false } },
+          instructions: mcp.instructions,
+        });
+
+        for (const [method, { name, ...config }] of this.tools) {
+          server.registerTool(
+            name,
+            config,
+            (args: unknown, ctx: ServerContext) => {
+              const event = { method, args, ctx, server, mcpClientId: id };
+              return this.handleMcpTool(event);
+            },
+          );
+        }
+
+        return server;
+      },
+      {
+        transport: new SocketServerTransport(
+          socket,
+          received,
+          mcp.sizeLimit ?? 16 * 1024 * 1024,
+        ),
+        onerror: (error) =>
+          (mcp.logger ?? console).warn("MCP connection error", error.message),
+      },
+    );
   }
 
   on<K extends keyof RpcServerHooks>(name: K, hook: RpcServerHooks[K]): void {
@@ -129,12 +224,16 @@ export class RpcServer<
     const method = expandMethod(String(name), options.values);
     this.handlers.set(method, handler);
     this.paramsSchemas.set(method, options.paramsSchema);
+    if (options.mcpTool) {
+      this.tools.set(method, options.mcpTool);
+    }
     this.server.addMethodAdvanced(method, this.respond);
     return {
       dispose: () => {
         if (this.handlers.get(method) === handler) {
           this.handlers.delete(method);
           this.paramsSchemas.delete(method);
+          this.tools.delete(method);
           this.server.removeMethod(method);
         }
       },
@@ -147,6 +246,7 @@ export class RpcServer<
     }
     this.handlers.clear();
     this.paramsSchemas.clear();
+    this.tools.clear();
   }
 
   cancel(id: JSONRPCID): void {
@@ -164,6 +264,55 @@ export class RpcServer<
         RpcErrorCode.RequestCancelled,
       );
       controller.abort(error);
+    }
+  }
+
+  private async handleMcpTool(event: {
+    method: string;
+    args: unknown;
+    ctx: ServerContext;
+    server: McpServer;
+    mcpClientId: string;
+  }): Promise<CallToolResult> {
+    const client =
+      event.ctx.mcpReq.envelope?.[CLIENT_INFO_META_KEY] ??
+      // For clients older than 2026-07-28
+      event.server.server.getClientVersion();
+    try {
+      const response = await this.handleRequest(
+        {
+          jsonrpc: JSONRPC,
+          id: `mcp_${crypto.randomUUID()}`,
+          method: event.method,
+          params: event.args,
+        },
+        {
+          signal: event.ctx.mcpReq.signal,
+          context: {
+            mcp: {
+              id: event.mcpClientId,
+              name:
+                client?.title?.trim() || client?.name?.trim() || "MCP client",
+            },
+          },
+        },
+      );
+      if (isErrorResponse(response)) {
+        const { message, code, data } = response.error;
+        throw new JSONRPCErrorException(message, code, data);
+      }
+      // Methods that only do something have nothing to return.
+      const output = response.result ?? "Done.";
+      const text =
+        typeof output === "string"
+          ? output
+          : JSON.stringify(output, serializeBigInt);
+      return { content: [{ type: "text", text }] };
+    } catch (error) {
+      return {
+        isError: true,
+        content: [{ type: "text", text: describeError(error) }],
+      };
     }
   }
 
@@ -297,6 +446,7 @@ export class RpcServer<
 
     const controller = new AbortController();
     const context: RequestContext = {
+      ...serverParams.context,
       request,
       startedAt: Date.now(),
       signal: controller.signal,

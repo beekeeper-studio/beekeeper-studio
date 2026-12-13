@@ -652,6 +652,8 @@ export interface CliErrorData {
   code: ErrorCode;
   /** What to do about it. Written for whoever (or whatever) reads the terminal. */
   hint?: string;
+  /** Shown to MCP clients instead of `hint`, for hints that name `bks` commands or flags. */
+  mcpHint?: string;
   details?: unknown;
 }
 
@@ -661,11 +663,12 @@ export class CliError extends JSONRPCErrorException {
   constructor(
     code: ErrorCode,
     message: string,
-    options: { hint?: string; details?: unknown } = {},
+    options: { hint?: string; mcpHint?: string; details?: unknown } = {},
   ) {
     super(message, CLI_ERROR_CODE, {
       code,
       hint: options.hint,
+      mcpHint: options.mcpHint,
       details: options.details,
     });
     // json-rpc-2.0 resets the prototype, which breaks instanceof CliError
