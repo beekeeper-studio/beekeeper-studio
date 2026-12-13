@@ -67,6 +67,7 @@ export function mainPlatformInfo(): IPlatformInfo {
   const oracleInstantClientSupported = !(isWindows && p.arch === 'arm64')
 
   const resourcesPath = isDevEnv ? resolve('./extra_resources') : resolve(p.resourcesPath)
+  const bksDirectory = isDevEnv ? resolve("./build") : join(resourcesPath, "bin");
   let userDirectory = testMode ? './tmp' : e.app.getPath("userData")
   const downloadsDirectory = testMode ? './tmp' : e.app.getPath('downloads')
   const homeDirectory = testMode ? './tmp' : e.app.getPath('home')
@@ -133,7 +134,7 @@ export function mainPlatformInfo(): IPlatformInfo {
     testMode,
     appDbPath: join(userDirectory, isDevEnv ? 'app-dev.db' : 'app.db'),
     cliSocketPath: resolveCliSocketPath({ userDirectory, isWindows, isDevelopment: isDevEnv }),
-    bksPath: join(resourcesPath, 'bin', isWindows ? 'bks.cmd' : 'bks'),
+    bksPath: join(bksDirectory, isWindows ? "bks.cmd" : "bks"),
     updatesDisabled,
     appVersion,
     parsedAppVersion,

@@ -1,13 +1,10 @@
 import _ from 'lodash'
 import {AppEvent} from '../common/AppEvent'
 import { buildWindow, getActiveWindows, OpenOptions, setConfirmWindowClose } from './WindowBuilder'
-import { app, dialog, Menu, shell } from 'electron'
+import { app, dialog, shell } from 'electron'
 import { safeOpenExternal } from './lib/electron/safeOpenExternal'
 import platformInfo from '../common/platform_info'
 import path from 'path'
-import fs from 'fs'
-import { execFile } from 'child_process'
-import util from 'node:util'
 import { IGroupedUserSettings } from '../common/appdb/models/user_setting'
 import { IMenuActionHandler } from '@/common/interfaces/IMenuActionHandler'
 import { autoUpdater } from "electron-updater"
@@ -16,7 +13,6 @@ import { setAllowBeta } from './update_manager'
 import { CustomMenuAction } from '@/types'
 import { ensureConfigFile, userConfigPath } from '@/common/bksConfig/mainBksConfig'
 import rawLog from '@bksLogger'
-import globals from '@/common/globals'
 
 const log = rawLog.scope('NativeMenuActionHandlers')
 
@@ -148,119 +144,6 @@ export default class NativeMenuActionHandlers implements IMenuActionHandler {
     // varies too much between systems (e.g. terminal editors on Linux), so
     // the user opens it with their own editor.
     shell.showItemInFolder(filePath)
-  }
-
-  async installBksCommandOnMac(): Promise<void> {
-    if (!fs.existsSync(platformInfo.bksPath)) {
-      await dialog.showMessageBox({
-        type: "error",
-        message: `Unable to find shell script in '${platformInfo.bksPath}'`,
-      });
-      return;
-    }
-
-    let installedPath: string | null = null;
-    try {
-      if (fs.lstatSync(globals.cli.bksCommandPathOnMac).isSymbolicLink()) {
-        installedPath = fs.realpathSync(globals.cli.bksCommandPathOnMac);
-      }
-    } catch (e) {
-      if (e.code !== "ENOENT") {
-        await dialog.showMessageBox({ type: "error", message: e.message });
-        return;
-      }
-    }
-
-    if (installedPath !== platformInfo.bksPath) {
-      const answer = await dialog.showMessageBox({
-        type: "info",
-        message: "Beekeeper Studio will now prompt with 'osascript' for Administrator privileges to install the shell command.",
-        buttons: ["OK", "Cancel"],
-      });
-      if (answer.response === 1) {
-        return;
-      }
-      try {
-        const makeDir = "mkdir -p /usr/local/bin";
-        const makeLink = `ln -sf '${platformInfo.bksPath}' '${globals.cli.bksCommandPathOnMac}'`;
-        await util.promisify(execFile)("osascript", [
-          "-e",
-          `do shell script "${makeDir} && ${makeLink}" with administrator privileges`,
-        ]);
-      } catch (e) {
-        log.error("Failed to install the bks command", e);
-        await dialog.showMessageBox({
-          type: "error",
-          message: `Unable to install the shell command '${globals.cli.bksCommandPathOnMac}'.`,
-        });
-        return;
-      }
-    }
-
-    const menu = Menu.getApplicationMenu();
-    menu.getMenuItemById("installBksCommandOnMac").visible = false;
-    menu.getMenuItemById("uninstallBksCommandOnMac").visible = true;
-    getActiveWindows().forEach((window) => {
-      window.send(AppEvent.updateBksCommandPath, globals.cli.bksCommandPathOnMac);
-    });
-
-    await dialog.showMessageBox({
-      type: "info",
-      message: "Shell command 'bks' successfully installed in PATH.",
-    });
-  }
-
-  async uninstallBksCommandOnMac(): Promise<void> {
-    if (!fs.existsSync(platformInfo.bksPath)) {
-      await dialog.showMessageBox({
-        type: "error",
-        message: `Unable to find shell script in '${platformInfo.bksPath}'`,
-      });
-      return;
-    }
-
-    try {
-      fs.unlinkSync(globals.cli.bksCommandPathOnMac);
-    } catch (e) {
-      if (e.code === "EACCES") {
-        const answer = await dialog.showMessageBox({
-          type: "info",
-          message: "Beekeeper Studio will now prompt with 'osascript' for Administrator privileges to uninstall the shell command.",
-          buttons: ["OK", "Cancel"],
-        });
-        if (answer.response === 1) {
-          return;
-        }
-        try {
-          await util.promisify(execFile)("osascript", [
-            "-e",
-            `do shell script "rm '${globals.cli.bksCommandPathOnMac}'" with administrator privileges`,
-          ]);
-        } catch (error) {
-          log.error("Failed to uninstall the bks command", error);
-          await dialog.showMessageBox({
-            type: "error",
-            message: `Unable to uninstall the shell command '${globals.cli.bksCommandPathOnMac}'.`,
-          });
-          return;
-        }
-      } else if (e.code !== "ENOENT") {
-        await dialog.showMessageBox({ type: "error", message: e.message });
-        return;
-      }
-    }
-
-    const menu = Menu.getApplicationMenu();
-    menu.getMenuItemById("installBksCommandOnMac").visible = true;
-    menu.getMenuItemById("uninstallBksCommandOnMac").visible = false;
-    getActiveWindows().forEach((window) => {
-      window.send(AppEvent.updateBksCommandPath, null);
-    });
-
-    await dialog.showMessageBox({
-      type: "info",
-      message: "Shell command 'bks' successfully uninstalled from PATH.",
-    });
   }
 
   checkForUpdates(_menuItem: Electron.MenuItem, _win: Electron.BrowserWindow): void {

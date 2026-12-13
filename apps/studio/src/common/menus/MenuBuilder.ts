@@ -65,10 +65,6 @@ export default class extends DefaultMenu {
         { type: 'separator' },
         this.menuItems.addBeekeeper,
         this.menuItems.showUserConfig,
-        ...(this.platformInfo.isMac ? [
-          this.menuItems.installBksCommandOnMac,
-          this.menuItems.uninstallBksCommandOnMac,
-        ] : []),
         this.menuItems.devtools,
         // Moved to Beekeeper Studio menu for mac
         ...(!this.platformInfo.isMac ? [this.menuItems.checkForUpdate] : []),

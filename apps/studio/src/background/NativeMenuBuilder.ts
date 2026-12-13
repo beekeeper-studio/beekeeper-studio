@@ -7,7 +7,6 @@ import rawLog from '@bksLogger'
 import platformInfo from '@/common/platform_info'
 import { NativePluginMenuItem } from '@/services/plugin/types'
 import _ from 'lodash'
-import { which } from "@/lib/which";
 
 const log = rawLog.scope('NativeMenuBuilder')
 
@@ -161,16 +160,6 @@ export default class NativeMenuBuilder {
     this.injectPluginMenuItems(template);
     this.menu = this.electron.Menu.buildFromTemplate(template);
     this.electron.Menu.setApplicationMenu(this.menu);
-
-    which("bks")
-      .then(() => {
-        this.menu.getMenuItemById("installBksCommandOnMac").visible = false;
-        this.menu.getMenuItemById("uninstallBksCommandOnMac").visible = true;
-      })
-      .catch(() => {
-        this.menu.getMenuItemById("installBksCommandOnMac").visible = true;
-        this.menu.getMenuItemById("uninstallBksCommandOnMac").visible = false;
-      });
 
     this.toggleConnectionMenuItems(this.connected ? "enable" : "disable");
     this.toggleAppMenuItems(this.connected ? "disable" : "enable");

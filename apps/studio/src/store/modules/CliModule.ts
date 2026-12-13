@@ -37,7 +37,6 @@ interface State {
   activities: CliActivity[];
   /** The call an activity tab should select when it next shows. */
   focusedActivity: { clientId: string; requestId: JSONRPCID } | null;
-  bksCommandPath: string | null;
 }
 
 export const CliModule: Module<State, RootState> = {
@@ -49,14 +48,10 @@ export const CliModule: Module<State, RootState> = {
     reviewingAction: null,
     activities: [],
     focusedActivity: null,
-    bksCommandPath: null,
   }),
   getters: {
     approved(state) {
       return state.clients.length > 0;
-    },
-    bksInstalled(state) {
-      return state.bksCommandPath !== null;
     },
     runningCount(state) {
       return state.activities.filter((activity) => !activity.ended).length;
@@ -75,9 +70,6 @@ export const CliModule: Module<State, RootState> = {
     ) {
       state.pendingApproval = pending?.requester ?? null;
       state.approvalResolvers = pending?.resolvers ?? null;
-    },
-    setBksCommandPath(state, bksCommandPath: string | null) {
-      state.bksCommandPath = bksCommandPath;
     },
     setReviewingAction(state, action: ReviewingAction | null) {
       state.reviewingAction = action;
@@ -125,16 +117,6 @@ export const CliModule: Module<State, RootState> = {
     },
   },
   actions: {
-    async init(context) {
-      try {
-        const bksCommandPath = await Vue.prototype.$util.send("cli/which", {
-          toolName: "bks",
-        });
-        context.commit("setBksCommandPath", bksCommandPath);
-      } catch {
-        context.commit("setBksCommandPath", null);
-      }
-    },
     async approvePending(
       context,
       approval: { access: Access; preset: string },

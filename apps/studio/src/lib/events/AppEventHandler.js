@@ -24,10 +24,6 @@ export default class {
     window.main.on(AppEvent.switchLicenseState, this.switchLicenseState.bind(this))
     window.main.on(AppEvent.simulatePlatform, this.simulatePlatform.bind(this))
     window.main.on(AppEvent.windowClose, this.windowClose.bind(this))
-    window.main.on(
-      AppEvent.updateBksCommandPath,
-      this.updateBksCommandPath.bind(this),
-    );
     this.forward(AppEvent.disconnect)
     this.forward(AppEvent.closeTab)
     this.forward(AppEvent.newTab)
@@ -109,10 +105,6 @@ export default class {
         }),
       ],
     })
-  }
-
-  updateBksCommandPath(_event, bksCommandPath) {
-    this.vueApp.$store.commit("cli/setBksCommandPath", bksCommandPath);
   }
 
   settingsChanged() {
