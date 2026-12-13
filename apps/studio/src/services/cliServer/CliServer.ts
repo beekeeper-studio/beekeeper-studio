@@ -134,7 +134,6 @@ import {
 import { CHANGE_ACCESS_HINTS, confirm } from "./helpers";
 import { buildEndedEntry, buildStartedEntry, hashToken } from "./auditLog";
 import { redactMessage } from "@/lib/log/redact";
-import type { LogFunctions } from "@bksLogger";
 import type {
   CliClientSnapshot,
   CliServerOptions,
@@ -181,7 +180,7 @@ export class CliServer extends RpcServer {
   readonly pendingClients = new Map<string, PendingClient>();
 
   constructor(options: CliServerOptions) {
-    super(options.port, { mcp: options.mcp });
+    super(options.port, options);
 
     this.bksConfig = options.bksConfig;
     this.logActivityStarted = this.logActivityStarted.bind(this);

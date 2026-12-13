@@ -287,7 +287,6 @@ async function init() {
   const cliServer = new CliServer({
     bksConfig: BksConfig,
     port: cliSocket,
-    log: cliLog,
     mcp: {
       serverInfo: {
         name: "beekeeper-studio",
@@ -298,8 +297,8 @@ async function init() {
         icons: [{ src: icon, mimeType: "image/png", sizes: ["64x64"] }],
       },
       instructions: globals.cli.mcp.instructions,
-      logger: rawLog.scope("CliServer"),
     },
+    logger: cliLog,
   });
   cliServer.initialize();
 

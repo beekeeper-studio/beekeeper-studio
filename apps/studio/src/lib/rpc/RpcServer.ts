@@ -28,6 +28,7 @@ import {
 import {
   SocketServerPort,
   serializeBigInt,
+  type Logger,
   type StreamEvent,
 } from "./SocketServerPort";
 import {
@@ -93,6 +94,8 @@ type Reply = (response: JSONRPCResponse | JSONRPCResponse[] | null) => void;
 export interface RpcServerOptions {
   /** Serves the methods that have an `mcpTool` to MCP clients, when the port is a SocketServerPort. */
   mcp?: McpOptions;
+  /** @default the console */
+  logger?: Logger;
 }
 
 export interface AddMethodOptions<Params> {
@@ -132,6 +135,7 @@ export class RpcServer<
     port?: Port,
     private readonly options: RpcServerOptions = {},
   ) {
+    this.log = options.logger ?? console;
     this.handleMessage = this.handleMessage.bind(this);
     this.respond = this.respond.bind(this);
     this.receiveRequest = this.receiveRequest.bind(this);
@@ -206,7 +210,7 @@ export class RpcServer<
           mcp.sizeLimit ?? 16 * 1024 * 1024,
         ),
         onerror: (error) =>
-          (mcp.logger ?? console).warn("MCP connection error", error.message),
+          this.log.warn("MCP connection error", error.message),
       },
     );
   }

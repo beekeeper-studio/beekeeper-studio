@@ -1,5 +1,4 @@
-import type { McpOptions } from "@beekeeperstudio/rpc";
-import type { LogFunctions } from "@bksLogger";
+import type { RpcServerOptions } from "@beekeeperstudio/rpc";
 import type { State } from "@/handlers/handlerState";
 import type { FavoriteQuery } from "@/common/appdb/models/favorite_query";
 import type { QueryCheck } from "./checkQuery";
@@ -41,7 +40,4 @@ export interface PendingClient {
 export interface CliServerOptions extends RpcServerOptions {
   bksConfig: { cliSystem: { disabled: boolean } };
   port: Port;
-  log?: LogFunctions;
-  /** Serves the methods that have an MCP tool to MCP clients. */
-  mcp?: McpOptions;
 }
