@@ -2,8 +2,18 @@ import _ from 'lodash'
 import { Module } from "vuex";
 import { State as RootState } from '../index'
 import rawLog from '@bksLogger'
-import { TransportOpenTab, duplicate, matches, TabTypeConfig } from '@/common/transport/TransportOpenTab';
+import { TransportOpenTab, duplicate, matches, TabTypeConfig, getFilters, getRawFilter, setFilterInput } from '@/common/transport/TransportOpenTab';
 import Vue from 'vue';
+import type { Tab as CliTab, TableFilterInput } from '@beekeeperstudio/client';
+
+/** A table or table structure tab to open, by the table it shows. */
+interface OpenTableTabOptions {
+  name: string
+  schema?: string
+  entityType: string
+  /** Table tabs only. Left out to keep an open tab's filter. */
+  filters?: TableFilterInput
+}
 
 const log = rawLog.scope('TabModule')
 
@@ -73,6 +83,43 @@ export const TabModule: Module<State, RootState> = {
     },
     sortedTabs(state) {
       return _.sortBy(state.tabs, 'position')
+    },
+    /** Finds an open tab by id, or throws. */
+    findTab(state) {
+      return (tabId: number): TransportOpenTab => {
+        const tab = state.tabs.find((t) => t.id === tabId)
+        if (!tab) throw new Error(`No open tab with id ${tabId}.`)
+        return tab
+      }
+    },
+    /** The open tabs as the CLI describes them, in tab order. */
+    cliTabs(state, getters, rootState): CliTab[] {
+      return getters.sortedTabs.map((tab: TransportOpenTab) => {
+        const result: CliTab = {
+          id: tab.id,
+          type: tab.tabType,
+          title: tab.title,
+          active: state.active?.id === tab.id,
+          unsaved: !!tab.unsavedChanges,
+        }
+        if (tab.tabType === 'table' || tab.tabType === 'table-properties') {
+          result.name = tab.tableName
+          if (tab.schemaName) result.schema = tab.schemaName
+        }
+        if (tab.tabType === 'table') {
+          const filters = getRawFilter(tab) ?? getFilters(tab)
+          if (filters) result.filters = filters as TableFilterInput
+        }
+        if (tab.tabType === 'query') {
+          if (tab.queryId) result.savedQueryId = tab.queryId
+          // A tab that was never shown has not loaded its saved query's text yet.
+          const saved = tab.queryId
+            ? rootState['data/queries']?.items?.find((q) => q.id === tab.queryId)
+            : null
+          result.sql = tab.unsavedQueryText ?? saved?.text ?? ''
+        }
+        return result
+      })
     },
     fatTabs(state, _getters, rootState) {
       return state.tabs.map((tab) => {
@@ -263,6 +310,38 @@ export const TabModule: Module<State, RootState> = {
       } catch (ex) {
         console.error("tab/saveAll", ex)
       }
+    },
+    /**
+     * Finds the open tab for a table, or adds one. Doesn't activate it.
+     * Given filters replace an open tab's filter.
+     */
+    async findOrAddTableTab(context, options: OpenTableTabOptions & { tabType: 'table' | 'table-properties' }) {
+      const tab = {
+        tabType: options.tabType,
+        title: options.name,
+        tableName: options.name,
+        schemaName: options.schema,
+        entityType: options.entityType,
+        unsavedChanges: false,
+      } as TransportOpenTab
+      if (options.tabType === 'table') {
+        tab.titleScope = 'all'
+        setFilterInput(tab, options.filters ?? null)
+      }
+      const existing = context.state.tabs.find((t) => matches(t, tab))
+      if (!existing) {
+        return await context.dispatch('add', { item: tab, endOfPosition: true })
+      }
+      if (options.tabType === 'table' && options.filters !== undefined) {
+        setFilterInput(existing, options.filters)
+        await context.dispatch('save', existing)
+      }
+      return existing
+    },
+    /** Replaces the text in a query tab's editor. */
+    setQueryText(context, { tabId, sql }: { tabId: number, sql: string }) {
+      const tab = context.getters.findTab(tabId)
+      context.commit('replaceTab', { ...tab, unsavedQueryText: sql })
     },
     async setActive(context, tab: TransportOpenTab) {
       const oldActive = context.state.active

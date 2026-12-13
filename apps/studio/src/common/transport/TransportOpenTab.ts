@@ -145,6 +145,11 @@ export function getRawFilter(obj: TransportOpenTab): Nullable<string> {
   }
 }
 
+/** Sets a table tab's filter from builder rows or a raw condition. */
+export function setFilterInput(obj: TransportOpenTab, filters: Nullable<TableFilter[] | string>) {
+  return _.isString(filters) ? setRawFilter(obj, filters) : setFilters(obj, filters)
+}
+
 export function isBeta(obj: TransportOpenTab): boolean {
   const betaTypes = ['backup', 'import-export-database', 'restore', 'import-table'];
 

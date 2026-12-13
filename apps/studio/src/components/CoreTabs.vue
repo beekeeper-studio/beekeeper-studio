@@ -388,7 +388,7 @@ import SqlFilesImportModal from '@/components/common/modals/SqlFilesImportModal.
 import Shell from './TabShell.vue'
 
 import { safeSqlFormat as safeFormat } from '@/common/utils';
-import { TabTypeConfig, TransportOpenTab, TransportPluginTab, setFilters, setRawFilter, getFilters, getRawFilter, matches, duplicate } from '@/common/transport/TransportOpenTab'
+import { TabTypeConfig, TransportOpenTab, TransportPluginTab, setFilters, matches, duplicate } from '@/common/transport/TransportOpenTab'
 import { wait } from '@/shared/lib/wait'
 import rawLog from '@bksLogger'
 import type {
@@ -401,7 +401,7 @@ import type {
   UpdateTabParams,
   RunQueryTabParams,
 } from '@/lib/utility/RendererMethods'
-import type { Tab as CliTab, TableFilterInput } from '@beekeeperstudio/client'
+import type { Tab as CliTab } from '@beekeeperstudio/client'
 
 const log = rawLog.scope('CoreTabs.vue')
 
@@ -1369,103 +1369,31 @@ export default Vue.extend({
       return tab.id
     },
     async switchTab(params: SwitchTabParams) {
-      const tab = this.tabItems.find((t) => t.id === params.tabId)
-      if (!tab) {
-        throw new Error(`No open tab with id ${params.tabId}.`)
-      }
-      await this.setActiveTab(tab)
+      await this.setActiveTab(this.findTab(params.tabId))
     },
     findTab(tabId: number): TransportOpenTab {
-      const tab = this.tabItems.find((t) => t.id === tabId)
-      if (!tab) {
-        throw new Error(`No open tab with id ${tabId}.`)
-      }
-      return tab
-    },
-    toCliTab(tab: TransportOpenTab): CliTab {
-      const result: CliTab = {
-        id: tab.id,
-        type: tab.tabType,
-        title: tab.title,
-        active: this.activeTab?.id === tab.id,
-        unsaved: !!tab.unsavedChanges,
-      }
-      if (tab.tabType === 'table' || tab.tabType === 'table-properties') {
-        result.name = tab.tableName
-        if (tab.schemaName) result.schema = tab.schemaName
-      }
-      if (tab.tabType === 'table') {
-        const filters = getRawFilter(tab) ?? getFilters(tab)
-        if (filters) result.filters = filters
-      }
-      if (tab.tabType === 'query') {
-        if (tab.queryId) result.savedQueryId = tab.queryId
-        // A tab that was never shown has not loaded its saved query's text yet.
-        const saved = tab.queryId
-          ? this.$store.state['data/queries']?.items?.find((q) => q.id === tab.queryId)
-          : null
-        result.sql = tab.unsavedQueryText ?? saved?.text ?? ''
-      }
-      return result
+      return this.$store.getters['tabs/findTab'](tabId)
     },
     listTabs(): CliTab[] {
-      return this.tabItems.map((tab) => this.toCliTab(tab))
-    },
-    applyFilters(tab: TransportOpenTab, filters: TableFilterInput | undefined) {
-      if (typeof filters === 'string') {
-        setRawFilter(tab, filters)
-      } else {
-        setFilters(tab, filters ?? null)
-      }
+      return this.$store.getters['tabs/cliTabs']
     },
     async openTableTab(params: OpenTableTabParams) {
-      const tab = {
-        tabType: 'table',
-        title: params.name,
-        tableName: params.name,
-        schemaName: params.schema,
-        entityType: params.entityType,
-        titleScope: 'all',
-        unsavedChanges: false,
-      } as TransportOpenTab
-      this.applyFilters(tab, params.filters)
-      const existing = this.tabItems.find((t) => matches(t, tab))
-      if (existing) {
-        if (params.filters !== undefined) {
-          this.applyFilters(existing, params.filters)
-          await this.$store.dispatch('tabs/save', existing)
-        }
-        await this.setActiveTab(existing)
-        return existing.id
-      }
-      const saved = await this.addTab(tab)
-      return saved.id
+      const tab = await this.$store.dispatch('tabs/findOrAddTableTab', { ...params, tabType: 'table' })
+      await this.setActiveTab(tab)
+      return tab.id
     },
     async openTableStructureTab(params: OpenTableStructureTabParams) {
-      const tab = {
-        tabType: 'table-properties',
-        title: params.name,
-        tableName: params.name,
-        schemaName: params.schema,
-        entityType: params.entityType,
-        unsavedChanges: false,
-      } as TransportOpenTab
-      const existing = this.tabItems.find((t) => matches(t, tab))
-      if (existing) {
-        await this.setActiveTab(existing)
-        return existing.id
-      }
-      const saved = await this.addTab(tab)
-      return saved.id
+      const tab = await this.$store.dispatch('tabs/findOrAddTableTab', { ...params, tabType: 'table-properties' })
+      await this.setActiveTab(tab)
+      return tab.id
     },
     async openSavedQueryTab(params: OpenSavedQueryTabParams) {
       await this.$store.dispatch('data/queries/reload', params.id)
       await this.favoriteClick({ id: params.id, title: params.title })
       return this.activeTab.id
     },
-    async updateQueryTab(params: UpdateTabParams) {
-      const tab = this.findTab(params.tabId)
-      await this.updateTab({ ...tab, unsavedQueryText: params.sql })
+    updateQueryTab(params: UpdateTabParams) {
+      return this.$store.dispatch('tabs/setQueryText', params)
     },
     async runQueryTab(params: RunQueryTabParams) {
       const tab = this.findTab(params.tabId)
