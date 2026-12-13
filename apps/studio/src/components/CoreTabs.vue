@@ -397,7 +397,6 @@ import type {
   OpenTableTabParams,
   OpenTableStructureTabParams,
   OpenSavedQueryTabParams,
-  UpdateTabParams,
 } from '@/lib/utility/RendererMethods'
 
 const log = rawLog.scope('CoreTabs.vue')
@@ -541,7 +540,7 @@ export default Vue.extend({
         { "coreTabs/openTableTab": this.openTableTab },
         { "coreTabs/openTableStructureTab": this.openTableStructureTab },
         { "coreTabs/openSavedQueryTab": this.openSavedQueryTab },
-        { "coreTabs/updateTab": this.updateQueryTab },
+        { "coreTabs/updateTab": this.setQueryText },
         { "coreTabs/closeTab": this.closeTab },
       ];
     },
@@ -620,6 +619,8 @@ export default Vue.extend({
       invalidateTableLength: 'invalidate',
       invalidateSchemaTableLengths: 'invalidateSchema',
     }),
+    ...mapActions('tabs', ['findTab', 'findOrAddTableTab', 'setQueryText']),
+    ...mapActions('data/queries', { reloadSavedQuery: 'reload' }),
     async updateTab(tab: TransportOpenTab) {
       const newTab = Object.assign({}, tab);
       await this.$store.commit('tabs/replaceTab', newTab);
@@ -1216,7 +1217,7 @@ export default Vue.extend({
       }
       await this.$store.dispatch("tabs/remove", tab)
       if (tab.queryId) {
-        await this.$store.dispatch('data/queries/reload', tab.queryId)
+        await this.reloadSavedQuery(tab.queryId)
       }
 
       const { schemaName, tabType, tableName } = tab;
@@ -1292,7 +1293,7 @@ export default Vue.extend({
       this.$store.dispatch('tabs/remove', others)
       this.setActiveTab(tab)
       if (tab.queryId) {
-        this.$store.dispatch('data/queries/reload', tab.queryId)
+        this.reloadSavedQuery(tab.queryId)
       }
     },
     async closeToRight(tab: TransportOpenTab) {
@@ -1367,30 +1368,24 @@ export default Vue.extend({
     async switchTab(params: SwitchTabParams) {
       await this.setActiveTab(await this.findTab(params.tabId))
     },
-    findTab(tabId: number): Promise<TransportOpenTab> {
-      return this.$store.dispatch('tabs/findTab', tabId)
-    },
     listTabs(): TransportOpenTab[] {
       // Copies, so they go over the port without Vue's observers
       return this.tabItems.map((tab) => ({ ...tab }))
     },
     async openTableTab(params: OpenTableTabParams) {
-      const tab = await this.$store.dispatch('tabs/findOrAddTableTab', { ...params, tabType: 'table' })
+      const tab = await this.findOrAddTableTab({ ...params, tabType: 'table' })
       await this.setActiveTab(tab)
       return tab.id
     },
     async openTableStructureTab(params: OpenTableStructureTabParams) {
-      const tab = await this.$store.dispatch('tabs/findOrAddTableTab', { ...params, tabType: 'table-properties' })
+      const tab = await this.findOrAddTableTab({ ...params, tabType: 'table-properties' })
       await this.setActiveTab(tab)
       return tab.id
     },
     async openSavedQueryTab(params: OpenSavedQueryTabParams) {
-      await this.$store.dispatch('data/queries/reload', params.id)
+      await this.reloadSavedQuery(params.id)
       await this.favoriteClick({ id: params.id, title: params.title })
       return this.activeTab.id
-    },
-    updateQueryTab(params: UpdateTabParams) {
-      return this.$store.dispatch('tabs/setQueryText', params)
     },
     async closeTab(params: TabIdParams) {
       const tab = await this.findTab(params.tabId)
@@ -1398,7 +1393,7 @@ export default Vue.extend({
       return !this.tabItems.some((t) => t.id === params.tabId)
     },
     savedQueryChanged({ id }: { id: number }) {
-      return this.$store.dispatch('data/queries/reload', id)
+      return this.reloadSavedQuery(id)
     },
     copyName(item) {
       if (item.tabType !== 'table' && item.tabType !== "table-properties") return;
