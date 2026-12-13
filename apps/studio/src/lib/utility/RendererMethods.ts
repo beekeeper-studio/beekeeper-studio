@@ -72,7 +72,7 @@ export interface RendererMethods {
     params: SwitchTabParams,
     context: RequestContext,
   ) => Promise<void>;
-  "coreTabs/listTabs": (
+  "tabs/list": (
     params: Record<string, never>,
     context: RequestContext,
   ) => Promise<TransportOpenTab[]>;
@@ -88,7 +88,7 @@ export interface RendererMethods {
     params: OpenSavedQueryTabParams,
     context: RequestContext,
   ) => Promise<number>;
-  "coreTabs/updateTab": (
+  "tabs/update": (
     params: UpdateTabParams,
     context: RequestContext,
   ) => Promise<void>;

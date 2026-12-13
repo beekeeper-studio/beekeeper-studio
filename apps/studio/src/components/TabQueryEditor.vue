@@ -741,8 +741,11 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
       ...mapGetters('popupMenu', ['getExtraPopupMenu']),
       sharedRendererMethods() {
         return [
-          { "tabQueryEditor/runAll": this.runAll },
-          { "tabQueryEditor/getSelectedResult": this.getSelectedResult },
+          { method: "tabQueryEditor/runAll", handler: this.runAll },
+          {
+            method: "tabQueryEditor/getSelectedResult",
+            handler: this.getSelectedResult,
+          },
         ]
       },
       rootBindings() {

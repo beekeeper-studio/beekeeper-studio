@@ -5,6 +5,7 @@ import rawLog from '@bksLogger'
 import { TransportOpenTab, duplicate, matches, TabTypeConfig, setFilterInput } from '@/common/transport/TransportOpenTab';
 import Vue from 'vue';
 import type { TableFilterInput } from '@beekeeperstudio/client';
+import type { UpdateTabParams } from '@/lib/utility/RendererMethods';
 
 /** A table or table structure tab to open, by the table it shows. */
 interface OpenTableTabOptions {
@@ -323,7 +324,20 @@ export const TabModule: Module<State, RootState> = {
       tab.deletedAt = null
 
       await context.dispatch('save', [tab, oldActive].filter((x) => !!x))
-    }
+    },
+    getRendererMethods(context) {
+      return [
+        {
+          method: "tabs/list",
+          handler: () => context.getters.sortedTabs,
+        },
+        {
+          method: "tabs/update",
+          handler: (params: UpdateTabParams) =>
+            context.dispatch('setQueryText', params),
+        },
+      ];
+    },
 
   }
 }

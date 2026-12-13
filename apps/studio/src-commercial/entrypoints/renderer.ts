@@ -220,6 +220,12 @@ import ClipboardRangeModule from '@/plugins/ClipboardRangeModule'
 
     Vue.prototype.$util = utility;
     window.main.attachPortListener();
+    const rendererServer = new RpcServer<RendererMethods>();
+    // A closing window must not leave a bks command waiting forever
+    window.addEventListener("beforeunload", () => {
+      rendererServer.cancelAll("The Beekeeper Studio window was closed or reloaded before the request was answered.");
+    });
+    Vue.prototype.$rendererServer = rendererServer;
     window.onmessage = (event) => {
       if (event.source === window && event.data.type === 'port') {
         const [port] = event.ports;
@@ -227,13 +233,7 @@ import ClipboardRangeModule from '@/plugins/ClipboardRangeModule'
         log.log('Received port in renderer with sId: ', sId);
 
         Vue.prototype.$util.setPort(port, sId);
-        const rendererServer = new RpcServer<RendererMethods>(port);
-        rendererServer.initialize();
-        // A closing window must not leave a bks command waiting forever
-        window.addEventListener("beforeunload", () => {
-          rendererServer.cancelAll("The Beekeeper Studio window was closed or reloaded before the request was answered.");
-        });
-        Vue.prototype.$rendererServer = rendererServer;
+        rendererServer.attach(port);
         app.$store.dispatch('settings/initializeSettings');
       }
     }
@@ -250,7 +250,7 @@ import ClipboardRangeModule from '@/plugins/ClipboardRangeModule'
       },
     });
     await theme.initialize();
-    await store.dispatch('initRootStates')
+    await store.dispatch('initRootStates', rendererServer)
     const webPluginManager = new WebPluginManager({
       utilityConnection: Vue.prototype.$util,
       pluginStore: new PluginStoreService(store, {

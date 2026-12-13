@@ -8,7 +8,7 @@ export async function updateTab(
   context: CliRequestContext,
 ): Promise<void> {
   const tab = await findQueryTab(context, Number(params.tabId));
-  await context.state.rendererClient.request("coreTabs/updateTab", {
+  await context.state.rendererClient.request("tabs/update", {
     tabId: tab.id,
     sql: params.sql,
   });

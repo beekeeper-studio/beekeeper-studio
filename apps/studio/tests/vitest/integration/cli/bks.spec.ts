@@ -97,7 +97,6 @@ describe("bks", () => {
       port: socket,
     });
     utilityServer.initialize();
-    rendererServer.initialize();
 
     sqlite = new SqliteClient(
       { config: { client: "sqlite", readOnlyMode: false }, db: {} } as any,
@@ -600,7 +599,7 @@ describe("bks", () => {
         confirmed.push(request);
         return { allowed: true };
       });
-      rendererServer.addMethod("coreTabs/listTabs", async () => tabs);
+      rendererServer.addMethod("tabs/list", async () => tabs);
       rendererServer.addMethod(
         "coreTabs/openTableTab",
         open("openTableTab", { tabType: "table", title: "t" }),
@@ -609,7 +608,7 @@ describe("bks", () => {
         "coreTabs/openTableStructureTab",
         open("openTableStructureTab", { tabType: "table-properties", title: "t" }),
       );
-      rendererServer.addMethod("coreTabs/updateTab", async ({ tabId, sql }) => {
+      rendererServer.addMethod("tabs/update", async ({ tabId, sql }) => {
         tabs.find((t) => t.id === tabId).unsavedQueryText = sql;
       });
       rendererServer.addMethod(

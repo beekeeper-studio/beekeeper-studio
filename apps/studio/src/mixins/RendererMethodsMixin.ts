@@ -1,5 +1,10 @@
 import type { Disposable, Method } from "@beekeeperstudio/rpc";
 
+interface RendererMethodItem {
+  method: string;
+  handler: Method;
+}
+
 /** Handlers of each shared method, across every mounted component. */
 const sharedHandlers = new Map<string, Set<Method>>();
 const sharedRegistrations = new Map<string, Disposable>();
@@ -54,20 +59,19 @@ function addSharedMethod(
  */
 export const RendererMethodsMixin = {
   mounted() {
-    const rendererMethods: Record<string, Method>[] =
-      this.rendererMethods ?? [];
-    const sharedRendererMethods: Record<string, Method>[] =
+    const rendererMethods: RendererMethodItem[] = this.rendererMethods ?? [];
+    const sharedRendererMethods: RendererMethodItem[] =
       this.sharedRendererMethods ?? [];
     const disposables: Disposable[] = [];
-    for (const methods of rendererMethods) {
-      for (const [name, handler] of Object.entries(methods)) {
-        disposables.push(this.$rendererServer.addMethod(name, handler));
-      }
+    for (const item of rendererMethods) {
+      disposables.push(
+        this.$rendererServer.addMethod(item.method, item.handler),
+      );
     }
-    for (const methods of sharedRendererMethods) {
-      for (const [name, handler] of Object.entries(methods)) {
-        disposables.push(addSharedMethod(this.$rendererServer, name, handler));
-      }
+    for (const item of sharedRendererMethods) {
+      disposables.push(
+        addSharedMethod(this.$rendererServer, item.method, item.handler),
+      );
     }
     this.rendererDisposables = disposables;
   },

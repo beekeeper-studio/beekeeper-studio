@@ -30,7 +30,6 @@ function createApp(options: Partial<SocketServerPortOptions> = {}): App {
   const port = new SocketServerPort({ socketPath, logger: quiet, ...options });
   adapters.push(port);
   const server = new RpcServer(port);
-  server.initialize();
   return { adapter: port, server };
 }
 

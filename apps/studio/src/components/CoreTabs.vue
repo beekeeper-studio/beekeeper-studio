@@ -534,14 +534,18 @@ export default Vue.extend({
     },
     rendererMethods() {
       return [
-        { "coreTabs/openTab": this.openQueryTab },
-        { "coreTabs/switchTab": this.switchTab },
-        { "coreTabs/listTabs": this.listTabs },
-        { "coreTabs/openTableTab": this.openTableTab },
-        { "coreTabs/openTableStructureTab": this.openTableStructureTab },
-        { "coreTabs/openSavedQueryTab": this.openSavedQueryTab },
-        { "coreTabs/updateTab": this.setQueryText },
-        { "coreTabs/closeTab": this.closeTab },
+        { method: "coreTabs/openTab", handler: this.openQueryTab },
+        { method: "coreTabs/switchTab", handler: this.switchTab },
+        { method: "coreTabs/openTableTab", handler: this.openTableTab },
+        {
+          method: "coreTabs/openTableStructureTab",
+          handler: this.openTableStructureTab,
+        },
+        {
+          method: "coreTabs/openSavedQueryTab",
+          handler: this.openSavedQueryTab,
+        },
+        { method: "coreTabs/closeTab", handler: this.closeTab },
       ];
     },
     rootBindings() {
@@ -619,7 +623,7 @@ export default Vue.extend({
       invalidateTableLength: 'invalidate',
       invalidateSchemaTableLengths: 'invalidateSchema',
     }),
-    ...mapActions('tabs', ['findTab', 'findOrAddTableTab', 'setQueryText']),
+    ...mapActions('tabs', ['findTab', 'findOrAddTableTab']),
     ...mapActions('data/queries', { reloadSavedQuery: 'reload' }),
     async updateTab(tab: TransportOpenTab) {
       const newTab = Object.assign({}, tab);
@@ -1367,10 +1371,6 @@ export default Vue.extend({
     },
     async switchTab(params: SwitchTabParams) {
       await this.setActiveTab(await this.findTab(params.tabId))
-    },
-    listTabs(): TransportOpenTab[] {
-      // Copies, so they go over the port without Vue's observers
-      return this.tabItems.map((tab) => ({ ...tab }))
     },
     async openTableTab(params: OpenTableTabParams) {
       const tab = await this.findOrAddTableTab({ ...params, tabType: 'table' })

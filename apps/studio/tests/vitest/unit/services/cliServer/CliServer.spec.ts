@@ -28,7 +28,6 @@ function openConnection(id: string, name: string): State {
   connectionState.port = { postMessage: vi.fn() } as any;
   const channel = new MessageChannel();
   const renderer = new RpcServer<RendererMethods>(channel.port1);
-  renderer.initialize();
   renderer.addMethod("cli/requestAccess", async (request) => {
     asked.push(request);
     if (hold) {

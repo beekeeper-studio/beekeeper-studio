@@ -17,7 +17,6 @@ describe("Basic RPC Tests", () => {
     clientPort = channel.port2;
 
     server = new RpcServer(serverPort);
-    server.initialize();
 
     client = new RpcClient(clientPort);
   });

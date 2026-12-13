@@ -32,7 +32,6 @@ describe("Client", () => {
     app = new RpcServer(port);
     client = new Client();
 
-    app.initialize();
     await port.start();
   });
 

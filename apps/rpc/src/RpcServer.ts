@@ -95,7 +95,9 @@ export class RpcServer<
     },
   });
 
-  constructor(private readonly port: Port) {
+  private port?: Port;
+
+  constructor(port?: Port) {
     this.handleMessage = this.handleMessage.bind(this);
     this.respond = this.respond.bind(this);
     this.receiveRequest = this.receiveRequest.bind(this);
@@ -104,13 +106,17 @@ export class RpcServer<
     this.server.mapErrorToJSONRPCErrorResponse = errorResponse;
     // The library types this hook with its own generic, not the server's ServerParams
     this.server.handleMethodNotFound = this.respond as any;
+    if (port) {
+      this.attach(port);
+    }
   }
 
-  initialize(): void {
-    if ("addEventListener" in this.port) {
-      this.port.addEventListener("message", this.handleMessage);
+  attach(port: Port): void {
+    this.port = port;
+    if ("addEventListener" in port) {
+      port.addEventListener("message", this.handleMessage);
     } else {
-      this.port.on("message", this.handleMessage);
+      port.on("message", this.handleMessage);
     }
   }
 

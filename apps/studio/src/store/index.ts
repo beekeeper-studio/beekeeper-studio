@@ -1,6 +1,7 @@
 import _ from 'lodash'
 import Vue from 'vue'
 import Vuex from 'vuex'
+import type { Method, RpcServer } from '@beekeeperstudio/rpc'
 
 import ExportStoreModule from './modules/exports/ExportStoreModule'
 import SettingStoreModule from './modules/settings/SettingStoreModule'
@@ -948,11 +949,14 @@ const store = new Vuex.Store<State>({
         context.dispatch('data/queries/refresh', expandedIds),
       ])
     },
-    async initRootStates(context) {
+    async initRootStates(context, server: RpcServer) {
       await context.dispatch('fetchUsername')
       await context.dispatch('licenses/init')
       await context.dispatch('userEnums/init')
       await context.dispatch('updateWindowTitle')
+      for (const item of await context.dispatch('tabs/getRendererMethods')) {
+        server.addMethod(item.method, item.handler)
+      }
     },
     licenseEntered(context) {
       context.dispatch('updateWindowTitle')

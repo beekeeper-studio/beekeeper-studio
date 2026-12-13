@@ -148,10 +148,10 @@
       },
       rendererMethods() {
         return [
-          { "cli/requestAccess": this.requestCliAccess },
-          { "cli/confirmAction": this.confirmCliAction },
-          { "cli/activityStarted": this.onCliActivityStarted },
-          { "cli/activityEnded": this.onCliActivityEnded },
+          { method: "cli/requestAccess", handler: this.requestCliAccess },
+          { method: "cli/confirmAction", handler: this.confirmCliAction },
+          { method: "cli/activityStarted", handler: this.onCliActivityStarted },
+          { method: "cli/activityEnded", handler: this.onCliActivityEnded },
         ];
       },
       rootBindings() {

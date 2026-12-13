@@ -185,23 +185,43 @@ export function toTabSummary(tab: TransportOpenTab): TabSummary {
     active: !!tab.active,
     unsaved: !!tab.unsavedChanges,
   };
+
   if (tab.tabType === "table" || tab.tabType === "table-properties") {
     summary.name = tab.tableName;
     if (tab.schemaName) summary.schema = tab.schemaName;
   }
+
   if (tab.tabType === "query" && tab.queryId) {
     summary.savedQueryId = tab.queryId;
   }
+
   return summary;
 }
 
-/** An open tab with what's in it: the SQL of a query tab, the filter of a table tab. */
-export async function toTab(tab: TransportOpenTab): Promise<Tab> {
+/** An open tab, by id. Throws NOT_FOUND when it is not open. */
+export async function findOpenTab(
+  context: CliRequestContext,
+  tabId: number,
+): Promise<Tab> {
+  const tabs = await context.state.rendererClient.request(
+    "tabs/list",
+    {},
+  );
+
+  const tab = tabs.find((t) => t.id === Number(tabId));
+  if (!tab) {
+    throw new CliError("NOT_FOUND", `No open tab with id ${tabId}.`, {
+      hint: LIST_TABS_HINT,
+    });
+  }
+
   const result: Tab = toTabSummary(tab);
+
   if (tab.tabType === "table") {
     const filters = getRawFilter(tab) ?? getFilters(tab);
     if (filters) result.filters = filters as TableFilterInput;
   }
+
   if (tab.tabType === "query") {
     // A tab that was never shown has not loaded its saved query's text yet.
     let sql = tab.unsavedQueryText;
@@ -210,33 +230,8 @@ export async function toTab(tab: TransportOpenTab): Promise<Tab> {
     }
     result.sql = sql ?? "";
   }
+
   return result;
-}
-
-/** The tabs open in the connection's window, as the window keeps them. */
-export async function listOpenTabs(
-  context: CliRequestContext,
-): Promise<TransportOpenTab[]> {
-  const tabs = await context.state.rendererClient.request(
-    "coreTabs/listTabs",
-    {},
-  );
-  return _.sortBy(tabs, "position");
-}
-
-/** An open tab, by id. Throws NOT_FOUND when it is not open. */
-export async function findOpenTab(
-  context: CliRequestContext,
-  tabId: number,
-): Promise<Tab> {
-  const tabs = await listOpenTabs(context);
-  const tab = tabs.find((t) => t.id === Number(tabId));
-  if (!tab) {
-    throw new CliError("NOT_FOUND", `No open tab with id ${tabId}.`, {
-      hint: LIST_TABS_HINT,
-    });
-  }
-  return await toTab(tab);
 }
 
 /** An open query tab, by id. Throws when it is not open or is another kind of tab. */

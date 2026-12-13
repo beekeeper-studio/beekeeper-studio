@@ -135,8 +135,6 @@ export class CliServer extends RpcServer {
   }
 
   initialize(): void {
-    super.initialize();
-
     this.on("beforeReceive", this.identifyClient);
     this.on("beforeReceive", this.logActivityStarted);
     this.on("afterReceive", this.logActivityEnded);
