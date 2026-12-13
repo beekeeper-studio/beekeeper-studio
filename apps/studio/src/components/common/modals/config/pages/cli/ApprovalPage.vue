@@ -101,26 +101,14 @@ export default Vue.extend({
     ...mapState("cli", ["pendingApproval"]),
     ...mapGetters("settings", ["cliApprovalPreset", "cliCustomAccess"]),
     ...mapGetters(["isCommunity"]),
-    presetDescription(): string {
-      return this.presetOptions.find((option) => option.value === this.preset)?.description;
-    },
     readOnlyAccess(): Access {
       return globals.cli.readOnlyAccess;
     },
     fullAccess(): Access {
       return globals.cli.fullAccess;
     },
-    schemaOnlyAccess(): Access {
-      return globals.cli.schemaOnlyAccess;
-    },
-    isWithinReadOnly(): boolean {
-      return Object.keys(this.access).every(
-        (key) =>
-          this.access[key] === "deny" || this.readOnlyAccess[key] === "allow",
-      );
-    },
     canApprove(): boolean {
-      return !this.isCommunity || this.isWithinReadOnly;
+      return !this.isCommunity || this.preset === "read-only";
     },
     access(): Access {
       if (this.preset === "read-only") {

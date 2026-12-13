@@ -73,7 +73,8 @@ const SettingStoreModule: Module<State, any> = {
     /** The keymap type to be used in text editor */
     userKeymap(state) {
       const value = state.settings.keymap?.value as string;
-      return value && config.defaults.keymapTypes.map((k) => k.value).includes(value)
+      const keymaps: string[] = config.defaults.keymapTypes.map((k) => k.value);
+      return value && keymaps.includes(value)
         ? value
         : "default";
     },
