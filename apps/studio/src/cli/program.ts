@@ -75,6 +75,42 @@ export function createProgram(options: {
   // =========== Commands ============
 
   program
+    .command("request-access")
+    .alias("r")
+    .description(
+      "Ask for access to a connection. Opens a dialog in the app and waits until it is answered",
+    )
+    .addOption(connectionOption)
+    .addOption(
+      new Option(
+        "-n, --client-name <name>",
+        "Name shown in the approval request. Defaults to \"Unknown client\".",
+      ).argParser(singleValue),
+    )
+    .action(async (opts, command) => {
+      await send(command, () =>
+        client.request(
+          "requestAccess",
+          {
+            connection: opts.connection,
+            clientName: opts.clientName,
+          },
+          requestOptions,
+        ),
+      );
+    });
+
+  program
+    .command("revoke")
+    .description("Revoke a token. Commands sent with it fail from then on")
+    .argument("<token>", "The token to revoke")
+    .action(async (token, _opts, command) => {
+      await send(command, async () => {
+        await client.request("revokeToken", { token }, requestOptions);
+      });
+    });
+
+  program
     .command("connections")
     .description("List the connections currently open in the app")
     .addOption(formatOption)
@@ -366,42 +402,6 @@ export function createProgram(options: {
           requestOptions,
         ),
       );
-    });
-
-  program
-    .command("request-access")
-    .alias("r")
-    .description(
-      "Ask for access to a connection. Opens a dialog in the app and waits until it is answered",
-    )
-    .addOption(connectionOption)
-    .addOption(
-      new Option(
-        "-n, --client-name <name>",
-        "Name shown in the approval request. Defaults to \"Unknown client\".",
-      ).argParser(singleValue),
-    )
-    .action(async (opts, command) => {
-      await send(command, () =>
-        client.request(
-          "requestAccess",
-          {
-            connection: opts.connection,
-            clientName: opts.clientName,
-          },
-          requestOptions,
-        ),
-      );
-    });
-
-  program
-    .command("revoke")
-    .description("Revoke a token. Commands sent with it fail from then on")
-    .argument("<token>", "The token to revoke")
-    .action(async (token, _opts, command) => {
-      await send(command, async () => {
-        await client.request("revokeToken", { token }, requestOptions);
-      });
     });
 
   const savedQueries = program

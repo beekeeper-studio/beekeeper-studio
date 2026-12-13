@@ -25,6 +25,10 @@ Options:
   -h, --help                  display help for command
 
 Commands:
+  request-access|r [options]  Ask for access to a connection. Opens a dialog in
+                              the app and waits until it is answered
+  revoke <token>              Revoke a token. Commands sent with it fail from
+                              then on
   connections [options]       List the connections currently open in the app
   schemas [options]           List the schemas in the connected database
   tables [options]            List the tables
@@ -41,10 +45,6 @@ Commands:
                               client was approved for
   create-tab                  Open a new tab and switch to that tab
   switch-tab [options] <id>   Switch to an open tab
-  request-access|r [options]  Ask for access to a connection. Opens a dialog in
-                              the app and waits until it is answered
-  revoke <token>              Revoke a token. Commands sent with it fail from
-                              then on
   saved-queries               Read and write the queries saved in the app
   help [command]              display help for command
 ```
