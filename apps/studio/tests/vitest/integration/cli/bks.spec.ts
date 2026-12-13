@@ -711,24 +711,24 @@ describe("bks", () => {
     });
 
     it("replaces the sql of a query tab", async () => {
-      const result = await shell(`bks tab update 1 select 2 -t ${token}`);
+      const result = await shell(`bks tab query update 1 select 2 -t ${token}`);
       expect(result.err).toBe("");
       expect(tabs[0].sql).toBe("select 2");
-      const notQuery = await shell(`bks tab update 2 select 2 -t ${token}`);
+      const notQuery = await shell(`bks tab query update 2 select 2 -t ${token}`);
       expect(notQuery.err).toContain("Tab 2 is a table tab, not a query tab.");
     });
 
     it("runs a query tab in the app and prints only how it went", async () => {
-      const result = (await shell(`bks tab run 1 -t ${token}`)).json();
+      const result = (await shell(`bks tab query run 1 -t ${token}`)).json();
       expect(result).toEqual({ tabId: 1, status: "succeeded", resultCount: 1 });
       expect(ran).toEqual([{ tabId: 1, sql: "select * from users" }]);
     });
 
     it("runs a query tab only with the query permissions", async () => {
-      const denied = await shell(`bks tab run 3 -t ${token}`);
+      const denied = await shell(`bks tab query run 3 -t ${token}`);
       expect(denied.err).toContain("NOT_PERMITTED");
 
-      await shell(`bks tab run 4 -t ${token}`);
+      await shell(`bks tab query run 4 -t ${token}`);
       expect(confirmed).toEqual([
         expect.objectContaining({ sql: "explain select 1" }),
       ]);
@@ -736,7 +736,7 @@ describe("bks", () => {
     });
 
     it("prints the selected cells of a query tab", async () => {
-      const result = (await shell(`bks tab selected-result 1 -t ${token}`)).json();
+      const result = (await shell(`bks tab query selected-result 1 -t ${token}`)).json();
       expect(result).toEqual({
         tabId: 1,
         resultIndex: 0,
@@ -747,7 +747,7 @@ describe("bks", () => {
           },
         ],
       });
-      const notQuery = await shell(`bks tab selected-result 2 -t ${token}`);
+      const notQuery = await shell(`bks tab query selected-result 2 -t ${token}`);
       expect(notQuery.err).toContain("not a query tab");
     });
 

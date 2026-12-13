@@ -521,7 +521,11 @@ export function createProgram(options: {
       );
     });
 
-  tab
+  const queryTab = tab
+    .command("query")
+    .description("Work with an open query tab");
+
+  queryTab
     .command("update")
     .description(
       "Replace the SQL in a query tab's editor. The SQL is not run or saved",
@@ -543,10 +547,10 @@ export function createProgram(options: {
       );
     });
 
-  tab
+  queryTab
     .command("run")
     .description(
-      "Run a query tab in the app. The results are shown there, not printed; only whether it succeeded is. Runs only the statement types the client was approved for",
+      "Run the query tab in the app. The results are shown there, not printed; only whether it succeeded is. Runs only the statement types the client was approved for",
     )
     .addArgument(new Argument("<id>", "Id of the tab").argParser(tabId))
     .addOption(tokenOption)
@@ -560,7 +564,7 @@ export function createProgram(options: {
       );
     });
 
-  tab
+  queryTab
     .command("selected-result")
     .description(
       "Print the cells selected in a query tab's result table, one entry per selected range",
