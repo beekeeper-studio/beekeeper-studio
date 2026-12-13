@@ -390,7 +390,7 @@ export function menuItems(actionHandler: IMenuActionHandler, settings: IGroupedU
     },
     config: {
       id: 'config',
-      label: 'Config',
+      label: 'Settings...',
       accelerator: 'CommandOrControl+,',
       click: actionHandler.openConfig,
     },
