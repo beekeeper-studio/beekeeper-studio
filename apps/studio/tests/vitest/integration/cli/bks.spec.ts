@@ -33,8 +33,8 @@ import {
   CliError,
   ActionAnswer,
   type ActionRequest,
-  type Tab,
 } from "@beekeeperstudio/client";
+import type { TransportOpenTab } from "@/common/transport/TransportOpenTab";
 import { getDialectData } from "@shared/lib/dialects";
 
 const socketPath =
@@ -548,27 +548,27 @@ describe("bks", () => {
 
   describe("tab", () => {
     /** The tabs the fake app has open. */
-    let tabs: Tab[];
+    let tabs: TransportOpenTab[];
     let opened: { method: string; params: unknown }[];
     let ran: RunQueryTabParams[];
     let confirmed: ActionRequest[];
 
-    function open(method: string, tab: Omit<Tab, "id" | "active" | "unsaved">) {
+    function open(method: string, tab: Partial<TransportOpenTab>) {
       return async (params: unknown) => {
         opened.push({ method, params });
         const id = tabs.length + 1;
-        tabs.push({ id, active: false, unsaved: false, ...tab });
+        tabs.push({ id, position: id, active: false, unsavedChanges: false, ...tab } as TransportOpenTab);
         return id;
       };
     }
 
     beforeEach(async () => {
       tabs = [
-        { id: 1, type: "query", title: "Query #1", active: true, unsaved: true, sql: "select * from users" },
-        { id: 2, type: "table", title: "users", active: false, unsaved: false, name: "users" },
-        { id: 3, type: "query", title: "Writes", active: false, unsaved: false, sql: "delete from users" },
-        { id: 4, type: "query", title: "Explains", active: false, unsaved: false, sql: "explain select 1" },
-      ];
+        { id: 1, tabType: "query", title: "Query #1", position: 0, active: true, unsavedChanges: true, unsavedQueryText: "select * from users" },
+        { id: 2, tabType: "table", title: "users", position: 1, active: false, unsavedChanges: false, tableName: "users" },
+        { id: 3, tabType: "query", title: "Writes", position: 2, active: false, unsavedChanges: false, unsavedQueryText: "delete from users" },
+        { id: 4, tabType: "query", title: "Explains", position: 3, active: false, unsavedChanges: false, unsavedQueryText: "explain select 1" },
+      ] as TransportOpenTab[];
       opened = [];
       ran = [];
       confirmed = [];
@@ -594,14 +594,14 @@ describe("bks", () => {
       rendererServer.addMethod("coreTabs/listTabs", async () => tabs);
       rendererServer.addMethod(
         "coreTabs/openTableTab",
-        open("openTableTab", { type: "table", title: "t" }),
+        open("openTableTab", { tabType: "table", title: "t" }),
       );
       rendererServer.addMethod(
         "coreTabs/openTableStructureTab",
-        open("openTableStructureTab", { type: "table-properties", title: "t" }),
+        open("openTableStructureTab", { tabType: "table-properties", title: "t" }),
       );
       rendererServer.addMethod("coreTabs/updateTab", async ({ tabId, sql }) => {
-        tabs.find((t) => t.id === tabId).sql = sql;
+        tabs.find((t) => t.id === tabId).unsavedQueryText = sql;
       });
       rendererServer.addMethod(
         "tabQueryEditor/getSelectedResult",
@@ -713,7 +713,7 @@ describe("bks", () => {
     it("replaces the sql of a query tab", async () => {
       const result = await shell(`bks tab query update 1 select 2 -t ${token}`);
       expect(result.err).toBe("");
-      expect(tabs[0].sql).toBe("select 2");
+      expect(tabs[0].unsavedQueryText).toBe("select 2");
       const notQuery = await shell(`bks tab query update 2 select 2 -t ${token}`);
       expect(notQuery.err).toContain("Tab 2 is a table tab, not a query tab.");
     });
@@ -752,7 +752,7 @@ describe("bks", () => {
     });
 
     it("takes the negative ids of tabs on a connection that isn't saved", async () => {
-      tabs.push({ id: -3, type: "query", title: "Unsaved", active: false, unsaved: false, sql: "select 1" });
+      tabs.push({ id: -3, tabType: "query", title: "Unsaved", position: 9, active: false, unsavedChanges: false, unsavedQueryText: "select 1" } as TransportOpenTab);
       const result = (await shell(`bks tab get -3 -t ${token}`)).json();
       expect(result.tab.title).toBe("Unsaved");
       const zero = await shell(`bks tab get 0 -t ${token}`);

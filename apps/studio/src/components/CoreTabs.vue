@@ -399,7 +399,6 @@ import type {
   OpenSavedQueryTabParams,
   UpdateTabParams,
 } from '@/lib/utility/RendererMethods'
-import type { Tab as CliTab } from '@beekeeperstudio/client'
 
 const log = rawLog.scope('CoreTabs.vue')
 
@@ -1366,13 +1365,14 @@ export default Vue.extend({
       return tab.id
     },
     async switchTab(params: SwitchTabParams) {
-      await this.setActiveTab(this.findTab(params.tabId))
+      await this.setActiveTab(await this.findTab(params.tabId))
     },
-    findTab(tabId: number): TransportOpenTab {
-      return this.$store.getters['tabs/findTab'](tabId)
+    findTab(tabId: number): Promise<TransportOpenTab> {
+      return this.$store.dispatch('tabs/findTab', tabId)
     },
-    listTabs(): CliTab[] {
-      return this.$store.getters['tabs/cliTabs']
+    listTabs(): TransportOpenTab[] {
+      // Copies, so they go over the port without Vue's observers
+      return this.tabItems.map((tab) => ({ ...tab }))
     },
     async openTableTab(params: OpenTableTabParams) {
       const tab = await this.$store.dispatch('tabs/findOrAddTableTab', { ...params, tabType: 'table' })
@@ -1393,7 +1393,7 @@ export default Vue.extend({
       return this.$store.dispatch('tabs/setQueryText', params)
     },
     async closeTab(params: TabIdParams) {
-      const tab = this.findTab(params.tabId)
+      const tab = await this.findTab(params.tabId)
       await this.close(tab)
       return !this.tabItems.some((t) => t.id === params.tabId)
     },

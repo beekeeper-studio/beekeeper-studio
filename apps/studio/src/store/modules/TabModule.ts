@@ -2,9 +2,9 @@ import _ from 'lodash'
 import { Module } from "vuex";
 import { State as RootState } from '../index'
 import rawLog from '@bksLogger'
-import { TransportOpenTab, duplicate, matches, TabTypeConfig, getFilters, getRawFilter, setFilterInput } from '@/common/transport/TransportOpenTab';
+import { TransportOpenTab, duplicate, matches, TabTypeConfig, setFilterInput } from '@/common/transport/TransportOpenTab';
 import Vue from 'vue';
-import type { Tab as CliTab, TableFilterInput } from '@beekeeperstudio/client';
+import type { TableFilterInput } from '@beekeeperstudio/client';
 
 /** A table or table structure tab to open, by the table it shows. */
 interface OpenTableTabOptions {
@@ -83,43 +83,6 @@ export const TabModule: Module<State, RootState> = {
     },
     sortedTabs(state) {
       return _.sortBy(state.tabs, 'position')
-    },
-    /** Finds an open tab by id, or throws. */
-    findTab(state) {
-      return (tabId: number): TransportOpenTab => {
-        const tab = state.tabs.find((t) => t.id === tabId)
-        if (!tab) throw new Error(`No open tab with id ${tabId}.`)
-        return tab
-      }
-    },
-    /** The open tabs as the CLI describes them, in tab order. */
-    cliTabs(state, getters, rootState): CliTab[] {
-      return getters.sortedTabs.map((tab: TransportOpenTab) => {
-        const result: CliTab = {
-          id: tab.id,
-          type: tab.tabType,
-          title: tab.title,
-          active: state.active?.id === tab.id,
-          unsaved: !!tab.unsavedChanges,
-        }
-        if (tab.tabType === 'table' || tab.tabType === 'table-properties') {
-          result.name = tab.tableName
-          if (tab.schemaName) result.schema = tab.schemaName
-        }
-        if (tab.tabType === 'table') {
-          const filters = getRawFilter(tab) ?? getFilters(tab)
-          if (filters) result.filters = filters as TableFilterInput
-        }
-        if (tab.tabType === 'query') {
-          if (tab.queryId) result.savedQueryId = tab.queryId
-          // A tab that was never shown has not loaded its saved query's text yet.
-          const saved = tab.queryId
-            ? rootState['data/queries']?.items?.find((q) => q.id === tab.queryId)
-            : null
-          result.sql = tab.unsavedQueryText ?? saved?.text ?? ''
-        }
-        return result
-      })
     },
     fatTabs(state, _getters, rootState) {
       return state.tabs.map((tab) => {
@@ -338,9 +301,15 @@ export const TabModule: Module<State, RootState> = {
       }
       return existing
     },
+    /** Finds an open tab by id, or throws. */
+    async findTab(context, tabId: number): Promise<TransportOpenTab> {
+      const tab = context.state.tabs.find((t) => t.id === tabId)
+      if (!tab) throw new Error(`No open tab with id ${tabId}.`)
+      return tab
+    },
     /** Replaces the text in a query tab's editor. */
-    setQueryText(context, { tabId, sql }: { tabId: number, sql: string }) {
-      const tab = context.getters.findTab(tabId)
+    async setQueryText(context, { tabId, sql }: { tabId: number, sql: string }) {
+      const tab = await context.dispatch('findTab', tabId)
       context.commit('replaceTab', { ...tab, unsavedQueryText: sql })
     },
     async setActive(context, tab: TransportOpenTab) {

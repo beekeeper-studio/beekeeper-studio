@@ -6,7 +6,6 @@ import type { ApprovedClientSnapshot } from "@/services/cliServer/types";
 import type { RequestContext } from "@beekeeperstudio/rpc";
 import type {
   Access,
-  Tab,
   TabType,
   TableFilterInput,
   RunQueryTabResult,
@@ -17,6 +16,8 @@ import type {
   ActionRequest,
   ApprovalRequester,
 } from "@beekeeperstudio/client";
+
+import type { TransportOpenTab } from "@/common/transport/TransportOpenTab";
 
 /** What the renderer is asked to open. */
 export interface OpenTabParams {
@@ -71,7 +72,10 @@ export interface RendererMethods {
     params: SwitchTabParams,
     context: RequestContext,
   ) => Promise<void>;
-  "coreTabs/listTabs": (params: Record<string, never>, context: RequestContext) => Promise<Tab[]>;
+  "coreTabs/listTabs": (
+    params: Record<string, never>,
+    context: RequestContext,
+  ) => Promise<TransportOpenTab[]>;
   "coreTabs/openTableTab": (
     params: OpenTableTabParams,
     context: RequestContext,

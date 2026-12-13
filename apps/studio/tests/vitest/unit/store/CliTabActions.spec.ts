@@ -11,7 +11,6 @@ function buildStore() {
     state: {
       workspaceId: -1,
       usedConfig: { id: null },
-      'data/queries': { items: [{ id: 7, text: 'select * from saved' }] },
     },
     modules: { tabs: TabModule },
   })
@@ -58,22 +57,14 @@ describe('tabs/findOrAddTableTab', () => {
   })
 })
 
-describe('tabs/cliTabs', () => {
-  it('describes each tab, with the sql of query tabs and the filter of table tabs', async () => {
-    const table = await store.dispatch('tabs/findOrAddTableTab', { ...users, tabType: 'table', filters: 'id = 1' })
-    const saved = await store.dispatch('tabs/add', { item: { tabType: 'query', title: 'Saved', queryId: 7, unsavedChanges: false }, endOfPosition: true })
-    const draft = await store.dispatch('tabs/add', { item: { tabType: 'query', title: 'Draft', unsavedChanges: true }, endOfPosition: true })
-    await store.dispatch('tabs/setActive', draft)
-    await store.dispatch('tabs/setQueryText', { tabId: draft.id, sql: 'select 1' })
-
-    expect(store.getters['tabs/cliTabs']).toEqual([
-      { id: table.id, type: 'table', title: 'users', active: false, unsaved: false, name: 'users', schema: 'public', filters: 'id = 1' },
-      { id: saved.id, type: 'query', title: 'Saved', active: false, unsaved: false, savedQueryId: 7, sql: 'select * from saved' },
-      { id: draft.id, type: 'query', title: 'Draft', active: true, unsaved: true, sql: 'select 1' },
-    ])
+describe('tabs/findTab and tabs/setQueryText', () => {
+  it('replaces the text of a query tab', async () => {
+    const tab = await store.dispatch('tabs/add', { item: { tabType: 'query', title: 'Draft', unsavedChanges: true }, endOfPosition: true })
+    await store.dispatch('tabs/setQueryText', { tabId: tab.id, sql: 'select 1' })
+    expect((await store.dispatch('tabs/findTab', tab.id)).unsavedQueryText).toBe('select 1')
   })
 
-  it('throws for a tab that is not open', () => {
-    expect(() => store.getters['tabs/findTab'](99)).toThrow('No open tab with id 99.')
+  it('throws for a tab that is not open', async () => {
+    await expect(store.dispatch('tabs/findTab', 99)).rejects.toThrow('No open tab with id 99.')
   })
 })
