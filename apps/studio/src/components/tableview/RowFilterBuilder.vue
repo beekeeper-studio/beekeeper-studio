@@ -202,7 +202,7 @@ const isEmpty = (s) => _.isEmpty(_.trim(s))
 
 export default Vue.extend({
   components: { BuilderFilter },
-  props: ["columns", "reactiveFilters"],
+  props: ["columns", "reactiveFilters", "rawFilter"],
   data() {
     return {
       hideInMinimalMode: true,
@@ -296,6 +296,13 @@ export default Vue.extend({
     updateMinimalModeByFilterRaw() {
       this.hideInMinimalMode = this.filterRaw === ''
     },
+    /** Shows a raw condition set from outside, eg by the CLI. */
+    applyRawFilter() {
+      if (!this.rawFilter || !this.canRawFilter) return;
+      this.filterRaw = this.rawFilter;
+      this.hideInMinimalMode = false;
+      this.filterMode = RAW;
+    },
   },
   watch: {
     filters: {
@@ -320,7 +327,12 @@ export default Vue.extend({
       },
     },
     filterMode() {
+      // Leaving raw mode: keep the builder's filters on the tab instead of the raw one
+      if (this.filterMode === BUILDER) this.$emit("input", this.filters);
       this.submit();
+    },
+    rawFilter() {
+      this.applyRawFilter();
     },
     externalFilters() {
       this.hideInMinimalMode = checkEmptyFilters(this.externalFilters)
@@ -333,6 +345,7 @@ export default Vue.extend({
     if (this.dialectData?.disabledFeatures?.builderFilters) {
       this.filterMode = RAW;
     }
+    this.applyRawFilter();
   },
 });
 </script>

@@ -103,22 +103,24 @@ function formatQueryResult(result: NgQueryResult): StatementResult {
   };
 }
 
-export async function executeQuery(
-  params: QueryParams,
+/**
+ * Checks `sql` against the client's query permissions, asking the user for the
+ * statement types set to "always-ask". Throws when it may not run.
+ */
+export async function authorizeQuery(
   context: CliRequestContext,
-): Promise<QueryResult> {
+  sql: string,
+): Promise<{ editedSql?: string }> {
   const { state } = context;
   const access = context.client.access;
   const allowed = executionTypesWith(access, "allow");
   const asked = executionTypesWith(access, "always-ask");
-  // The user's own edit runs without checks, the same as in a query tab.
-  let editedSql: string | undefined;
   try {
     const checker = new QueryPermissionChecker(state.connection.dialect, [
       ...allowed,
       ...asked,
     ]);
-    checker.assert(params.sql);
+    checker.assert(sql);
   } catch (error) {
     if (error instanceof QueryPermissionError) {
       // A typo makes a statement unrecognisable, which reads like a permission problem otherwise.
@@ -146,19 +148,25 @@ export async function executeQuery(
       state.connection.dialect,
       allowed,
     );
-    checker.assert(params.sql);
+    checker.assert(sql);
   } catch (error) {
     if (!(error instanceof QueryPermissionError)) {
       throw error;
     }
     const needs = error.needs.join(", ");
-    const answer = await confirm(
-      context,
-      `run ${needs} statements`,
-      params.sql,
-    );
-    editedSql = answer.editedSql;
+    const answer = await confirm(context, `run ${needs} statements`, sql);
+    return { editedSql: answer.editedSql };
   }
+  return {};
+}
+
+export async function executeQuery(
+  params: QueryParams,
+  context: CliRequestContext,
+): Promise<QueryResult> {
+  const { state } = context;
+  // The user's own edit runs without checks, the same as in a query tab.
+  const { editedSql } = await authorizeQuery(context, params.sql);
   const query = await state.connection.query(
     editedSql ?? params.sql,
     undefined,

@@ -1743,6 +1743,29 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
           this.error = 'No query to run'
         }
       },
+      /**
+       * Runs `sql` in this tab for a CLI client, so the user sees the results
+       * here. Reports how it went, never the rows.
+       */
+      async runFromCli(sql: string) {
+        // The tab loads its editor once it is shown.
+        for (let waited = 0; !this.initialized && waited < 10000; waited += 50) {
+          await wait(50)
+        }
+        if (!this.initialized) {
+          throw new Error(`Tab ${this.tab.id} did not finish loading.`)
+        }
+        this.runningType = 'everything'
+        this.currentlySelectedQuery = null
+        await this.submitQuery(sql)
+        if (this.error) {
+          return { status: 'failed', error: this.error.message ?? String(this.error) }
+        }
+        if (this.results.length === 0 && this.hasParams) {
+          return { status: 'needs-input' }
+        }
+        return { status: 'succeeded', resultCount: this.results.length }
+      },
       async maybeReserveConnection() {
         try {
           await this.connection.reserveConnection(this.tab.id);

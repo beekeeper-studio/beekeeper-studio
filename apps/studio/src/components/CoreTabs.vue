@@ -98,6 +98,7 @@
       >
         <QueryEditor
           v-if="tab.tabType === 'query'"
+          ref="queryEditors"
           :active="activeTab?.id === tab.id"
           :tab="tab"
           :tab-id="tab.id"
@@ -387,10 +388,20 @@ import SqlFilesImportModal from '@/components/common/modals/SqlFilesImportModal.
 import Shell from './TabShell.vue'
 
 import { safeSqlFormat as safeFormat } from '@/common/utils';
-import { TabTypeConfig, TransportOpenTab, TransportPluginTab, setFilters, matches, duplicate } from '@/common/transport/TransportOpenTab'
+import { TabTypeConfig, TransportOpenTab, TransportPluginTab, setFilters, setRawFilter, getFilters, getRawFilter, matches, duplicate } from '@/common/transport/TransportOpenTab'
 import { wait } from '@/shared/lib/wait'
 import rawLog from '@bksLogger'
-import type { OpenTabParams, SwitchTabParams } from '@/lib/utility/RendererMethods'
+import type {
+  OpenTabParams,
+  SwitchTabParams,
+  TabIdParams,
+  OpenTableTabParams,
+  OpenTableStructureTabParams,
+  OpenSavedQueryTabParams,
+  UpdateTabParams,
+  RunQueryTabParams,
+} from '@/lib/utility/RendererMethods'
+import type { Tab as CliTab, TableFilterInput } from '@beekeeperstudio/client'
 
 const log = rawLog.scope('CoreTabs.vue')
 
@@ -529,6 +540,13 @@ export default Vue.extend({
       return [
         { "coreTabs/openTab": this.createTabFromCli },
         { "coreTabs/switchTab": this.switchTabFromCli },
+        { "coreTabs/listTabs": this.listTabsFromCli },
+        { "coreTabs/openTableTab": this.openTableTabFromCli },
+        { "coreTabs/openTableStructureTab": this.openTableStructureTabFromCli },
+        { "coreTabs/openSavedQueryTab": this.openSavedQueryTabFromCli },
+        { "coreTabs/updateTab": this.updateTabFromCli },
+        { "coreTabs/runQueryTab": this.runQueryTabFromCli },
+        { "coreTabs/closeTab": this.closeTabFromCli },
       ];
     },
     rootBindings() {
@@ -1356,6 +1374,114 @@ export default Vue.extend({
         throw new Error(`No open tab with id ${params.tabId}.`)
       }
       await this.setActiveTab(tab)
+    },
+    findTabFromCli(tabId: number): TransportOpenTab {
+      const tab = this.tabItems.find((t) => t.id === tabId)
+      if (!tab) {
+        throw new Error(`No open tab with id ${tabId}.`)
+      }
+      return tab
+    },
+    toCliTab(tab: TransportOpenTab): CliTab {
+      const result: CliTab = {
+        id: tab.id,
+        type: tab.tabType,
+        title: tab.title,
+        active: this.activeTab?.id === tab.id,
+        unsaved: !!tab.unsavedChanges,
+      }
+      if (tab.tabType === 'table' || tab.tabType === 'table-properties') {
+        result.name = tab.tableName
+        if (tab.schemaName) result.schema = tab.schemaName
+      }
+      if (tab.tabType === 'table') {
+        const filters = getRawFilter(tab) ?? getFilters(tab)
+        if (filters) result.filters = filters
+      }
+      if (tab.tabType === 'query') {
+        if (tab.queryId) result.savedQueryId = tab.queryId
+        // A tab that was never shown has not loaded its saved query's text yet.
+        const saved = tab.queryId
+          ? this.$store.state['data/queries']?.items?.find((q) => q.id === tab.queryId)
+          : null
+        result.sql = tab.unsavedQueryText ?? saved?.text ?? ''
+      }
+      return result
+    },
+    listTabsFromCli(): CliTab[] {
+      return this.tabItems.map((tab) => this.toCliTab(tab))
+    },
+    applyFiltersFromCli(tab: TransportOpenTab, filters: TableFilterInput | undefined) {
+      if (typeof filters === 'string') {
+        setRawFilter(tab, filters)
+      } else {
+        setFilters(tab, filters ?? null)
+      }
+    },
+    async openTableTabFromCli(params: OpenTableTabParams) {
+      const tab = {
+        tabType: 'table',
+        title: params.name,
+        tableName: params.name,
+        schemaName: params.schema,
+        entityType: params.entityType,
+        titleScope: 'all',
+        unsavedChanges: false,
+      } as TransportOpenTab
+      this.applyFiltersFromCli(tab, params.filters)
+      const existing = this.tabItems.find((t) => matches(t, tab))
+      if (existing) {
+        if (params.filters !== undefined) {
+          this.applyFiltersFromCli(existing, params.filters)
+          await this.$store.dispatch('tabs/save', existing)
+        }
+        await this.setActiveTab(existing)
+        return existing.id
+      }
+      const saved = await this.addTab(tab)
+      return saved.id
+    },
+    async openTableStructureTabFromCli(params: OpenTableStructureTabParams) {
+      const tab = {
+        tabType: 'table-properties',
+        title: params.name,
+        tableName: params.name,
+        schemaName: params.schema,
+        entityType: params.entityType,
+        unsavedChanges: false,
+      } as TransportOpenTab
+      const existing = this.tabItems.find((t) => matches(t, tab))
+      if (existing) {
+        await this.setActiveTab(existing)
+        return existing.id
+      }
+      const saved = await this.addTab(tab)
+      return saved.id
+    },
+    async openSavedQueryTabFromCli(params: OpenSavedQueryTabParams) {
+      await this.$store.dispatch('data/queries/reload', params.id)
+      await this.favoriteClick({ id: params.id, title: params.title })
+      return this.activeTab.id
+    },
+    async updateTabFromCli(params: UpdateTabParams) {
+      const tab = this.findTabFromCli(params.tabId)
+      await this.updateTab({ ...tab, unsavedQueryText: params.sql })
+    },
+    async runQueryTabFromCli(params: RunQueryTabParams) {
+      const tab = this.findTabFromCli(params.tabId)
+      await this.setActiveTab(tab)
+      await this.$nextTick()
+      const editors = [].concat(this.$refs.queryEditors ?? [])
+      const editor = editors.find((e) => e.tab?.id === params.tabId)
+      if (!editor) {
+        throw new Error(`Tab ${params.tabId} is not a query tab.`)
+      }
+      return await editor.runFromCli(params.sql)
+    },
+    async closeTabFromCli(params: TabIdParams) {
+      const tab = this.findTabFromCli(params.tabId)
+      await this.close(tab)
+      return !this.tabItems.some((t) => t.id === params.tabId)
     },
     savedQueryChangedFromCli({ id }: { id: number }) {
       return this.$store.dispatch('data/queries/reload', id)

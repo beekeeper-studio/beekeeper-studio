@@ -18,6 +18,14 @@ export const METHODS = [
   "executeQuery",
   "openTab",
   "switchTab",
+  "listTabs",
+  "getTab",
+  "openTableTab",
+  "openTableStructureTab",
+  "openSavedQueryTab",
+  "updateTab",
+  "runQueryTab",
+  "closeTab",
   "listSavedQueries",
   "getSavedQuery",
   "createSavedQuery",
@@ -40,6 +48,39 @@ export type EntityType = (typeof ENTITY_TYPES)[number];
 export const TAB_TYPES = ["query"] as const;
 
 export type TabType = (typeof TAB_TYPES)[number];
+
+/** The operators a table tab's filter builder offers. */
+export const TABLE_FILTER_TYPES = [
+  "=",
+  "!=",
+  "like",
+  "not like",
+  "ilike",
+  "not ilike",
+  "<",
+  "<=",
+  ">",
+  ">=",
+  "in",
+  "not in",
+  "is",
+  "is not",
+] as const;
+
+export type TableFilterType = (typeof TABLE_FILTER_TYPES)[number];
+
+/** One row of a table tab's filter builder. */
+export interface TableFilter {
+  field: string;
+  type: TableFilterType;
+  /** A list for "in" and "not in". Left out for "is" and "is not" (null checks). */
+  value?: string | string[];
+  /** How this row joins the one before it. Defaults to AND. */
+  op?: "AND" | "OR";
+}
+
+/** Builder rows, or a raw condition such as `name like 'A%'`. */
+export type TableFilterInput = string | TableFilter[];
 
 /**
  * Every execution type the approval form offers. Transaction control (BEGIN,
@@ -103,6 +144,14 @@ export interface Access {
   updateSavedQuery: Permission;
   openTab: Permission;
   switchTab: Permission;
+  listTabs: Permission;
+  getTab: Permission;
+  openTableTab: Permission;
+  openTableStructureTab: Permission;
+  openSavedQueryTab: Permission;
+  updateTab: Permission;
+  runQueryTab: Permission;
+  closeTab: Permission;
 }
 
 /** What the notice for an "always-ask" permission shows. */
@@ -241,6 +290,104 @@ export interface SwitchTabParams {
   tabId: number;
 }
 
+/** The kind of an open tab, as the app names it, e.g. "query", "table", "table-properties". */
+export type OpenTabType = string;
+
+export interface TabSummary {
+  id: number;
+  type: OpenTabType;
+  title: string;
+  /** Whether it is the tab on screen. */
+  active: boolean;
+  /** Whether it has changes that are not saved. */
+  unsaved: boolean;
+  /** Table and table structure tabs. */
+  name?: string;
+  schema?: string;
+  /** Query tabs opened from a saved query. */
+  savedQueryId?: number;
+}
+
+export interface Tab extends TabSummary {
+  /** The SQL in the editor of a query tab. */
+  sql?: string;
+  /** The filter of a table tab. */
+  filters?: TableFilterInput;
+}
+
+export interface TabsParams {
+  token: string;
+}
+
+export interface TabsResult {
+  tabs: TabSummary[];
+}
+
+export interface TabParams {
+  token: string;
+  tabId: number;
+}
+
+export interface TabResult {
+  tab: Tab;
+}
+
+export interface OpenTableTabParams {
+  token: string;
+  /** Table or view name. */
+  name: string;
+  schema?: string;
+  /** Applied in the tab's filter builder. */
+  filters?: TableFilterInput;
+}
+
+export interface OpenTableStructureTabParams {
+  token: string;
+  /** Table or view name. */
+  name: string;
+  schema?: string;
+}
+
+export interface OpenSavedQueryTabParams {
+  token: string;
+  /** Id of the saved query. */
+  id: number;
+}
+
+export interface UpdateTabParams {
+  token: string;
+  tabId: number;
+  /** New SQL for a query tab's editor. It is not run or saved. */
+  sql: string;
+}
+
+export interface RunQueryTabParams {
+  token: string;
+  tabId: number;
+}
+
+/** What happened when a query tab was run. The rows stay in the app. */
+export interface RunQueryTabResult {
+  tabId: number;
+  /**
+   * - `succeeded`: every statement ran; the results are shown in the tab.
+   * - `failed`: a statement failed; the error is shown in the tab.
+   * - `needs-input`: the SQL has parameters, so the app asks the user for them.
+   */
+  status: "succeeded" | "failed" | "needs-input";
+  /** How many result sets the tab shows. */
+  resultCount?: number;
+  /** Set when the run failed. */
+  error?: string;
+  /** Set when the user edited the SQL before allowing it, so this SQL ran instead. */
+  editedSql?: string;
+}
+
+export interface CloseTabResult {
+  /** False when the user kept the tab open, e.g. to keep unsaved changes. */
+  closed: boolean;
+}
+
 export interface RequestAccessParams {
   clientName?: string;
   connection?: string;
@@ -313,6 +460,14 @@ export interface Methods {
   executeQuery: (params: QueryParams) => QueryResult;
   openTab: (params: OpenTabParams) => OpenTabResult;
   switchTab: (params: SwitchTabParams) => void;
+  listTabs: (params: TabsParams) => TabsResult;
+  getTab: (params: TabParams) => TabResult;
+  openTableTab: (params: OpenTableTabParams) => OpenTabResult;
+  openTableStructureTab: (params: OpenTableStructureTabParams) => OpenTabResult;
+  openSavedQueryTab: (params: OpenSavedQueryTabParams) => OpenTabResult;
+  updateTab: (params: UpdateTabParams) => void;
+  runQueryTab: (params: RunQueryTabParams) => RunQueryTabResult;
+  closeTab: (params: TabParams) => CloseTabResult;
   listSavedQueries: (params: SavedQueriesParams) => SavedQueriesResult;
   getSavedQuery: (params: SavedQueryParams) => SavedQueryResult;
   createSavedQuery: (params: CreateSavedQueryParams) => SavedQueryResult;

@@ -4,7 +4,13 @@ import type {
 } from "@/services/cliServer/auditLog";
 import type { ApprovedClientSnapshot } from "@/services/cliServer/types";
 import type { RequestContext } from "@beekeeperstudio/rpc";
-import type { Access, TabType } from "@beekeeperstudio/client";
+import type {
+  Access,
+  Tab,
+  TabType,
+  TableFilterInput,
+  RunQueryTabResult,
+} from "@beekeeperstudio/client";
 import type {
   ActionAnswer,
   ActionRequest,
@@ -21,6 +27,39 @@ export interface SwitchTabParams {
   tabId: number;
 }
 
+export interface TabIdParams {
+  tabId: number;
+}
+
+export interface OpenTableTabParams {
+  name: string;
+  schema?: string;
+  entityType: string;
+  filters?: TableFilterInput;
+}
+
+export interface OpenTableStructureTabParams {
+  name: string;
+  schema?: string;
+  entityType: string;
+}
+
+export interface OpenSavedQueryTabParams {
+  id: number;
+  title: string;
+}
+
+export interface UpdateTabParams {
+  tabId: number;
+  sql: string;
+}
+
+export interface RunQueryTabParams {
+  tabId: number;
+  /** The SQL that was checked against the client's permissions; exactly this runs. */
+  sql: string;
+}
+
 /** Methods a renderer registers on UtilityConnection, for the utility process to call. */
 export interface RendererMethods {
   "coreTabs/openTab": (
@@ -31,6 +70,31 @@ export interface RendererMethods {
     params: SwitchTabParams,
     context: RequestContext,
   ) => Promise<void>;
+  "coreTabs/listTabs": (params: Record<string, never>, context: RequestContext) => Promise<Tab[]>;
+  "coreTabs/openTableTab": (
+    params: OpenTableTabParams,
+    context: RequestContext,
+  ) => Promise<number>;
+  "coreTabs/openTableStructureTab": (
+    params: OpenTableStructureTabParams,
+    context: RequestContext,
+  ) => Promise<number>;
+  "coreTabs/openSavedQueryTab": (
+    params: OpenSavedQueryTabParams,
+    context: RequestContext,
+  ) => Promise<number>;
+  "coreTabs/updateTab": (
+    params: UpdateTabParams,
+    context: RequestContext,
+  ) => Promise<void>;
+  "coreTabs/runQueryTab": (
+    params: RunQueryTabParams,
+    context: RequestContext,
+  ) => Promise<Omit<RunQueryTabResult, "tabId" | "editedSql">>;
+  "coreTabs/closeTab": (
+    params: TabIdParams,
+    context: RequestContext,
+  ) => Promise<boolean>;
   "cli/requestAccess": (
     params: ApprovalRequester,
     context: RequestContext,

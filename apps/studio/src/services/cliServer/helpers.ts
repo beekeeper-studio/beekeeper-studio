@@ -6,7 +6,9 @@ import {
   type Entity,
   type TableParams,
   type TableResult,
+  type Tab,
 } from "@beekeeperstudio/client";
+import { z } from "zod";
 import { FavoriteQuery } from "@/common/appdb/models/favorite_query";
 import type { State } from "@/handlers/handlerState";
 import _ from "lodash";
@@ -164,3 +166,55 @@ export function connectionDisplayName(state: State): string {
     : [config?.host, database].filter(Boolean).join("/");
   return location ? `${type} ${location}` : `${type} ${state.id.slice(0, 8)}`;
 }
+
+export const LIST_TABS_HINT = "Run `bks tab list` to see the open tabs.";
+
+/** An open tab, by id. Throws NOT_FOUND when it is not open. */
+export async function findOpenTab(
+  context: CliRequestContext,
+  tabId: number,
+): Promise<Tab> {
+  const tabs = await context.state.rendererClient.request(
+    "coreTabs/listTabs",
+    {},
+  );
+  const tab = tabs.find((t) => t.id === Number(tabId));
+  if (!tab) {
+    throw new CliError("NOT_FOUND", `No open tab with id ${tabId}.`, {
+      hint: LIST_TABS_HINT,
+    });
+  }
+  return tab;
+}
+
+/** An open query tab, by id. Throws when it is not open or is another kind of tab. */
+export async function findQueryTab(
+  context: CliRequestContext,
+  tabId: number,
+): Promise<Tab> {
+  const tab = await findOpenTab(context, tabId);
+  if (tab.type !== "query") {
+    throw new CliError(
+      "NOT_FOUND",
+      `Tab ${tabId} is a ${tab.type} tab, not a query tab.`,
+      { hint: LIST_TABS_HINT },
+    );
+  }
+  return tab;
+}
+
+export const tabIdSchema = z
+  .unknown()
+  .refine((id) => Number.isInteger(Number(id)) && Number(id) > 0, {
+    error: (issue) =>
+      issue.input === undefined
+        ? "The id of a tab is needed."
+        : `"${issue.input}" is not a tab id.`,
+    params: { hint: LIST_TABS_HINT },
+  })
+  .describe("Id of the tab, from list_tabs.");
+
+export const tableNameSchema = z
+  .string({ error: "A table or view name is needed." })
+  .min(1, { error: "A table or view name is needed." })
+  .describe("Table or view name.");

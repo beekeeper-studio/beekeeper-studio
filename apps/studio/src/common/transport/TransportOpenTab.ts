@@ -126,6 +126,25 @@ export function getFilters(obj: TransportOpenTab): Nullable<TableFilter[]> {
   return null;
 }
 
+/**
+ * A raw filter condition (eg `name like 'A%'`) is kept in `filters` as a JSON
+ * string, next to the builder's JSON array. getFilters ignores it.
+ */
+export function setRawFilter(obj: TransportOpenTab, raw: Nullable<string>) {
+  obj.filters = raw ? JSON.stringify(raw) : null;
+  return obj;
+}
+
+export function getRawFilter(obj: TransportOpenTab): Nullable<string> {
+  try {
+    if (!obj.filters) return null;
+    const result = JSON.parse(obj.filters);
+    return _.isString(result) ? result : null;
+  } catch (ex) {
+    return null;
+  }
+}
+
 export function isBeta(obj: TransportOpenTab): boolean {
   const betaTypes = ['backup', 'import-export-database', 'restore', 'import-table'];
 

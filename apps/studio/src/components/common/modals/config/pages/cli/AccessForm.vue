@@ -213,7 +213,7 @@
 
     <control-row
       v-if="!hideOptions.includes('openTab')"
-      title="Open tabs"
+      title="Open query tabs"
     >
       <permission-select
         :value="value.openTab"
@@ -230,6 +230,99 @@
         :value="value.switchTab"
         :disabled="disabled"
         @input="update({ switchTab: $event })"
+      />
+    </control-row>
+
+    <control-row
+      v-if="!hideOptions.includes('listTabs')"
+      title="List tabs"
+      description="Titles and types of the open tabs."
+    >
+      <permission-select
+        :value="value.listTabs"
+        :disabled="disabled"
+        @input="update({ listTabs: $event })"
+      />
+    </control-row>
+
+    <control-row
+      v-if="!hideOptions.includes('getTab')"
+      title="Read tabs"
+      description="SQL of a query tab, or filter of a table tab."
+    >
+      <permission-select
+        :value="value.getTab"
+        :disabled="disabled"
+        @input="update({ getTab: $event })"
+      />
+    </control-row>
+
+    <control-row
+      v-if="!hideOptions.includes('openTableTab')"
+      title="Open table tabs"
+      description="Table data is shown in the app, not sent to the client."
+    >
+      <permission-select
+        :value="value.openTableTab"
+        :disabled="disabled"
+        @input="update({ openTableTab: $event })"
+      />
+    </control-row>
+
+    <control-row
+      v-if="!hideOptions.includes('openTableStructureTab')"
+      title="Open table structure tabs"
+    >
+      <permission-select
+        :value="value.openTableStructureTab"
+        :disabled="disabled"
+        @input="update({ openTableStructureTab: $event })"
+      />
+    </control-row>
+
+    <control-row
+      v-if="!hideOptions.includes('openSavedQueryTab')"
+      title="Open saved query tabs"
+    >
+      <permission-select
+        :value="value.openSavedQueryTab"
+        :disabled="disabled"
+        @input="update({ openSavedQueryTab: $event })"
+      />
+    </control-row>
+
+    <control-row
+      v-if="!hideOptions.includes('updateTab')"
+      title="Edit query tabs"
+      description="Replaces the SQL in a query tab's editor."
+    >
+      <permission-select
+        :value="value.updateTab"
+        :disabled="disabled"
+        @input="update({ updateTab: $event })"
+      />
+    </control-row>
+
+    <control-row
+      v-if="!hideOptions.includes('runQueryTab')"
+      title="Run query tabs"
+      description="Results are shown in the app, not sent to the client. The SQL also needs the Queries permissions."
+    >
+      <permission-select
+        :value="value.runQueryTab"
+        :disabled="disabled"
+        @input="update({ runQueryTab: $event })"
+      />
+    </control-row>
+
+    <control-row
+      v-if="!hideOptions.includes('closeTab')"
+      title="Close tabs"
+    >
+      <permission-select
+        :value="value.closeTab"
+        :disabled="disabled"
+        @input="update({ closeTab: $event })"
       />
     </control-row>
   </div>

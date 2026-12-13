@@ -37,6 +37,14 @@
               'updateSavedQuery',
               'openTab',
               'switchTab',
+              'listTabs',
+              'getTab',
+              'openTableTab',
+              'openTableStructureTab',
+              'openSavedQueryTab',
+              'updateTab',
+              'runQueryTab',
+              'closeTab',
             ]"
             disabled
             class="hide-permission-dropdowns"
@@ -170,6 +178,14 @@ export default Vue.extend({
         updateSavedQuery: "deny",
         openTab: "deny",
         switchTab: "deny",
+        listTabs: "deny",
+        getTab: "deny",
+        openTableTab: "deny",
+        openTableStructureTab: "deny",
+        openSavedQueryTab: "deny",
+        updateTab: "deny",
+        runQueryTab: "deny",
+        closeTab: "deny",
       };
     },
     fullAccess(): Access {
@@ -194,6 +210,14 @@ export default Vue.extend({
         updateSavedQuery: "allow",
         openTab: "allow",
         switchTab: "allow",
+        listTabs: "allow",
+        getTab: "allow",
+        openTableTab: "allow",
+        openTableStructureTab: "allow",
+        openSavedQueryTab: "allow",
+        updateTab: "allow",
+        runQueryTab: "allow",
+        closeTab: "allow",
       };
     },
     access(): Access {

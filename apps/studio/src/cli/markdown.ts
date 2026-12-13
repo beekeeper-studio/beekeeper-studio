@@ -14,6 +14,7 @@ import type {
   IndexesResult,
   TriggersResult,
   TableResult,
+  TabsResult,
 } from "@beekeeperstudio/client";
 
 function entityList(entities: Entity[] = [], empty: string): string {
@@ -248,6 +249,21 @@ const markdownFormatters = {
     return lines.join("\n");
   },
 
+  tabs(result: TabsResult): string {
+    if (result.tabs.length === 0) {
+      return "No open tabs.";
+    }
+    return table(
+      ["Id", "Type", "Title", "Active", "Unsaved"],
+      result.tabs.map((t) => [
+        t.id,
+        t.type,
+        t.title,
+        yesNo(t.active),
+        yesNo(t.unsaved),
+      ]),
+    );
+  },
   savedQueries(result: SavedQueriesResult): string {
     if (result.savedQueries.length === 0) {
       return "No saved queries.";

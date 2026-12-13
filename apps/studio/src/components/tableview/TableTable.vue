@@ -17,6 +17,7 @@
         v-if="table.columns && table.columns.length"
         :columns="table.columns"
         :reactive-filters="tableFilters"
+        :raw-filter="rawFilter"
         @input="handleRowFilterBuilderInput"
         @submit="triggerFilter"
       />
@@ -348,7 +349,7 @@ import { escapeHtml, FormatterParams } from '@shared/lib/tabulator';
 import { pasteRange, readClipboardRows, copyActionsMenu, pasteActionsMenu, commonColumnMenu, createMenuItem, resizeAllColumnsToFixedWidth, resizeAllColumnsToFitContent, resizeAllColumnsToFitContentAction } from '@/lib/menu/tableMenu';
 import { selectedCells, tabulatorForTableData } from "@/common/tabulator";
 import { TransportTabulatorPersistence } from "@/common/transport/TransportTabulatorPersistence";
-import { getFilters, setFilters } from "@/common/transport/TransportOpenTab"
+import { getFilters, setFilters, getRawFilter, setRawFilter } from "@/common/transport/TransportOpenTab"
 import { ExpandablePath, parseRowDataForJsonViewer } from '@/lib/data/jsonViewer'
 import { stringToTypedArray, removeUnsortableColumnsFromSortBy } from "@/common/utils";
 import { UpdateOptions } from "@/lib/data/jsonViewer";
@@ -374,6 +375,10 @@ export default Vue.extend({
       selectedCellCount: 0,
       filters: [],
       tableFilters: [createTableFilter(this.table.columns?.[0]?.columnName)],
+      /** A raw condition set on the tab from outside, eg by the CLI, for the filter builder to show. */
+      rawFilter: null,
+      /** The last value this table wrote to tab.filters. */
+      ownTabFilters: null,
       headerFilter: true,
       columnsSet: false,
       tabulator: null,
@@ -675,6 +680,11 @@ export default Vue.extend({
     filters() {
       this.tabulator?.setData()
     },
+    "tab.filters"(value: string | null) {
+      // Only react to filters set from outside this table, eg by the CLI
+      if (value === this.ownTabFilters) return
+      if (this.initialized && this.active) this.syncFiltersFromTab()
+    },
     allColumnsSelected() {
       this.resetPendingChanges()
     },
@@ -702,10 +712,7 @@ export default Vue.extend({
 
         // If the filters in this.tab have changed, reapply them. We probably
         // clicked a foreign key cell from other tab.
-        if (!_.isEqual(getFilters(this.tab), this.tableFilters)) {
-          this.tableFilters = getFilters(this.tab)
-          this.triggerFilter(this.tableFilters)
-        }
+        this.syncFiltersFromTab()
 
         if (this.enabledMinimalModeWhileInactive) {
           this.enabledMinimalModeWhileInactive = false
@@ -1301,7 +1308,13 @@ export default Vue.extend({
       })
 
       this.tableFilters = getFilters(this.tab) || [createTableFilter(this.table.columns?.[0]?.columnName)]
-      this.filters = normalizeFilters(this.tableFilters || [])
+      const rawFilter = getRawFilter(this.tab)
+      if (rawFilter) {
+        this.rawFilter = rawFilter
+        this.filters = rawFilter
+      } else {
+        this.filters = normalizeFilters(this.tableFilters || [])
+      }
     },
     /** Opens the JSON sidebar on the selected row. Leads the cell and row menus. */
     viewAsJsonMenuItem(ranges: RangeComponent[]) {
@@ -2049,6 +2062,27 @@ export default Vue.extend({
         return;
       }
       this.filters = filters
+      // Builder filters are kept by handleRowFilterBuilderInput; keep a raw one too.
+      if (_.isString(filters) && filters !== getRawFilter(this.tab)) {
+        setRawFilter(this.tab, filters)
+        this.ownTabFilters = this.tab.filters
+        this.debouncedSaveTab(this.tab)
+      }
+    },
+    /** Applies the filters kept on the tab when something else changed them. */
+    syncFiltersFromTab() {
+      const rawFilter = getRawFilter(this.tab)
+      if (rawFilter) {
+        if (this.filters !== rawFilter) {
+          this.rawFilter = rawFilter
+          this.triggerFilter(rawFilter)
+        }
+        return
+      }
+      if (!_.isEqual(getFilters(this.tab), this.tableFilters)) {
+        this.tableFilters = getFilters(this.tab)
+        this.triggerFilter(this.tableFilters)
+      }
     },
     dataFetch(_url, _config, params) {
       this.dataLoading = true
@@ -2348,6 +2382,7 @@ export default Vue.extend({
     },
     handleRowFilterBuilderInput(filters: TableFilter[]) {
       setFilters(this.tab, filters)
+      this.ownTabFilters = this.tab.filters
       this.debouncedSaveTab(this.tab)
     },
     // FIXME rename to expandForeignKeys (with s at the end), and it should be able

@@ -37,6 +37,23 @@ import {
 import { executeQuery, executeQueryParamsSchema } from "./methods/executeQuery";
 import { openTab, openTabParamsSchema } from "./methods/openTab";
 import { switchTab, switchTabParamsSchema } from "./methods/switchTab";
+import { listTabs } from "./methods/listTabs";
+import { getTab, getTabParamsSchema } from "./methods/getTab";
+import {
+  openTableTab,
+  openTableTabParamsSchema,
+} from "./methods/openTableTab";
+import {
+  openTableStructureTab,
+  openTableStructureTabParamsSchema,
+} from "./methods/openTableStructureTab";
+import {
+  openSavedQueryTab,
+  openSavedQueryTabParamsSchema,
+} from "./methods/openSavedQueryTab";
+import { updateTab, updateTabParamsSchema } from "./methods/updateTab";
+import { runQueryTab, runQueryTabParamsSchema } from "./methods/runQueryTab";
+import { closeTab, closeTabParamsSchema } from "./methods/closeTab";
 import { listSavedQueries } from "./methods/listSavedQueries";
 import { getSavedQuery, getSavedQueryParamsSchema } from "./methods/getSavedQuery";
 import {
@@ -63,8 +80,16 @@ const PERMISSION_LABELS: Record<AccessKey, string> = {
   getTableKeys: "read table keys",
   listTableIndexes: "read table indexes",
   listTableTriggers: "read table triggers",
-  openTab: "open tabs",
+  openTab: "open query tabs",
   switchTab: "switch tabs",
+  listTabs: "list tabs",
+  getTab: "read tabs",
+  openTableTab: "open table tabs",
+  openTableStructureTab: "open table structure tabs",
+  openSavedQueryTab: "open saved query tabs",
+  updateTab: "edit query tabs",
+  runQueryTab: "run query tabs",
+  closeTab: "close tabs",
   listSavedQueries: "list saved queries",
   getSavedQuery: "read saved queries",
   createSavedQuery: "create saved queries",
@@ -134,6 +159,26 @@ export class CliServer extends RpcServer {
     });
     this.addMethod("switchTab", switchTab, {
       paramsSchema: switchTabParamsSchema,
+    });
+    this.addMethod("listTabs", listTabs);
+    this.addMethod("getTab", getTab, { paramsSchema: getTabParamsSchema });
+    this.addMethod("openTableTab", openTableTab, {
+      paramsSchema: openTableTabParamsSchema,
+    });
+    this.addMethod("openTableStructureTab", openTableStructureTab, {
+      paramsSchema: openTableStructureTabParamsSchema,
+    });
+    this.addMethod("openSavedQueryTab", openSavedQueryTab, {
+      paramsSchema: openSavedQueryTabParamsSchema,
+    });
+    this.addMethod("updateTab", updateTab, {
+      paramsSchema: updateTabParamsSchema,
+    });
+    this.addMethod("runQueryTab", runQueryTab, {
+      paramsSchema: runQueryTabParamsSchema,
+    });
+    this.addMethod("closeTab", closeTab, {
+      paramsSchema: closeTabParamsSchema,
     });
     this.addMethod("listSavedQueries", listSavedQueries);
     this.addMethod("getSavedQuery", getSavedQuery, {

@@ -12,6 +12,7 @@ import {
   isUsageError,
   isCancelError,
   type CliError,
+  type TableFilter,
 } from "@beekeeperstudio/client";
 
 export function savedQueryId(value: string): number {
@@ -20,6 +21,34 @@ export function savedQueryId(value: string): number {
     throw new InvalidArgumentError("Expected the id of a saved query.");
   }
   return id;
+}
+
+export function tabId(value: string): number {
+  const id = Number(value);
+  if (!Number.isInteger(id) || id < 1) {
+    throw new InvalidArgumentError("Expected the id of a tab.");
+  }
+  return id;
+}
+
+/** `--filters`: a JSON list of filter builder rows. The app checks each row. */
+export function filterRows(
+  value: string,
+  previous: TableFilter[] | undefined,
+): TableFilter[] {
+  if (previous !== undefined) {
+    throw new InvalidArgumentError("Given more than once.");
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    throw new InvalidArgumentError("Expected JSON.");
+  }
+  if (!Array.isArray(parsed)) {
+    parsed = [parsed];
+  }
+  return parsed as TableFilter[];
 }
 
 export function singleValue(

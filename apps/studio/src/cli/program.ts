@@ -15,6 +15,8 @@ import {
   send,
   tableTarget,
   savedQueryId,
+  tabId,
+  filterRows,
   singleValue,
   failRuntime,
   notRunningMessage,
@@ -359,9 +361,45 @@ export function createProgram(options: {
       });
     });
 
-  const createTab = program
-    .command("create-tab")
-    .description("Open a new tab and switch to that tab");
+  const tab = program
+    .command("tab")
+    .description("List, open, change, run and close tabs in the app");
+
+  tab
+    .command("list")
+    .description("List the open tabs")
+    .addOption(formatOption)
+    .addOption(tokenOption)
+    .action(async (opts, command) => {
+      await send(command, async () => {
+        const result = await client.request(
+          "listTabs",
+          { token: opts.token },
+          requestOptions,
+        );
+        if (opts.format === "md") {
+          return toMarkdown("tabs", result);
+        }
+        return result;
+      });
+    });
+
+  tab
+    .command("get")
+    .description(
+      "Print an open tab, with the SQL of a query tab or the filter of a table tab",
+    )
+    .addArgument(new Argument("<id>", "Id of the tab").argParser(tabId))
+    .addOption(tokenOption)
+    .action(async (id, opts, command) => {
+      await send(command, () =>
+        client.request("getTab", { token: opts.token, tabId: id }, requestOptions),
+      );
+    });
+
+  const createTab = tab
+    .command("create")
+    .description("Open a tab and switch to it. Prints the id of the tab");
 
   createTab
     .command("query")
@@ -389,18 +427,149 @@ export function createProgram(options: {
       );
     });
 
-  program
-    .command("switch-tab")
+  createTab
+    .command("table")
+    .description(
+      "Open the data of a table or view, optionally filtered. The rows are shown in the app, not printed",
+    )
+    .addArgument(
+      new Argument(
+        "<name>",
+        "Table or view, optionally as schema.name",
+      ).argParser(parseTableName),
+    )
+    .addOption(schemaOption)
+    .addOption(
+      new Option(
+        "-w, --where <condition>",
+        "Raw filter condition, e.g. \"name like 'A%'\"",
+      )
+        .argParser(singleValue)
+        .conflicts("filters"),
+    )
+    .addOption(
+      new Option(
+        "--filters <json>",
+        'Filter builder rows as JSON, e.g. \'[{"field":"id","type":">","value":"10"}]\'',
+      ).argParser(filterRows),
+    )
+    .addOption(tokenOption)
+    .action(async (name, opts, command) => {
+      await send(command, () =>
+        client.request(
+          "openTableTab",
+          {
+            token: opts.token,
+            ...tableTarget(name, opts.schema),
+            filters: opts.where ?? opts.filters,
+          },
+          requestOptions,
+        ),
+      );
+    });
+
+  createTab
+    .command("structure")
+    .description("Open the structure of a table or view: columns, indexes, keys and more")
+    .addArgument(
+      new Argument(
+        "<name>",
+        "Table or view, optionally as schema.name",
+      ).argParser(parseTableName),
+    )
+    .addOption(schemaOption)
+    .addOption(tokenOption)
+    .action(async (name, opts, command) => {
+      await send(command, () =>
+        client.request(
+          "openTableStructureTab",
+          { token: opts.token, ...tableTarget(name, opts.schema) },
+          requestOptions,
+        ),
+      );
+    });
+
+  createTab
+    .command("saved-query")
+    .description("Open a saved query in a tab. The SQL is not run")
+    .addArgument(
+      new Argument("<id>", "Id of the saved query").argParser(savedQueryId),
+    )
+    .addOption(tokenOption)
+    .action(async (id, opts, command) => {
+      await send(command, () =>
+        client.request(
+          "openSavedQueryTab",
+          { token: opts.token, id },
+          requestOptions,
+        ),
+      );
+    });
+
+  tab
+    .command("switch")
     .description("Switch to an open tab")
-    .addArgument(new Argument("<id>", "Id of the tab"))
+    .addArgument(new Argument("<id>", "Id of the tab").argParser(tabId))
     .addOption(tokenOption)
     .action(async (id, opts, command) => {
       await send(command, () =>
         client.request(
           "switchTab",
-          { token: opts.token, tabId: Number(id) },
+          { token: opts.token, tabId: id },
           requestOptions,
         ),
+      );
+    });
+
+  tab
+    .command("update")
+    .description(
+      "Replace the SQL in a query tab's editor. The SQL is not run or saved",
+    )
+    .addArgument(new Argument("<id>", "Id of the tab").argParser(tabId))
+    .addArgument(
+      new Argument("[sql...]", "New SQL, or - to read it from stdin"),
+    )
+    .addOption(fileOption)
+    .addOption(tokenOption)
+    .action(async (id, words, opts, command) => {
+      const sql = await readSql(command, words, opts.file, { required: true });
+      await send(command, () =>
+        client.request(
+          "updateTab",
+          { token: opts.token, tabId: id, sql: sql as string },
+          requestOptions,
+        ),
+      );
+    });
+
+  tab
+    .command("run")
+    .description(
+      "Run a query tab in the app. The results are shown there, not printed; only whether it succeeded is. Runs only the statement types the client was approved for",
+    )
+    .addArgument(new Argument("<id>", "Id of the tab").argParser(tabId))
+    .addOption(tokenOption)
+    .action(async (id, opts, command) => {
+      await send(command, () =>
+        client.request(
+          "runQueryTab",
+          { token: opts.token, tabId: id },
+          requestOptions,
+        ),
+      );
+    });
+
+  tab
+    .command("close")
+    .description(
+      "Close a tab. With unsaved changes, the app asks the user first",
+    )
+    .addArgument(new Argument("<id>", "Id of the tab").argParser(tabId))
+    .addOption(tokenOption)
+    .action(async (id, opts, command) => {
+      await send(command, () =>
+        client.request("closeTab", { token: opts.token, tabId: id }, requestOptions),
       );
     });
 
