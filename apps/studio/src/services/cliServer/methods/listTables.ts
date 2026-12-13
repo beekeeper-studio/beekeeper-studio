@@ -4,11 +4,7 @@ import { schemaProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 import { z } from "zod";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import {
-  READ_ONLY,
-  connectionProperty,
-  schemaProperty,
-} from "../mcp/toolShared";
+import { READ_ONLY, connectionProp, schemaProp } from "../mcp/toolShared";
 
 export const listTablesParamsSchema = z.object({
   token: tokenProp,
@@ -36,8 +32,8 @@ export const listTablesTool: McpTool = {
   title: "List tables",
   description: "List the tables in the database.",
   inputSchema: z.strictObject({
-    connection: connectionProperty,
-    schema: schemaProperty,
+    connection: connectionProp,
+    schema: schemaProp,
   }),
   annotations: { ...READ_ONLY, title: "List tables" },
 };

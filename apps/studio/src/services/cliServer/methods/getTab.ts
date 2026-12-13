@@ -7,7 +7,9 @@ import {
 import { z } from "zod";
 import { tabIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
-import { normalizeTab } from "../helpers";
+import { findOpenTab, tabIdSchema } from "../helpers";
+import type { McpTool } from "@beekeeperstudio/rpc";
+import { READ_ONLY, connectionProp, tabIdProp } from "../mcp/toolShared";
 
 export const getTabParamsSchema = z.object({
   token: tokenProp,
@@ -59,3 +61,16 @@ export async function getTab(
 
   return { tab: result };
 }
+
+export const getTabParamsSchema = z.object({ tabId: tabIdSchema });
+
+export const getTabTool: McpTool = {
+  name: "get_tab",
+  title: "Get a tab",
+  description:
+    "Get an open tab, with the SQL in a query tab's editor or the filters of a table tab.",
+  inputSchema: getTabParamsSchema
+    .safeExtend({ tabId: tabIdProp, connection: connectionProp })
+    .strict(),
+  annotations: { ...READ_ONLY, title: "Get a tab" },
+};

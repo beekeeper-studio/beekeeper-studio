@@ -6,6 +6,9 @@ import {
 import { z } from "zod";
 import { tabIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
+import { findOpenTab, tabIdSchema } from "../helpers";
+import type { McpTool } from "@beekeeperstudio/rpc";
+import { connectionProp, tabIdProp } from "../mcp/toolShared";
 
 export const closeTabParamsSchema = z.object({
   token: tokenProp,
@@ -31,3 +34,20 @@ export async function closeTab(
   );
   return { closed };
 }
+
+export const closeTabParamsSchema = z.object({ tabId: tabIdSchema });
+
+export const closeTabTool: McpTool = {
+  name: "close_tab",
+  title: "Close a tab",
+  description: "Close an open tab in Beekeeper Studio.",
+  inputSchema: closeTabParamsSchema
+    .safeExtend({ tabId: tabIdProp, connection: connectionProp })
+    .strict(),
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: true,
+    openWorldHint: false,
+    title: "Close a tab",
+  },
+};

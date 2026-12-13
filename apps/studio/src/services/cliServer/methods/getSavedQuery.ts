@@ -8,11 +8,7 @@ import { savedQueryIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 import { loadSavedQuery } from "../helpers";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import {
-  READ_ONLY,
-  connectionProperty,
-  savedQueryIdProperty,
-} from "../mcp/toolShared";
+import { READ_ONLY, connectionProp, savedQueryIdProp } from "../mcp/toolShared";
 
 export const getSavedQueryParamsSchema = z.object({
   token: tokenProp,
@@ -38,7 +34,7 @@ export async function getSavedQuery(
 }
 
 export const getSavedQueryParamsSchema = z.object({
-  id: savedQueryIdProperty,
+  id: savedQueryIdProp,
 });
 
 export const getSavedQueryTool: McpTool = {
@@ -46,7 +42,7 @@ export const getSavedQueryTool: McpTool = {
   title: "Get a saved query",
   description: "Get a saved query, its full SQL included.",
   inputSchema: getSavedQueryParamsSchema
-    .safeExtend({ connection: connectionProperty })
+    .safeExtend({ connection: connectionProp })
     .strict(),
   annotations: { ...READ_ONLY, title: "Get a saved query" },
 };

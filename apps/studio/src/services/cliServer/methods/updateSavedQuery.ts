@@ -13,14 +13,11 @@ import {
   EXCERPT_LENGTH,
 } from "../helpers";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import {
-  connectionProperty,
-  savedQueryIdProperty,
-} from "../mcp/toolShared";
+import { connectionProp, savedQueryIdProp } from "../mcp/toolShared";
 
 export const updateSavedQueryParamsSchema = z
   .object({
-    id: savedQueryIdProperty,
+    id: savedQueryIdProp,
     title: z
       .string()
       .trim()
@@ -43,7 +40,7 @@ export const updateSavedQueryTool: McpTool = {
   title: "Update a saved query",
   description: "Change the title, the SQL, or both, of a saved query.",
   inputSchema: updateSavedQueryParamsSchema
-    .safeExtend({ connection: connectionProperty })
+    .safeExtend({ connection: connectionProp })
     .strict(),
   annotations: {
     readOnlyHint: false,

@@ -6,6 +6,12 @@ import {
 import { z } from "zod";
 import { savedQueryIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
+import { findSavedQuery, notifySavedQueryChanged } from "../helpers";
+import { getSavedQueryParamsSchema } from "./getSavedQuery";
+import type { McpTool } from "@beekeeperstudio/rpc";
+import { connectionProp } from "../mcp/toolShared";
+
+export { getSavedQueryParamsSchema as deleteSavedQueryParamsSchema } from "./getSavedQuery";
 
 export const deleteSavedQueryParamsSchema = z.object({
   token: tokenProp,
@@ -29,3 +35,19 @@ export async function deleteSavedQuery(
   });
   return { deleted: params.id };
 }
+
+export const deleteSavedQueryTool: McpTool = {
+  name: "delete_saved_query",
+  title: "Delete a saved query",
+  description: "Delete a query saved in Beekeeper Studio.",
+  inputSchema: getSavedQueryParamsSchema
+    .safeExtend({ connection: connectionProp })
+    .strict(),
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: true,
+    openWorldHint: false,
+    title: "Delete a saved query",
+  },
+};

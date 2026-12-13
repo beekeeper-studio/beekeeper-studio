@@ -6,7 +6,10 @@ import {
 import { z } from "zod";
 import { tabIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
-import { toJsonValue } from "../helpers";
+import { findTableTab } from "../helpers";
+import { toJsonValue } from "./executeQuery";
+import type { McpTool } from "@beekeeperstudio/rpc";
+import { READ_ONLY, connectionProp, tabIdProp } from "../mcp/toolShared";
 
 export const getTableTabDataParamsSchema = z.object({
   token: tokenProp,
@@ -41,3 +44,27 @@ export async function getTableTabData(
     })),
   };
 }
+
+export const getTableTabDataParamsSchema = z.object({
+  token: tokenProp,
+  tabId: tabIdProp,
+  selected: z.boolean().optional(),
+});
+
+export const getTableTabDataTool: McpTool = {
+  name: "get_table_tab_data",
+  title: "Get a table tab's rows",
+  description:
+    "Get the columns and rows a table tab shows, or only the cells the user selected in it.",
+  inputSchema: getTableTabDataParamsSchema
+    .safeExtend({
+      tabId: tabIdProp,
+      selected: z
+        .boolean()
+        .describe("Only the cells the user selected. Defaults to false.")
+        .optional(),
+      connection: connectionProp,
+    })
+    .strict(),
+  annotations: { ...READ_ONLY, title: "Get a table tab's rows" },
+};

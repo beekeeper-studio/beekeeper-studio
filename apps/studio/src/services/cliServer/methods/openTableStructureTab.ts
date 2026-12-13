@@ -6,6 +6,9 @@ import {
 import { z } from "zod";
 import { schemaProp, tableProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
+import { findTable, tableNameSchema } from "../helpers";
+import type { McpTool } from "@beekeeperstudio/rpc";
+import { connectionProp } from "../mcp/toolShared";
 
 export const openTableStructureTabParamsSchema = z.object({
   token: tokenProp,
@@ -34,3 +37,28 @@ export async function openTableStructureTab(
   );
   return { tabId };
 }
+
+export const openTableStructureTabParamsSchema = z.object({
+  token: tokenProp,
+  name: tableProp,
+  schema: schemaProp.optional(),
+});
+
+export const openTableStructureTabTool: McpTool = {
+  name: "open_table_structure_tab",
+  title: "Open a table structure tab",
+  description:
+    "Open the structure of a table or view (columns, indexes, relations) in a tab in Beekeeper Studio and switch to it.",
+  inputSchema: openTableStructureTabParamsSchema
+    .safeExtend({
+      schema: z.string().describe("Schema of the table or view.").optional(),
+      connection: connectionProp,
+    })
+    .strict(),
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    openWorldHint: false,
+    title: "Open a table structure tab",
+  },
+};

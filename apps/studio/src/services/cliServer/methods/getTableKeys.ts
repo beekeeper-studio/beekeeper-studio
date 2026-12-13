@@ -8,10 +8,7 @@ import { schemaProp, tableProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 import { findTable } from "../helpers";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import {
-  READ_ONLY,
-  connectionProperty,
-} from "../mcp/toolShared";
+import { READ_ONLY, connectionProp } from "../mcp/toolShared";
 
 export const getTableKeysParamsSchema = z.object({
   token: tokenProp,
@@ -52,7 +49,7 @@ export const getTableKeysTool: McpTool = {
   description:
     "Get the primary key and the foreign keys of a table. Views have none.",
   inputSchema: getTableKeysParamsSchema
-    .safeExtend({ connection: connectionProperty })
+    .safeExtend({ connection: connectionProp })
     .strict(),
   annotations: { ...READ_ONLY, title: "Get table keys" },
 };

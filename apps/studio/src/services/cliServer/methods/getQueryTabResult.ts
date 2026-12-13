@@ -6,7 +6,10 @@ import {
 import { z } from "zod";
 import { tabIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
-import { toJsonValue } from "../helpers";
+import { findQueryTab } from "../helpers";
+import { toJsonValue } from "./executeQuery";
+import type { McpTool } from "@beekeeperstudio/rpc";
+import { READ_ONLY, connectionProp, tabIdProp } from "../mcp/toolShared";
 
 export const getQueryTabResultParamsSchema = z.object({
   token: tokenProp,
@@ -42,3 +45,27 @@ export async function getQueryTabResult(
     })),
   };
 }
+
+export const getQueryTabResultParamsSchema = z.object({
+  token: tokenProp,
+  tabId: tabIdProp,
+  selected: z.boolean().optional(),
+});
+
+export const getQueryTabResultTool: McpTool = {
+  name: "get_query_tab_result",
+  title: "Get a query tab's result",
+  description:
+    "Get the result shown in a query tab's result table, or only the cells the user selected in it.",
+  inputSchema: getQueryTabResultParamsSchema
+    .safeExtend({
+      tabId: tabIdProp,
+      selected: z
+        .boolean()
+        .describe("Only the cells the user selected. Defaults to false.")
+        .optional(),
+      connection: connectionProp,
+    })
+    .strict(),
+  annotations: { ...READ_ONLY, title: "Get a query tab's result" },
+};

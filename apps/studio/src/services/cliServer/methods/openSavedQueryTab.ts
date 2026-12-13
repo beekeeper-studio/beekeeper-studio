@@ -6,6 +6,10 @@ import {
 import { z } from "zod";
 import { savedQueryIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
+import { findSavedQuery } from "../helpers";
+import { getSavedQueryParamsSchema } from "./getSavedQuery";
+import type { McpTool } from "@beekeeperstudio/rpc";
+import { connectionProp } from "../mcp/toolShared";
 
 export const openSavedQueryTabParamsSchema = z.object({
   token: tokenProp,
@@ -29,3 +33,21 @@ export async function openSavedQueryTab(
   );
   return { tabId };
 }
+
+export const openSavedQueryTabParamsSchema = getSavedQueryParamsSchema;
+
+export const openSavedQueryTabTool: McpTool = {
+  name: "open_saved_query_tab",
+  title: "Open a saved query tab",
+  description:
+    "Open a saved query in a tab in Beekeeper Studio and switch to it. The SQL is not run.",
+  inputSchema: openSavedQueryTabParamsSchema
+    .safeExtend({ connection: connectionProp })
+    .strict(),
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    openWorldHint: false,
+    title: "Open a saved query tab",
+  },
+};
