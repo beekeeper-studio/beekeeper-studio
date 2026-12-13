@@ -134,7 +134,6 @@ import {
 import { CHANGE_ACCESS_HINTS, confirm } from "./helpers";
 import { buildEndedEntry, buildStartedEntry, hashToken } from "./auditLog";
 import { redactMessage } from "@/lib/log/redact";
-import type { LogFunctions } from "@bksLogger";
 import type {
   CliClientSnapshot,
   CliServerOptions,
@@ -186,14 +185,12 @@ function normalizeClientName(raw: unknown): string {
 /** The socket server for bks. Refuses every call while the CLI is switched off, so bks can say so instead of finding nothing to talk to. */
 export class CliServer extends RpcServer {
   private readonly bksConfig: CliServerOptions["bksConfig"];
-  private readonly log?: LogFunctions;
   readonly pendingClients = new Map<string, PendingClient>();
 
   constructor(options: CliServerOptions) {
-    super(options.port, { mcp: options.mcp });
+    super(options.port, options);
 
     this.bksConfig = options.bksConfig;
-    this.log = options.log;
     this.logActivityStarted = this.logActivityStarted.bind(this);
     this.logActivityEnded = this.logActivityEnded.bind(this);
     this.validateRequest = this.validateRequest.bind(this);
@@ -403,7 +400,7 @@ export class CliServer extends RpcServer {
       data: [buildStartedEntry(context)],
     } as any).data;
     context.state?.rendererClient.notify("cli/activityStarted", entry);
-    this.log?.info(entry);
+    this.log.info(entry);
   }
 
   private logActivityEnded(
@@ -414,7 +411,7 @@ export class CliServer extends RpcServer {
       data: [buildEndedEntry(context, response)],
     } as any).data;
     context.state?.rendererClient.notify("cli/activityEnded", entry);
-    this.log?.info(entry);
+    this.log.info(entry);
   }
 
 

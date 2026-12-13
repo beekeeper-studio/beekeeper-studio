@@ -6,7 +6,6 @@ import type {
   ToolAnnotations,
 } from "@modelcontextprotocol/server";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
-import type { Logger } from "./SocketServerPort";
 
 /** The MCP client a tool call came from. */
 export interface McpCaller {
@@ -33,8 +32,6 @@ export interface McpOptions {
    * @default 16 MiB
    */
   sizeLimit?: number;
-  /** @default the console */
-  logger?: Logger;
 }
 
 /** MCP's stdio framing over a socket handed over by SocketServerPort. Owns the socket: closing the transport closes it. */

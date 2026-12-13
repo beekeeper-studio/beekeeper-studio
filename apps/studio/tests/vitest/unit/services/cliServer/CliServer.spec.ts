@@ -375,7 +375,7 @@ describe("CliServer", () => {
       server = new CliServer({
         bksConfig: { cliSystem: { disabled: false } },
         port: socket,
-        log: { info: (entry: any) => auditLog.push(entry) } as any,
+        logger: { info: (entry: any) => auditLog.push(entry) } as any,
         mcp: {
           serverInfo: { name: "beekeeper-studio", version: "1.2.3" },
           sizeLimit: 1024 * 1024,
@@ -428,7 +428,7 @@ describe("CliServer", () => {
       expect(text(result)).toContain("a@example.com");
 
       const methods = auditLog
-        .filter((entry) => entry.event === "started")
+        .filter((entry) => entry?.event === "started")
         .map((entry) => entry.method);
 
       expect(methods).toContain("executeQuery");

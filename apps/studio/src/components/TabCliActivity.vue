@@ -99,7 +99,7 @@
 
 <script lang="ts">
 import Vue from "vue";
-import { mapMutations, mapState } from "vuex";
+import { mapActions, mapMutations, mapState } from "vuex";
 import _ from "lodash";
 import type {
   CellComponent,
@@ -364,6 +364,7 @@ export default Vue.extend({
   },
   methods: {
     ...mapMutations("cli", ["focusActivity", "clearActivities"]),
+    ...mapActions("tabs", { saveTab: "save" }),
     initialize() {
       this.tabulator = tabulatorForTableData(this.$refs.table as HTMLElement, {
         persistenceID: `cli-activity-${this.tab.context.clientId}`,
@@ -411,10 +412,8 @@ export default Vue.extend({
       const client = this.clients.find(
         (client: CliClientSnapshot) => client.id === clientId,
       );
-      this.trigger(AppEvent.openCliActivity, {
-        clientId: client.id,
-        clientName: client.name,
-      });
+      this.tab.context = { clientId: client.id, clientName: client.name };
+      this.saveTab(this.tab);
     },
     async showFullLog() {
       const logFilePath = await this.$util.send("cliServer/logFilePath");

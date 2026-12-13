@@ -1,12 +1,12 @@
 ---
-title: Command Line Interface
-summary: "Inspect the database that is open in Beekeeper Studio from a terminal, a script, or an AI coding agent with the bks command."
+title: CLI / MCP
+summary: "Inspect the database that is open in Beekeeper Studio from a terminal, a script, or an AI agent, with the bks command or over MCP."
 icon: material/console
 ---
 
-`bks` is a command line tool that ships with Beekeeper Studio. It runs commands against a connection that is **already open in the app**. Each client that uses it is approved separately, with granular access control over what it may read and run.
+`bks` is a command line tool that ships with Beekeeper Studio. It runs commands against a connection that is already open in the app. Each client that uses it is approved separately, with granular access control over what it may read and run.
 
-It's a good fit for scripts and AI coding agents: they can inspect a schema or check some data without being given database credentials.
+It's a good fit for scripts and AI agents: they can inspect a schema or check some data without being given database credentials. Agents that support the [Model Context Protocol](https://modelcontextprotocol.io) can use it as an MCP server, see [Using it as an MCP server](#using-it-as-an-mcp-server).
 
 !!! note "`bks` doesn't connect to databases or start the app. It doesn't work when the app is closed or disconnected."
 
@@ -78,15 +78,13 @@ The AppImage doesn't put `bks` on your `PATH`. Pass `bks` to the AppImage instea
 
 #### macOS
 
-![The Help menu with Install 'bks' Command in PATH](../assets/images/cli-install-bks-command.png)
-
-Choose **Help > Install 'bks' Command in PATH** to install `bks`, then open a new terminal and run this to check that it works:
+`bks` isn't added to your `PATH`. Run it by its full path inside the app:
 
 ```bash
-bks -v
+"/Applications/Beekeeper Studio.app/Contents/Resources/bin/bks" -v
 ```
 
-Choose **Help > Uninstall 'bks' Command from PATH** to uninstall it.
+To run it as plain `bks`, add `/Applications/Beekeeper Studio.app/Contents/Resources/bin` to your `PATH`.
 
 #### Windows portable
 
@@ -108,7 +106,7 @@ Once approved, it prints a token. Pass it with `--token` to every later command:
 bks tables --token bks_3f9a...
 ```
 
-![The Review Request page in the CLI config, with the Custom preset expanded](../assets/images/cli-review-request.png)
+![The Review Request page on the MCP / CLI page, with the Custom preset expanded](../assets/images/cli-review-request.png)
 
 The request shows the client's name and a preset to start from:
 
@@ -161,9 +159,9 @@ In **Custom**, each option can be **Allow**, **Always ask** or **Deny**:
 
 Disconnecting or closing the app revokes the client's access, so the client has to ask again next time.
 
-You can **revoke** a client manually in the CLI config UI.
+You can **revoke** a client manually on the **MCP / CLI** page in Settings. Open it with the CLI icon at the bottom of the left sidebar, or with **Settings...** (`Ctrl+,`, or `Cmd+,` on macOS).
 
-![The CLI icon at the bottom of the left sidebar, which opens the CLI config](../assets/images/cli-sidebar-icon.png)
+![The CLI icon at the bottom of the left sidebar, which opens the MCP / CLI page](../assets/images/cli-sidebar-icon.png)
 
 ![CLI with an approved client and its Revoke button](../assets/images/cli-clients-revoke.png)
 
@@ -553,38 +551,58 @@ A call refused before it reaches a connection, for example with an invalid token
 
 !!! note "SQL longer than 10,000 characters is cut in the log."
 
-## Using it with an AI coding agent
+## Using it with an AI agent
 
-Give your agent the CLI instead of a connection string. In the CLI config, click **Set up…** next to **Link an AI agent**, then copy the prompt and paste it into your agent:
+Give your agent Beekeeper Studio instead of a connection string. Agents that support MCP should use [`bks mcp`](#using-it-as-an-mcp-server): access is approved in the app and the agent never handles a token.
+
+For an agent without MCP support, tell it to use the `bks` command, for example:
 
 ```text
-Use the `bks` command to work with my database through Beekeeper Studio. Run `bks --help` to see the commands, then run `bks r` and wait for me to approve it. Pass the token it prints with --token to every later command.
+Use the `bks` command to work with my database through Beekeeper Studio. Run `bks --help` to see the commands, then run `bks request-access -n <your name>` and wait for me to approve it. Pass the token it prints with --token to every later command.
 ```
 
 ## Using it as an MCP server
 
 Agents that use the [Model Context Protocol](https://modelcontextprotocol.io) can run `bks mcp` as an MCP server instead of running `bks` commands. `bks mcp` passes the agent's messages to the MCP server in the app and its replies back. Access is approved in the app, the same as for `bks request-access`, and the agent never sees a token.
 
-Add it to the agent's MCP servers. For Claude Code:
+The **MCP / CLI** page in Settings has the setup for Claude Code and Claude Desktop, with the path to `bks` filled in: click **Set up…** next to **Connect Claude Code**.
+
+### Claude Code
 
 ```bash
 claude mcp add beekeeper-studio -- bks mcp
 ```
 
-For agents configured with JSON:
+On macOS, use the full path to `bks`, since it isn't on your `PATH`:
+
+```bash
+claude mcp add beekeeper-studio -- "/Applications/Beekeeper Studio.app/Contents/Resources/bin/bks" mcp
+```
+
+### Claude Desktop
+
+1. Open Claude Desktop settings (`Ctrl+,`, or `Cmd+,` on macOS).
+2. In the sidebar, click **Desktop app**.
+3. At the bottom, under **Extensions**, click **Manage**.
+4. On the new page, click **Edit config**.
+5. Add Beekeeper Studio to `mcpServers` in `claude_desktop_config.json`, then restart Claude Desktop:
 
 ```json
 {
   "mcpServers": {
     "beekeeper-studio": {
-      "command": "bks",
+      "command": "/Applications/Beekeeper Studio.app/Contents/Resources/bin/bks",
       "args": ["mcp"]
     }
   }
 }
 ```
 
-With the Linux AppImage, the command is the AppImage and the arguments are `["bks", "mcp"]`.
+Use the full path to `bks` for `command`. Claude Desktop doesn't start it from a terminal, so it may not find `bks` on your `PATH`. The **MCP / CLI** page shows the path for your install.
+
+### Other agents
+
+Most agents take the same JSON: `command` is the path to `bks` and `args` is `["mcp"]`. With the Linux AppImage, `command` is the AppImage and `args` is `["bks", "mcp"]`.
 
 Beekeeper Studio has to be running when the agent starts `bks mcp`. If the app quits, `bks mcp` exits and the agent shows the server as failed. Reconnect it once the app is running again; in Claude Code, that's **Reconnect** in `/mcp`.
 
@@ -616,7 +634,7 @@ Approval is tied to the token. Every program that passes the same `--token` shar
 An approval lasts until one of these happens:
 
 - The connection is closed or reconnected.
-- You click **Revoke** next to the client in the CLI config, which ends its approval.
+- You click **Revoke** next to the client on the **MCP / CLI** page, which ends its approval.
 - The client runs `bks revoke <token>`, which does the same.
 - The app quits.
 
