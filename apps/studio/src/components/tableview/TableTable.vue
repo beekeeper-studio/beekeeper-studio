@@ -17,6 +17,7 @@
         v-if="table.columns && table.columns.length"
         :columns="table.columns"
         :reactive-filters="tableFilters"
+        :raw-filter="rawFilter"
         @input="handleRowFilterBuilderInput"
         @submit="triggerFilter"
       />
@@ -323,6 +324,7 @@
 <script lang="ts">
 import Vue from 'vue'
 import { ColumnComponent, CellComponent, RangeComponent, RowComponent } from 'tabulator-tables'
+import type { GetResultParams, SelectRangeParams } from '@/lib/utility/RendererMethods'
 import data_converter from "../../mixins/data_converter";
 import DataMutators from '../../mixins/data_mutators'
 import { FkLinkMixin } from '@/mixins/fk_click'
@@ -348,7 +350,7 @@ import { escapeHtml, FormatterParams } from '@shared/lib/tabulator';
 import { pasteRange, readClipboardRows, copyActionsMenu, pasteActionsMenu, commonColumnMenu, createMenuItem, resizeAllColumnsToFixedWidth, resizeAllColumnsToFitContent, resizeAllColumnsToFitContentAction } from '@/lib/menu/tableMenu';
 import { selectedCells, tabulatorForTableData } from "@/common/tabulator";
 import { TransportTabulatorPersistence } from "@/common/transport/TransportTabulatorPersistence";
-import { getFilters, setFilters } from "@/common/transport/TransportOpenTab"
+import { getFilters, setFilters, getRawFilter, setRawFilter } from "@/common/transport/TransportOpenTab"
 import { ExpandablePath, parseRowDataForJsonViewer } from '@/lib/data/jsonViewer'
 import { stringToTypedArray, removeUnsortableColumnsFromSortBy } from "@/common/utils";
 import { UpdateOptions } from "@/lib/data/jsonViewer";
@@ -374,6 +376,10 @@ export default Vue.extend({
       selectedCellCount: 0,
       filters: [],
       tableFilters: [createTableFilter(this.table.columns?.[0]?.columnName)],
+      /** A raw condition set on the tab from outside, eg by the CLI, for the filter builder to show. */
+      rawFilter: null,
+      /** The last value this table wrote to tab.filters. */
+      ownTabFilters: null,
       headerFilter: true,
       columnsSet: false,
       tabulator: null,
@@ -582,6 +588,20 @@ export default Vue.extend({
     tableColumnNames() {
       return this.table?.columns?.map((c) => c.columnName).join("-") || []
     },
+    rendererMethods() {
+      return [
+        {
+          method: "tableTable/{tabId}/getData",
+          values: { tabId: this.tab.id },
+          handler: this.getData,
+        },
+        {
+          method: "tableTable/{tabId}/selectRange",
+          values: { tabId: this.tab.id },
+          handler: this.selectRange,
+        },
+      ]
+    },
     tableColumns() {
       if (!this.table) return []
 
@@ -675,6 +695,11 @@ export default Vue.extend({
     filters() {
       this.tabulator?.setData()
     },
+    "tab.filters"(value: string | null) {
+      // Only react to filters set from outside this table, eg by the CLI
+      if (value === this.ownTabFilters) return
+      if (this.initialized && this.active) this.syncFiltersFromTab()
+    },
     allColumnsSelected() {
       this.resetPendingChanges()
     },
@@ -702,10 +727,7 @@ export default Vue.extend({
 
         // If the filters in this.tab have changed, reapply them. We probably
         // clicked a foreign key cell from other tab.
-        if (!_.isEqual(getFilters(this.tab), this.tableFilters)) {
-          this.tableFilters = getFilters(this.tab)
-          this.triggerFilter(this.tableFilters)
-        }
+        this.syncFiltersFromTab()
 
         if (this.enabledMinimalModeWhileInactive) {
           this.enabledMinimalModeWhileInactive = false
@@ -876,6 +898,57 @@ export default Vue.extend({
       } catch (e) {
         log.warn("tabulator persistence save failed", e)
       }
+    },
+    shownFields(): string[] {
+      return this.tabulator.getColumns()
+        .filter((column) => column.isVisible())
+        .map((column) => column.getField())
+        .filter((field) => field !== rowHeaderField && field !== this.internalIndexColumn)
+    },
+    /** The rows shown, or only the cells selected in them. */
+    getData({ selected }: GetResultParams) {
+      if (!this.tabulator) return { ranges: [] }
+      if (selected) {
+        return { ranges: this.selectedRanges() }
+      }
+      const fields = this.shownFields()
+      const rows = this.tabulator.getData().map((row) => fields.map((field) => row[field]))
+      return { ranges: [{ columns: fields, rows }] }
+    },
+    selectedRanges() {
+      const shown = this.shownFields()
+      return this.tabulator.getRanges().map((range: RangeComponent) => {
+        const fields = range.getColumns()
+          .map((column) => column.getField())
+          .filter((field) => shown.includes(field))
+        return {
+          columns: fields,
+          rows: range.getData().map((row) => fields.map((field) => row[field])),
+        }
+      }).filter((range) => range.columns.length && range.rows.length)
+    },
+    /** Selects the rows and columns, in place of the current selection. */
+    selectRange({ fromRow, toRow, columns }: SelectRangeParams) {
+      const fields = this.shownFields()
+      for (const column of columns ?? []) {
+        if (!fields.includes(column)) {
+          throw new Error(`No column "${column}" in the table.`)
+        }
+      }
+      const selectedFields = columns ?? fields
+      const rows = this.tabulator.getRows()
+      if (fromRow < 1 || toRow > rows.length || fromRow > toRow) {
+        throw new Error(`Rows ${fromRow}:${toRow} are outside the ${rows.length} rows shown.`)
+      }
+      const ranges = this.tabulator.getRanges()
+      for (const range of ranges.slice(1)) {
+        range.remove()
+      }
+      ranges[0].setBounds(
+        rows[fromRow - 1].getCell(selectedFields[0]),
+        rows[toRow - 1].getCell(_.last(selectedFields)),
+      )
+      return { ranges: this.selectedRanges() }
     },
     createColumnFromProps(column) {
       // 1. add a column for a real column
@@ -1301,7 +1374,13 @@ export default Vue.extend({
       })
 
       this.tableFilters = getFilters(this.tab) || [createTableFilter(this.table.columns?.[0]?.columnName)]
-      this.filters = normalizeFilters(this.tableFilters || [])
+      const rawFilter = getRawFilter(this.tab)
+      if (rawFilter) {
+        this.rawFilter = rawFilter
+        this.filters = rawFilter
+      } else {
+        this.filters = normalizeFilters(this.tableFilters || [])
+      }
     },
     /** Opens the JSON sidebar on the selected row. Leads the cell and row menus. */
     viewAsJsonMenuItem(ranges: RangeComponent[]) {
@@ -2049,6 +2128,27 @@ export default Vue.extend({
         return;
       }
       this.filters = filters
+      // Builder filters are kept by handleRowFilterBuilderInput; keep a raw one too.
+      if (_.isString(filters) && filters !== getRawFilter(this.tab)) {
+        setRawFilter(this.tab, filters)
+        this.ownTabFilters = this.tab.filters
+        this.debouncedSaveTab(this.tab)
+      }
+    },
+    /** Applies the filters kept on the tab when something else changed them. */
+    syncFiltersFromTab() {
+      const rawFilter = getRawFilter(this.tab)
+      if (rawFilter) {
+        if (this.filters !== rawFilter) {
+          this.rawFilter = rawFilter
+          this.triggerFilter(rawFilter)
+        }
+        return
+      }
+      if (!_.isEqual(getFilters(this.tab), this.tableFilters)) {
+        this.tableFilters = getFilters(this.tab)
+        this.triggerFilter(this.tableFilters)
+      }
     },
     dataFetch(_url, _config, params) {
       this.dataLoading = true
@@ -2348,6 +2448,7 @@ export default Vue.extend({
     },
     handleRowFilterBuilderInput(filters: TableFilter[]) {
       setFilters(this.tab, filters)
+      this.ownTabFilters = this.tab.filters
       this.debouncedSaveTab(this.tab)
     },
     // FIXME rename to expandForeignKeys (with s at the end), and it should be able

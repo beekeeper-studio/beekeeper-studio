@@ -19,9 +19,15 @@
           @click="openTab(page.id)"
         >
           <i
-            v-if="page.icon"
+            v-if="typeof page.icon === 'string'"
             class="material-icons"
           >{{ page.icon }}</i>
+          <component
+            :is="page.icon"
+            v-else-if="page.icon"
+            class="component-icon"
+            filled
+          />
           <span :class="{ 'no-icon': !page.icon }">
             {{ page.title }}
           </span>
@@ -97,8 +103,8 @@ export default Vue.extend({
       this.nextChange = "tab";
       this.open(id);
     },
-    back(fallbackId: string) {
-      const previousId = this.history.pop() ?? fallbackId;
+    back() {
+      const previousId = this.history.pop() ?? this.activePage.parentPage.id;
       this.nextChange = "back";
       this.open(previousId);
     },
@@ -110,6 +116,9 @@ export default Vue.extend({
     },
     unregister(page) {
       this.pages = this.pages.filter((p) => p !== page);
+    },
+    clearHistory() {
+      this.history = [];
     },
   },
 });
@@ -163,6 +172,17 @@ export default Vue.extend({
   .material-icons {
     width: var(--icon-width);
     font-size: 1.1rem;
+    text-align: center;
+  }
+
+  .component-icon {
+    justify-content: center;
+    width: var(--icon-width);
+
+    ::v-deep svg {
+      width: 1.1rem;
+      height: 1.1rem;
+    }
   }
 
   .no-icon {
@@ -177,11 +197,21 @@ export default Vue.extend({
   // Stops the slide-in from adding a horizontal scrollbar
   overflow-x: clip;
   position: relative;
+  // Reaches over the modal padding, so a slideover's scrollbar sits at the edge
+  margin-right: -1.2rem;
 
   ::v-deep {
+    .config-page:not(.slideover) {
+      padding-right: 1.2rem;
+    }
+
+    .slideover-footer {
+      padding-right: 2.4rem;
+    }
+
     .slideover-header {
       height: 2.6rem;
-      padding: 0 0.5rem 0.4rem;
+      padding: 0 0.5rem 0.4rem 0.1rem;
 
       h2 {
         margin: 0;
@@ -189,8 +219,10 @@ export default Vue.extend({
       }
     }
 
+    // The 12px scrollbar sits in its reserved gutter, so content keeps its width
     .slideover-body {
-      padding: 0;
+      scrollbar-gutter: stable;
+      padding: 0 calc(1.2rem - 12px) 0 0;
     }
 
     x-progressbar {
@@ -200,13 +232,24 @@ export default Vue.extend({
       right: 0;
     }
 
-    .config-group {
-      margin-bottom: 1rem;
-    }
-
     .alert {
       margin-inline: 0.5rem;
     }
+  }
+
+  ::v-deep .config-page-content {
+    height: 100%;
+  }
+
+  ::v-deep h3 {
+    margin-block: 0.75rem;
+    padding-inline: 0.5rem;
+    font-size: 1rem;
+  }
+
+  ::v-deep p {
+    margin-block: 0.5rem;
+    padding-inline: 0.5rem;
   }
 }
 </style>

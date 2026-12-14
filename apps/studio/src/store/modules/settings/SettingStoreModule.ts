@@ -4,6 +4,7 @@ import _ from 'lodash'
 import Vue from 'vue'
 import { Module } from 'vuex'
 import config from "@/config";
+import type { Access } from "@beekeeperstudio/client";
 
 interface State {
   settings: IGroupedUserSettings,
@@ -101,6 +102,50 @@ const SettingStoreModule: Module<State, any> = {
       !_.isEmpty(state.settings["editResultsHintShown"]?.value),
     startedEditingResult: (state) =>
       !_.isEmpty(state.settings["startedEditingResult"]?.value),
+    cliApprovalPreset(state) {
+      const value = state.settings.cliApprovalPreset?.value;
+      return ["read-only", "full", "custom"].includes(value as string)
+        ? value
+        : "read-only";
+    },
+    cliCustomAccess(state): Access {
+      return {
+        listSchemas: "allow",
+        listTables: "allow",
+        listViews: "allow",
+        listMaterializedViews: "allow",
+        listRoutines: "allow",
+        listTableColumns: "allow",
+        getTableKeys: "allow",
+        listTableIndexes: "allow",
+        listTableTriggers: "allow",
+        executeQueryListing: "allow",
+        executeQueryInformation: "allow",
+        executeQueryModification: "deny",
+        executeQueryAnonBlock: "deny",
+        executeQueryUnknown: "deny",
+        listSavedQueries: "deny",
+        getSavedQuery: "deny",
+        createSavedQuery: "deny",
+        updateSavedQuery: "deny",
+        deleteSavedQuery: "deny",
+        openTab: "deny",
+        switchTab: "deny",
+        listTabs: "deny",
+        getTab: "deny",
+        openTableTab: "deny",
+        openTableStructureTab: "deny",
+        openSavedQueryTab: "deny",
+        updateTab: "deny",
+        runQueryTab: "deny",
+        closeTab: "deny",
+        getQueryTabResult: "deny",
+        selectQueryTabResult: "deny",
+        getTableTabData: "deny",
+        selectTableTabData: "deny",
+        ...state.settings.cliCustomAccess?.value as Partial<Access>,
+      };
+    },
   },
 }
 

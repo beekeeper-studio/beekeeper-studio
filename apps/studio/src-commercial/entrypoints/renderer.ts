@@ -35,6 +35,9 @@ import { ThemeRenderer } from "@/lib/theme/ThemeRenderer";
 import { HeaderSortTabulatorModule } from '@/plugins/HeaderSortTabulatorModule'
 import { KeyListenerTabulatorModule } from '@/plugins/KeyListenerTabulatorModule'
 import { UtilityConnection } from '@/lib/utility/UtilityConnection'
+import { RpcServer } from '@beekeeperstudio/rpc'
+import { RendererMethodsMixin } from '@/mixins/RendererMethodsMixin'
+import type { RendererMethods } from '@/lib/utility/RendererMethods'
 import { VueKeyboardTrapDirectivePlugin } from '@pdanpdan/vue-keyboard-trap';
 import App from '@/App.vue'
 import { ForeignCacheTabulatorModule } from '@/plugins/ForeignCacheTabulatorModule'
@@ -139,6 +142,7 @@ import ClipboardRangeModule from '@/plugins/ClipboardRangeModule'
     // @ts-ignore
     // window.platformInfo = window.main.platformInfo
     Vue.mixin(AppEventMixin)
+    Vue.mixin(RendererMethodsMixin)
     Vue.mixin({
       methods: {
         ctrlOrCmd(key) {
@@ -216,6 +220,12 @@ import ClipboardRangeModule from '@/plugins/ClipboardRangeModule'
 
     Vue.prototype.$util = utility;
     window.main.attachPortListener();
+    const rendererServer = new RpcServer<RendererMethods>();
+    // A closing window must not leave a bks command waiting forever
+    window.addEventListener("beforeunload", () => {
+      rendererServer.cancelAll("The Beekeeper Studio window was closed or reloaded before the request was answered.");
+    });
+    Vue.prototype.$rendererServer = rendererServer;
     window.onmessage = (event) => {
       if (event.source === window && event.data.type === 'port') {
         const [port] = event.ports;
@@ -223,6 +233,7 @@ import ClipboardRangeModule from '@/plugins/ClipboardRangeModule'
         log.log('Received port in renderer with sId: ', sId);
 
         Vue.prototype.$util.setPort(port, sId);
+        rendererServer.attach(port);
         app.$store.dispatch('settings/initializeSettings');
       }
     }
@@ -239,7 +250,7 @@ import ClipboardRangeModule from '@/plugins/ClipboardRangeModule'
       },
     });
     await theme.initialize();
-    await store.dispatch('initRootStates')
+    await store.dispatch('initRootStates', rendererServer)
     const webPluginManager = new WebPluginManager({
       utilityConnection: Vue.prototype.$util,
       pluginStore: new PluginStoreService(store, {

@@ -160,6 +160,7 @@ export default class NativeMenuBuilder {
     this.injectPluginMenuItems(template);
     this.menu = this.electron.Menu.buildFromTemplate(template);
     this.electron.Menu.setApplicationMenu(this.menu);
+
     this.toggleConnectionMenuItems(this.connected ? "enable" : "disable");
     this.toggleAppMenuItems(this.connected ? "disable" : "enable");
   }

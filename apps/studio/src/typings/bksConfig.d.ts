@@ -4,6 +4,10 @@ declare interface IBksConfig {
         azSQLLoginScope: string;
         ssoPrompt: string;
     };
+    cliSystem: {
+        disabled: boolean;
+        notifyRejected: boolean;
+    };
     db: {
         bedrock: {
             allowSkipToLastPage: boolean;

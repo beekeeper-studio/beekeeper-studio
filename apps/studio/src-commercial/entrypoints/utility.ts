@@ -4,6 +4,7 @@ rawLog.info("initializing utility");
 const log = rawLog.scope('UtilityProcess');
 
 import { MessagePortMain } from 'electron';
+import { CliRendererClient } from '@/services/cliServer/CliRendererClient';
 import ORMConnection from '@/common/appdb/Connection'
 import platformInfo from '@/common/platform_info';
 import { AppDbHandlers } from '@/handlers/appDbHandlers';
@@ -18,6 +19,8 @@ import { TabHistoryHandlers } from '@/handlers/tabHistoryHandlers'
 import { ExportHandlers } from '@commercial/backend/handlers/exportHandlers';
 import { BackupHandlers } from '@commercial/backend/handlers/backupHandlers';
 import { CliHandlers } from '@commercial/backend/handlers/cliHandlers';
+import { CliServerHandlers } from '@/handlers/cliServerHandlers';
+import { CliServer } from '@/services/cliServer/CliServer';
 import { AwsHandlers } from '@commercial/backend/handlers/awsHandlers';
 import { ImportHandlers } from '@commercial/backend/handlers/importHandlers';
 import { EnumHandlers } from '@commercial/backend/handlers/enumHandlers';
@@ -42,10 +45,19 @@ import {
   LicenseModule,
 } from '@/services/plugin/modules';
 import { ExtensionRegistryErrorCode, ExtensionRepositoryErrorCode, PluginErrorCode, PluginSystemErrorCode, ThemeSystemErrorCode } from '@/lib/errors';
+import {
+  isMessage,
+  isResponse,
+  SocketServerPort,
+  SocketServerPortError,
+} from '@beekeeperstudio/rpc';
 
 import * as sms from 'source-map-support'
 import { WorkspaceHandlers } from '@/handlers/workspaceHandlers';
 import { ConfigHandlers } from '@/handlers/configHandlers';
+import { redactMessage } from '@/lib/log/redact';
+import type { FileTransport } from '@bksLogger';
+import type { CliActivityEnded, CliActivityStarted } from '@/services/cliServer/auditLog';
 import ExtensionRegistry from '@/services/extension/ExtensionRegistry';
 import globals from '@/common/globals';
 import { ThemeManager } from '@/services/theme/ThemeManager';
@@ -70,16 +82,17 @@ const driverDepManager = new DriverDepManager({
   arch: (process.arch === 'x64' ? 'x64' : 'arm64') as DepArch,
 });
 
+/** A reply to a utility handler request: the utility process's own protocol, not JSON-RPC. */
 interface Reply {
-  id: string,
-  type: 'reply' | 'error',
-  data?: any,
-  error?: string
-  errorName?: "PluginSystemError" | "PluginError" | "ExtensionRegistryError" | "ExtensionRepositoryError" | "ThemeSystemError" | "Error"
+  id: string;
+  type: 'reply' | 'error';
+  data?: unknown;
+  error?: string;
+  stack?: string;
+  errorDetail?: unknown;
+  errorHint?: string;
+  errorName?: "PluginSystemError" | "PluginError" | "ExtensionRegistryError" | "ExtensionRepositoryError" | "ThemeSystemError" | "CancelError" | "Error"
   errorCode?: PluginSystemErrorCode | PluginErrorCode | ExtensionRegistryErrorCode | ExtensionRepositoryErrorCode | ThemeSystemErrorCode
-  errorDetail?: string
-  errorHint?: string
-  stack?: string
 }
 
 export const handlers: Handlers = {
@@ -91,6 +104,7 @@ export const handlers: Handlers = {
   ...AppDbHandlers,
   ...BackupHandlers,
   ...CliHandlers,
+  ...CliServerHandlers,
   ...AwsHandlers,
   ...FileHandlers,
   ...EnumHandlers,
@@ -201,8 +215,13 @@ async function initState(sId: string, port: MessagePortMain) {
   newState(sId);
 
   state(sId).port = port;
+  state(sId).rendererClient = new CliRendererClient(port, state(sId));
 
-  state(sId).port.on('message', ({ data }) => {
+  state(sId).port.on('message', ({ data }: { data: { id: string, name: string, args: any } }) => {
+    // JSON-RPC traffic on this port is the renderer's answers to CliRendererClient, which handles it itself
+    if (isMessage(data) || isResponse(data)) {
+      return;
+    }
     const { id, name, args } = data;
     runHandler(id, name, args);
   })
@@ -240,8 +259,41 @@ async function init() {
     ThemeFileChangedModule,
   ]);
 
+  const cliLog = rawLog.create({ logId: "bks-cli" });
+  // CliServer hands over the already-redacted entry the windows got; the file stores it as one JSON line.
+  cliLog.hooks.push((message) => {
+    const [entry] = message.data as [CliActivityStarted | CliActivityEnded];
+    if (entry?.event !== "started" && entry?.event !== "ended") {
+      return redactMessage(message);
+    }
+    return { ...message, data: [JSON.stringify(entry)] };
+  });
+  for (const [name, transport] of Object.entries<any>(cliLog.transports)) {
+    if (name !== "file") {
+      transport.level = false;
+    }
+  }
+  const cliLogFile = cliLog.transports.file as FileTransport;
+  cliLogFile.level = "info";
+  cliLogFile.fileName = "cli.log";
+  cliLogFile.format = "{text}";
+  cliLogFile.maxSize = 10 * 1024 * 1024;
+  const cliSocket = new SocketServerPort({
+    socketPath: platformInfo.cliSocketPath,
+    logger: rawLog.scope("SocketServerPort"),
+  });
+  const cliServer = new CliServer({
+    bksConfig: BksConfig,
+    port: cliSocket,
+    log: cliLog,
+  });
+  cliServer.initialize();
+
   context.pluginManager = pluginManager;
   context.themeManager = themeManager;
+  context.cliSocket = cliSocket;
+  context.cliServer = cliServer;
+  context.cliLogFilePath = cliLogFile.getFile().path;
 
   pluginManager.initialize().catch((e) => {
     log.error("Error initializing plugin manager", e);
@@ -255,5 +307,24 @@ async function init() {
     log.error("Error initializing driver dep manager", e);
   });
 
+  cliSocket
+    .start()
+    .then(() => {
+      log.info(`CLI calls are recorded in ${cliLogFile.getFile().path}`);
+    })
+    .catch((e) => {
+      if (e instanceof SocketServerPortError) {
+        if (e.code === SocketServerPortError.SocketPathNotProvided) {
+          // we can ignore this error
+          return;
+        }
+      }
+      log.error('Failed to start the CLI socket server', e);
+    });
+
   process.parentPort.postMessage({ type: 'ready' });
 }
+
+process.on('exit', () => {
+  context.cliSocket?.stopSync();
+});

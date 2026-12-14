@@ -6,7 +6,7 @@ import { JsonValue } from "@/types";
 import { LoadViewParams } from "@beekeeperstudio/plugin";
 
 export type PluginTabType = 'plugin-base' | 'plugin-shell';
-export type CoreTabType = 'query' | 'table' | 'table-properties' | 'settings' | 'table-builder' | 'backup' | 'import-export-database' | 'restore' | 'import-table' | 'shell'
+export type CoreTabType = 'query' | 'table' | 'table-properties' | 'settings' | 'table-builder' | 'backup' | 'import-export-database' | 'restore' | 'import-table' | 'shell' | 'cli-activity'
 export type TabType = CoreTabType | PluginTabType
 
 const pickable = ['title', 'tabType', 'unsavedChanges', 'unsavedQueryText', 'tableName', 'schemaName', 'context']
@@ -69,6 +69,7 @@ export type PluginTabContext = {
 export namespace TabTypeConfig {
   interface BaseConfig {
     type: TabType;
+    /** Default tab title, numbered automatically: "AI Shell #1", "AI Shell #2", etc. */
     name: string;
     /** Used for the dropdown menu next to the "new tab" icon. */
     menuItem?: {
@@ -123,6 +124,30 @@ export function getFilters(obj: TransportOpenTab): Nullable<TableFilter[]> {
     console.warn("error inflating filter", obj.filters);
   }
   return null;
+}
+
+/**
+ * A raw filter condition (eg `name like 'A%'`) is kept in `filters` as a JSON
+ * string, next to the builder's JSON array. getFilters ignores it.
+ */
+export function setRawFilter(obj: TransportOpenTab, raw: Nullable<string>) {
+  obj.filters = raw ? JSON.stringify(raw) : null;
+  return obj;
+}
+
+export function getRawFilter(obj: TransportOpenTab): Nullable<string> {
+  try {
+    if (!obj.filters) return null;
+    const result = JSON.parse(obj.filters);
+    return _.isString(result) ? result : null;
+  } catch (ex) {
+    return null;
+  }
+}
+
+/** Sets a table tab's filter from builder rows or a raw condition. */
+export function setFilterInput(obj: TransportOpenTab, filters: Nullable<TableFilter[] | string>) {
+  return _.isString(filters) ? setRawFilter(obj, filters) : setFilters(obj, filters)
 }
 
 export function isBeta(obj: TransportOpenTab): boolean {
@@ -200,6 +225,9 @@ export function matches(obj: TransportOpenTab, other: TransportOpenTab): boolean
         (obj.usedQueryId === other.usedQueryId && !_.isNil(obj.usedQueryId) && !_.isNil(other.usedQueryId))
     case 'backup':
       return obj.tabType === 'backup';
+    case 'cli-activity':
+      return obj.tabType === 'cli-activity' &&
+        obj.context?.clientId === other.context?.clientId;
     case 'restore':
       return obj.tabType === 'restore';
     case 'import-table':

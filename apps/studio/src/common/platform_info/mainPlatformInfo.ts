@@ -5,6 +5,7 @@ import { resolve, join } from 'path'
 import { IPlatformInfo } from '../IPlatformInfo'
 import { BksVersion } from '@/lib/license'
 import { isMsiInstall } from '@/common/msiInstall'
+import { resolveCliSocketPath } from '@beekeeperstudio/rpc'
 
 
 // TODO: Automatically enable wayland without flags once
@@ -66,6 +67,7 @@ export function mainPlatformInfo(): IPlatformInfo {
   const oracleInstantClientSupported = !(isWindows && p.arch === 'arm64')
 
   const resourcesPath = isDevEnv ? resolve('./extra_resources') : resolve(p.resourcesPath)
+  const bksDirectory = isDevEnv ? resolve("./build") : join(resourcesPath, "bin");
   let userDirectory = testMode ? './tmp' : e.app.getPath("userData")
   const downloadsDirectory = testMode ? './tmp' : e.app.getPath('downloads')
   const homeDirectory = testMode ? './tmp' : e.app.getPath('home')
@@ -131,6 +133,8 @@ export function mainPlatformInfo(): IPlatformInfo {
     driverDepsDirectory,
     testMode,
     appDbPath: join(userDirectory, isDevEnv ? 'app-dev.db' : 'app.db'),
+    cliSocketPath: resolveCliSocketPath({ userDirectory, isWindows, isDevelopment: isDevEnv }),
+    bksPath: join(bksDirectory, isWindows ? "bks.cmd" : "bks"),
     updatesDisabled,
     appVersion,
     parsedAppVersion,

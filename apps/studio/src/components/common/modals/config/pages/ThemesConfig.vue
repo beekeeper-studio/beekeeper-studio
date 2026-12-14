@@ -206,7 +206,7 @@
 import Vue from "vue";
 import { mapActions, mapGetters, mapState } from "vuex";
 import ThemePreview from "@/components/common/ThemePreview.vue";
-import ConfigPage from "@/components/common/config/ConfigPage.vue";
+import ConfigPage from "@/components/common/modals/config/ConfigPage.vue";
 import ControlRow from "@/components/common/ControlRow.vue";
 import ErrorAlert from "@/components/common/ErrorAlert.vue";
 import ExtensionPage from "@/components/plugins/ExtensionPage.vue";

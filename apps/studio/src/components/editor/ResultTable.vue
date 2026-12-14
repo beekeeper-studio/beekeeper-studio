@@ -81,7 +81,7 @@
   import { CellComponent, RangeComponent, RowComponent } from 'tabulator-tables'
   import { PropType } from 'vue'
   import { safeSqlFormat } from '@/common/utils'
-  import { isBksInternalColumn, stringToTypedArray } from '@/common/utils'
+  import { isBksInternalColumn, stringToTypedArray, rowHeaderField } from '@/common/utils'
 
   const log = rawLog.scope('ResultTable');
 
@@ -107,6 +107,8 @@
     data() {
       return {
         tabulator: null,
+        /** Columns are sized from what's on screen, so a table built in a hidden tab is built again once shown. */
+        builtWhileInactive: false,
         actualTableHeight: '100%',
         selectedRowData: {},
         filterValue: '',
@@ -138,6 +140,11 @@
       active() {
         if (!this.tabulator) return;
         if (this.active) {
+          if (this.builtWhileInactive) {
+            // Once the tab is on screen
+            this.$nextTick(() => this.initializeTabulator())
+            return
+          }
           this.tabulator.restoreRedraw()
           this.$nextTick(() => {
             this.tabulator.redraw()
@@ -264,6 +271,7 @@
         if (this.tabulator) {
           this.tabulator.destroy()
         }
+        this.builtWhileInactive = !this.active
         this.propogatedChangesFilters = new Map<string, Filter[]>();
         this.fieldOriginalClassMap = new Map<string, string>();
         this.resetPendingChanges();
@@ -272,6 +280,8 @@
           table: this.result.tableName,
           schema: this.result.schema,
           persistenceID: this.tableId,
+          // Widths measured in a hidden tab are wrong; don't keep them
+          ...(this.builtWhileInactive ? { persistence: false } : {}),
           data: this.tableData, //link data to table
           columns: this.tableColumns, //define table columns
           height: this.actualTableHeight,
@@ -1185,6 +1195,54 @@
           signs: {},
         }
         this.trigger(AppEvent.updateJsonViewerSidebar, data)
+      },
+      /** The cells selected in this result, one entry per range, by column title. */
+      selectedRanges(): { columns: string[], rows: unknown[][] }[] {
+        if (!this.tabulator) return []
+        return this.tabulator.getRanges().map((range: RangeComponent) => {
+          const fields = range.getColumns()
+            .map((column) => column.getField())
+            .filter((field) => field !== rowHeaderField && field !== this.internalClassTrackerColumn)
+          return {
+            columns: fields.map((field) => this.columnIdTitleMap[field] ?? field),
+            rows: range.getData().map((row) => fields.map((field) => row[field])),
+          }
+        }).filter((range) => range.columns.length && range.rows.length)
+      },
+      allRanges(): { columns: string[], rows: unknown[][] }[] {
+        if (!this.tabulator) return []
+        const fields = this.tabulator.getColumns()
+          .map((column) => column.getField())
+          .filter((field) => field !== rowHeaderField && field !== this.internalClassTrackerColumn)
+        return [{
+          columns: fields.map((field) => this.columnIdTitleMap[field] ?? field),
+          rows: this.tabulator.getData().map((row) => fields.map((field) => row[field])),
+        }]
+      },
+      selectRange(fromRow: number, toRow: number, columns?: string[]) {
+        const fields = this.tabulator.getColumns()
+          .map((column) => column.getField())
+          .filter((field) => field !== rowHeaderField && field !== this.internalClassTrackerColumn)
+        let selectedFields = fields
+        if (columns) {
+          selectedFields = columns.map((title) => {
+            const field = fields.find((f) => (this.columnIdTitleMap[f] ?? f) === title)
+            if (!field) throw new Error(`No column "${title}" in the result.`)
+            return field
+          })
+        }
+        const rows = this.tabulator.getRows()
+        if (fromRow < 1 || toRow > rows.length || fromRow > toRow) {
+          throw new Error(`Rows ${fromRow}:${toRow} are outside the ${rows.length} rows shown.`)
+        }
+        const ranges = this.tabulator.getRanges()
+        for (const range of ranges.slice(1)) {
+          range.remove()
+        }
+        ranges[0].setBounds(
+          rows[fromRow - 1].getCell(selectedFields[0]),
+          rows[toRow - 1].getCell(_.last(selectedFields)),
+        )
       },
       handleRangeChange(ranges) {
         const row = ranges[0].getRows()[0];

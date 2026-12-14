@@ -14,7 +14,10 @@
 // would run leaves a second, per-user copy next to the managed one). Users are
 // told to contact their administrator instead.
 //
-// 3. ARM64 only: refuses to install on a PC that isn't ARM64. electron-builder's
+// 3. Adds resources\bin to the machine PATH so `bks` runs from any terminal.
+// Windows Installer removes it again on uninstall.
+//
+// 4. ARM64 only: refuses to install on a PC that isn't ARM64. electron-builder's
 // WiX can't target ARM64, so the ARM64 MSI is an x64 package that installs the
 // ARM64 app, and Windows Installer would otherwise put it on x64 PCs, where it
 // can't run.
@@ -59,6 +62,20 @@ function addMarkerComponent(wxs) {
   ].join('\n')
 
   return wxs.slice(0, end) + component + wxs.slice(end)
+}
+
+function addCliPath(wxs) {
+  if (wxs.includes('Id="bksCliPath"')) {
+    return wxs
+  }
+
+  const marker = wxs.indexOf('Id="bksMsiInstallMarker"')
+  if (marker === -1) {
+    throw new Error('msiProjectCreated: add the marker component before the CLI PATH entry.')
+  }
+  const end = wxs.indexOf('/>', marker) + '/>'.length
+  const environment = '\n        <Environment Id="bksCliPath" Name="PATH" Value="[APPLICATIONFOLDER]resources\\bin" Action="set" Part="last" System="yes" Permanent="no"/>'
+  return wxs.slice(0, end) + environment + wxs.slice(end)
 }
 
 // Escape hatch for machines where the runtime is present but not registered:
@@ -139,6 +156,7 @@ exports.VC_RUNTIME_MESSAGE = VC_RUNTIME_MESSAGE
 exports.SKIP_VC_RUNTIME_PROPERTY = SKIP_VC_RUNTIME_PROPERTY
 exports.ARM64_ONLY_MESSAGE = ARM64_ONLY_MESSAGE
 exports.addMarkerComponent = addMarkerComponent
+exports.addCliPath = addCliPath
 exports.addVcRuntimeCheck = addVcRuntimeCheck
 exports.addArm64OnlyCheck = addArm64OnlyCheck
 exports.archFromProjectFile = archFromProjectFile
@@ -146,7 +164,7 @@ exports.archFromProjectFile = archFromProjectFile
 exports.default = async function msiProjectCreated(projectFile) {
   const arch = archFromProjectFile(projectFile)
   fs.writeFileSync(path.join(path.dirname(projectFile), MARKER_FILE), MARKER_CONTENTS)
-  let wxs = addVcRuntimeCheck(addMarkerComponent(fs.readFileSync(projectFile, 'utf8')), arch)
+  let wxs = addVcRuntimeCheck(addCliPath(addMarkerComponent(fs.readFileSync(projectFile, 'utf8'))), arch)
   if (arch === 'arm64') wxs = addArm64OnlyCheck(wxs)
   fs.writeFileSync(projectFile, wxs)
 }

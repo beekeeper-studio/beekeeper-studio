@@ -61,6 +61,12 @@
     >
       View all shortcuts ...
     </button>
+    <button
+      class="btn btn-small btn-view-all"
+      @click="openCliAgentSetup"
+    >
+      Connect Claude Code ...
+    </button>
   </div>
 </template>
 <script lang="ts">
@@ -80,6 +86,9 @@ type ShortcutHintsType = 'core-tabs' | 'query-editor'
       ShortcutDisplayHelper
     },
     methods : {
+      openCliAgentSetup() {
+        this.trigger(AppEvent.openCliAgentSetup);
+      },
       openKeyboardShortcuts() {
         this.trigger(AppEvent.openKeyboardShortcuts)
       },
@@ -97,6 +106,11 @@ type ShortcutHintsType = 'core-tabs' | 'query-editor'
   }
 </script>
 <style lang="scss" scoped>
+.shortcut-hints {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
 .btn.btn-view-all {
   margin-top: 0.5rem;
   margin-left: -0.25rem;

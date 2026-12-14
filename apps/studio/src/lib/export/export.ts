@@ -67,7 +67,9 @@ export abstract class Export {
   }
 
   get dedupedColumns(): TableColumn[] {
-    if (!this.columns) return []
+    if (!this.columns) {
+      return []
+    }
     const names = uniqueColumnNames(this.columns.map((c) => c.columnName))
     return this.columns.map((c, i) => ({ ...c, columnName: names[i] }))
   }

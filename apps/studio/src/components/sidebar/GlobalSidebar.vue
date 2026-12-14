@@ -28,14 +28,80 @@
       <span class="material-icons">history</span>
     </a>
     <span class="expand" />
+    <x-button
+      class="nav-item selectable"
+      :class="{ approved }"
+      v-tooltip="cliTooltip"
+      @click="openCliConfig"
+    >
+      <cli-icon />
+      <div
+        v-if="runningCount"
+        class="badge badge-primary badge-info cli-running-badge"
+      >
+        {{ runningCount }}
+      </div>
+      <span
+        v-else-if="pendingApproval"
+        class="cli-pending-badge"
+      />
+    </x-button>
     <core-account-button v-if="$store.state.workspaceId > 0" />
   </div>
 </template>
 
 <script>
+  import { mapGetters, mapMutations, mapState } from "vuex";
+  import { AppEvent } from "@/common/AppEvent";
   import CoreAccountButton from './core/CoreAccountButton.vue'
+  import CliIcon from "@/components/common/icons/CliIcon.vue";
+
   export default {
     props: ['activeItem'],
-    components: { CoreAccountButton },
+    computed: {
+      ...mapState("cli", ["pendingApproval", "clients"]),
+      ...mapGetters("cli", ["approved", "runningCount"]),
+      rendererMethods() {
+        return [{ method: "cli/clientsChanged", handler: this.setClients }];
+      },
+      cliTooltip() {
+        const count = this.clients.length;
+        let tooltip;
+        if (count === 0) {
+          tooltip = "No connected MCP / CLI";
+        } else {
+          tooltip = `${count} connected MCP / CLI`;
+        }
+        return tooltip;
+      },
+    },
+    methods: {
+      ...mapMutations("cli", ["setClients"]),
+      openCliConfig() {
+        this.trigger(AppEvent.openCliConfig);
+      },
+    },
+    components: { CoreAccountButton, CliIcon },
   }
 </script>
+
+<style lang="scss" scoped>
+.global-items .nav-item.selectable.approved {
+  isolation: isolate;
+  color: var(--primary-contrast);
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 5px;
+    z-index: -1;
+    border-radius: 6px;
+    background: var(--primary-solid-bg);
+  }
+}
+
+::v-deep .cli-icon svg {
+  width: 24px;
+  height: 24px;
+}
+</style>

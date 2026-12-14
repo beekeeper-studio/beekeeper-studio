@@ -6,12 +6,15 @@ import { IDbConnectionPublicServer } from "@/lib/db/serverTypes";
 import { Export } from "@/lib/export";
 import ImportClass from "@/lib/import"
 import { SqlGenerator } from "@shared/lib/sql/SqlGenerator";
+import type { ApprovedClientSnapshot } from "@/services/cliServer/types";
+import type { DialectData } from "@shared/lib/dialects/models";
 import { ChildProcessWithoutNullStreams } from "child_process";
 import { MessagePortMain } from "electron";
 import { FSWatcher } from "fs";
 import fs from "fs";
 import tmp from 'tmp';
 import rawLog from "@bksLogger";
+import type { CliRendererClient } from "@/services/cliServer/CliRendererClient";
 
 const log = rawLog.scope("handlerState");
 
@@ -20,8 +23,11 @@ export interface TempFile {
   fileHandle: fs.promises.FileHandle
 }
 
-class State {
+export class State {
+  constructor(readonly id: string) {}
+
   port: MessagePortMain = null
+  rendererClient!: CliRendererClient;
   server: IDbConnectionPublicServer = null;
   usedConfig: IConnection = null;
   connection: BasicDatabaseClient<any, any> = null;
@@ -38,6 +44,13 @@ class State {
   workspaceId: number = null;
 
   connectionAbortController: AbortController = null;
+
+  /** Set when connected. */
+  dialectData: DialectData = null;
+
+  cliClients: ApprovedClientSnapshot[] = [];
+  /** Aborted when the connection closes, so CLI requests waiting on its window end with it. */
+  cliRequestsAbort: AbortController = new AbortController();
 
   // enums
   enumsInitialized = false;
@@ -73,7 +86,18 @@ export function broadcast(message: unknown): void {
 }
 
 export function newState(id: string): void {
-  states.set(id, new State());
+  states.set(id, new State(id));
+}
+
+/** All states that have a connection. */
+export function getConnectedStates(): State[] {
+  const ret = [];
+  for (const state of states.values()) {
+    if (state.connection) {
+      ret.push(state);
+    }
+  }
+  return ret;
 }
 
 export async function removeState(id: string): Promise<void> {

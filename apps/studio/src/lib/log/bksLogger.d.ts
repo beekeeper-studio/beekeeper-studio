@@ -23,6 +23,7 @@
 
 declare module '@bksLogger' {
   import type { Logger } from 'electron-log';
+  export type { FileTransport, LogFunctions } from 'electron-log';
   const log: Logger;
   export default log;
 }

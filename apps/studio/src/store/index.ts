@@ -1,6 +1,7 @@
 import _ from 'lodash'
 import Vue from 'vue'
 import Vuex from 'vuex'
+import type { Method, RpcServer } from '@beekeeperstudio/rpc'
 
 import ExportStoreModule from './modules/exports/ExportStoreModule'
 import SettingStoreModule from './modules/settings/SettingStoreModule'
@@ -43,6 +44,7 @@ import { WebPluginManagerStatus } from '@/services/plugin'
 import { MenuBarModule } from './modules/MenuBarModule'
 import { PluginsModule, PluginsState } from './modules/plugins'
 import { VimStoreModule } from './modules/VimStoreModule'
+import { CliModule } from "./modules/CliModule";
 import { pluralize } from '@/vendor/pluralize'
 
 
@@ -163,6 +165,7 @@ const store = new Vuex.Store<State>({
     menuBar: MenuBarModule,
     plugins: PluginsModule,
     vim: VimStoreModule,
+    cli: CliModule,
     tableLengths: TableLengthModule,
   },
   state: {
@@ -948,11 +951,14 @@ const store = new Vuex.Store<State>({
         context.dispatch('data/queries/refresh', expandedIds),
       ])
     },
-    async initRootStates(context) {
+    async initRootStates(context, server: RpcServer) {
       await context.dispatch('fetchUsername')
       await context.dispatch('licenses/init')
       await context.dispatch('userEnums/init')
       await context.dispatch('updateWindowTitle')
+      for (const item of await context.dispatch('tabs/getRendererMethods')) {
+        server.addMethod(item.method, item.handler)
+      }
     },
     licenseEntered(context) {
       context.dispatch('updateWindowTitle')

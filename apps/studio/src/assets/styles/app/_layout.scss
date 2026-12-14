@@ -418,6 +418,17 @@ input[type="checkbox"] {
     width: 100%;
     color: var(--checkbox-checked-fg);
   }
+  &:disabled {
+    background: var(--checkbox-disabled-bg);
+    outline-color: var(--checkbox-disabled-border);
+  }
+  &:disabled:checked {
+    background: var(--checkbox-disabled-checked-bg);
+    outline: none;
+  }
+  &:disabled:checked:after {
+    color: var(--checkbox-disabled-checked-fg);
+  }
 }
 
 // Radio
@@ -809,8 +820,11 @@ input[type=file] {
   line-height: 1.2rem;
   > i {
     font-size: 18px;
-    line-height: 1;
+    line-height: 1.2rem;
     margin-right: 1rem;
+  }
+  > .btn {
+    margin-block: calc((1.2rem - 26px) / 2);
   }
   code {
     background: var(--bg-hover-a);

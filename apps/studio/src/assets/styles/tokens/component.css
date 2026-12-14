@@ -58,6 +58,21 @@
   --checkbox-bg: transparent;
   --checkbox-checked-bg: var(--btn-primary-bg);
   --checkbox-checked-fg: var(--btn-primary-fg);
+  --checkbox-disabled-border: var(--border-subtle);
+  --checkbox-disabled-bg: var(--bg-a);
+  --checkbox-disabled-checked-bg: var(--border-subtle-a);
+  --checkbox-disabled-checked-fg: var(--text-a);
+
+  /* ===== Switch ===== */
+
+  --switch-thumb: var(--solid-bg);
+  --switch-track: var(--border-a);
+  --switch-toggled-thumb: var(--primary-solid-bg);
+  --switch-toggled-track: var(--primary-solid-bg);
+  --switch-disabled-thumb: var(--border);
+  --switch-disabled-track: var(--bg-active-a);
+  --switch-disabled-toggled-thumb: var(--border-hover);
+  --switch-disabled-toggled-track: var(--border-subtle-a);
 
   /* ===== Link ===== */
 

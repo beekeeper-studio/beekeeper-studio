@@ -178,6 +178,11 @@
           :tab="tab"
           @close="close"
         />
+        <CliActivity
+          v-if="tab.tabType === 'cli-activity'"
+          :tab="tab"
+          :active="activeTab?.id === tab.id"
+        />
         <ImportTable
           v-if="tab.tabType === 'import-table'"
           :tab="tab"
@@ -357,6 +362,7 @@ import TableBuilder from './TabTableBuilder.vue'
 import ImportExportDatabase from './importexportdatabase/ImportExportDatabase.vue'
 import ImportTable from './TabImportTable.vue'
 import DatabaseBackup from './TabDatabaseBackup.vue'
+import CliActivity from './TabCliActivity.vue'
 import PluginShell from './TabPluginShell.vue'
 import PluginBase from './TabPluginBase.vue'
 import { AppEvent } from '../common/AppEvent'
@@ -385,6 +391,14 @@ import { safeSqlFormat as safeFormat } from '@/common/utils';
 import { TabTypeConfig, TransportOpenTab, TransportPluginTab, setFilters, matches, duplicate } from '@/common/transport/TransportOpenTab'
 import { wait } from '@/shared/lib/wait'
 import rawLog from '@bksLogger'
+import type {
+  OpenTabParams,
+  SwitchTabParams,
+  TabIdParams,
+  OpenTableTabParams,
+  OpenTableStructureTabParams,
+  OpenSavedQueryTabParams,
+} from '@/lib/utility/RendererMethods'
 
 const log = rawLog.scope('CoreTabs.vue')
 
@@ -404,6 +418,7 @@ export default Vue.extend({
     TabWithTable,
     TabIcon,
     DatabaseBackup,
+    CliActivity,
     PendingChangesButton,
     ConfirmationModal,
     BaseModal,
@@ -480,6 +495,7 @@ export default Vue.extend({
        'dialectTitle': 'dialectTitle',
        'newTabDropdownItems': 'tabs/newTabDropdownItems',
        'getKeybindings': 'plugins/keybindings/getKeybindings',
+       'queryConfig': 'tabs/queryConfig',
     }),
     confirmsWindowClose() {
       return !this.settings.dontConfirmWindowClose?.value && this.tabs.some((tab) => tab.unsavedChanges)
@@ -519,12 +535,29 @@ export default Vue.extend({
         this.$store.dispatch('tabs/reorder', newTabs)
       }
     },
+    rendererMethods() {
+      return [
+        { method: "coreTabs/openTab", handler: this.openQueryTab },
+        { method: "coreTabs/switchTab", handler: this.switchTab },
+        { method: "coreTabs/openTableTab", handler: this.openTableTab },
+        {
+          method: "coreTabs/openTableStructureTab",
+          handler: this.openTableStructureTab,
+        },
+        {
+          method: "coreTabs/openSavedQueryTab",
+          handler: this.openSavedQueryTab,
+        },
+        { method: "coreTabs/closeTab", handler: this.closeTab },
+      ];
+    },
     rootBindings() {
       return [
         { event: AppEvent.closeTab, handler: this.closeCurrentTab },
         { event: AppEvent.closeAllTabs, handler: this.closeAll },
         { event: AppEvent.newTab, handler: this.createQuery },
         { event: AppEvent.newCustomTab, handler: this.addTab },
+        { event: AppEvent.openCliActivity, handler: this.openCliActivity },
         { event: AppEvent.createTable, handler: this.openTableBuilder },
         { event: AppEvent.createTableFromFile, handler: this.beginImport },
         { event: 'historyClick', handler: this.createQueryFromItem },
@@ -549,6 +582,7 @@ export default Vue.extend({
         { event: AppEvent.restoreDatabase, handler: this.restoreDatabase },
         { event: AppEvent.switchUserKeymap, handler: this.switchUserKeymap },
         { event: AppEvent.pasteAsNewRows, handler: this.pasteAsNewRowsWrongTabCheck },
+        { event: AppEvent.cliSavedQueryChanged, handler: this.savedQueryChanged },
       ]
     },
     lastTab() {
@@ -592,6 +626,8 @@ export default Vue.extend({
       invalidateTableLength: 'invalidate',
       invalidateSchemaTableLengths: 'invalidateSchema',
     }),
+    ...mapActions('tabs', ['findTab', 'findOrAddTableTab']),
+    ...mapActions('data/queries', { reloadSavedQuery: 'reload' }),
     async updateTab(tab: TransportOpenTab) {
       const newTab = Object.assign({}, tab);
       await this.$store.commit('tabs/replaceTab', newTab);
@@ -763,6 +799,7 @@ export default Vue.extend({
     async addTab(item: TransportOpenTab) {
       const savedItem = await this.$store.dispatch('tabs/add', { item, endOfPosition: true })
       await this.setActiveTab(savedItem)
+      return savedItem
     },
     async reopenLastClosedTab() {
       await this.$store.dispatch("tabs/reopenLastClosedTab")
@@ -815,7 +852,7 @@ export default Vue.extend({
     openPluginManager,
     async createTab(config: TabTypeConfig.Config) {
       if (config.type === "query") {
-        this.createQuery()
+        return await this.createQuery()
       } else if (config.type === "shell") {
         this.createShell()
       } else if (config.type === "plugin-shell" || config.type === "plugin-base") {
@@ -878,7 +915,7 @@ export default Vue.extend({
       result.title = tabName,
       result.unsavedChanges = false
       result.unsavedQueryText = optionalText
-      await this.addTab(result)
+      return await this.addTab(result)
     },
     async selectTopColumnNames(table): Promise<string[]> {
       if (table.columns?.length) return table.columns.map((c) => c.columnName)
@@ -937,6 +974,19 @@ export default Vue.extend({
       t.unsavedChanges = false
       const existing = this.tabItems.find((tab) => matches(tab, t))
       if (existing) return this.$store.dispatch('tabs/setActive', existing)
+      this.addTab(t)
+    },
+    openCliActivity({ clientId, clientName }: { clientId: string; clientName: string }) {
+      const t = {
+        tabType: 'cli-activity',
+        title: "CLI/MCP Activity",
+        unsavedChanges: false,
+        context: { clientId, clientName },
+      }
+      const existing = this.tabItems.find((tab) => matches(tab, t))
+      if (existing) {
+        return this.setActiveTab(existing)
+      }
       this.addTab(t)
     },
     backupDatabase() {
@@ -1126,7 +1176,7 @@ export default Vue.extend({
       t.title = table.name ?? table.tableName
       const existing = this.tabItems.find((tab) => matches(tab, t))
       if (existing) return this.$store.dispatch('tabs/setActive', existing)
-      this.addTab(t)
+      return this.addTab(t)
     },
     async openTable({ table, filters }) {
       let tab = {} as TransportOpenTab;
@@ -1201,7 +1251,7 @@ export default Vue.extend({
       }
       await this.$store.dispatch("tabs/remove", tab)
       if (tab.queryId) {
-        await this.$store.dispatch('data/queries/reload', tab.queryId)
+        await this.reloadSavedQuery(tab.queryId)
       }
 
       const { schemaName, tabType, tableName } = tab;
@@ -1277,7 +1327,7 @@ export default Vue.extend({
       this.$store.dispatch('tabs/remove', others)
       this.setActiveTab(tab)
       if (tab.queryId) {
-        this.$store.dispatch('data/queries/reload', tab.queryId)
+        this.reloadSavedQuery(tab.queryId)
       }
     },
     async closeToRight(tab: TransportOpenTab) {
@@ -1341,6 +1391,39 @@ export default Vue.extend({
       if (existing) return this.$store.dispatch('tabs/setActive', existing)
 
       this.addTab(tab);
+    },
+    async openQueryTab(params: OpenTabParams) {
+      const tab = await this.createTab(this.queryConfig)
+      if (params.sql) {
+        await this.updateTab({ ...tab, unsavedQueryText: params.sql })
+      }
+      return tab.id
+    },
+    async switchTab(params: SwitchTabParams) {
+      await this.setActiveTab(await this.findTab(params.tabId))
+    },
+    async openTableTab(params: OpenTableTabParams) {
+      const tab = await this.findOrAddTableTab({ ...params, tabType: 'table' })
+      await this.setActiveTab(tab)
+      return tab.id
+    },
+    async openTableStructureTab(params: OpenTableStructureTabParams) {
+      const tab = await this.findOrAddTableTab({ ...params, tabType: 'table-properties' })
+      await this.setActiveTab(tab)
+      return tab.id
+    },
+    async openSavedQueryTab(params: OpenSavedQueryTabParams) {
+      await this.reloadSavedQuery(params.id)
+      await this.favoriteClick({ id: params.id, title: params.title })
+      return this.activeTab.id
+    },
+    async closeTab(params: TabIdParams) {
+      const tab = await this.findTab(params.tabId)
+      await this.close(tab)
+      return !this.tabItems.some((t) => t.id === params.tabId)
+    },
+    savedQueryChanged({ id }: { id: number }) {
+      return this.reloadSavedQuery(id)
     },
     copyName(item) {
       if (item.tabType !== 'table' && item.tabType !== "table-properties") return;

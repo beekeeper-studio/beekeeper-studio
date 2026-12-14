@@ -1048,11 +1048,21 @@ x-switch {
   transition: color 0.2s var(--transition-fn1);
   cursor: pointer;
   --ripple-type:none;
-  --thumb-color: var(--gray-9);
-  --track-color: var(--gray-a7);
+  --thumb-color: var(--switch-thumb);
+  --track-color: var(--switch-track);
   &[toggled] {
-    --thumb-color: var(--primary-solid-bg);
-    --track-color: var(--primary-solid-bg);
+    --thumb-color: var(--switch-toggled-thumb);
+    --track-color: var(--switch-toggled-track);
+  }
+  // Outweighs the element's own half-opacity, so the disabled colours decide the look.
+  &[disabled] {
+    opacity: 1;
+    --thumb-color: var(--switch-disabled-thumb);
+    --track-color: var(--switch-disabled-track);
+  }
+  &[disabled][toggled] {
+    --thumb-color: var(--switch-disabled-toggled-thumb);
+    --track-color: var(--switch-disabled-toggled-track);
   }
   &[skin="big"] {
     width: 40px;

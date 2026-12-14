@@ -1,0 +1,27 @@
+import type { TableParams, TriggersResult } from "@beekeeperstudio/client";
+import { z } from "zod";
+import type { CliRequestContext } from "../types";
+import { findTable } from "../helpers";
+
+export async function listTableTriggers(
+  params: TableParams,
+  context: CliRequestContext,
+): Promise<TriggersResult> {
+  const { state } = context;
+  const table = await findTable(params, context);
+  if (table.entityType !== "table") {
+    return { ...table, triggers: [] };
+  }
+  const triggers = await state.connection.listTableTriggers(
+    table.name,
+    table.schema,
+  );
+  return { ...table, triggers };
+}
+
+export const listTableTriggersParamsSchema = z.object({
+  name: z
+    .string()
+    .min(1, { error: "A table or view name is needed." })
+    .describe("Table or view name."),
+});

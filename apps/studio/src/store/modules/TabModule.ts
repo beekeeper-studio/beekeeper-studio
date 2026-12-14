@@ -2,8 +2,19 @@ import _ from 'lodash'
 import { Module } from "vuex";
 import { State as RootState } from '../index'
 import rawLog from '@bksLogger'
-import { TransportOpenTab, duplicate, matches, TabTypeConfig } from '@/common/transport/TransportOpenTab';
+import { TransportOpenTab, duplicate, matches, TabTypeConfig, setFilterInput } from '@/common/transport/TransportOpenTab';
 import Vue from 'vue';
+import type { TableFilterInput } from '@beekeeperstudio/client';
+import type { UpdateTabParams } from '@/lib/utility/RendererMethods';
+
+/** A table or table structure tab to open, by the table it shows. */
+interface OpenTableTabOptions {
+  name: string
+  schema?: string
+  entityType: string
+  /** Table tabs only. Left out to keep an open tab's filter. */
+  filters?: TableFilterInput
+}
 
 const log = rawLog.scope('TabModule')
 
@@ -49,6 +60,9 @@ export const TabModule: Module<State, RootState> = {
     ],
   }),
   getters: {
+    queryConfig(state) {
+      return state.allTabTypeConfigs.find((t) => t.type === 'query')!;
+    },
     tabTypeConfigs(state, _getters, _rootState, rootGetters) {
       return state.allTabTypeConfigs.filter((tab) => {
         if (tab.type === "shell" && rootGetters.dialectData?.disabledFeatures?.shell) {
@@ -261,6 +275,44 @@ export const TabModule: Module<State, RootState> = {
         console.error("tab/saveAll", ex)
       }
     },
+    /**
+     * Finds the open tab for a table, or adds one. Doesn't activate it.
+     * Given filters replace an open tab's filter.
+     */
+    async findOrAddTableTab(context, options: OpenTableTabOptions & { tabType: 'table' | 'table-properties' }) {
+      const tab = {
+        tabType: options.tabType,
+        title: options.name,
+        tableName: options.name,
+        schemaName: options.schema,
+        entityType: options.entityType,
+        unsavedChanges: false,
+      } as TransportOpenTab
+      if (options.tabType === 'table') {
+        tab.titleScope = 'all'
+        setFilterInput(tab, options.filters ?? null)
+      }
+      const existing = context.state.tabs.find((t) => matches(t, tab))
+      if (!existing) {
+        return await context.dispatch('add', { item: tab, endOfPosition: true })
+      }
+      if (options.tabType === 'table' && options.filters !== undefined) {
+        setFilterInput(existing, options.filters)
+        await context.dispatch('save', existing)
+      }
+      return existing
+    },
+    /** Finds an open tab by id, or throws. */
+    async findTab(context, tabId: number): Promise<TransportOpenTab> {
+      const tab = context.state.tabs.find((t) => t.id === tabId)
+      if (!tab) throw new Error(`No open tab with id ${tabId}.`)
+      return tab
+    },
+    /** Replaces the text in a query tab's editor. */
+    async setQueryText(context, { tabId, sql }: { tabId: number, sql: string }) {
+      const tab = await context.dispatch('findTab', tabId)
+      context.commit('replaceTab', { ...tab, unsavedQueryText: sql })
+    },
     async setActive(context, tab: TransportOpenTab) {
       const oldActive = context.state.active
       context.commit('setActive', tab)
@@ -272,6 +324,19 @@ export const TabModule: Module<State, RootState> = {
       tab.deletedAt = null
 
       await context.dispatch('save', [tab, oldActive].filter((x) => !!x))
+    },
+    getRendererMethods(context) {
+      return [
+        {
+          method: "tabs/list",
+          handler: () => context.getters.sortedTabs,
+        },
+        {
+          method: "tabs/update",
+          handler: (params: UpdateTabParams) =>
+            context.dispatch('setQueryText', params),
+        },
+      ];
     },
     async restoreLastActive(context, entries: { tab: TransportOpenTab, lastActive: Date | null }[]) {
       entries.forEach(({ tab, lastActive }) => { tab.lastActive = lastActive })
