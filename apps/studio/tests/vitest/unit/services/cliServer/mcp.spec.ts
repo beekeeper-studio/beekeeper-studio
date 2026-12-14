@@ -31,6 +31,7 @@ describe("limitQuery", () => {
       rows: [{ id: 1 }, { id: 2 }],
       rowCount: 2,
       truncated: true,
+      maxRows: 2,
     });
     expect(results[1]).toMatchObject({ rows: [{ n: 1 }], truncated: false });
   });
