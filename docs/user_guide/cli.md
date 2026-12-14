@@ -50,7 +50,7 @@ Commands:
   saved-query                   Read and write the queries saved in the app
   mcp                           Connect an AI agent over the Model Context
                                 Protocol: pipes stdin and stdout to the MCP
-                                server in the app, which asks for access itself
+                                server in the app
   help [command]                display help for command
 ```
 

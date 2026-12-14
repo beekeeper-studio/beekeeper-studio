@@ -809,7 +809,7 @@ export function createProgram(options: {
   program
     .command("mcp")
     .description(
-      "Connect an AI agent over the Model Context Protocol: pipes stdin and stdout to the MCP server in the app, which asks for access itself",
+      "Connect an AI agent over the Model Context Protocol: pipes stdin and stdout to the MCP server in the app",
     )
     .action(async (_opts, command) => {
       const socketPath = program.opts().socket ?? defaultCliSocketPath();
