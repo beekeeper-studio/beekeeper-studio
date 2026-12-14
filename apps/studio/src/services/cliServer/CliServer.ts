@@ -1,5 +1,5 @@
 import { RpcServer, isErrorResponse } from "@beekeeperstudio/rpc";
-import { limitQuery } from "./mcp/limitQuery";
+import { limitQuery } from "./mcpHelpers";
 import {
   CliError,
   QUERY_ACCESS_EXECUTION_TYPES,
@@ -159,7 +159,8 @@ import type {
   CliServerOptions,
   PendingClient,
 } from "./types";
-import { requestAccessTool, revokeAccessTool } from "./mcp/tools";
+import { requestAccessTool } from "./methods/requestAccess";
+import { revokeAccessTool } from "./methods/revokeAccess";
 
 const PERMISSION_LABELS: Record<AccessKey, string> = {
   listSchemas: "list schemas",

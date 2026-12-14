@@ -7,7 +7,7 @@ import type { CliRequestContext } from "../types";
 import { findQueryTab, tabIdSchema } from "../helpers";
 import { toJsonValue } from "./executeQuery";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { READ_ONLY, connectionProp, tabIdProp } from "../mcp/toolShared";
+import { connectionProp, tabIdProp } from "../mcpHelpers";
 
 /** The shown result of a query tab, or only the cells the user selected. */
 export async function getQueryTabResult(
@@ -49,5 +49,9 @@ export const getQueryTabResultTool: McpTool = {
       connection: connectionProp,
     })
     .strict(),
-  annotations: { ...READ_ONLY, title: "Get a query tab's result" },
+  annotations: {
+    readOnlyHint: true,
+    openWorldHint: false,
+    title: "Get a query tab's result",
+  },
 };

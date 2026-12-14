@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { CliRequestContext } from "../types";
 import { findOpenTab, tabIdSchema } from "../helpers";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { READ_ONLY, connectionProp, tabIdProp } from "../mcp/toolShared";
+import { connectionProp, tabIdProp } from "../mcpHelpers";
 
 export async function getTab(
   params: TabParams,
@@ -22,5 +22,9 @@ export const getTabTool: McpTool = {
   inputSchema: getTabParamsSchema
     .safeExtend({ tabId: tabIdProp, connection: connectionProp })
     .strict(),
-  annotations: { ...READ_ONLY, title: "Get a tab" },
+  annotations: {
+    readOnlyHint: true,
+    openWorldHint: false,
+    title: "Get a tab",
+  },
 };

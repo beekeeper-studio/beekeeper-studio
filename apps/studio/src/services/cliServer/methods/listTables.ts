@@ -2,7 +2,7 @@ import type { TablesParams, TablesResult } from "@beekeeperstudio/client";
 import type { CliRequestContext } from "../types";
 import { z } from "zod";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { READ_ONLY, connectionProp, schemaProp } from "../mcp/toolShared";
+import { connectionProp, schemaProp } from "../mcpHelpers";
 
 export async function listTables(
   params: TablesParams,
@@ -28,5 +28,9 @@ export const listTablesTool: McpTool = {
     connection: connectionProp,
     schema: schemaProp,
   }),
-  annotations: { ...READ_ONLY, title: "List tables" },
+  annotations: {
+    readOnlyHint: true,
+    openWorldHint: false,
+    title: "List tables",
+  },
 };

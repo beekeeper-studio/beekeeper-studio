@@ -3,7 +3,7 @@ import {
   type QueryResult,
   type StatementResult,
 } from "@beekeeperstudio/client";
-import { limitQuery } from "@/services/cliServer/mcp/limitQuery";
+import { limitQuery } from "@/services/cliServer/mcpHelpers";
 
 describe("limitQuery", () => {
   function statement(rows: Record<string, unknown>[]): StatementResult {

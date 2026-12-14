@@ -6,7 +6,7 @@ import type { CliRequestContext } from "../types";
 import { findSavedQuery } from "../helpers";
 import { getSavedQueryParamsSchema } from "./getSavedQuery";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { connectionProp } from "../mcp/toolShared";
+import { connectionProp } from "../mcpHelpers";
 
 export async function openSavedQueryTab(
   params: OpenSavedQueryTabParams,

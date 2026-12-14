@@ -9,7 +9,7 @@ import type { CliRequestContext } from "../types";
 import { findQueryTab, tabIdSchema } from "../helpers";
 import { authorizeQuery } from "./executeQuery";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { connectionProp, tabIdProp } from "../mcp/toolShared";
+import { connectionProp, tabIdProp } from "../mcpHelpers";
 
 /**
  * Runs a query tab in the app, so the user sees the results there. The client

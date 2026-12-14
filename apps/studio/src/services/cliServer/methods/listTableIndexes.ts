@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { CliRequestContext } from "../types";
 import { findTable } from "../helpers";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { READ_ONLY, connectionProp } from "../mcp/toolShared";
+import { connectionProp } from "../mcpHelpers";
 
 export async function listTableIndexes(
   params: TableParams,
@@ -36,5 +36,9 @@ export const listTableIndexesTool: McpTool = {
   inputSchema: listTableIndexesParamsSchema
     .safeExtend({ connection: connectionProp })
     .strict(),
-  annotations: { ...READ_ONLY, title: "List table indexes" },
+  annotations: {
+    readOnlyHint: true,
+    openWorldHint: false,
+    title: "List table indexes",
+  },
 };

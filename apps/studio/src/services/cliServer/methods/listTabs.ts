@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { CliRequestContext } from "../types";
 import { toTabSummary } from "../helpers";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { READ_ONLY, connectionProp } from "../mcp/toolShared";
+import { connectionProp } from "../mcpHelpers";
 
 export async function listTabs(
   _params: TabsParams,
@@ -25,5 +25,9 @@ export const listTabsTool: McpTool = {
   inputSchema: z.strictObject({
     connection: connectionProp,
   }),
-  annotations: { ...READ_ONLY, title: "List tabs" },
+  annotations: {
+    readOnlyHint: true,
+    openWorldHint: false,
+    title: "List tabs",
+  },
 };

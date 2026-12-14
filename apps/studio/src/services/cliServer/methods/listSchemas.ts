@@ -2,7 +2,7 @@ import type { SchemasParams, SchemasResult } from "@beekeeperstudio/client";
 import type { CliRequestContext } from "../types";
 import { z } from "zod";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { READ_ONLY, connectionProp } from "../mcp/toolShared";
+import { connectionProp } from "../mcpHelpers";
 
 export async function listSchemas(
   _params: SchemasParams,
@@ -19,5 +19,9 @@ export const listSchemasTool: McpTool = {
   inputSchema: z.strictObject({
     connection: connectionProp,
   }),
-  annotations: { ...READ_ONLY, title: "List schemas" },
+  annotations: {
+    readOnlyHint: true,
+    openWorldHint: false,
+    title: "List schemas",
+  },
 };

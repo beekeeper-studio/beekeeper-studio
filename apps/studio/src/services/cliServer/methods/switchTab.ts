@@ -2,7 +2,7 @@ import type { SwitchTabParams } from "@beekeeperstudio/client";
 import { z } from "zod";
 import type { CliRequestContext } from "../types";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { connectionProp } from "../mcp/toolShared";
+import { connectionProp } from "../mcpHelpers";
 
 export async function switchTab(
   params: SwitchTabParams,

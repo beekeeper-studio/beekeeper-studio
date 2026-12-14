@@ -7,7 +7,7 @@ import type { CliRequestContext } from "../types";
 import { findTableTab, tabIdSchema } from "../helpers";
 import { toJsonValue } from "./executeQuery";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { connectionProp, tabIdProp } from "../mcp/toolShared";
+import { connectionProp, tabIdProp } from "../mcpHelpers";
 
 /** Selects cells in the rows a table tab shows, and returns them. */
 export async function selectTableTabData(

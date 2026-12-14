@@ -24,8 +24,8 @@ import {
 } from "@/lib/db/sql_tools";
 import { CHANGE_ACCESS_HINTS, confirm } from "../helpers";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { connectionProp } from "../mcp/toolShared";
-import { DEFAULT_MAX_ROWS } from "../mcp/limitQuery";
+import { connectionProp } from "../mcpHelpers";
+import { DEFAULT_MAX_ROWS } from "../mcpHelpers";
 
 const log = rawLog.scope("UtilityApi");
 

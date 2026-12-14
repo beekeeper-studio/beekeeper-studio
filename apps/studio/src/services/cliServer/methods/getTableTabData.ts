@@ -7,7 +7,7 @@ import type { CliRequestContext } from "../types";
 import { findTableTab, tabIdSchema } from "../helpers";
 import { toJsonValue } from "./executeQuery";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { READ_ONLY, connectionProp, tabIdProp } from "../mcp/toolShared";
+import { connectionProp, tabIdProp } from "../mcpHelpers";
 
 /** The rows a table tab shows, or only the cells the user selected. */
 export async function getTableTabData(
@@ -48,5 +48,9 @@ export const getTableTabDataTool: McpTool = {
       connection: connectionProp,
     })
     .strict(),
-  annotations: { ...READ_ONLY, title: "Get a table tab's rows" },
+  annotations: {
+    readOnlyHint: true,
+    openWorldHint: false,
+    title: "Get a table tab's rows",
+  },
 };

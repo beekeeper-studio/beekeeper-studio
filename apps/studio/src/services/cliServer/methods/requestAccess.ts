@@ -1,6 +1,5 @@
 import { z } from "zod";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { READ_ONLY, connectionProp } from "./toolShared";
 
 export const requestAccessTool: McpTool = {
   name: "request_access",
@@ -16,24 +15,9 @@ export const requestAccessTool: McpTool = {
       .optional(),
   }),
   annotations: {
-    ...READ_ONLY,
+    readOnlyHint: true,
+    openWorldHint: false,
     idempotentHint: true,
     title: "Request access",
-  },
-};
-
-export const revokeAccessTool: McpTool = {
-  name: "revoke_access",
-  title: "Revoke access",
-  description:
-    "Give up this client's access to a connection. Later calls on it fail until request_access asks the user again.",
-  inputSchema: z.strictObject({
-    connection: connectionProp,
-  }),
-  annotations: {
-    readOnlyHint: false,
-    destructiveHint: false,
-    openWorldHint: false,
-    title: "Revoke access",
   },
 };

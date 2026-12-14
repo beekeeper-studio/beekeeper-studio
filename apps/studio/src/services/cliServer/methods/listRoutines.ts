@@ -2,7 +2,7 @@ import type { RoutinesParams, RoutinesResult } from "@beekeeperstudio/client";
 import type { CliRequestContext } from "../types";
 import { z } from "zod";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { READ_ONLY, connectionProp, schemaProp } from "../mcp/toolShared";
+import { connectionProp, schemaProp } from "../mcpHelpers";
 
 export async function listRoutines(
   params: RoutinesParams,
@@ -30,5 +30,9 @@ export const listRoutinesTool: McpTool = {
     connection: connectionProp,
     schema: schemaProp,
   }),
-  annotations: { ...READ_ONLY, title: "List routines" },
+  annotations: {
+    readOnlyHint: true,
+    openWorldHint: false,
+    title: "List routines",
+  },
 };

@@ -11,7 +11,7 @@ import _ from "lodash";
 import type { CliRequestContext } from "../types";
 import { findTable, tableNameSchema } from "../helpers";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { connectionProp } from "../mcp/toolShared";
+import { connectionProp } from "../mcpHelpers";
 
 const FILTER_HINT =
   "Pass a raw condition such as \"name like 'A%'\", or a list of " +

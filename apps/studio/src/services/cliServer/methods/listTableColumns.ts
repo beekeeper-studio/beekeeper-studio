@@ -9,7 +9,7 @@ import type { ExtendedTableColumn } from "@/lib/db/models";
 import type { CliRequestContext } from "../types";
 import { findTable } from "../helpers";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { READ_ONLY, connectionProp } from "../mcp/toolShared";
+import { connectionProp } from "../mcpHelpers";
 
 export async function listTableColumns(
   params: TableParams,
@@ -56,5 +56,9 @@ export const listTableColumnsTool: McpTool = {
   inputSchema: listTableColumnsParamsSchema
     .safeExtend({ connection: connectionProp })
     .strict(),
-  annotations: { ...READ_ONLY, title: "List table columns" },
+  annotations: {
+    readOnlyHint: true,
+    openWorldHint: false,
+    title: "List table columns",
+  },
 };

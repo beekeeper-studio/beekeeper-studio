@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { CliRequestContext } from "../types";
 import { findTable } from "../helpers";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { READ_ONLY, connectionProp } from "../mcp/toolShared";
+import { connectionProp } from "../mcpHelpers";
 
 export async function listTableTriggers(
   params: TableParams,
@@ -36,5 +36,9 @@ export const listTableTriggersTool: McpTool = {
   inputSchema: listTableTriggersParamsSchema
     .safeExtend({ connection: connectionProp })
     .strict(),
-  annotations: { ...READ_ONLY, title: "List table triggers" },
+  annotations: {
+    readOnlyHint: true,
+    openWorldHint: false,
+    title: "List table triggers",
+  },
 };

@@ -6,7 +6,7 @@ import { z } from "zod";
 import type { CliRequestContext } from "../types";
 import { loadSavedQuery } from "../helpers";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { READ_ONLY, connectionProp, savedQueryIdProp } from "../mcp/toolShared";
+import { connectionProp, savedQueryIdProp } from "../mcpHelpers";
 
 export async function getSavedQuery(
   params: SavedQueryParams,
@@ -26,5 +26,9 @@ export const getSavedQueryTool: McpTool = {
   inputSchema: getSavedQueryParamsSchema
     .safeExtend({ connection: connectionProp })
     .strict(),
-  annotations: { ...READ_ONLY, title: "Get a saved query" },
+  annotations: {
+    readOnlyHint: true,
+    openWorldHint: false,
+    title: "Get a saved query",
+  },
 };
