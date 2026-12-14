@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { testOnly } from '@/lib/db/clients/mysql'
+import { testOnly, MysqlClient } from '@/lib/db/clients/mysql'
 import { parseIndexColumn } from '@/common/utils'
 import { MySqlChangeBuilder } from "@shared/lib/sql/change_builder/MysqlChangeBuilder"
 
@@ -7,6 +7,192 @@ import { MySqlChangeBuilder } from "@shared/lib/sql/change_builder/MysqlChangeBu
 describe("MySQL UNIT tests (no connection required)", () => {
   it("should pass a canary test", () => {
     expect(1).toBe(1)
+  })
+
+  it("should update every changed column of a row in one statement", async () => {
+    const client = Object.create(MysqlClient.prototype)
+    const executed = []
+    client.wrapIdentifier = (value) => `\`${value}\``
+    client.driverExecuteSingle = async (query, options) => {
+      executed.push({ query: query.replace(/\s+/g, " ").trim(), params: options.params })
+      return { rows: query.startsWith('select') ? [{ id: 1 }] : [] }
+    }
+
+    await client.updateValues([
+      { table: 'users', column: 'name', value: 'ada', primaryKeys: [{ column: 'id', value: 1 }] },
+      { table: 'users', column: 'admin', value: "b'00000001'", columnType: 'bit(8)', primaryKeys: [{ column: 'id', value: 1 }] },
+      { table: 'users', column: 'name', value: 'grace', primaryKeys: [{ column: 'id', value: 2 }] },
+    ], null)
+
+    const updates = executed.filter(({ query }) => query.startsWith('UPDATE'))
+    expect(updates.map(({ query }) => query)).toEqual([
+      'UPDATE `users` SET `name` = ?, `admin` = ? WHERE `id` = ?',
+      'UPDATE `users` SET `name` = ? WHERE `id` = ?',
+    ])
+    expect(updates.map(({ params }) => params)).toEqual([['ada', 1, 1], ['grace', 2]])
+  })
+
+  it("should keep results aligned with the updates it was given", async () => {
+    const client = Object.create(MysqlClient.prototype)
+    const executed = []
+    const row = { id: 1, name: 'ada', email: 'ada@example.com' }
+    client.wrapIdentifier = (value) => `\`${value}\``
+    client.driverExecuteSingle = async (query, options) => {
+      executed.push({ query: query.replace(/\s+/g, " ").trim(), params: options.params })
+      return { rows: query.startsWith('select') ? [row] : [] }
+    }
+
+    const results = await client.updateValues([
+      { table: 'users', column: 'name', value: 'ada', primaryKeys: [{ column: 'id', value: 1 }] },
+      { table: 'users', column: 'email', value: 'ada@example.com', primaryKeys: [{ column: 'id', value: 1 }] },
+    ], null)
+
+    expect(executed.filter(({ query }) => query.startsWith('select'))).toHaveLength(1)
+    expect(results).toHaveLength(2)
+    expect(results[0]).toEqual(row)
+    expect(results[1]).toEqual(row)
+  })
+
+  it("should leave a cleared bit(1) column as NULL", async () => {
+    const client = Object.create(MysqlClient.prototype)
+    const executed = []
+    client.wrapIdentifier = (value) => `\`${value}\``
+    client.driverExecuteSingle = async (query, options) => {
+      executed.push({ query: query.replace(/\s+/g, " ").trim(), params: options.params })
+      return { rows: query.startsWith('select') ? [{ id: 1 }] : [] }
+    }
+
+    await client.updateValues([
+      { table: 'users', column: 'onebit', value: null, columnType: 'bit(1)', primaryKeys: [{ column: 'id', value: 1 }] },
+    ], null)
+
+    const [update] = executed.filter(({ query }) => query.startsWith('UPDATE'))
+    expect(update.params).toEqual([null, 1])
+  })
+
+  it("should qualify the table when the update carries a schema", async () => {
+    const client = Object.create(MysqlClient.prototype)
+    const executed = []
+    client.wrapIdentifier = (value) => `\`${value}\``
+    client.driverExecuteSingle = async (query) => {
+      executed.push(query.replace(/\s+/g, " ").trim())
+      return { rows: query.startsWith('select') ? [{ id: 1 }] : [] }
+    }
+
+    await client.updateValues([
+      { table: 'users', schema: 'shop', column: 'name', value: 'ada', primaryKeys: [{ column: 'id', value: 1 }] },
+    ], null)
+
+    expect(executed).toEqual([
+      'UPDATE `shop`.`users` SET `name` = ? WHERE `id` = ?',
+      'select * from `shop`.`users` where `id` = ?',
+    ])
+  })
+
+  it("should write the last value of a column once, with its own type", async () => {
+    const client = Object.create(MysqlClient.prototype)
+    const executed = []
+    client.wrapIdentifier = (value) => `\`${value}\``
+    client.driverExecuteSingle = async (query, options) => {
+      executed.push({ query: query.replace(/\s+/g, " ").trim(), params: options.params })
+      return { rows: query.startsWith('select') ? [{ id: 1 }] : [] }
+    }
+
+    await client.updateValues([
+      { table: 'users', column: 'flags', value: "b'00000001'", columnType: 'bit(8)', primaryKeys: [{ column: 'id', value: 1 }] },
+      { table: 'users', column: 'flags', value: "b'00000100'", columnType: 'bit(8)', primaryKeys: [{ column: 'id', value: 1 }] },
+    ], null)
+
+    const updates = executed.filter(({ query }) => query.startsWith('UPDATE'))
+    expect(updates).toHaveLength(1)
+    expect(updates[0].query).toBe('UPDATE `users` SET `flags` = ? WHERE `id` = ?')
+    expect(updates[0].params).toEqual([4, 1])
+  })
+
+  it("should keep a cleared bit(1) cell NULL and accept an uppercase bit literal", async () => {
+    const client = Object.create(MysqlClient.prototype)
+    const executed = []
+    client.wrapIdentifier = (value) => `\`${value}\``
+    client.driverExecuteSingle = async (query, options) => {
+      executed.push({ query, params: options.params })
+      return { rows: [{ id: 1 }] }
+    }
+
+    await client.updateValues([
+      { table: 'users', column: 'onebit', value: '', columnType: 'bit(1)', primaryKeys: [{ column: 'id', value: 1 }] },
+      { table: 'users', column: 'flags', value: " B'00000100' ", columnType: 'bit(8)', primaryKeys: [{ column: 'id', value: 1 }] },
+    ], null)
+
+    const [update] = executed.filter(({ query }) => query.startsWith('UPDATE'))
+    expect(update.params).toEqual([null, 4, 1])
+  })
+
+  it("should write 0 for a cleared NOT NULL bit(1) column", async () => {
+    const client = Object.create(MysqlClient.prototype)
+    const executed = []
+    client.wrapIdentifier = (value) => `\`${value}\``
+    client.driverExecuteSingle = async (query, options) => {
+      executed.push({ query, params: options.params })
+      return { rows: query.startsWith('select') ? [{ id: 1 }] : [] }
+    }
+
+    await client.updateValues([
+      {
+        table: 'users',
+        column: 'admin',
+        value: '',
+        columnType: 'bit(1)',
+        columnObject: { nullable: false },
+        primaryKeys: [{ column: 'id', value: 1 }],
+      },
+    ], null)
+
+    const [update] = executed.filter(({ query }) => query.startsWith('UPDATE'))
+    expect(update.params).toEqual([0, 1])
+  })
+
+  it("should recognise an upper case bit column type", async () => {
+    const client = Object.create(MysqlClient.prototype)
+    const executed = []
+    client.wrapIdentifier = (value) => `\`${value}\``
+    client.driverExecuteSingle = async (query, options) => {
+      executed.push({ query, params: options.params })
+      return { rows: query.startsWith('select') ? [{ id: 1 }] : [] }
+    }
+
+    await client.updateValues([
+      { table: 'users', column: 'flags', value: "b'00000100'", columnType: 'BIT(8)', primaryKeys: [{ column: 'id', value: 1 }] },
+    ], null)
+
+    const [update] = executed.filter(({ query }) => query.startsWith('UPDATE'))
+    expect(update.params).toEqual([4, 1])
+  })
+
+  it("should keep a bit(64) value exact instead of rounding it through a double", async () => {
+    const client = Object.create(MysqlClient.prototype)
+    const executed = []
+    client.wrapIdentifier = (value) => `\`${value}\``
+    client.driverExecuteSingle = async (query, options) => {
+      executed.push({ query, params: options.params })
+      return { rows: [{ id: 1 }] }
+    }
+
+    await client.updateValues([
+      { table: 'users', column: 'flags', value: `b'${'1'.repeat(64)}'`, columnType: 'bit(64)', primaryKeys: [{ column: 'id', value: 1 }] },
+    ], null)
+
+    const [update] = executed.filter(({ query }) => query.startsWith('UPDATE'))
+    expect(update.params).toEqual(['18446744073709551615', 1])
+  })
+
+  it("should reject a bit value it cannot parse instead of sending NaN", async () => {
+    const client = Object.create(MysqlClient.prototype)
+    client.wrapIdentifier = (value) => `\`${value}\``
+    client.driverExecuteSingle = async () => ({ rows: [] })
+
+    await expect(client.updateValues([
+      { table: 'users', column: 'flags', value: 'not-a-binary-string', columnType: 'bit(8)', primaryKeys: [{ column: 'id', value: 1 }] },
+    ], null)).rejects.toThrow(/Invalid (bit )?value for users\.flags/)
   })
 
   it("should parse empty fields", () => {
@@ -192,4 +378,3 @@ describe("MysqlChangeBuilder", () => {
     })
   })
 })
-
