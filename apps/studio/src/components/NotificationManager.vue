@@ -14,6 +14,11 @@ import {
   shouldOfferArm64Build,
 } from '@/common/arm64BuildNotice'
 
+const UPSELL_LAST_SHOWN_KEY = 'upsell/notification-last-shown'
+const UPSELL_FREQUENCY = 1000 * 60 * 60 * 24 * 7 // one week
+const UPSELL_CHECK_INTERVAL = 1000 * 60 * 60 // hourly, so long sessions still get it
+const UPSELL_INITIAL_DELAY = 1000 * 60 * 5
+
 export default Vue.extend({
   data: () => {
     return {
@@ -62,7 +67,6 @@ export default Vue.extend({
   methods: {
     ...mapActions(['setOnboardingNotyShown']),
     initNotifyInterval() {
-      const intervalTime = 1000 * 60 * 60 * 3
       if (this.notificationInterval) {
         clearInterval(this.notificationInterval)
         this.notificationInterval = null
@@ -75,19 +79,31 @@ export default Vue.extend({
         return
       }
 
+      // The upsell shows at most once a week. The last time it was shown is
+      // kept in local storage so restarting the app doesn't reset the clock.
       this.notificationInterval = setInterval(() => {
-        this.notifyUpsell()
-      }, intervalTime)
+        this.maybeNotifyUpsell()
+      }, UPSELL_CHECK_INTERVAL)
 
       this.timeoutID = setTimeout(() => {
-        this.notifyUpsell()
-      }, 1000 * 60 * 5)
+        this.maybeNotifyUpsell()
+      }, UPSELL_INITIAL_DELAY)
     },
-    notifyUpsell() {
-      if (this.isShowingOnboardingNoty || this.blockingDialog) {
+    maybeNotifyUpsell() {
+      const lastShown = SmartLocalStorage.getDate(UPSELL_LAST_SHOWN_KEY)
+      if (lastShown && Date.now() - lastShown.getTime() < UPSELL_FREQUENCY) {
         return
       }
+      if (this.notifyUpsell()) {
+        SmartLocalStorage.setDate(UPSELL_LAST_SHOWN_KEY, new Date())
+      }
+    },
+    notifyUpsell(): boolean {
+      if (this.isShowingOnboardingNoty || this.blockingDialog) {
+        return false
+      }
       new Noty(this.upsellNotificationOptions).show()
+      return true
     },
     async notifyOnboarding() {
       Noty.closeAll('onboarding');

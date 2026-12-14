@@ -111,7 +111,9 @@ $cell-padding:           $gutter-w;
     background-color: transparent;
   }
   &.tabulator-range-highlight .tabulator-cell.tabulator-frozen.tabulator-range-row-header {
-    background: var(--table-header-highlight-bg) !important;
+    // The highlight token is translucent; layer it over the opaque table
+    // background so scrolled cells don't show through the frozen header.
+    background: linear-gradient(var(--table-header-highlight-bg), var(--table-header-highlight-bg)), var(--table-bg) !important;
     color: var(--table-header-highlight-fg);
   }
   &.tabulator-range-selected .tabulator-cell.tabulator-frozen.tabulator-range-row-header {

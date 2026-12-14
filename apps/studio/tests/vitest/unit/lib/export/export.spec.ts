@@ -95,3 +95,22 @@ describe('Export.percentComplete', () => {
     expect(received[0]).toBeGreaterThanOrEqual(0)
   })
 })
+
+describe('Export.dedupedColumns', () => {
+  const withColumns = (names: string[]) => {
+    const exporter = makeExporter()
+    ;(exporter as any).columns = names.map((columnName) => ({ columnName, dataType: 'int' }))
+    return exporter
+  }
+
+  it('gives columns that share a name distinct names', () => {
+    const exporter = withColumns(['num', 'num', 'num'])
+    expect(exporter.dedupedColumns.map((c) => c.columnName)).toEqual(['num', 'num_2', 'num_3'])
+    expect((exporter as any).rowToObject([1, 2, 3])).toEqual({ num: 1, num_2: 2, num_3: 3 })
+  })
+
+  it('does not reuse the name of another real column', () => {
+    const exporter = withColumns(['num', 'num', 'num_2'])
+    expect((exporter as any).rowToObject([1, 2, 3])).toEqual({ num: 1, num_3: 2, num_2: 3 })
+  })
+})

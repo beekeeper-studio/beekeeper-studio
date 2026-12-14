@@ -113,6 +113,15 @@ describe("Config Metadata", () => {
 
   // NOTE: This could be used to test all configs metadata instead of just keybindings
   it("should have labels defined for all keybindings", () => {
+    // The AI Shell is opened from the tab bar, so its shortcut must not be a
+    // key the focused editor or table already handles. Ctrl/Cmd+L selects the
+    // editor and moves the table to the last page, which shadowed it.
+    const defaultKeybindings = processRawConfig(parseIni(fullConfigIni)).keybindings;
+    const aiShell = defaultKeybindings.plugins["bks-ai-shell"]["new-tab-dropdown-item"];
+
+    expect(aiShell).not.toBe(defaultKeybindings.queryEditor.selectEditor);
+    expect(aiShell).not.toBe(defaultKeybindings.tableTable.lastPage);
+
     const raw = parseIni(fullConfigIni);
     const processed = processRawConfig(raw);
     const source = {

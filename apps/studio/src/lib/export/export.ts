@@ -8,8 +8,8 @@ import { BeeCursor, TableColumn, TableFilter, TableOrView } from '../db/models'
 import { ExportOptions, ExportStatus, ProgressCallback, ExportProgress } from './models'
 import _ from 'lodash'
 import { Mutators } from '../data/tools'
+import { uniqueColumnNames } from '@shared/lib/uniqueColumnNames'
 import { BasicDatabaseClient } from '../db/clients/BasicDatabaseClient'
-import { uniqueColumnNames } from '@/common/utils'
 
 const log = rawlog.scope('export/export')
 
