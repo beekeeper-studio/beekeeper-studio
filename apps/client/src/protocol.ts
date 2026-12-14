@@ -27,6 +27,9 @@ export const METHODS = [
   "runQueryTab",
   "closeTab",
   "getQueryTabResult",
+  "selectQueryTabResult",
+  "getTableTabData",
+  "selectTableTabData",
   "listSavedQueries",
   "getSavedQuery",
   "createSavedQuery",
@@ -156,6 +159,9 @@ export interface Access {
   runQueryTab: Permission;
   closeTab: Permission;
   getQueryTabResult: Permission;
+  selectQueryTabResult: Permission;
+  getTableTabData: Permission;
+  selectTableTabData: Permission;
 }
 
 /** What the notice for an "always-ask" permission shows. */
@@ -408,6 +414,21 @@ export interface QueryTabResult {
   ranges: ResultRange[];
 }
 
+export interface SelectRangeParams extends TabParams {
+  /** 1-based position of the first row in the table. */
+  fromRow: number;
+  /** 1-based position of the last row, inclusive. */
+  toRow: number;
+  /** Column names. Every column when left out. */
+  columns?: string[];
+}
+
+export interface TableTabData {
+  tabId: number;
+  /** The rows shown as one range, or each selected range. */
+  ranges: ResultRange[];
+}
+
 export interface CloseTabResult {
   /** False when the user kept the tab open, e.g. to keep unsaved changes. */
   closed: boolean;
@@ -499,6 +520,9 @@ export interface Methods {
   runQueryTab: (params: RunQueryTabParams) => RunQueryTabResult;
   closeTab: (params: TabParams) => CloseTabResult;
   getQueryTabResult: (params: QueryTabResultParams) => QueryTabResult;
+  selectQueryTabResult: (params: SelectRangeParams) => QueryTabResult;
+  getTableTabData: (params: QueryTabResultParams) => TableTabData;
+  selectTableTabData: (params: SelectRangeParams) => TableTabData;
   listSavedQueries: (params: SavedQueriesParams) => SavedQueriesResult;
   getSavedQuery: (params: SavedQueryParams) => SavedQueryResult;
   createSavedQuery: (params: CreateSavedQueryParams) => SavedQueryResult;

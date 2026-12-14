@@ -19,33 +19,36 @@ Beekeeper Studio desktop app. A client has to be approved first: run
 request-access, then pass the token it prints to each command with --token.
 
 Options:
-  -v, --version               Output the version number
-  -S, --socket <path>         Socket the app listens on. Defaults to the app's
-                              socket. (env: BKS_CLI_SOCKET)
-  -h, --help                  display help for command
+  -v, --version                 Output the version number
+  -S, --socket <path>           Socket the app listens on. Defaults to the app's
+                                socket. (env: BKS_CLI_SOCKET)
+  -h, --help                    display help for command
 
 Commands:
-  request-access|r [options]  Ask for access to a connection. Opens a dialog in
-                              the app and waits until it is answered
-  revoke <token>              Revoke a token. Commands sent with it fail from
-                              then on
-  connections [options]       List the connections currently open in the app
-  schemas [options]           List the schemas in the connected database
-  tables [options]            List the tables
-  views [options]             List the views
-  materialized-views [options]
-                              List the materialized views
-  routines [options]          List the functions and procedures
-  columns [options] <name>    Columns of a table or view
-  keys [options] <name>       Primary key and foreign keys of a table
-  indexes [options] <name>    Indexes of a table
-  triggers [options] <name>   Triggers of a table
-  query [options] [sql...]    Run SQL and print the results, at most 20,000 rows
-                              per result. Runs only the statement types the
-                              client was approved for
-  tab                         List, open, change, run and close tabs in the app
-  saved-queries               Read and write the queries saved in the app
-  help [command]              display help for command
+  request-access|r [options]    Ask for access to a connection. Opens a dialog
+                                in the app and waits until it is answered
+  revoke <token>                Revoke a token. Commands sent with it fail from
+                                then on
+  connections [options]         List the connections currently open in the app
+  schemas [options]             List the schemas in the connected database
+  tables [options]              List the tables
+  views [options]               List the views
+  materialized-views [options]  List the materialized views
+  routines [options]            List the functions and procedures
+  columns [options] <name>      Columns of a table or view
+  keys [options] <name>         Primary key and foreign keys of a table
+  indexes [options] <name>      Indexes of a table
+  triggers [options] <name>     Triggers of a table
+  query [options] [sql...]      Run SQL and print the results, at most 20,000
+                                rows per result. Runs only the statement types
+                                the client was approved for
+  tab                           List, focus and close the tabs open in the app
+  query-tab                     Open, read, change and run query tabs
+  query-tab-result              Read and select the result shown in a query tab
+  table-tab                     Open, read and select the rows of table tabs
+  structure-tab                 Open structure tabs
+  saved-query                   Read and write the queries saved in the app
+  help [command]                display help for command
 ```
 
 ## Get Started
@@ -133,17 +136,20 @@ In **Custom**, each option can be **Allow**, **Always ask** or **Deny**:
 | Create saved queries | |
 | Edit saved queries | |
 | Delete saved queries | |
-| Open query tabs | `tab create query` |
-| Switch tabs | `tab switch` |
+| Open query tabs | `query-tab create` |
+| Switch tabs | `tab focus` |
 | List tabs | Titles and types of the open tabs |
-| Read tabs | SQL of a query tab, or filter of a table tab |
-| Open table tabs | `tab create table`. The rows are shown in the app, not sent to the client |
-| Open table structure tabs | `tab create structure` |
-| Open saved query tabs | `tab create saved-query` |
+| Read tabs | `query-tab get`. SQL of a query tab |
+| Open table tabs | `table-tab create` |
+| Open table structure tabs | `structure-tab create` |
+| Open saved query tabs | `query-tab create --saved-query` |
 | Edit query tabs | Replaces the SQL in a query tab's editor |
-| Run query tabs | `tab query run`. The results are shown in the app, not sent to the client. The SQL also needs the **Queries** options |
+| Run query tabs | `query-tab run`. The results are shown in the app, not sent to the client. The SQL also needs the **Queries** options |
 | Close tabs | |
-| Read query results | `tab query result`. The result shown in a query tab, or the cells selected in it |
+| Read query results | `query-tab-result get`. The result shown in a query tab, or the cells selected in it |
+| Select query results | `query-tab-result select`. Replaces your selection in a query tab's result |
+| Read table tab rows | `table-tab get`. The rows a table tab shows, or the cells selected in them |
+| Select table tab rows | `table-tab select`. Replaces your selection in a table tab |
 
 !!! tip "Always ask"
     With **Always ask**, the app prompts you for each command that uses the option.
@@ -316,53 +322,50 @@ bks query <sql> [options]
 
 ### `tab`
 
-Works with the tabs open in the app. Each subcommand needs its own permission, named below. Tab ids come from `tab list` or from the `{ "tabId": ... }` that `tab create` prints. On a connection that isn't saved, tab ids are negative.
+Lists, focuses and closes the tabs open in the app. Each subcommand needs its own permission, named below. Tab ids come from `tab list` or from the `{ "tabId": ... }` that a `create` subcommand prints. On a connection that isn't saved, tab ids are negative.
 
 ```bash
 bks tab list [options]
-bks tab get <id> [options]
-bks tab create query [sql] [options]
-bks tab create table <name> [--where <condition> | --filters <json>] [options]
-bks tab create structure <name> [options]
-bks tab create saved-query <id> [options]
-bks tab switch <id> [options]
-bks tab query update <id> [sql] [options]
-bks tab query run <id> [options]
-bks tab query result <id> [--selected | --all] [options]
+bks tab focus <id> [options]
 bks tab close <id> [options]
 ```
 
 | Subcommand | What it does | Permission |
 | ---------- | ------------ | ---------- |
 | `list` | Prints each open tab's id, type, title, and whether it is active or unsaved | **List tabs** |
-| `get` | Prints one tab, with the SQL of a query tab or the filter of a table tab | **Read tabs** |
-| `create query` | Opens a query tab, prefilled with the SQL if given. The SQL is not run | **Open query tabs** |
-| `create table` | Opens the data of a table or view, optionally filtered. The rows are shown in the app, not printed | **Open table tabs** |
-| `create structure` | Opens the structure of a table or view | **Open table structure tabs** |
-| `create saved-query` | Opens a saved query. The SQL is not run | **Open saved query tabs** |
-| `switch` | Switches the app to an open tab | **Switch tabs** |
-| `query update` | Replaces the SQL in a query tab's editor. The SQL is not run or saved | **Edit query tabs** |
-| `query run` | Runs a query tab in the app (see below) | **Run query tabs** |
-| `query result` | Prints the result shown in a query tab, or only the selected cells (see below) | **Read query results** |
+| `focus` | Switches the app to an open tab | **Switch tabs** |
 | `close` | Closes a tab. With unsaved changes, the app asks first, and `closed` is `false` if the tab is kept | **Close tabs** |
 
-`create table` and `create structure` take the same `<name>` and `--schema` as [`columns`](#columns). If a tab for that table is already open, the app switches to it instead of opening another one.
+| Option | Description |
+| ------ | ----------- |
+| `-f, --format <format>` | `list`: `json` (default) or `md` (markdown) |
 
-#### Filtering a table tab
+### `query-tab`
 
-`create table` fills the tab's filter builder in one of two ways:
-
-- `--where <condition>`: a raw condition, as typed in the filter's raw mode, e.g. `--where "total > 100 and status = 'paid'"`.
-- `--filters <json>`: a list of filter builder rows. Each row has a `field` (column name), a `type` (`=`, `!=`, `like`, `not like`, `ilike`, `not ilike`, `<`, `<=`, `>`, `>=`, `in`, `not in`, `is`, `is not`), a `value`, and an `op` (`AND` or `OR`, how it joins the row before it; defaults to `AND`). `in` and `not in` take a list of values; `is` and `is not` check for null and take no value.
+Opens, reads, changes and runs query tabs.
 
 ```bash
-bks tab create table orders --where "total > 100" -t bks_3f9a...
-bks tab create table orders --filters '[{"field":"status","type":"in","value":["paid","shipped"]},{"field":"total","type":">","value":"100"}]' -t bks_3f9a...
+bks query-tab create [sql] [--saved-query <id>] [options]
+bks query-tab get <id> [options]
+bks query-tab update <id> [sql] [options]
+bks query-tab run <id> [options]
 ```
+
+| Subcommand | What it does | Permission |
+| ---------- | ------------ | ---------- |
+| `create` | Opens a query tab, prefilled with the SQL or a saved query. The SQL is not run. Also available as `open` | **Open query tabs**, or **Open saved query tabs** with `--saved-query` |
+| `get` | Prints a query tab, with the SQL in its editor | **Read tabs** |
+| `update` | Replaces the SQL in a query tab's editor. The SQL is not run or saved | **Edit query tabs** |
+| `run` | Runs a query tab in the app (see below) | **Run query tabs** |
+
+| Option | Description |
+| ------ | ----------- |
+| `--file <path>` | `create` and `update`: read SQL from a file. Pass `-` as the SQL to read stdin |
+| `--saved-query <id>` | `create`: open this saved query instead of new SQL |
 
 #### Running a query tab
 
-`tab query run` runs the tab's SQL in the app, so the results show up there for you. The client only gets back how the run went, never the rows:
+`query-tab run` runs the tab's SQL in the app, so the results show up there for you. The client only gets back how the run went, never the rows:
 
 ```json
 { "tabId": 3, "status": "succeeded", "resultCount": 1 }
@@ -372,9 +375,21 @@ The tab doesn't have to be the active one: it runs in the background and the app
 
 `status` is `succeeded`, `failed` (with `error`), or `needs-input` when the SQL has parameters and the app asks you for their values. Besides **Run query tabs**, the SQL has to pass the same **Queries** options as [`query`](#query); with **Always ask**, you review the SQL first.
 
-#### Reading a query tab's result
+### `query-tab-result`
 
-`tab query result` prints the result shown in a query tab, as one range with every column and row. With `--selected`, it prints only the cells you selected, so you can point an agent at part of a result. Each selected range (drag, Shift+click, or Ctrl+click for another range) is one entry, with the column titles and one array of values per row:
+Reads and selects the result shown in a query tab.
+
+```bash
+bks query-tab-result get <id> [--selected | --all] [options]
+bks query-tab-result select <id> --rows <from:to> [--columns <names>] [options]
+```
+
+| Subcommand | What it does | Permission |
+| ---------- | ------------ | ---------- |
+| `get` | Prints the shown result, or only the selected cells | **Read query results** |
+| `select` | Selects cells in the shown result, in place of the current selection, and prints them | **Select query results** |
+
+`get` prints the shown result as one range with every column and row. With `--selected`, it prints only the cells you selected, so you can point an agent at part of a result. Each selected range (drag, Shift+click, or Ctrl+click for another range) is one entry, with the column titles and one array of values per row:
 
 ```json
 { "tabId": 3, "resultIndex": 0, "ranges": [{ "columns": ["name", "email"], "rows": [["Andy", "andy@x"], ["Bob", "b@x"]] }] }
@@ -382,15 +397,64 @@ The tab doesn't have to be the active one: it runs in the background and the app
 
 `ranges` is empty when the tab has no results, or with `--selected` when nothing is selected.
 
+`select` lets an agent point you at part of a result. It prints the cells it selected, in the same shape as `get --selected`.
+
 | Option | Description |
 | ------ | ----------- |
-| `--file <path>` | `create query` and `query update`: read SQL from a file. Pass `-` as the SQL to read stdin |
-| `-s, --schema <schema>` | `create table` and `create structure`: the table's schema. `<name>` also accepts `schema.table` |
-| `-w, --where <condition>` | `create table`: raw filter condition |
-| `--filters <json>` | `create table`: filter builder rows as JSON |
-| `-f, --format <format>` | `list`: `json` (default) or `md` (markdown) |
-| `--selected` | `query result`: only the selected cells |
-| `--all` | `query result`: the whole shown result (default) |
+| `--selected` | `get`: only the selected cells |
+| `--all` | `get`: the whole shown result (default) |
+| `--rows <from:to>` | `select`: rows by position, counting from 1, e.g. `1:20`, or one row, e.g. `5` |
+| `--columns <names>` | `select`: comma-separated column names. The selection spans from the first to the last. Every column when left out |
+
+### `table-tab`
+
+Opens table tabs and reads and selects the rows they show.
+
+```bash
+bks table-tab create <name> [--where <condition> | --filters <json>] [options]
+bks table-tab get <id> [--selected | --all] [options]
+bks table-tab select <id> --rows <from:to> [--columns <names>] [options]
+```
+
+| Subcommand | What it does | Permission |
+| ---------- | ------------ | ---------- |
+| `create` | Opens the data of a table or view, optionally filtered. Also available as `open` | **Open table tabs** |
+| `get` | Prints the columns and rows the tab shows, or only the selected cells | **Read table tab rows** |
+| `select` | Selects cells in the rows the tab shows, in place of the current selection, and prints them | **Select table tab rows** |
+
+`create` takes the same `<name>` and `--schema` as [`columns`](#columns). If a tab for that table is already open, the app switches to it instead of opening another one.
+
+`get` and `select` print `{ "tabId": 2, "ranges": [...] }`, in the same shape as [`query-tab-result`](#query-tab-result). `get` returns only the rows loaded in the tab, not the whole table.
+
+#### Filtering a table tab
+
+`create` fills the tab's filter builder in one of two ways:
+
+- `--where <condition>`: a raw condition, as typed in the filter's raw mode, e.g. `--where "total > 100 and status = 'paid'"`.
+- `--filters <json>`: a list of filter builder rows. Each row has a `field` (column name), a `type` (`=`, `!=`, `like`, `not like`, `ilike`, `not ilike`, `<`, `<=`, `>`, `>=`, `in`, `not in`, `is`, `is not`), a `value`, and an `op` (`AND` or `OR`, how it joins the row before it; defaults to `AND`). `in` and `not in` take a list of values; `is` and `is not` check for null and take no value.
+
+```bash
+bks table-tab create orders --where "total > 100" -t bks_3f9a...
+bks table-tab create orders --filters '[{"field":"status","type":"in","value":["paid","shipped"]},{"field":"total","type":">","value":"100"}]' -t bks_3f9a...
+```
+
+| Option | Description |
+| ------ | ----------- |
+| `-s, --schema <schema>` | `create`: the table's schema. `<name>` also accepts `schema.table` |
+| `-w, --where <condition>` | `create`: raw filter condition |
+| `--filters <json>` | `create`: filter builder rows as JSON |
+| `--selected` | `get`: only the selected cells |
+| `--all` | `get`: every row shown (default) |
+| `--rows <from:to>` | `select`: rows by position, counting from 1, e.g. `1:20`, or one row, e.g. `5` |
+| `--columns <names>` | `select`: comma-separated column names. The selection spans from the first to the last. Every column when left out |
+
+### `structure-tab`
+
+Opens the structure of a table or view: columns, indexes, keys and more. Needs **Open table structure tabs**. Takes the same `<name>` and `--schema` as [`columns`](#columns). If a tab for that table is already open, the app switches to it instead. Also available as `open`.
+
+```bash
+bks structure-tab create <name> [options]
+```
 
 ### `request-access`
 
@@ -413,16 +477,16 @@ Revokes a token and its approval. Commands sent with it fail with `INVALID_TOKEN
 bks revoke <token>
 ```
 
-### `saved-queries`
+### `saved-query`
 
 Reads and writes the queries saved in the app. `list` needs **List saved queries**, `get` needs **Read saved queries**, `create` needs **Create saved queries**, `update` needs **Edit saved queries** and `delete` needs **Delete saved queries**.
 
 ```bash
-bks saved-queries list [options]
-bks saved-queries get <id> [options]
-bks saved-queries create <title> [sql] [options]
-bks saved-queries update <id> [sql] [--title <title>] [options]
-bks saved-queries delete <id> [options]
+bks saved-query list [options]
+bks saved-query get <id> [options]
+bks saved-query create <title> [sql] [options]
+bks saved-query update <id> [sql] [--title <title>] [options]
+bks saved-query delete <id> [options]
 ```
 
 `list` prints each query's id, title and the start of its SQL; `get` prints the full SQL. `create` and `update` take the SQL as an argument, with `--file`, or as `-` to read stdin.
@@ -549,15 +613,15 @@ bks query --file ./report.sql --format md -t bks_3f9a...
 echo "select count(*) from orders" | bks query - -t bks_3f9a...
 
 # Open a query tab in the app with this SQL, then run it there
-bks tab create query "select * from orders" -t bks_3f9a...
-bks tab query run 7 -t bks_3f9a...
+bks query-tab create "select * from orders" -t bks_3f9a...
+bks query-tab run 7 -t bks_3f9a...
 
 # Open the orders table, filtered, and the structure of the users table
-bks tab create table orders --where "total > 1000" -t bks_3f9a...
-bks tab create structure users -t bks_3f9a...
+bks table-tab create orders --where "total > 1000" -t bks_3f9a...
+bks structure-tab create users -t bks_3f9a...
 
 # Save a query, then change its SQL
-bks saved-queries create "Big orders" "select * from orders where total > 1000" -t bks_3f9a...
-bks saved-queries update 12 "select * from orders where total > 5000" -t bks_3f9a...
-bks saved-queries delete 12 -t bks_3f9a...
+bks saved-query create "Big orders" "select * from orders where total > 1000" -t bks_3f9a...
+bks saved-query update 12 "select * from orders where total > 5000" -t bks_3f9a...
+bks saved-query delete 12 -t bks_3f9a...
 ```

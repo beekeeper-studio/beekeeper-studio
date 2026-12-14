@@ -16,6 +16,8 @@ import {
   tableTarget,
   savedQueryId,
   tabId,
+  rowRange,
+  columnList,
   filterRows,
   singleValue,
   failRuntime,
@@ -363,7 +365,7 @@ export function createProgram(options: {
 
   const tab = program
     .command("tab")
-    .description("List, open, change, run and close tabs in the app");
+    .description("List, focus and close the tabs open in the app");
 
   tab
     .command("list")
@@ -385,130 +387,8 @@ export function createProgram(options: {
     });
 
   tab
-    .command("get")
-    .description(
-      "Print an open tab, with the SQL of a query tab or the filter of a table tab",
-    )
-    .addArgument(new Argument("<id>", "Id of the tab").argParser(tabId))
-    .addOption(tokenOption)
-    .action(async (id, opts, command) => {
-      await send(command, () =>
-        client.request("getTab", { token: opts.token, tabId: id }, requestOptions),
-      );
-    });
-
-  const createTab = tab
-    .command("create")
-    .description("Open a tab and switch to it. Prints the id of the tab");
-
-  createTab
-    .command("query")
-    .description(
-      "Open a new query tab, prefilled with the SQL. The SQL is not run",
-    )
-    .addArgument(
-      new Argument(
-        "[sql...]",
-        "SQL to put in the tab, or - to read it from stdin",
-      ),
-    )
-    .addOption(fileOption)
-    .addOption(tokenOption)
-    .action(async (words, opts, command) => {
-      const sql = await readSql(command, words, opts.file, {
-        required: false,
-      });
-      await send(command, () =>
-        client.request(
-          "openTab",
-          { token: opts.token, tab: "query", sql },
-          requestOptions,
-        ),
-      );
-    });
-
-  createTab
-    .command("table")
-    .description(
-      "Open the data of a table or view, optionally filtered. The rows are shown in the app, not printed",
-    )
-    .addArgument(
-      new Argument(
-        "<name>",
-        "Table or view, optionally as schema.name",
-      ).argParser(parseTableName),
-    )
-    .addOption(schemaOption)
-    .addOption(
-      new Option(
-        "-w, --where <condition>",
-        "Raw filter condition, e.g. \"name like 'A%'\"",
-      )
-        .argParser(singleValue)
-        .conflicts("filters"),
-    )
-    .addOption(
-      new Option(
-        "--filters <json>",
-        'Filter builder rows as JSON, e.g. \'[{"field":"id","type":">","value":"10"}]\'',
-      ).argParser(filterRows),
-    )
-    .addOption(tokenOption)
-    .action(async (name, opts, command) => {
-      await send(command, () =>
-        client.request(
-          "openTableTab",
-          {
-            token: opts.token,
-            ...tableTarget(name, opts.schema),
-            filters: opts.where ?? opts.filters,
-          },
-          requestOptions,
-        ),
-      );
-    });
-
-  createTab
-    .command("structure")
-    .description("Open the structure of a table or view: columns, indexes, keys and more")
-    .addArgument(
-      new Argument(
-        "<name>",
-        "Table or view, optionally as schema.name",
-      ).argParser(parseTableName),
-    )
-    .addOption(schemaOption)
-    .addOption(tokenOption)
-    .action(async (name, opts, command) => {
-      await send(command, () =>
-        client.request(
-          "openTableStructureTab",
-          { token: opts.token, ...tableTarget(name, opts.schema) },
-          requestOptions,
-        ),
-      );
-    });
-
-  createTab
-    .command("saved-query")
-    .description("Open a saved query in a tab. The SQL is not run")
-    .addArgument(
-      new Argument("<id>", "Id of the saved query").argParser(savedQueryId),
-    )
-    .addOption(tokenOption)
-    .action(async (id, opts, command) => {
-      await send(command, () =>
-        client.request(
-          "openSavedQueryTab",
-          { token: opts.token, id },
-          requestOptions,
-        ),
-      );
-    });
-
-  tab
-    .command("switch")
-    .description("Switch to an open tab")
+    .command("focus")
+    .description("Switch the app to an open tab")
     .addArgument(new Argument("<id>", "Id of the tab").argParser(tabId))
     .addOption(tokenOption)
     .action(async (id, opts, command) => {
@@ -521,9 +401,78 @@ export function createProgram(options: {
       );
     });
 
-  const queryTab = tab
-    .command("query")
-    .description("Work with an open query tab");
+  tab
+    .command("close")
+    .description(
+      "Close a tab. With unsaved changes, the app asks the user first",
+    )
+    .addArgument(new Argument("<id>", "Id of the tab").argParser(tabId))
+    .addOption(tokenOption)
+    .action(async (id, opts, command) => {
+      await send(command, () =>
+        client.request("closeTab", { token: opts.token, tabId: id }, requestOptions),
+      );
+    });
+
+  const queryTab = program
+    .command("query-tab")
+    .description("Open, read, change and run query tabs");
+
+  queryTab
+    .command("create")
+    .alias("open")
+    .description(
+      "Open a new query tab, prefilled with the SQL or a saved query, and switch to it. The SQL is not run. Prints the id of the tab",
+    )
+    .addArgument(
+      new Argument(
+        "[sql...]",
+        "SQL to put in the tab, or - to read it from stdin",
+      ),
+    )
+    .addOption(fileOption)
+    .addOption(
+      new Option("--saved-query <id>", "Open this saved query instead")
+        .argParser(savedQueryId)
+        .conflicts("file"),
+    )
+    .addOption(tokenOption)
+    .action(async (words, opts, command) => {
+      if (opts.savedQuery !== undefined) {
+        if (words.length) {
+          command.error("error: give either SQL or --saved-query, not both");
+        }
+        await send(command, () =>
+          client.request(
+            "openSavedQueryTab",
+            { token: opts.token, id: opts.savedQuery },
+            requestOptions,
+          ),
+        );
+        return;
+      }
+      const sql = await readSql(command, words, opts.file, {
+        required: false,
+      });
+      await send(command, () =>
+        client.request(
+          "openTab",
+          { token: opts.token, tab: "query", sql },
+          requestOptions,
+        ),
+      );
+    });
+
+  queryTab
+    .command("get")
+    .description("Print a query tab, with the SQL in its editor")
+    .addArgument(new Argument("<id>", "Id of the tab").argParser(tabId))
+    .addOption(tokenOption)
+    .action(async (id, opts, command) => {
+      await send(command, () =>
+        client.request("getTab", { token: opts.token, tabId: id }, requestOptions),
+      );
+    });
 
   queryTab
     .command("update")
@@ -564,8 +513,12 @@ export function createProgram(options: {
       );
     });
 
-  queryTab
-    .command("result")
+  const queryTabResult = program
+    .command("query-tab-result")
+    .description("Read and select the result shown in a query tab");
+
+  queryTabResult
+    .command("get")
     .description(
       "Print the result shown in a query tab, or only the cells selected in it",
     )
@@ -585,21 +538,169 @@ export function createProgram(options: {
       );
     });
 
-  tab
-    .command("close")
+  queryTabResult
+    .command("select")
     .description(
-      "Close a tab. With unsaved changes, the app asks the user first",
+      "Select cells in the result shown in a query tab, in place of the current selection. Prints the selected cells",
     )
     .addArgument(new Argument("<id>", "Id of the tab").argParser(tabId))
+    .addOption(
+      new Option("--rows <from:to>", "Rows by position, from 1, e.g. 1:20")
+        .argParser(rowRange)
+        .makeOptionMandatory(),
+    )
+    .addOption(
+      new Option(
+        "--columns <names>",
+        "Comma-separated columns. The selection spans from the first to the last. Every column when left out",
+      ).argParser(columnList),
+    )
     .addOption(tokenOption)
     .action(async (id, opts, command) => {
       await send(command, () =>
-        client.request("closeTab", { token: opts.token, tabId: id }, requestOptions),
+        client.request(
+          "selectQueryTabResult",
+          {
+            token: opts.token,
+            tabId: id,
+            ...opts.rows,
+            columns: opts.columns,
+          },
+          requestOptions,
+        ),
+      );
+    });
+
+  const tableTab = program
+    .command("table-tab")
+    .description("Open, read and select the rows of table tabs");
+
+  tableTab
+    .command("create")
+    .alias("open")
+    .description(
+      "Open the data of a table or view, optionally filtered, and switch to it. Switches to the tab instead when one is already open. Prints the id of the tab",
+    )
+    .addArgument(
+      new Argument(
+        "<name>",
+        "Table or view, optionally as schema.name",
+      ).argParser(parseTableName),
+    )
+    .addOption(schemaOption)
+    .addOption(
+      new Option(
+        "-w, --where <condition>",
+        "Raw filter condition, e.g. \"name like 'A%'\"",
+      )
+        .argParser(singleValue)
+        .conflicts("filters"),
+    )
+    .addOption(
+      new Option(
+        "--filters <json>",
+        'Filter builder rows as JSON, e.g. \'[{"field":"id","type":">","value":"10"}]\'',
+      ).argParser(filterRows),
+    )
+    .addOption(tokenOption)
+    .action(async (name, opts, command) => {
+      await send(command, () =>
+        client.request(
+          "openTableTab",
+          {
+            token: opts.token,
+            ...tableTarget(name, opts.schema),
+            filters: opts.where ?? opts.filters,
+          },
+          requestOptions,
+        ),
+      );
+    });
+
+  tableTab
+    .command("get")
+    .description(
+      "Print the columns and rows a table tab shows, or only the cells selected in them",
+    )
+    .addArgument(new Argument("<id>", "Id of the tab").argParser(tabId))
+    .addOption(
+      new Option("--selected", "Only the selected cells").conflicts("all"),
+    )
+    .addOption(new Option("--all", "Every row shown (default)"))
+    .addOption(tokenOption)
+    .action(async (id, opts, command) => {
+      await send(command, () =>
+        client.request(
+          "getTableTabData",
+          { token: opts.token, tabId: id, selected: Boolean(opts.selected) },
+          requestOptions,
+        ),
+      );
+    });
+
+  tableTab
+    .command("select")
+    .description(
+      "Select cells in the rows a table tab shows, in place of the current selection. Prints the selected cells",
+    )
+    .addArgument(new Argument("<id>", "Id of the tab").argParser(tabId))
+    .addOption(
+      new Option("--rows <from:to>", "Rows by position, from 1, e.g. 1:20")
+        .argParser(rowRange)
+        .makeOptionMandatory(),
+    )
+    .addOption(
+      new Option(
+        "--columns <names>",
+        "Comma-separated columns. The selection spans from the first to the last. Every column when left out",
+      ).argParser(columnList),
+    )
+    .addOption(tokenOption)
+    .action(async (id, opts, command) => {
+      await send(command, () =>
+        client.request(
+          "selectTableTabData",
+          {
+            token: opts.token,
+            tabId: id,
+            ...opts.rows,
+            columns: opts.columns,
+          },
+          requestOptions,
+        ),
+      );
+    });
+
+  const structureTab = program
+    .command("structure-tab")
+    .description("Open structure tabs");
+
+  structureTab
+    .command("create")
+    .alias("open")
+    .description(
+      "Open the structure of a table or view: columns, indexes, keys and more. Switches to the tab instead when one is already open. Prints the id of the tab",
+    )
+    .addArgument(
+      new Argument(
+        "<name>",
+        "Table or view, optionally as schema.name",
+      ).argParser(parseTableName),
+    )
+    .addOption(schemaOption)
+    .addOption(tokenOption)
+    .action(async (name, opts, command) => {
+      await send(command, () =>
+        client.request(
+          "openTableStructureTab",
+          { token: opts.token, ...tableTarget(name, opts.schema) },
+          requestOptions,
+        ),
       );
     });
 
   const savedQueries = program
-    .command("saved-queries")
+    .command("saved-query")
     .description("Read and write the queries saved in the app");
 
   savedQueries

@@ -21,7 +21,7 @@ export async function runQueryTab(
   const sql = tab.sql ?? "";
   if (!sql.trim()) {
     throw new CliError("QUERY_FAILED", `Tab ${tab.id} has no SQL to run.`, {
-      hint: "Put SQL in it first with `bks tab query update`.",
+      hint: "Put SQL in it first with `bks query-tab update`.",
     });
   }
   // The tab runs with the same permissions as executeQuery.

@@ -61,6 +61,18 @@ import {
 import { listSavedQueries } from "./methods/listSavedQueries";
 import { getSavedQuery, getSavedQueryParamsSchema } from "./methods/getSavedQuery";
 import {
+  selectQueryTabResult,
+  selectQueryTabResultParamsSchema,
+} from "./methods/selectQueryTabResult";
+import {
+  getTableTabData,
+  getTableTabDataParamsSchema,
+} from "./methods/getTableTabData";
+import {
+  selectTableTabData,
+  selectTableTabDataParamsSchema,
+} from "./methods/selectTableTabData";
+import {
   createSavedQuery,
   createSavedQueryParamsSchema,
 } from "./methods/createSavedQuery";
@@ -99,6 +111,9 @@ const PERMISSION_LABELS: Record<AccessKey, string> = {
   runQueryTab: "run query tabs",
   closeTab: "close tabs",
   getQueryTabResult: "read query results",
+  selectQueryTabResult: "select query results",
+  getTableTabData: "read table tab rows",
+  selectTableTabData: "select table tab rows",
   listSavedQueries: "list saved queries",
   getSavedQuery: "read saved queries",
   createSavedQuery: "create saved queries",
@@ -190,6 +205,15 @@ export class CliServer extends RpcServer {
     });
     this.addMethod("getQueryTabResult", getQueryTabResult, {
       paramsSchema: getQueryTabResultParamsSchema,
+    });
+    this.addMethod("selectQueryTabResult", selectQueryTabResult, {
+      paramsSchema: selectQueryTabResultParamsSchema,
+    });
+    this.addMethod("getTableTabData", getTableTabData, {
+      paramsSchema: getTableTabDataParamsSchema,
+    });
+    this.addMethod("selectTableTabData", selectTableTabData, {
+      paramsSchema: selectTableTabDataParamsSchema,
     });
     this.addMethod("listSavedQueries", listSavedQueries);
     this.addMethod("getSavedQuery", getSavedQuery, {

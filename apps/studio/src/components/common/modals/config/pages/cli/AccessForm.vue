@@ -348,6 +348,42 @@
         @input="update({ getQueryTabResult: $event })"
       />
     </control-row>
+
+    <control-row
+      v-if="!hideOptions.includes('selectQueryTabResult')"
+      title="Select query results"
+      description="Selects cells in a query tab's result, replacing the user's selection."
+    >
+      <permission-select
+        :value="value.selectQueryTabResult"
+        :disabled="disabled"
+        @input="update({ selectQueryTabResult: $event })"
+      />
+    </control-row>
+
+    <control-row
+      v-if="!hideOptions.includes('getTableTabData')"
+      title="Read table tab rows"
+      description="The rows a table tab shows, or the cells selected in them."
+    >
+      <permission-select
+        :value="value.getTableTabData"
+        :disabled="disabled"
+        @input="update({ getTableTabData: $event })"
+      />
+    </control-row>
+
+    <control-row
+      v-if="!hideOptions.includes('selectTableTabData')"
+      title="Select table tab rows"
+      description="Selects cells in a table tab, replacing the user's selection."
+    >
+      <permission-select
+        :value="value.selectTableTabData"
+        :disabled="disabled"
+        @input="update({ selectTableTabData: $event })"
+      />
+    </control-row>
   </div>
 </template>
 

@@ -137,7 +137,7 @@ export async function findSavedQuery(id: number): Promise<FavoriteQuery> {
     .getOne();
   if (!query) {
     throw new CliError("NOT_FOUND", `No saved query with id ${id}.`, {
-      hint: "Run `bks saved-queries list` to see the ids.",
+      hint: "Run `bks saved-query list` to see the ids.",
     });
   }
   return query;
@@ -244,6 +244,21 @@ export async function findQueryTab(
     throw new CliError(
       "NOT_FOUND",
       `Tab ${tabId} is a ${tab.type} tab, not a query tab.`,
+      { hint: LIST_TABS_HINT },
+    );
+  }
+  return tab;
+}
+
+export async function findTableTab(
+  context: CliRequestContext,
+  tabId: number,
+): Promise<Tab> {
+  const tab = await findOpenTab(context, tabId);
+  if (tab.type !== "table") {
+    throw new CliError(
+      "NOT_FOUND",
+      `Tab ${tabId} is a ${tab.type} tab, not a table tab.`,
       { hint: LIST_TABS_HINT },
     );
   }

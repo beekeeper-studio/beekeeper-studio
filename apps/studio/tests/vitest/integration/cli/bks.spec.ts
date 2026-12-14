@@ -19,6 +19,7 @@ import {
   RendererMethods,
   type OpenTabParams as RendererOpenTabParams,
   type RunQueryTabParams,
+  type SelectRangeParams,
 } from "@/lib/utility/RendererMethods";
 import { newState, state } from "@/handlers/handlerState";
 import { createProgram } from "@/cli/program";
@@ -172,6 +173,9 @@ describe("bks", () => {
         runQueryTab: "deny",
         closeTab: "deny",
         getQueryTabResult: "deny",
+        selectQueryTabResult: "deny",
+        getTableTabData: "deny",
+        selectTableTabData: "deny",
         listSavedQueries: "deny",
         getSavedQuery: "deny",
         createSavedQuery: "deny",
@@ -307,6 +311,9 @@ describe("bks", () => {
         runQueryTab: "allow",
         closeTab: "allow",
         getQueryTabResult: "allow",
+        selectQueryTabResult: "allow",
+        getTableTabData: "allow",
+        selectTableTabData: "allow",
         listSavedQueries: "deny",
         getSavedQuery: "deny",
         createSavedQuery: "deny",
@@ -376,7 +383,7 @@ describe("bks", () => {
       const file = path.join(os.tmpdir(), `bks-cli-it-${process.pid}.sql`);
       fs.writeFileSync(file, "select email from users where id = 2");
       try {
-        await shell(`bks tab create query --file ${file} -t ${token}`);
+        await shell(`bks query-tab create --file ${file} -t ${token}`);
         expect(created.at(-1)).toEqual({
           tab: "query",
           sql: "select email from users where id = 2",
@@ -388,7 +395,7 @@ describe("bks", () => {
 
     it("says the --file can't be read instead of printing a stack trace", async () => {
       const result = await shell(
-        `bks tab create query --file /nonexistent/report.sql -t ${token}`,
+        `bks query-tab create --file /nonexistent/report.sql -t ${token}`,
       );
       expect(result.err).toContain(
         "error: cannot read /nonexistent/report.sql: no such file",
@@ -401,31 +408,31 @@ describe("bks", () => {
       vi.spyOn(process, "stdin", "get").mockReturnValue(
         Readable.from(["select count(*) as n from users"]) as any,
       );
-      await shell(`bks tab create query - -t ${token}`);
+      await shell(`bks query-tab create - -t ${token}`);
       expect(created.at(-1)).toEqual({
         tab: "query",
         sql: "select count(*) as n from users",
       });
     });
 
-    it("needs something to change for saved-queries update", async () => {
-      const result = await shell(`bks saved-queries update 3 -t ${token}`);
+    it("needs something to change for saved-query update", async () => {
+      const result = await shell(`bks saved-query update 3 -t ${token}`);
       expect(result.err).toContain("pass a new --title, new SQL, or both");
       expect(result.sent).toBe(false);
-      const invalidId = await shell(`bks saved-queries get abc -t ${token}`);
+      const invalidId = await shell(`bks saved-query get abc -t ${token}`);
       expect(invalidId.sent).toBe(false);
     });
 
-    it("needs a valid id for saved-queries delete", async () => {
-      const invalidId = await shell(`bks saved-queries delete abc -t ${token}`);
+    it("needs a valid id for saved-query delete", async () => {
+      const invalidId = await shell(`bks saved-query delete abc -t ${token}`);
       expect(invalidId.sent).toBe(false);
-      const missingId = await shell(`bks saved-queries delete -t ${token}`);
+      const missingId = await shell(`bks saved-query delete -t ${token}`);
       expect(missingId.sent).toBe(false);
     });
 
     it("rejects sql given both ways", async () => {
       const result = await shell(
-        `bks tab create query select 1 --file x.sql -t ${token}`,
+        `bks query-tab create select 1 --file x.sql -t ${token}`,
       );
       expect(result.err).toContain("not both");
       expect(result.sent).toBe(false);
@@ -433,27 +440,32 @@ describe("bks", () => {
 
     it("opens a query tab with or without sql", async () => {
       await shell(
-        `bks tab create query select count(*) from users -t ${token}`,
+        `bks query-tab create select count(*) from users -t ${token}`,
       );
-      await shell(`bks tab create query -t ${token}`);
+      await shell(`bks query-tab create -t ${token}`);
       expect(created.slice(-2)).toEqual([
         { tab: "query", sql: "select count(*) from users" },
         { tab: "query" },
       ]);
     });
 
+    it("opens a query tab through the open alias", async () => {
+      await shell(`bks query-tab open select 1 -t ${token}`);
+      expect(created.at(-1)).toEqual({ tab: "query", sql: "select 1" });
+    });
+
     it("prints the created tab", async () => {
-      const result = await shell(`bks tab create query select 1 -t ${token}`);
+      const result = await shell(`bks query-tab create select 1 -t ${token}`);
       expect(result.json()).toEqual({ tabId: created.length });
     });
 
-    it("switches to a tab by the id tab create query printed", async () => {
-      const tabId = (await shell(`bks tab create query -t ${token}`)).json()
+    it("switches to a tab by the id query-tab create printed", async () => {
+      const tabId = (await shell(`bks query-tab create -t ${token}`)).json()
         .tabId;
-      const result = await shell(`bks tab switch ${tabId} -t ${token}`);
+      const result = await shell(`bks tab focus ${tabId} -t ${token}`);
       expect(result.error).toBeNull();
       expect(result.out).toBe("");
-      const missing = await shell(`bks tab switch 999 -t ${token}`);
+      const missing = await shell(`bks tab focus 999 -t ${token}`);
       expect(missing.error?.message).toContain(
         "Error (INTERNAL): No open tab with id 999.",
       );
@@ -559,6 +571,7 @@ describe("bks", () => {
     let tabs: TransportOpenTab[];
     let opened: { method: string; params: unknown }[];
     let ran: RunQueryTabParams[];
+    let selections: SelectRangeParams[];
     let confirmed: ActionRequest[];
 
     function open(method: string, tab: Partial<TransportOpenTab>) {
@@ -579,6 +592,7 @@ describe("bks", () => {
       ] as TransportOpenTab[];
       opened = [];
       ran = [];
+      selections = [];
       confirmed = [];
       // @ts-expect-error only the tab permissions and a few query ones matter here
       rendererServer.addMethod("cli/requestAccess", async () => ({
@@ -594,6 +608,9 @@ describe("bks", () => {
         runQueryTab: "allow",
         closeTab: "deny",
         getQueryTabResult: "allow",
+        selectQueryTabResult: "allow",
+        getTableTabData: "allow",
+        selectTableTabData: "allow",
       }));
       rendererServer.addMethod("cli/confirmAction", async (request) => {
         confirmed.push(request);
@@ -620,6 +637,31 @@ describe("bks", () => {
               ? [{ columns: ["id", "data"], rows: [[1, new Uint8Array([0xbe, 0xef])]] }]
               : [{ columns: ["id", "data"], rows: [[1, new Uint8Array([0xbe, 0xef])], [2, null]] }],
           }),
+          { values: { tabId: tab.id } },
+        );
+        rendererServer.addMethod(
+          "tabQueryEditor/{tabId}/selectRange",
+          async (params) => {
+            selections.push(params);
+            return { resultIndex: 0, ranges: [{ columns: ["id"], rows: [[1]] }] };
+          },
+          { values: { tabId: tab.id } },
+        );
+        rendererServer.addMethod(
+          "tableTable/{tabId}/getData",
+          async ({ selected }) => ({
+            ranges: selected
+              ? [{ columns: ["name"], rows: [["Andy"]] }]
+              : [{ columns: ["id", "name"], rows: [[1, "Andy"], [2, "Bob"]] }],
+          }),
+          { values: { tabId: tab.id } },
+        );
+        rendererServer.addMethod(
+          "tableTable/{tabId}/selectRange",
+          async (params) => {
+            selections.push(params);
+            return { ranges: [{ columns: ["name"], rows: [["Andy"]] }] };
+          },
           { values: { tabId: tab.id } },
         );
         rendererServer.addMethod(
@@ -652,15 +694,15 @@ describe("bks", () => {
     });
 
     it("prints one tab with its sql", async () => {
-      const result = (await shell(`bks tab get 1 -t ${token}`)).json();
+      const result = (await shell(`bks query-tab get 1 -t ${token}`)).json();
       expect(result.tab.sql).toBe("select * from users");
-      const missing = await shell(`bks tab get 99 -t ${token}`);
+      const missing = await shell(`bks query-tab get 99 -t ${token}`);
       expect(missing.err).toContain("Error (NOT_FOUND): No open tab with id 99.");
     });
 
     it("opens a table tab with a raw filter", async () => {
       const result = await shell(
-        `bks tab create table USERS --where name_like_'A%' -t ${token}`,
+        `bks table-tab create USERS --where name_like_'A%' -t ${token}`,
       );
       expect(result.json()).toEqual({ tabId: 5 });
       expect(opened).toEqual([
@@ -683,7 +725,7 @@ describe("bks", () => {
         { field: "email", type: "is", value: "x" },
       ]);
       const result = await shell(
-        `bks tab create table users --filters ${filters} -t ${token}`,
+        `bks table-tab create users --filters ${filters} -t ${token}`,
       );
       expect(result.err).toBe("");
       expect(opened[0].params).toMatchObject({
@@ -702,48 +744,48 @@ describe("bks", () => {
       [`[]`, "The list of filter rows is empty."],
     ])("rejects bad filters: %s", async (filters, message) => {
       const result = await shell(
-        `bks tab create table users --filters ${filters} -t ${token}`,
+        `bks table-tab create users --filters ${filters} -t ${token}`,
       );
       expect(result.err).toContain(message);
       expect(opened).toEqual([]);
     });
 
     it("opens the structure of a table", async () => {
-      const result = await shell(`bks tab create structure orders -t ${token}`);
+      const result = await shell(`bks structure-tab create orders -t ${token}`);
       expect(result.json()).toEqual({ tabId: 5 });
       expect(opened[0]).toEqual({
         method: "openTableStructureTab",
         params: { name: "orders", schema: undefined, entityType: "table" },
       });
-      const missing = await shell(`bks tab create structure nope -t ${token}`);
+      const missing = await shell(`bks structure-tab create nope -t ${token}`);
       expect(missing.err).toContain("NOT_FOUND");
     });
 
     it("needs a saved query id to open a saved query tab", async () => {
-      const result = await shell(`bks tab create saved-query abc -t ${token}`);
+      const result = await shell(`bks query-tab create --saved-query abc -t ${token}`);
       expect(result.error?.code).toBe("commander.invalidArgument");
       expect(result.sent).toBe(false);
     });
 
     it("replaces the sql of a query tab", async () => {
-      const result = await shell(`bks tab query update 1 select 2 -t ${token}`);
+      const result = await shell(`bks query-tab update 1 select 2 -t ${token}`);
       expect(result.err).toBe("");
       expect(tabs[0].unsavedQueryText).toBe("select 2");
-      const notQuery = await shell(`bks tab query update 2 select 2 -t ${token}`);
+      const notQuery = await shell(`bks query-tab update 2 select 2 -t ${token}`);
       expect(notQuery.err).toContain("Tab 2 is a table tab, not a query tab.");
     });
 
     it("runs a query tab in the app and prints only how it went", async () => {
-      const result = (await shell(`bks tab query run 1 -t ${token}`)).json();
+      const result = (await shell(`bks query-tab run 1 -t ${token}`)).json();
       expect(result).toEqual({ tabId: 1, status: "succeeded", resultCount: 1 });
       expect(ran).toEqual([{ tabId: 1, sql: "select * from users" }]);
     });
 
     it("runs a query tab only with the query permissions", async () => {
-      const denied = await shell(`bks tab query run 3 -t ${token}`);
+      const denied = await shell(`bks query-tab run 3 -t ${token}`);
       expect(denied.err).toContain("NOT_PERMITTED");
 
-      await shell(`bks tab query run 4 -t ${token}`);
+      await shell(`bks query-tab run 4 -t ${token}`);
       expect(confirmed).toEqual([
         expect.objectContaining({ sql: "explain select 1" }),
       ]);
@@ -751,24 +793,24 @@ describe("bks", () => {
     });
 
     it("prints the whole result of a query tab by default", async () => {
-      const result = (await shell(`bks tab query result 1 -t ${token}`)).json();
+      const result = (await shell(`bks query-tab-result get 1 -t ${token}`)).json();
       expect(result.ranges).toEqual([
         {
           columns: ["id", "data"],
           rows: [[1, { type: "binary", encoding: "hex", data: "beef" }], [2, null]],
         },
       ]);
-      const all = (await shell(`bks tab query result 1 --all -t ${token}`)).json();
+      const all = (await shell(`bks query-tab-result get 1 --all -t ${token}`)).json();
       expect(all).toEqual(result);
     });
 
     it("rejects --selected with --all", async () => {
-      const both = await shell(`bks tab query result 1 --selected --all -t ${token}`);
+      const both = await shell(`bks query-tab-result get 1 --selected --all -t ${token}`);
       expect(both.error?.code).toBe("commander.conflictingOption");
     });
 
     it("prints the selected cells of a query tab", async () => {
-      const result = (await shell(`bks tab query result 1 --selected -t ${token}`)).json();
+      const result = (await shell(`bks query-tab-result get 1 --selected -t ${token}`)).json();
       expect(result).toEqual({
         tabId: 1,
         resultIndex: 0,
@@ -779,15 +821,45 @@ describe("bks", () => {
           },
         ],
       });
-      const notQuery = await shell(`bks tab query result 2 -t ${token}`);
+      const notQuery = await shell(`bks query-tab-result get 2 -t ${token}`);
       expect(notQuery.err).toContain("not a query tab");
+    });
+
+    it("selects cells in a query tab's result", async () => {
+      const result = (
+        await shell(`bks query-tab-result select 1 --rows 2:5 --columns id,name -t ${token}`)
+      ).json();
+      expect(selections).toEqual([{ tabId: 1, fromRow: 2, toRow: 5, columns: ["id", "name"] }]);
+      expect(result).toEqual({ tabId: 1, resultIndex: 0, ranges: [{ columns: ["id"], rows: [[1]] }] });
+      const badRows = await shell(`bks query-tab-result select 1 --rows 5:2 -t ${token}`);
+      expect(badRows.error?.code).toBe("commander.invalidArgument");
+      const noRows = await shell(`bks query-tab-result select 1 -t ${token}`);
+      expect(noRows.error?.code).toBe("commander.missingMandatoryOptionValue");
+    });
+
+    it("prints the rows a table tab shows", async () => {
+      const result = (await shell(`bks table-tab get 2 -t ${token}`)).json();
+      expect(result).toEqual({
+        tabId: 2,
+        ranges: [{ columns: ["id", "name"], rows: [[1, "Andy"], [2, "Bob"]] }],
+      });
+      const selected = (await shell(`bks table-tab get 2 --selected -t ${token}`)).json();
+      expect(selected.ranges).toEqual([{ columns: ["name"], rows: [["Andy"]] }]);
+      const notTable = await shell(`bks table-tab get 1 -t ${token}`);
+      expect(notTable.err).toContain("not a table tab");
+    });
+
+    it("selects cells in a table tab", async () => {
+      const result = (await shell(`bks table-tab select 2 --rows 3 -t ${token}`)).json();
+      expect(selections).toEqual([{ tabId: 2, fromRow: 3, toRow: 3 }]);
+      expect(result.ranges).toEqual([{ columns: ["name"], rows: [["Andy"]] }]);
     });
 
     it("takes the negative ids of tabs on a connection that isn't saved", async () => {
       tabs.push({ id: -3, tabType: "query", title: "Unsaved", position: 9, active: false, unsavedChanges: false, unsavedQueryText: "select 1" } as TransportOpenTab);
-      const result = (await shell(`bks tab get -3 -t ${token}`)).json();
+      const result = (await shell(`bks query-tab get -3 -t ${token}`)).json();
       expect(result.tab.title).toBe("Unsaved");
-      const zero = await shell(`bks tab get 0 -t ${token}`);
+      const zero = await shell(`bks query-tab get 0 -t ${token}`);
       expect(zero.error?.code).toBe("commander.invalidArgument");
     });
 

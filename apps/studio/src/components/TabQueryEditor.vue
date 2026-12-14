@@ -628,7 +628,7 @@
   import { selectedCells, visibleCells } from '@/common/tabulator'
 import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
   import { wait } from '@/shared/lib/wait'
-  import type { GetResultParams, RunQueryTabParams } from '@/lib/utility/RendererMethods'
+  import type { GetResultParams, RunQueryTabParams, SelectRangeParams } from '@/lib/utility/RendererMethods'
   import ISavedQuery from '@/common/interfaces/ISavedQuery'
 
   const log = rawlog.scope('query-editor')
@@ -750,6 +750,11 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
             method: "tabQueryEditor/{tabId}/getResult",
             values: { tabId: this.tab.id },
             handler: this.getResult,
+          },
+          {
+            method: "tabQueryEditor/{tabId}/selectRange",
+            values: { tabId: this.tab.id },
+            handler: this.selectRange,
           },
         ]
       },
@@ -1786,6 +1791,17 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
         return {
           resultIndex: this.selectedResult,
           ranges: this.$refs.table?.allRanges() ?? [],
+        }
+      },
+      /** Selects the rows and columns of the shown result, in place of the current selection. */
+      selectRange({ fromRow, toRow, columns }: SelectRangeParams) {
+        if (!this.$refs.table) {
+          throw new Error(`Tab ${this.tab.id} has no result to select in.`)
+        }
+        this.$refs.table.selectRange(fromRow, toRow, columns)
+        return {
+          resultIndex: this.selectedResult,
+          ranges: this.$refs.table.selectedRanges(),
         }
       },
       async maybeReserveConnection() {

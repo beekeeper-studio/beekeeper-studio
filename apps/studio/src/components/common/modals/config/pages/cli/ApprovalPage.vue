@@ -47,6 +47,9 @@
               'runQueryTab',
               'closeTab',
               'getQueryTabResult',
+              'selectQueryTabResult',
+              'getTableTabData',
+              'selectTableTabData',
             ]"
             disabled
             class="hide-permission-dropdowns"
@@ -190,6 +193,9 @@ export default Vue.extend({
         runQueryTab: "deny",
         closeTab: "deny",
         getQueryTabResult: "deny",
+        selectQueryTabResult: "deny",
+        getTableTabData: "deny",
+        selectTableTabData: "deny",
       };
     },
     fullAccess(): Access {
@@ -224,6 +230,9 @@ export default Vue.extend({
         runQueryTab: "allow",
         closeTab: "allow",
         getQueryTabResult: "allow",
+        selectQueryTabResult: "allow",
+        getTableTabData: "allow",
+        selectTableTabData: "allow",
       };
     },
     access(): Access {

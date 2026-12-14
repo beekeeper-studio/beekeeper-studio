@@ -1217,6 +1217,31 @@
           rows: this.tabulator.getData().map((row) => fields.map((field) => row[field])),
         }]
       },
+      selectRange(fromRow: number, toRow: number, columns?: string[]) {
+        const fields = this.tabulator.getColumns()
+          .map((column) => column.getField())
+          .filter((field) => field !== rowHeaderField && field !== this.internalClassTrackerColumn)
+        let selectedFields = fields
+        if (columns) {
+          selectedFields = columns.map((title) => {
+            const field = fields.find((f) => (this.columnIdTitleMap[f] ?? f) === title)
+            if (!field) throw new Error(`No column "${title}" in the result.`)
+            return field
+          })
+        }
+        const rows = this.tabulator.getRows()
+        if (fromRow < 1 || toRow > rows.length || fromRow > toRow) {
+          throw new Error(`Rows ${fromRow}:${toRow} are outside the ${rows.length} rows shown.`)
+        }
+        const ranges = this.tabulator.getRanges()
+        for (const range of ranges.slice(1)) {
+          range.remove()
+        }
+        ranges[0].setBounds(
+          rows[fromRow - 1].getCell(selectedFields[0]),
+          rows[toRow - 1].getCell(_.last(selectedFields)),
+        )
+      },
       handleRangeChange(ranges) {
         const row = ranges[0].getRows()[0];
         const parsedData = parseRowDataForJsonViewer(row.getData(), this.tableColumns)
