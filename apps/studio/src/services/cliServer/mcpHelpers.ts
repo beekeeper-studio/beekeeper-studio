@@ -70,6 +70,7 @@ export function limitQuery(
         rows,
         rowCount: rows.length,
         truncated: statement.truncated || rows.length < statement.rows.length,
+        maxRows: Math.min(maxRows, statement.maxRows),
       };
     }),
   };
