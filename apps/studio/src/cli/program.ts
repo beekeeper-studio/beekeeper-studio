@@ -565,17 +565,21 @@ export function createProgram(options: {
     });
 
   queryTab
-    .command("selected-result")
+    .command("result")
     .description(
-      "Print the cells selected in a query tab's result table, one entry per selected range",
+      "Print the result shown in a query tab, or only the cells selected in it",
     )
     .addArgument(new Argument("<id>", "Id of the tab").argParser(tabId))
+    .addOption(
+      new Option("--selected", "Only the selected cells").conflicts("all"),
+    )
+    .addOption(new Option("--all", "The whole shown result (default)"))
     .addOption(tokenOption)
     .action(async (id, opts, command) => {
       await send(command, () =>
         client.request(
-          "getSelectedResult",
-          { token: opts.token, tabId: id },
+          "getQueryTabResult",
+          { token: opts.token, tabId: id, selected: Boolean(opts.selected) },
           requestOptions,
         ),
       );

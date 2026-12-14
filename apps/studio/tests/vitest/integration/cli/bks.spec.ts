@@ -171,7 +171,7 @@ describe("bks", () => {
         updateTab: "deny",
         runQueryTab: "deny",
         closeTab: "deny",
-        getSelectedResult: "deny",
+        getQueryTabResult: "deny",
         listSavedQueries: "deny",
         getSavedQuery: "deny",
         createSavedQuery: "deny",
@@ -306,7 +306,7 @@ describe("bks", () => {
         updateTab: "allow",
         runQueryTab: "allow",
         closeTab: "allow",
-        getSelectedResult: "allow",
+        getQueryTabResult: "allow",
         listSavedQueries: "deny",
         getSavedQuery: "deny",
         createSavedQuery: "deny",
@@ -593,7 +593,7 @@ describe("bks", () => {
         updateTab: "allow",
         runQueryTab: "allow",
         closeTab: "deny",
-        getSelectedResult: "allow",
+        getQueryTabResult: "allow",
       }));
       rendererServer.addMethod("cli/confirmAction", async (request) => {
         confirmed.push(request);
@@ -613,12 +613,12 @@ describe("bks", () => {
       });
       for (const tab of tabs) {
         rendererServer.addMethod(
-          "tabQueryEditor/{tabId}/getSelectedResult",
-          async () => ({
+          "tabQueryEditor/{tabId}/getResult",
+          async ({ selected }) => ({
             resultIndex: 0,
-            ranges: [
-              { columns: ["id", "data"], rows: [[1, new Uint8Array([0xbe, 0xef])]] },
-            ],
+            ranges: selected
+              ? [{ columns: ["id", "data"], rows: [[1, new Uint8Array([0xbe, 0xef])]] }]
+              : [{ columns: ["id", "data"], rows: [[1, new Uint8Array([0xbe, 0xef])], [2, null]] }],
           }),
           { values: { tabId: tab.id } },
         );
@@ -750,8 +750,25 @@ describe("bks", () => {
       expect(ran).toEqual([{ tabId: 4, sql: "explain select 1" }]);
     });
 
+    it("prints the whole result of a query tab by default", async () => {
+      const result = (await shell(`bks tab query result 1 -t ${token}`)).json();
+      expect(result.ranges).toEqual([
+        {
+          columns: ["id", "data"],
+          rows: [[1, { type: "binary", encoding: "hex", data: "beef" }], [2, null]],
+        },
+      ]);
+      const all = (await shell(`bks tab query result 1 --all -t ${token}`)).json();
+      expect(all).toEqual(result);
+    });
+
+    it("rejects --selected with --all", async () => {
+      const both = await shell(`bks tab query result 1 --selected --all -t ${token}`);
+      expect(both.error?.code).toBe("commander.conflictingOption");
+    });
+
     it("prints the selected cells of a query tab", async () => {
-      const result = (await shell(`bks tab query selected-result 1 -t ${token}`)).json();
+      const result = (await shell(`bks tab query result 1 --selected -t ${token}`)).json();
       expect(result).toEqual({
         tabId: 1,
         resultIndex: 0,
@@ -762,7 +779,7 @@ describe("bks", () => {
           },
         ],
       });
-      const notQuery = await shell(`bks tab query selected-result 2 -t ${token}`);
+      const notQuery = await shell(`bks tab query result 2 -t ${token}`);
       expect(notQuery.err).toContain("not a query tab");
     });
 

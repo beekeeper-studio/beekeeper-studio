@@ -9,7 +9,7 @@ import type {
   TabType,
   TableFilterInput,
   RunQueryTabResult,
-  SelectedResult,
+  QueryTabResult,
 } from "@beekeeperstudio/client";
 import type {
   ActionAnswer,
@@ -56,6 +56,11 @@ export interface UpdateTabParams {
   sql: string;
 }
 
+export interface GetResultParams {
+  tabId: number;
+  selected: boolean;
+}
+
 export interface RunQueryTabParams {
   tabId: number;
   /** The SQL that was checked against the client's permissions; exactly this runs. */
@@ -96,10 +101,10 @@ export interface RendererMethods {
     params: RunQueryTabParams,
     context: RequestContext,
   ) => Promise<Omit<RunQueryTabResult, "tabId" | "editedSql">>;
-  "tabQueryEditor/{tabId}/getSelectedResult": (
-    params: TabIdParams,
+  "tabQueryEditor/{tabId}/getResult": (
+    params: GetResultParams,
     context: RequestContext,
-  ) => Promise<Omit<SelectedResult, "tabId">>;
+  ) => Promise<Omit<QueryTabResult, "tabId">>;
   "coreTabs/closeTab": (
     params: TabIdParams,
     context: RequestContext,

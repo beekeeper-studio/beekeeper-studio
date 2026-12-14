@@ -338,14 +338,14 @@
     </control-row>
 
     <control-row
-      v-if="!hideOptions.includes('getSelectedResult')"
-      title="Read selected results"
-      description="Cells selected in a query tab's result table."
+      v-if="!hideOptions.includes('getQueryTabResult')"
+      title="Read query results"
+      description="The result shown in a query tab, or the cells selected in it."
     >
       <permission-select
-        :value="value.getSelectedResult"
+        :value="value.getQueryTabResult"
         :disabled="disabled"
-        @input="update({ getSelectedResult: $event })"
+        @input="update({ getQueryTabResult: $event })"
       />
     </control-row>
   </div>

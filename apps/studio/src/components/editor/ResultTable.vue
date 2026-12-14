@@ -1207,6 +1207,16 @@
           }
         }).filter((range) => range.columns.length && range.rows.length)
       },
+      allRanges(): { columns: string[], rows: unknown[][] }[] {
+        if (!this.tabulator) return []
+        const fields = this.tabulator.getColumns()
+          .map((column) => column.getField())
+          .filter((field) => field !== rowHeaderField && field !== this.internalClassTrackerColumn)
+        return [{
+          columns: fields.map((field) => this.columnIdTitleMap[field] ?? field),
+          rows: this.tabulator.getData().map((row) => fields.map((field) => row[field])),
+        }]
+      },
       handleRangeChange(ranges) {
         const row = ranges[0].getRows()[0];
         const parsedData = parseRowDataForJsonViewer(row.getData(), this.tableColumns)

@@ -143,7 +143,7 @@ In **Custom**, each option can be **Allow**, **Always ask** or **Deny**:
 | Edit query tabs | Replaces the SQL in a query tab's editor |
 | Run query tabs | `tab query run`. The results are shown in the app, not sent to the client. The SQL also needs the **Queries** options |
 | Close tabs | |
-| Read selected results | `tab query selected-result`. The cells selected in a query tab's result table |
+| Read query results | `tab query result`. The result shown in a query tab, or the cells selected in it |
 
 !!! tip "Always ask"
     With **Always ask**, the app prompts you for each command that uses the option.
@@ -328,7 +328,7 @@ bks tab create saved-query <id> [options]
 bks tab switch <id> [options]
 bks tab query update <id> [sql] [options]
 bks tab query run <id> [options]
-bks tab query selected-result <id> [options]
+bks tab query result <id> [--selected | --all] [options]
 bks tab close <id> [options]
 ```
 
@@ -343,7 +343,7 @@ bks tab close <id> [options]
 | `switch` | Switches the app to an open tab | **Switch tabs** |
 | `query update` | Replaces the SQL in a query tab's editor. The SQL is not run or saved | **Edit query tabs** |
 | `query run` | Runs a query tab in the app (see below) | **Run query tabs** |
-| `query selected-result` | Prints the cells selected in a query tab's result table | **Read selected results** |
+| `query result` | Prints the result shown in a query tab, or only the selected cells (see below) | **Read query results** |
 | `close` | Closes a tab. With unsaved changes, the app asks first, and `closed` is `false` if the tab is kept | **Close tabs** |
 
 `create table` and `create structure` take the same `<name>` and `--schema` as [`columns`](#columns). If a tab for that table is already open, the app switches to it instead of opening another one.
@@ -372,15 +372,15 @@ The tab doesn't have to be the active one: it runs in the background and the app
 
 `status` is `succeeded`, `failed` (with `error`), or `needs-input` when the SQL has parameters and the app asks you for their values. Besides **Run query tabs**, the SQL has to pass the same **Queries** options as [`query`](#query); with **Always ask**, you review the SQL first.
 
-#### Reading the selected result
+#### Reading a query tab's result
 
-`tab query selected-result` prints the cells you selected in a query tab's result table, so you can point an agent at part of a result. Each selected range (drag, Shift+click, or Ctrl+click for another range) is one entry, with the column titles and one array of values per row:
+`tab query result` prints the result shown in a query tab, as one range with every column and row. With `--selected`, it prints only the cells you selected, so you can point an agent at part of a result. Each selected range (drag, Shift+click, or Ctrl+click for another range) is one entry, with the column titles and one array of values per row:
 
 ```json
 { "tabId": 3, "resultIndex": 0, "ranges": [{ "columns": ["name", "email"], "rows": [["Andy", "andy@x"], ["Bob", "b@x"]] }] }
 ```
 
-`ranges` is empty when nothing is selected or the tab has no results.
+`ranges` is empty when the tab has no results, or with `--selected` when nothing is selected.
 
 | Option | Description |
 | ------ | ----------- |
@@ -389,6 +389,8 @@ The tab doesn't have to be the active one: it runs in the background and the app
 | `-w, --where <condition>` | `create table`: raw filter condition |
 | `--filters <json>` | `create table`: filter builder rows as JSON |
 | `-f, --format <format>` | `list`: `json` (default) or `md` (markdown) |
+| `--selected` | `query result`: only the selected cells |
+| `--all` | `query result`: the whole shown result (default) |
 
 ### `request-access`
 

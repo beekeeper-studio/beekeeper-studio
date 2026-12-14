@@ -628,7 +628,7 @@
   import { selectedCells, visibleCells } from '@/common/tabulator'
 import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
   import { wait } from '@/shared/lib/wait'
-  import type { RunQueryTabParams } from '@/lib/utility/RendererMethods'
+  import type { GetResultParams, RunQueryTabParams } from '@/lib/utility/RendererMethods'
   import ISavedQuery from '@/common/interfaces/ISavedQuery'
 
   const log = rawlog.scope('query-editor')
@@ -747,9 +747,9 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
             handler: this.runAll,
           },
           {
-            method: "tabQueryEditor/{tabId}/getSelectedResult",
+            method: "tabQueryEditor/{tabId}/getResult",
             values: { tabId: this.tab.id },
-            handler: this.getSelectedResult,
+            handler: this.getResult,
           },
         ]
       },
@@ -1774,12 +1774,18 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
         }
         return { status: 'succeeded', resultCount: this.results.length }
       },
-      /** The cells selected in the shown result. */
-      getSelectedResult() {
+      /** The shown result, or only the cells selected in it. */
+      getResult({ selected }: GetResultParams) {
         if (!this.result) return { ranges: [] }
+        if (selected) {
+          return {
+            resultIndex: this.selectedResult,
+            ranges: this.$refs.table?.selectedRanges() ?? [],
+          }
+        }
         return {
           resultIndex: this.selectedResult,
-          ranges: this.$refs.table?.selectedRanges() ?? [],
+          ranges: this.$refs.table?.allRanges() ?? [],
         }
       },
       async maybeReserveConnection() {

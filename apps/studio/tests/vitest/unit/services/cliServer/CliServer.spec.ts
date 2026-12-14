@@ -63,7 +63,7 @@ function openConnection(id: string, name: string): State {
       updateTab: "deny",
       runQueryTab: "deny",
       closeTab: "deny",
-      getSelectedResult: "deny",
+      getQueryTabResult: "deny",
     } as Access;
   });
   renderers.set(id, renderer);

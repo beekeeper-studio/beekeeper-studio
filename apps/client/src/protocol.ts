@@ -26,7 +26,7 @@ export const METHODS = [
   "updateTab",
   "runQueryTab",
   "closeTab",
-  "getSelectedResult",
+  "getQueryTabResult",
   "listSavedQueries",
   "getSavedQuery",
   "createSavedQuery",
@@ -155,7 +155,7 @@ export interface Access {
   updateTab: Permission;
   runQueryTab: Permission;
   closeTab: Permission;
-  getSelectedResult: Permission;
+  getQueryTabResult: Permission;
 }
 
 /** What the notice for an "always-ask" permission shows. */
@@ -388,19 +388,24 @@ export interface RunQueryTabResult {
 }
 
 /** One block of cells the user selected in a result table. */
-export interface SelectedRange {
-  /** Titles of the selected columns, in order. */
+export interface QueryTabResultParams extends TabParams {
+  /** Only the cells the user selected, instead of the whole shown result. */
+  selected?: boolean;
+}
+
+export interface ResultRange {
+  /** Titles of the columns, in order. */
   columns: string[];
-  /** One array per selected row, with a value per column. */
+  /** One array per row, with a value per column. */
   rows: unknown[][];
 }
 
-export interface SelectedResult {
+export interface QueryTabResult {
   tabId: number;
   /** Which result of the tab is shown, when it has several. Left out when the tab has no results. */
   resultIndex?: number;
-  /** Empty when nothing is selected. */
-  ranges: SelectedRange[];
+  /** The whole shown result as one range, or each selected range. Empty when there is nothing to return. */
+  ranges: ResultRange[];
 }
 
 export interface CloseTabResult {
@@ -493,7 +498,7 @@ export interface Methods {
   updateTab: (params: UpdateTabParams) => void;
   runQueryTab: (params: RunQueryTabParams) => RunQueryTabResult;
   closeTab: (params: TabParams) => CloseTabResult;
-  getSelectedResult: (params: TabParams) => SelectedResult;
+  getQueryTabResult: (params: QueryTabResultParams) => QueryTabResult;
   listSavedQueries: (params: SavedQueriesParams) => SavedQueriesResult;
   getSavedQuery: (params: SavedQueryParams) => SavedQueryResult;
   createSavedQuery: (params: CreateSavedQueryParams) => SavedQueryResult;
