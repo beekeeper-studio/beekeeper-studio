@@ -931,7 +931,8 @@ export class FirebirdClient extends BasicDatabaseClient<FirebirdResult, Firebird
 
       await cli.query(updateQuery, [updateParam, ...whereParams]);
       const result = await cli.query(selectQuery, whereParams);
-      results.push(result.rows[0]);
+      // no row when the update changed the primary key it selects by
+      if (result.rows[0]) results.push(result.rows[0]);
     }
 
     return results;

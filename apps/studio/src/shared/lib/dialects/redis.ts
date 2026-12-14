@@ -10,7 +10,6 @@ export const RedisData: DialectData = {
   disabledFeatures: {
     manualCommit: true,
     resultEditing: true,
-    readOnlyPrimaryKeys: true,
     builderFilters: true,
     shell: true,
     // queryEditor: true,

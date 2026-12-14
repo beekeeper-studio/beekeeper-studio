@@ -603,7 +603,7 @@ export class BigQueryClient extends BasicDatabaseClient<BigQueryResult> {
     let results = [];
     await this.driverExecuteSingle(buildUpdateQueries(this.knex, updates).join(";"));
     const data = await this.driverExecuteMultiple(buildSelectQueriesFromUpdates(this.knex, updates).join(":"))[0];
-    results = [data.rows[0]];
+    results = data.rows[0] ? [data.rows[0]] : [];
 
     return results;
   }

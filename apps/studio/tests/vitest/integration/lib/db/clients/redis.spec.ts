@@ -1606,6 +1606,31 @@ describe('Redis', () => {
       expect(newResult[0].rows[0].result).toBe('value');
     });
 
+    it('should not rename a key onto one that already exists', async () => {
+      await connection.executeQuery('SET test:rename:a "a"');
+      await connection.executeQuery('SET test:rename:b "b"');
+
+      const changes = {
+        inserts: [],
+        updates: [
+          {
+            table: 'keys',
+            primaryKeys: [{ column: 'key', value: 'test:rename:a' }],
+            column: 'key',
+            value: 'test:rename:b'
+          }
+        ],
+        deletes: []
+      };
+
+      await expect(connection.applyChanges(changes)).rejects.toThrow(/already exists/);
+
+      const a = await connection.executeQuery('GET test:rename:a');
+      expect(a[0].rows[0].result).toBe('a');
+      const b = await connection.executeQuery('GET test:rename:b');
+      expect(b[0].rows[0].result).toBe('b');
+    });
+
     it('should update TTL via applyChanges', async () => {
       await connection.executeQuery('SET test:ttl "value"');
 

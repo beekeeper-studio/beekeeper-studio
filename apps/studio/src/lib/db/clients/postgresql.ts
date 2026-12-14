@@ -1430,7 +1430,8 @@ export class PostgresClient extends BasicDatabaseClient<QueryResult, PoolClient>
     let results: TableUpdateResult[] = [];
     await this.driverExecuteSingle(buildUpdateQueries(this.knex, updates).join(";"), { connection });
     const data = await this.driverExecuteSingle(buildSelectQueriesFromUpdates(this.knex, updates).join(";"), { connection });
-    results = [data.rows[0]];
+    // no row when the update changed the primary key it selects by
+    results = data.rows[0] ? [data.rows[0]] : [];
 
     return results;
   }

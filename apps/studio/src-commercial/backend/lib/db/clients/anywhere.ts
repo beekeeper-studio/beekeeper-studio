@@ -927,7 +927,7 @@ export class SQLAnywhereClient extends BasicDatabaseClient<SQLAnywhereResult> {
     const updateSql = buildSelectQueriesFromUpdates(this.knex, updates).join(';');
     const data = await this.driverExecuteSingle(updateSql, { connection, autoCommit: false });
 
-    return [data.rows[0]]
+    return data.rows[0] ? [data.rows[0]] : []
   }
 
   async deleteRows(deletes: TableDelete[], connection: SqlAnywhereConn) {

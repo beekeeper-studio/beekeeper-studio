@@ -355,6 +355,7 @@ import { UpdateOptions } from "@/lib/data/jsonViewer";
 import VisualizeButton from "@/components/plugins/VisualizeButton.vue";
 import type { GridStatusbarPayload } from "@/services/plugin/web/MenuParams";
 import type { ContextItem } from "@/plugins/BeekeeperPlugin";
+import { originalPrimaryKeys, orderPendingUpdates } from "./pendingUpdates";
 
 const log = rawLog.scope('TableTable')
 
@@ -659,8 +660,7 @@ export default Vue.extend({
       const paths = []
       for (const column of this.table.columns) {
         const isPrimaryKey = this.isPrimaryKey(column.columnName);
-        // Allow primary key editing for dialects that don't have read-only primary keys (e.g., Redis key renaming)
-        const canEditPrimaryKeys = this.dialectData.disabledFeatures?.readOnlyPrimaryKeys === true;
+        const canEditPrimaryKeys = !this.dialectData.disabledFeatures?.primaryKeyEditing;
 
         if((isPrimaryKey && !canEditPrimaryKeys) || this.isForeignKey(column.columnName) || this.isGeneratedColumn(column.columnName)) {
           continue
@@ -1469,9 +1469,10 @@ export default Vue.extend({
       });
     },
     buildPendingUpdates() {
-      return this.pendingChanges.updates.map((update) => {
+      const updates = this.pendingChanges.updates.map((update) => {
         return _.omit(update, ['key', 'oldValue', 'cell', 'rowIndex'])
       });
+      return orderPendingUpdates(updates, (column: string) => this.isPrimaryKey(column))
     },
     buildPendingInserts() {
       if (!this.table) return
@@ -1505,7 +1506,7 @@ export default Vue.extend({
      * Converts a TableUpdateResult to data that is consumed by Tabulator.updateData
      */
     convertUpdateResult(result: TableUpdateResult) {
-      return result.map((row: Record<string, any>) => {
+      return (result || []).filter(Boolean).map((row: Record<string, any>) => {
         const internalIndex = this.primaryKeys.map((k: string) => row[k]).join(",");
         return { ...row, [this.internalIndexColumn]: internalIndex };
       });
@@ -1564,8 +1565,7 @@ export default Vue.extend({
       const pendingDelete = _.find(this.pendingChanges.deletes, (item) => _.isEqual(item.primaryKeys, primaryKeys))
 
       const isPrimaryKey = this.isPrimaryKey(cell.getField());
-      // i know, the logic is a bit awkward (disable the disabling of editing the primary keys)
-      const canEditPrimaryKeys = this.dialectData.disabledFeatures?.readOnlyPrimaryKeys === true;
+      const canEditPrimaryKeys = !this.dialectData.disabledFeatures?.primaryKeyEditing;
       return this.editable && (!isPrimaryKey || canEditPrimaryKeys) && !pendingDelete;
     },
     insertionCellCheck(cell: CellComponent) {
@@ -1604,8 +1604,10 @@ export default Vue.extend({
       }
 
       const column = this.table.columns.find(c => c.columnName === cell.getField())
-      const pkValues = pkCells.map((cell) => cell.getValue()).join('-')
-      const key = `${pkValues}-${cell.getField()}`
+      // Find the row by the primary key it has in the database, not the one
+      // shown: the user may have edited the primary key (see pendingUpdates.ts).
+      const primaryKeys = originalPrimaryKeys(pkCells, this.pendingChanges.updates, cell)
+      const key = `${primaryKeys.map((pk) => pk.value).join('-')}-${cell.getField()}`
 
       cell.getElement().classList.add('edited')
       const currentEdit = _.find(this.pendingChanges.updates, { key: key })
@@ -1619,14 +1621,6 @@ export default Vue.extend({
         return
       }
 
-      const primaryKeys = pkCells.map((pkCell) => {
-        return {
-          column: pkCell.getField(),
-          // Use old value if this primary key cell is the one being edited, otherwise current value
-          // This is for redis key renaming to work
-          value: pkCell === cell ? pkCell.getOldValue() : pkCell.getValue()
-        }
-      })
       if (currentEdit) {
         currentEdit.value = cell.getValue()
       } else {
@@ -1770,12 +1764,17 @@ export default Vue.extend({
 
       rows.forEach((row) => {
         const primaryKeys = []
+        // the row's key in the database: the user may have edited it
+        const originalKeys = originalPrimaryKeys(
+          this.primaryKeys.map((pk: string) => row.getCell(pk)),
+          this.pendingChanges.updates
+        )
 
-        this.primaryKeys.forEach((pk: string) => {
+        this.primaryKeys.forEach((pk: string, index: number) => {
           const cell = row.getCell(pk)
           // @ts-ignore
           const isBinary = cell.getColumn().getDefinition().dataType.toUpperCase().includes('BINARY')
-          let value = cell.getValue();
+          let value = originalKeys[index].value;
           if (isBinary) {
             try {
               value = stringToTypedArray(value, "hex")
@@ -1801,7 +1800,7 @@ export default Vue.extend({
 
         const matchingPrimaryKeys =  (update) => _.isEqual(update.primaryKeys, payload.primaryKeys)
 
-        const filteredUpdates = _.filter(this.pendingChanges.updates, matchingPrimaryKeys)
+        const filteredUpdates = _.filter(this.pendingChanges.updates, (update) => _.isEqual(update.primaryKeys, originalKeys))
         discardedUpdates.push(...filteredUpdates)
 
 
@@ -1817,7 +1816,7 @@ export default Vue.extend({
       discardedUpdates.forEach(update => this.discardColumnUpdate(update))
       // TODO (@day): we will also probably need to add this to the history somehow?? maybe it already is?
 
-      this.$set(this.pendingChanges, 'updates', _.without(this.pendingChanges.updates, discardedUpdates))
+      this.$set(this.pendingChanges, 'updates', _.without(this.pendingChanges.updates, ...discardedUpdates))
 
       // the component doesn't really matter, tabulator just throws if you don't pass one
       this.tabulator.modules.history.action('queuePendingDelete', nullComponent, rows)
@@ -1905,7 +1904,7 @@ export default Vue.extend({
           }
 
           const result = await this.connection.applyChanges(payload);
-          const updateIncludedPK = this.pendingChanges.updates.find(e => e.column === e.pkColumn)
+          const updateIncludedPK = this.pendingChanges.updates.some(e => this.isPrimaryKey(e.column))
           const rowCountChanged = this.hasPendingInserts || this.hasPendingDeletes
 
           if (updateIncludedPK || rowCountChanged || this.addedCol) {
