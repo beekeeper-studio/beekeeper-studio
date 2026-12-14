@@ -9,7 +9,7 @@ import type { CliRequestContext } from "../types";
 import { findQueryTab } from "../helpers";
 import { toJsonValue } from "./executeQuery";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { READ_ONLY, connectionProp, tabIdProp } from "../mcp/toolShared";
+import { connectionProp, tabIdProp } from "../mcpHelpers";
 
 export const getQueryTabResultParamsSchema = z.object({
   token: tokenProp,
@@ -67,5 +67,9 @@ export const getQueryTabResultTool: McpTool = {
       connection: connectionProp,
     })
     .strict(),
-  annotations: { ...READ_ONLY, title: "Get a query tab's result" },
+  annotations: {
+    readOnlyHint: true,
+    openWorldHint: false,
+    title: "Get a query tab's result",
+  },
 };

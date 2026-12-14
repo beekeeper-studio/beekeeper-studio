@@ -9,7 +9,7 @@ import type { CliRequestContext } from "../types";
 import { findTableTab } from "../helpers";
 import { toJsonValue } from "./executeQuery";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { READ_ONLY, connectionProp, tabIdProp } from "../mcp/toolShared";
+import { connectionProp, tabIdProp } from "../mcpHelpers";
 
 export const getTableTabDataParamsSchema = z.object({
   token: tokenProp,
@@ -66,5 +66,9 @@ export const getTableTabDataTool: McpTool = {
       connection: connectionProp,
     })
     .strict(),
-  annotations: { ...READ_ONLY, title: "Get a table tab's rows" },
+  annotations: {
+    readOnlyHint: true,
+    openWorldHint: false,
+    title: "Get a table tab's rows",
+  },
 };

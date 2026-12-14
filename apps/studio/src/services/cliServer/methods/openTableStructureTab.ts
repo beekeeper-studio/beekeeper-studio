@@ -8,7 +8,7 @@ import { schemaProp, tableProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 import { findTable, tableNameSchema } from "../helpers";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { connectionProp } from "../mcp/toolShared";
+import { connectionProp } from "../mcpHelpers";
 
 export const openTableStructureTabParamsSchema = z.object({
   token: tokenProp,

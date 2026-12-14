@@ -5,7 +5,7 @@ import { schemaProp, tableProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 import { findTable } from "../helpers";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { READ_ONLY, connectionProp } from "../mcp/toolShared";
+import { connectionProp } from "../mcpHelpers";
 
 export const listTableColumnsParamsSchema = z.object({
   token: tokenProp,
@@ -54,5 +54,9 @@ export const listTableColumnsTool: McpTool = {
   inputSchema: listTableColumnsParamsSchema
     .safeExtend({ connection: connectionProp })
     .strict(),
-  annotations: { ...READ_ONLY, title: "List table columns" },
+  annotations: {
+    readOnlyHint: true,
+    openWorldHint: false,
+    title: "List table columns",
+  },
 };

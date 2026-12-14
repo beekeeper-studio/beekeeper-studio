@@ -7,7 +7,7 @@ import { tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 import { z } from "zod";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { READ_ONLY, connectionProp } from "../mcp/toolShared";
+import { connectionProp } from "../mcpHelpers";
 
 export const listSavedQueriesParamsSchema = z.object({ token: tokenProp });
 
@@ -29,5 +29,9 @@ export const listSavedQueriesTool: McpTool = {
   inputSchema: z.strictObject({
     connection: connectionProp,
   }),
-  annotations: { ...READ_ONLY, title: "List saved queries" },
+  annotations: {
+    readOnlyHint: true,
+    openWorldHint: false,
+    title: "List saved queries",
+  },
 };

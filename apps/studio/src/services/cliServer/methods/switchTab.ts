@@ -3,7 +3,7 @@ import { z } from "zod";
 import { tabIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { connectionProp } from "../mcp/toolShared";
+import { connectionProp } from "../mcpHelpers";
 
 export const switchTabParamsSchema = z.object({
   token: tokenProp,

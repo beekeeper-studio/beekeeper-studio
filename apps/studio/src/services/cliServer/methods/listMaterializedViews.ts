@@ -7,7 +7,7 @@ import { schemaProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 import { z } from "zod";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { READ_ONLY, connectionProp, schemaProp } from "../mcp/toolShared";
+import { connectionProp, schemaProp } from "../mcpHelpers";
 
 export const listMaterializedViewsParamsSchema = z.object({
   token: tokenProp,
@@ -38,5 +38,9 @@ export const listMaterializedViewsTool: McpTool = {
     connection: connectionProp,
     schema: schemaProp,
   }),
-  annotations: { ...READ_ONLY, title: "List materialized views" },
+  annotations: {
+    readOnlyHint: true,
+    openWorldHint: false,
+    title: "List materialized views",
+  },
 };

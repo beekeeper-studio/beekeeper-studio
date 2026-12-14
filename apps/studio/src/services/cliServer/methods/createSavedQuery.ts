@@ -12,7 +12,7 @@ import {
   EXCERPT_LENGTH,
 } from "../helpers";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { connectionProp } from "../mcp/toolShared";
+import { connectionProp } from "../mcpHelpers";
 
 export const createSavedQueryParamsSchema = z.object({
   token: tokenProp,

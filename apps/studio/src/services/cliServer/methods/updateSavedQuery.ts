@@ -13,7 +13,7 @@ import {
   EXCERPT_LENGTH,
 } from "../helpers";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { connectionProp, savedQueryIdProp } from "../mcp/toolShared";
+import { connectionProp, savedQueryIdProp } from "../mcpHelpers";
 
 export const updateSavedQueryParamsSchema = z
   .object({

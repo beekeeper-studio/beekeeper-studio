@@ -4,7 +4,7 @@ import { tabIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 import { findQueryTab, tabIdSchema } from "../helpers";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { connectionProp, tabIdProp } from "../mcp/toolShared";
+import { connectionProp, tabIdProp } from "../mcpHelpers";
 
 export const updateTabParamsSchema = z.object({
   token: tokenProp,

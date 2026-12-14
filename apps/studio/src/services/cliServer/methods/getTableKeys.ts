@@ -8,7 +8,7 @@ import { schemaProp, tableProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 import { findTable } from "../helpers";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { READ_ONLY, connectionProp } from "../mcp/toolShared";
+import { connectionProp } from "../mcpHelpers";
 
 export const getTableKeysParamsSchema = z.object({
   token: tokenProp,
@@ -51,5 +51,9 @@ export const getTableKeysTool: McpTool = {
   inputSchema: getTableKeysParamsSchema
     .safeExtend({ connection: connectionProp })
     .strict(),
-  annotations: { ...READ_ONLY, title: "Get table keys" },
+  annotations: {
+    readOnlyHint: true,
+    openWorldHint: false,
+    title: "Get table keys",
+  },
 };
