@@ -133,6 +133,18 @@ describe("RedisClient.executeApplyChanges inserts", () => {
     expect(redis.expire).not.toHaveBeenCalled();
   });
 
+  it.each(["12345678901234567890", "1.50", "{}"])(
+    "stores %s exactly as typed",
+    async (value) => {
+      const { client, redis } = createClient();
+
+      await client.executeApplyChanges(insert({ key: "qa:raw", value }));
+
+      expect(redis.set).toHaveBeenCalledWith("qa:raw", value);
+      expect(redis.del).not.toHaveBeenCalled();
+    }
+  );
+
   it("creates an empty string key when the row has no value", async () => {
     const { client, redis } = createClient();
 
