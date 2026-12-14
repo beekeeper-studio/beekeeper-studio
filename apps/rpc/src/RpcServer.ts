@@ -12,7 +12,7 @@ import {
   type JSONRPCResponse,
 } from "json-rpc-2.0";
 import type { ZodType } from "zod";
-import { RpcErrorCode, isMessage } from "./protocol";
+import { RpcErrorCode, expandMethod, isMessage } from "./protocol";
 import type {
   Disposable,
   ErrorData,
@@ -66,20 +66,16 @@ type Reply = (response: JSONRPCResponse | JSONRPCResponse[] | null) => void;
 
 export interface AddMethodOptions<Params> {
   paramsSchema?: ZodType<Params>;
+  /** Fills each `{name}` in the method, such as `{ tabId: 3 }`. */
+  values?: Partial<Params>;
 }
 
 /** Handles requests from RpcClient over a message port. */
 export class RpcServer<
   MethodMap extends Record<keyof MethodMap, Method> = Record<string, Method>,
 > {
-  private readonly handlers = new Map<
-    keyof MethodMap,
-    MethodMap[keyof MethodMap]
-  >();
-  private readonly paramsSchemas = new Map<
-    keyof MethodMap,
-    ZodType | undefined
-  >();
+  private readonly handlers = new Map<string, MethodMap[keyof MethodMap]>();
+  private readonly paramsSchemas = new Map<string, ZodType | undefined>();
   private readonly runningRequests = new Map<JSONRPCID, AbortController>();
   private readonly hooks: {
     [K in keyof RpcServerHooks]: RpcServerHooks[K][];
@@ -130,15 +126,16 @@ export class RpcServer<
     handler: MethodMap[K],
     options: AddMethodOptions<Parameters<MethodMap[K]>[0]> = {},
   ): Disposable {
-    this.handlers.set(name, handler);
-    this.paramsSchemas.set(name, options.paramsSchema);
-    this.server.addMethodAdvanced(String(name), this.respond);
+    const method = expandMethod(String(name), options.values);
+    this.handlers.set(method, handler);
+    this.paramsSchemas.set(method, options.paramsSchema);
+    this.server.addMethodAdvanced(method, this.respond);
     return {
       dispose: () => {
-        if (this.handlers.get(name) === handler) {
-          this.handlers.delete(name);
-          this.paramsSchemas.delete(name);
-          this.server.removeMethod(String(name));
+        if (this.handlers.get(method) === handler) {
+          this.handlers.delete(method);
+          this.paramsSchemas.delete(method);
+          this.server.removeMethod(method);
         }
       },
     };
@@ -146,7 +143,7 @@ export class RpcServer<
 
   unregisterAll(): void {
     for (const name of this.handlers.keys()) {
-      this.server.removeMethod(String(name));
+      this.server.removeMethod(name);
     }
     this.handlers.clear();
     this.paramsSchemas.clear();
@@ -240,7 +237,7 @@ export class RpcServer<
         { once: true },
       );
 
-      const handler = this.handlers.get(request.method as keyof MethodMap);
+      const handler = this.handlers.get(request.method);
       if (!handler) {
         throw new JSONRPCErrorException(
           `Unknown method "${request.method}".`,
@@ -248,9 +245,7 @@ export class RpcServer<
         );
       }
 
-      const paramsSchema = this.paramsSchemas.get(
-        request.method as keyof MethodMap,
-      );
+      const paramsSchema = this.paramsSchemas.get(request.method);
       const parsed = paramsSchema?.safeParse(request.params);
       if (parsed && !parsed.success) {
         const issue = parsed.error.issues[0];

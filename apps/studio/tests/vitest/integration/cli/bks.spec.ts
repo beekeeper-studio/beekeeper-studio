@@ -611,19 +611,26 @@ describe("bks", () => {
       rendererServer.addMethod("tabs/update", async ({ tabId, sql }) => {
         tabs.find((t) => t.id === tabId).unsavedQueryText = sql;
       });
-      rendererServer.addMethod(
-        "tabQueryEditor/getSelectedResult",
-        async () => ({
-          resultIndex: 0,
-          ranges: [
-            { columns: ["id", "data"], rows: [[1, new Uint8Array([0xbe, 0xef])]] },
-          ],
-        }),
-      );
-      rendererServer.addMethod("tabQueryEditor/runAll", async (params) => {
-        ran.push(params);
-        return { status: "succeeded", resultCount: 1 };
-      });
+      for (const tab of tabs) {
+        rendererServer.addMethod(
+          "tabQueryEditor/{tabId}/getSelectedResult",
+          async () => ({
+            resultIndex: 0,
+            ranges: [
+              { columns: ["id", "data"], rows: [[1, new Uint8Array([0xbe, 0xef])]] },
+            ],
+          }),
+          { values: { tabId: tab.id } },
+        );
+        rendererServer.addMethod(
+          "tabQueryEditor/{tabId}/runAll",
+          async (params) => {
+            ran.push(params);
+            return { status: "succeeded", resultCount: 1 };
+          },
+          { values: { tabId: tab.id } },
+        );
+      }
       token = (await shell("bks r")).json().token;
     });
 

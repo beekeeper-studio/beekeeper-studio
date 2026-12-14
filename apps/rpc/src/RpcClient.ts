@@ -4,7 +4,12 @@ import {
   createJSONRPCRequest,
   type JSONRPCResponse,
 } from "json-rpc-2.0";
-import { isConnectError, isErrorResponse, isResponse } from "./protocol";
+import {
+  expandMethod,
+  isConnectError,
+  isErrorResponse,
+  isResponse,
+} from "./protocol";
 import type {
   BuiltinMethodMap,
   Method,
@@ -70,7 +75,8 @@ export class RpcClient<
     this.listenerCount++;
     options.signal?.addEventListener("abort", onAbort, { once: true });
 
-    const request = createJSONRPCRequest(id, method, params);
+    const name = expandMethod(method, params);
+    const request = createJSONRPCRequest(id, name, params);
     const response = await this.client.requestAdvanced(request);
     if (isErrorResponse(response)) {
       const error = new JSONRPCErrorException(
@@ -90,7 +96,8 @@ export class RpcClient<
     method: K,
     params: Parameters<(MethodMap & BuiltinMethodMap)[K]>[0],
   ): void {
-    this.client.notify(method, params);
+    const name = expandMethod(method, params);
+    this.client.notify(name, params);
   }
 
   getListenerCount() {

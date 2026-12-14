@@ -56,6 +56,28 @@ describe("Basic RPC Tests", () => {
       await client.request("ping", params);
       expect(method).toHaveBeenCalledWith(params, expect.anything());
     });
+
+    it("fills {name} in the method from the params", async () => {
+      server.addMethod("tab/{tabId}/run", () => "tab 1", {
+        values: { tabId: 1 },
+      });
+      server.addMethod("tab/{tabId}/run", () => "tab 2", {
+        values: { tabId: 2 },
+      });
+      await expect(client.request("tab/{tabId}/run", { tabId: 2 })).resolves.toBe(
+        "tab 2",
+      );
+    });
+
+    it("stops handling a filled method once disposed", async () => {
+      const registration = server.addMethod("tab/{tabId}/run", () => "ran", {
+        values: { tabId: 1 },
+      });
+      registration.dispose();
+      await expect(
+        client.request("tab/{tabId}/run", { tabId: 1 }),
+      ).rejects.toThrow('Unknown method "tab/1/run".');
+    });
   });
 
   describe("Batches", () => {

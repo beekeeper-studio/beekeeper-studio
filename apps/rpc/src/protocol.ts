@@ -127,3 +127,11 @@ export function isUsageError(error: unknown): boolean {
     USAGE_RPC_CODES.includes(error.code)
   );
 }
+
+/** Fills each `{name}` in a method such as `tab/{tabId}/run` from `values`. */
+export function expandMethod(method: string, values: unknown): string {
+  const record = values as Record<string, unknown> | undefined;
+  return method.replace(/\{(\w+)\}/g, (_match, name) =>
+    String(record?.[name]),
+  );
+}

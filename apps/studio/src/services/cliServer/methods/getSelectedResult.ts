@@ -11,7 +11,7 @@ export async function getSelectedResult(
 ): Promise<SelectedResult> {
   const tab = await findQueryTab(context, Number(params.tabId));
   const selected = await context.state.rendererClient.request(
-    "tabQueryEditor/getSelectedResult",
+    "tabQueryEditor/{tabId}/getSelectedResult",
     { tabId: tab.id },
   );
   return {

@@ -27,7 +27,7 @@ export async function runQueryTab(
   // The tab runs with the same permissions as executeQuery.
   const { editedSql } = await authorizeQuery(context, sql);
   const outcome = await context.state.rendererClient.request(
-    "tabQueryEditor/runAll",
+    "tabQueryEditor/{tabId}/runAll",
     { tabId: tab.id, sql: editedSql ?? sql },
     { signal: context.signal },
   );

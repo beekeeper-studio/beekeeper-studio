@@ -628,7 +628,7 @@
   import { selectedCells, visibleCells } from '@/common/tabulator'
 import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
   import { wait } from '@/shared/lib/wait'
-  import type { RunQueryTabParams, TabIdParams } from '@/lib/utility/RendererMethods'
+  import type { RunQueryTabParams } from '@/lib/utility/RendererMethods'
   import ISavedQuery from '@/common/interfaces/ISavedQuery'
 
   const log = rawlog.scope('query-editor')
@@ -739,11 +739,16 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
       ...mapState('settings', ['settings']),
       ...mapState('tabs', { 'activeTab': 'active' }),
       ...mapGetters('popupMenu', ['getExtraPopupMenu']),
-      sharedRendererMethods() {
+      rendererMethods() {
         return [
-          { method: "tabQueryEditor/runAll", handler: this.runAll },
           {
-            method: "tabQueryEditor/getSelectedResult",
+            method: "tabQueryEditor/{tabId}/runAll",
+            values: { tabId: this.tab.id },
+            handler: this.runAll,
+          },
+          {
+            method: "tabQueryEditor/{tabId}/getSelectedResult",
+            values: { tabId: this.tab.id },
             handler: this.getSelectedResult,
           },
         ]
@@ -1755,11 +1760,9 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
       },
       /**
        * Runs `sql` in this tab, so the user sees the results here. Reports how
-       * it went, never the rows. Returns undefined when the call is for
-       * another tab.
+       * it went, never the rows.
        */
-      async runAll({ tabId, sql }: RunQueryTabParams) {
-        if (tabId !== this.tab.id) return undefined
+      async runAll({ sql }: RunQueryTabParams) {
         this.runningType = 'everything'
         this.currentlySelectedQuery = null
         await this.submitQuery(sql)
@@ -1771,9 +1774,8 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
         }
         return { status: 'succeeded', resultCount: this.results.length }
       },
-      /** The cells selected in the shown result. Returns undefined when the call is for another tab. */
-      getSelectedResult({ tabId }: TabIdParams) {
-        if (tabId !== this.tab.id) return undefined
+      /** The cells selected in the shown result. */
+      getSelectedResult() {
         if (!this.result) return { ranges: [] }
         return {
           resultIndex: this.selectedResult,

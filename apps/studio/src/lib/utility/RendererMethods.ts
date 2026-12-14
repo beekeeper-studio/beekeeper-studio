@@ -92,13 +92,11 @@ export interface RendererMethods {
     params: UpdateTabParams,
     context: RequestContext,
   ) => Promise<void>;
-  /** Handled by the query editor of the tab. */
-  "tabQueryEditor/runAll": (
+  "tabQueryEditor/{tabId}/runAll": (
     params: RunQueryTabParams,
     context: RequestContext,
   ) => Promise<Omit<RunQueryTabResult, "tabId" | "editedSql">>;
-  /** Handled by the query editor of the tab. */
-  "tabQueryEditor/getSelectedResult": (
+  "tabQueryEditor/{tabId}/getSelectedResult": (
     params: TabIdParams,
     context: RequestContext,
   ) => Promise<Omit<SelectedResult, "tabId">>;
