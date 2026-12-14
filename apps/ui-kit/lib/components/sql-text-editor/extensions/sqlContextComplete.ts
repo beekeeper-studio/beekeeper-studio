@@ -36,7 +36,7 @@ type ColumnsGetter = (
   options: Completion[]
 ) => string[] | Promise<string[]>;
 
-function sqlContextComplete(): Extension {
+function sqlContextComplete({ activateOnTyping = true } = {}): Extension {
   return [
     EditorView.updateListener.of((update) => {
       // Check if typing occurred
@@ -61,7 +61,7 @@ function sqlContextComplete(): Extension {
           // or `ON DUPLICATE KEY UPDATE`)
           if (/\b(FROM|JOIN)\s$/i.test(textBefore) || /(?:^|;)\s*UPDATE\s$/i.test(textBefore)) {
             // Trigger autocomplete
-            startCompletion(update.view);
+            if (activateOnTyping) startCompletion(update.view);
           } else {
             // Close autocomplete if open (e.g., after typing table name)
             closeCompletion(update.view);

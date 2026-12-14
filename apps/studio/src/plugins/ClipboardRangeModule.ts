@@ -42,7 +42,7 @@ export default class ClipboardRangeModule extends Module {
 
   private async copyRanges(options: CopyRangesOptions) {
     const extracted = extractRanges(this.table.getRanges());
-    const text = await buildCopyText(extracted.data, options);
+    const text = await buildCopyText(extracted.data, options, extracted.titles);
     await ElectronPlugin.clipboard.writeText(text);
     this.removeHighlights();
     this.addHighlights(extracted.sources);

@@ -143,6 +143,13 @@ export const LicenseModule: Module<State, RootState>  = {
         log.warn('Already initialized')
         return
       }
+      // Anyone who has never had a trial gets one on app start. The trial
+      // card on the connection screen tells them, so no notification here.
+      try {
+        await Vue.prototype.$util.send('license/startTrialIfNeverStarted')
+      } catch (error) {
+        log.error('Could not start the first-run trial', error)
+      }
       await context.dispatch('sync')
       // A trial end that an older version already announced counts as answered.
       adoptLegacyTrialEndDecision({

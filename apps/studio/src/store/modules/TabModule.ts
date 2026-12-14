@@ -338,6 +338,10 @@ export const TabModule: Module<State, RootState> = {
         },
       ];
     },
+    async restoreLastActive(context, entries: { tab: TransportOpenTab, lastActive: Date | null }[]) {
+      entries.forEach(({ tab, lastActive }) => { tab.lastActive = lastActive })
+      await context.dispatch('save', entries.map(({ tab }) => tab))
+    }
 
   }
 }
