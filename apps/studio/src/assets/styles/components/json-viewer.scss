@@ -96,39 +96,63 @@
     }
   }
 
+  // Upsell over the blurred JSON for Community users. Styled like the
+  // upgrade modal: logo + heading, one line of copy, the usual buttons.
   .community-overlay {
     position: absolute;
     z-index: 10;
     inset: 0;
     backdrop-filter: blur(6px);
     background-color: var(--overlay-subtle-bg);
-    padding: 2rem;
+    padding: 1.5rem;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: 1rem;
+    gap: 0.75rem;
+    color: var(--text);
 
-    .title {
+    .community-overlay-header {
       display: flex;
-      flex-direction: row;
-      font-weight: 700;
       align-items: center;
-      i.material-icons {
-        margin-right: 0.5rem;
-      }
+      gap: 0.75rem;
     }
 
-    .body {
-      line-height: 1.25;
+    .community-overlay-logo {
+      width: 26px;
+      height: 29px;
+      flex-shrink: 0;
+      display: block;
     }
 
-    .actions {
-      display: flex;
+    .community-overlay-title {
+      margin: 0;
+      padding: 0;
+      font-size: 1rem;
+      font-weight: 500;
+      line-height: 1.3;
+      color: var(--text-contrast);
+    }
+
+    .community-overlay-body {
+      margin: 0;
+      font-size: 0.875rem;
+      line-height: 1.5;
+    }
+
+    .upsell-buttons {
+      margin-top: 0.5rem;
+    }
+
+    // Narrow sidebar: the trial / "trial ended" note goes under the buttons
+    // instead of squeezing beside them.
+    .upsell-buttons .actions {
       flex-wrap: wrap;
-      gap: 0.5rem;
-      justify-content: end;
-      margin-top: 1rem;
-      padding-right: 0;
+      .help {
+        order: 1;
+        flex-basis: 100%;
+        margin-right: 0;
+        text-align: right;
+      }
     }
   }
 
