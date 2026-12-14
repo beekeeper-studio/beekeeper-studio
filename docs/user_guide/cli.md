@@ -131,8 +131,8 @@ The options below the preset show what it allows. Changing one switches to **Cus
 | Read triggers | |
 | **Run custom queries** | |
 | Listing | `SELECT`, `SHOW` |
-| Explain and describe | `EXPLAIN` (not `EXPLAIN ANALYZE`), `DESCRIBE` |
-| Modification | `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `DROP`, `EXPLAIN ANALYZE` |
+| Information | `EXPLAIN` (not `EXPLAIN ANALYZE`), `DESCRIBE` |
+| Modification | `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `DROP` |
 | Anonymous blocks | Procedural code, e.g. `DO` or `BEGIN ... END` |
 | Unknown | Statements not covered above |
 | **Saved queries** | |
@@ -149,12 +149,15 @@ The options below the preset show what it allows. Changing one switches to **Cus
 | Open table structure tab | `structure-tab create` |
 | Open saved query tab | `query-tab create --saved-query` |
 | Edit query tab | `query-tab update` |
+| Run query tab | `query-tab run`. The results are shown in the app, not sent to the client. The SQL also needs the **Run custom queries** options |
 | Focus tab | `tab focus` |
 | Close | |
 | **Query Tab Results** | |
 | Read | `query-tab-result get`. The result shown in a query tab, or the cells selected in it |
+| Select | `query-tab-result select`. Replaces your selection in a query tab's result |
 | **Table Tab** | |
 | Read | `table-tab get`. The rows a table tab shows, or the cells selected in them |
+| Select | `table-tab select`. Replaces your selection in a table tab |
 
 !!! tip "Always ask"
     With **Always ask**, the app prompts you each time a client runs a query of that type.
@@ -360,11 +363,24 @@ bks query-tab update <id> [sql] [options]
 | `create` | Opens a query tab, prefilled with the SQL or a saved query. The SQL is not run. Also available as `open` | **Tabs › Open query tab**, or **Tabs › Open saved query tab** with `--saved-query` |
 | `get` | Prints a query tab, with the SQL in its editor | **Tabs › Read** |
 | `update` | Replaces the SQL in a query tab's editor. The SQL is not run or saved | **Tabs › Edit query tab** |
+| `run` | Runs a query tab in the app (see below) | **Tabs › Run query tab** |
 
 | Option | Description |
 | ------ | ----------- |
 | `--file <path>` | `create` and `update`: read SQL from a file. Pass `-` as the SQL to read stdin |
 | `--saved-query <id>` | `create`: open this saved query instead of new SQL |
+
+#### Running a query tab
+
+`query-tab run` runs the tab's SQL in the app, so the results show up there for you. The client only gets back how the run went, never the rows:
+
+```json
+{ "tabId": 3, "status": "succeeded", "resultCount": 1 }
+```
+
+The tab doesn't have to be the active one: it runs in the background and the app stays on the tab you are looking at.
+
+`status` is `succeeded`, `failed` (with `error`), or `needs-input` when the SQL has parameters and the app asks you for their values. Besides **Tabs › Run query tab**, the SQL has to pass the same **Run custom queries** options as [`query`](#query); with **Always ask**, you review the SQL first.
 
 ### `query-tab-result`
 
@@ -377,6 +393,7 @@ bks query-tab-result get <id> [--selected | --all] [options]
 | Subcommand | What it does | Permission |
 | ---------- | ------------ | ---------- |
 | `get` | Prints the shown result, or only the selected cells | **Query Tab Results › Read** |
+| `select` | Selects cells in the shown result, in place of the current selection, and prints them | **Query Tab Results › Select** |
 
 `get` prints the shown result as one range with every column and row. With `--selected`, it prints only the cells you selected, so you can point an agent at part of a result. Each selected range (drag, Shift+click, or Ctrl+click for another range) is one entry, with the column titles and one array of values per row:
 
@@ -404,6 +421,7 @@ bks table-tab get <id> [--selected | --all] [options]
 | ---------- | ------------ | ---------- |
 | `create` | Opens the data of a table or view, optionally filtered. Also available as `open` | **Tabs › Open table tab** |
 | `get` | Prints the columns and rows the tab shows, or only the selected cells | **Table Tab › Read** |
+| `select` | Selects cells in the rows the tab shows, in place of the current selection, and prints them | **Table Tab › Select** |
 
 `create` takes the same `<name>` and `--schema` as [`columns`](#columns). If a tab for that table is already open, the app switches to it instead of opening another one.
 
