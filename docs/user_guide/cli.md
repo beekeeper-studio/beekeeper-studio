@@ -118,6 +118,7 @@ In **Custom**, each option can be **Allow**, **Always ask** or **Deny**:
 
 | Option | Covers |
 |---|---|
+| **Schema** | |
 | List schemas | Schema names |
 | List tables | Table names |
 | List views | View names |
@@ -127,30 +128,35 @@ In **Custom**, each option can be **Allow**, **Always ask** or **Deny**:
 | Read keys | Primary key and foreign keys |
 | Read indexes | |
 | Read triggers | |
-| Queries: Listing | `SELECT`, `SHOW` |
-| Queries: Information | `EXPLAIN` (not `EXPLAIN ANALYZE`), `DESCRIBE` |
-| Queries: Modification | `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `DROP` |
-| Queries: Anonymous blocks | Procedural code, e.g. `DO` or `BEGIN ... END` |
-| Queries: Unknown | Statements not covered above |
-| List saved queries | Titles and excerpts |
-| Read saved queries | Full SQL of one saved query |
-| Create saved queries | |
-| Edit saved queries | |
-| Delete saved queries | |
-| Open query tabs | `query-tab create` |
-| Switch tabs | `tab focus` |
-| List tabs | Titles and types of the open tabs |
-| Read tabs | `query-tab get`. SQL of a query tab |
-| Open table tabs | `table-tab create` |
-| Open table structure tabs | `structure-tab create` |
-| Open saved query tabs | `query-tab create --saved-query` |
-| Edit query tabs | Replaces the SQL in a query tab's editor |
-| Run query tabs | `query-tab run`. The results are shown in the app, not sent to the client. The SQL also needs the **Queries** options |
-| Close tabs | |
-| Read query results | `query-tab-result get`. The result shown in a query tab, or the cells selected in it |
-| Select query results | `query-tab-result select`. Replaces your selection in a query tab's result |
-| Read table tab rows | `table-tab get`. The rows a table tab shows, or the cells selected in them |
-| Select table tab rows | `table-tab select`. Replaces your selection in a table tab |
+| **Run custom queries** | |
+| Listing | `SELECT`, `SHOW` |
+| Information | `EXPLAIN` (not `EXPLAIN ANALYZE`), `DESCRIBE` |
+| Modification | `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `DROP` |
+| Anonymous blocks | Procedural code, e.g. `DO` or `BEGIN ... END` |
+| Unknown | Statements not covered above |
+| **Saved queries** | |
+| List | Titles and excerpts |
+| Read | Full SQL of one saved query |
+| Create | |
+| Edit | |
+| Delete | |
+| **Tabs** | |
+| List | Titles and types of the open tabs |
+| Read | `query-tab get`. SQL of a query tab |
+| Open query tab | `query-tab create` |
+| Open table tab | `table-tab create` |
+| Open table structure tab | `structure-tab create` |
+| Open saved query tab | `query-tab create --saved-query` |
+| Edit query tab | `query-tab update` |
+| Run query tab | `query-tab run`. The results are shown in the app, not sent to the client. The SQL also needs the **Run custom queries** options |
+| Focus tab | `tab focus` |
+| Close | |
+| **Query Tab Results** | |
+| Read | `query-tab-result get`. The result shown in a query tab, or the cells selected in it |
+| Select | `query-tab-result select`. Replaces your selection in a query tab's result |
+| **Table Tab** | |
+| Read | `table-tab get`. The rows a table tab shows, or the cells selected in them |
+| Select | `table-tab select`. Replaces your selection in a table tab |
 
 !!! tip "Always ask"
     With **Always ask**, the app prompts you for each command that uses the option.
@@ -333,9 +339,9 @@ bks tab close <id> [options]
 
 | Subcommand | What it does | Permission |
 | ---------- | ------------ | ---------- |
-| `list` | Prints each open tab's id, type, title, and whether it is active or unsaved | **List tabs** |
-| `focus` | Switches the app to an open tab | **Switch tabs** |
-| `close` | Closes a tab. With unsaved changes, the app asks first, and `closed` is `false` if the tab is kept | **Close tabs** |
+| `list` | Prints each open tab's id, type, title, and whether it is active or unsaved | **Tabs › List** |
+| `focus` | Switches the app to an open tab | **Tabs › Focus tab** |
+| `close` | Closes a tab. With unsaved changes, the app asks first, and `closed` is `false` if the tab is kept | **Tabs › Close** |
 
 | Option | Description |
 | ------ | ----------- |
@@ -354,10 +360,10 @@ bks query-tab run <id> [options]
 
 | Subcommand | What it does | Permission |
 | ---------- | ------------ | ---------- |
-| `create` | Opens a query tab, prefilled with the SQL or a saved query. The SQL is not run. Also available as `open` | **Open query tabs**, or **Open saved query tabs** with `--saved-query` |
-| `get` | Prints a query tab, with the SQL in its editor | **Read tabs** |
-| `update` | Replaces the SQL in a query tab's editor. The SQL is not run or saved | **Edit query tabs** |
-| `run` | Runs a query tab in the app (see below) | **Run query tabs** |
+| `create` | Opens a query tab, prefilled with the SQL or a saved query. The SQL is not run. Also available as `open` | **Tabs › Open query tab**, or **Tabs › Open saved query tab** with `--saved-query` |
+| `get` | Prints a query tab, with the SQL in its editor | **Tabs › Read** |
+| `update` | Replaces the SQL in a query tab's editor. The SQL is not run or saved | **Tabs › Edit query tab** |
+| `run` | Runs a query tab in the app (see below) | **Tabs › Run query tab** |
 
 | Option | Description |
 | ------ | ----------- |
@@ -374,7 +380,7 @@ bks query-tab run <id> [options]
 
 The tab doesn't have to be the active one: it runs in the background and the app stays on the tab you are looking at.
 
-`status` is `succeeded`, `failed` (with `error`), or `needs-input` when the SQL has parameters and the app asks you for their values. Besides **Run query tabs**, the SQL has to pass the same **Queries** options as [`query`](#query); with **Always ask**, you review the SQL first.
+`status` is `succeeded`, `failed` (with `error`), or `needs-input` when the SQL has parameters and the app asks you for their values. Besides **Tabs › Run query tab**, the SQL has to pass the same **Run custom queries** options as [`query`](#query); with **Always ask**, you review the SQL first.
 
 ### `query-tab-result`
 
@@ -387,8 +393,8 @@ bks query-tab-result select <id> --rows <from:to> [--columns <names>] [options]
 
 | Subcommand | What it does | Permission |
 | ---------- | ------------ | ---------- |
-| `get` | Prints the shown result, or only the selected cells | **Read query results** |
-| `select` | Selects cells in the shown result, in place of the current selection, and prints them | **Select query results** |
+| `get` | Prints the shown result, or only the selected cells | **Query Tab Results › Read** |
+| `select` | Selects cells in the shown result, in place of the current selection, and prints them | **Query Tab Results › Select** |
 
 `get` prints the shown result as one range with every column and row. With `--selected`, it prints only the cells you selected, so you can point an agent at part of a result. Each selected range (drag, Shift+click, or Ctrl+click for another range) is one entry, with the column titles and one array of values per row:
 
@@ -419,9 +425,9 @@ bks table-tab select <id> --rows <from:to> [--columns <names>] [options]
 
 | Subcommand | What it does | Permission |
 | ---------- | ------------ | ---------- |
-| `create` | Opens the data of a table or view, optionally filtered. Also available as `open` | **Open table tabs** |
-| `get` | Prints the columns and rows the tab shows, or only the selected cells | **Read table tab rows** |
-| `select` | Selects cells in the rows the tab shows, in place of the current selection, and prints them | **Select table tab rows** |
+| `create` | Opens the data of a table or view, optionally filtered. Also available as `open` | **Tabs › Open table tab** |
+| `get` | Prints the columns and rows the tab shows, or only the selected cells | **Table Tab › Read** |
+| `select` | Selects cells in the rows the tab shows, in place of the current selection, and prints them | **Table Tab › Select** |
 
 `create` takes the same `<name>` and `--schema` as [`columns`](#columns). If a tab for that table is already open, the app switches to it instead of opening another one.
 
@@ -451,7 +457,7 @@ bks table-tab create orders --filters '[{"field":"status","type":"in","value":["
 
 ### `structure-tab`
 
-Opens the structure of a table or view: columns, indexes, keys and more. Needs **Open table structure tabs**. Takes the same `<name>` and `--schema` as [`columns`](#columns). If a tab for that table is already open, the app switches to it instead. Also available as `open`.
+Opens the structure of a table or view: columns, indexes, keys and more. Needs **Tabs › Open table structure tab**. Takes the same `<name>` and `--schema` as [`columns`](#columns). If a tab for that table is already open, the app switches to it instead. Also available as `open`.
 
 ```bash
 bks structure-tab create <name> [options]
@@ -480,7 +486,7 @@ bks revoke <token>
 
 ### `saved-query`
 
-Reads and writes the queries saved in the app. `list` needs **List saved queries**, `get` needs **Read saved queries**, `create` needs **Create saved queries**, `update` needs **Edit saved queries** and `delete` needs **Delete saved queries**.
+Reads and writes the queries saved in the app. Under **Saved queries**, `list` needs **List**, `get` needs **Read**, `create` needs **Create**, `update` needs **Edit** and `delete` needs **Delete**.
 
 ```bash
 bks saved-query list [options]

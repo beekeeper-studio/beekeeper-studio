@@ -196,7 +196,7 @@ export class QueryPermissionChecker {
     if (statement.executionType === 'TRANSACTION') {
       return []
     }
-    if (statement.type === 'EXPLAIN' && EXPLAIN_ANALYZE.test(statement.text)) {
+    if ((statement.type === 'EXPLAIN' || statement.type === 'EXPLAIN_ANALYZE') && EXPLAIN_ANALYZE.test(statement.text)) {
       const inner = statement.text.replace(EXPLAIN_OPTIONS, '')
       const innerNeeds = this.permissionsFor(inner).flatMap((s) => s.needs)
       // EXPLAIN ANALYZE runs the statement, so the statement itself has to be allowed too.
