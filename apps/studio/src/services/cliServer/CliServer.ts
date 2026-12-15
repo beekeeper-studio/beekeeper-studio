@@ -1,5 +1,5 @@
 import { RpcServer, isErrorResponse } from "@beekeeperstudio/rpc";
-import { limitQuery } from "./mcpHelpers";
+import { describeAccess, limitQuery, type ApprovedAccess } from "./mcpHelpers";
 import {
   CliError,
   QUERY_ACCESS_EXECUTION_TYPES,
@@ -414,11 +414,11 @@ export class CliServer extends RpcServer {
     }
   }
 
-  /** Makes a token for the client once the user approves it on a connection. */
+  /** Makes a token for the client once the user approves it on a connection. An MCP client gets the approved access instead. */
   private async requestAccess(
     params: RequestAccessParams,
     context: CliRequestContext,
-  ): Promise<RequestAccessResult> {
+  ): Promise<RequestAccessResult | ApprovedAccess> {
     const result = await listOpenConnections(
       {},
       { ...context, connectedStates: getConnectedStates() },
@@ -502,7 +502,7 @@ export class CliServer extends RpcServer {
       context.client = state(selected.id).findMcpClient(context.mcp.id);
 
       if (context.client) {
-        return null;
+        return describeAccess(selected, context.client.access);
       }
     }
 
@@ -582,8 +582,8 @@ export class CliServer extends RpcServer {
       "cli/clientsChanged",
       connectionState.cliClients,
     );
-    // An MCP client is recognized by its socket and must not see the token.
-    return context.mcp ? null : { token };
+    // An MCP client is recognized by its socket and must not see the token. It gets what the user allowed instead.
+    return context.mcp ? describeAccess(selected, access) : { token };
   }
 
   private async revokeToken(

@@ -572,6 +572,8 @@ Use the `bks` command to work with my database through Beekeeper Studio. Run `bk
 
 Agents that use the [Model Context Protocol](https://modelcontextprotocol.io) can run `bks mcp` as an MCP server instead of running `bks` commands. `bks mcp` gives the agent the app's tools and passes each call on to the app. Access is approved in the app, the same as for `bks request-access`, and the agent never sees a token.
 
+Once you approve, `request_access` returns what you allowed: the preset, the tools the agent may call on that connection, and the statement types it may run with `execute_query` and `run_query_tab`. A call outside that fails with `NOT_PERMITTED`.
+
 The **MCP / CLI** page in Settings has the setup for Claude Code and Claude Desktop, with the path to `bks` filled in: click **Set up…** next to **Connect Claude Code**.
 
 ### Claude Code

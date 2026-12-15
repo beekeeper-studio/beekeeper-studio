@@ -445,6 +445,127 @@ describe("CliServer", () => {
       expect(text(allowed)).toContain("users");
     });
 
+    it("tells the client what the user allowed, and repeats it when asked again", async () => {
+      const approved = JSON.parse(
+        text(await client.callTool({ name: "request_access" })),
+      );
+
+      expect(approved).toStrictEqual({
+        connection: {
+          id: "sid-mcp",
+          name: "Dev",
+          connectionType: "sqlite",
+          readOnlyMode: false,
+        },
+        preset: "custom",
+        tools: {
+          allowed: [
+            "list_schemas",
+            "list_tables",
+            "list_views",
+            "list_materialized_views",
+            "list_routines",
+            "list_table_columns",
+            "get_table_keys",
+            "list_table_indexes",
+            "list_table_triggers",
+            "execute_query",
+          ],
+          denied: [
+            "open_tab",
+            "switch_tab",
+            "list_tabs",
+            "get_tab",
+            "open_table_tab",
+            "open_table_structure_tab",
+            "open_saved_query_tab",
+            "update_tab",
+            "run_query_tab",
+            "close_tab",
+            "get_query_tab_result",
+            "get_table_tab_data",
+            "list_saved_queries",
+            "get_saved_query",
+            "create_saved_query",
+            "update_saved_query",
+            "delete_saved_query",
+          ],
+        },
+        statementTypes: {
+          allowed: ["LISTING"],
+          alwaysAsk: [],
+          denied: ["INFORMATION", "MODIFICATION", "ANON_BLOCK", "UNKNOWN"],
+        },
+      });
+
+      const again = JSON.parse(
+        text(await client.callTool({ name: "request_access" })),
+      );
+      expect(again).toStrictEqual(approved);
+      expect(asked).toHaveLength(1);
+      const logged = auditLog.filter(
+        (entry) => entry.method === "requestAccess" && entry.event === "ended",
+      );
+      expect(logged).toMatchObject([
+        { result: { preset: "custom" } },
+        { result: { preset: "custom" } },
+      ]);
+    });
+
+    it("names the preset the access matches, and the statement types that wait for the user", async () => {
+      renderers
+        .get("sid-mcp")
+        .addMethod("cli/requestAccess", async () => globals.cli.schemaOnlyAccess);
+      const schemaOnly = JSON.parse(
+        text(await client.callTool({ name: "request_access" })),
+      );
+      expect(schemaOnly.preset).toBe("schema-only");
+      expect(schemaOnly.tools.allowed).toEqual(
+        expect.arrayContaining(["open_tab", "update_tab", "list_tabs", "get_tab"]),
+      );
+      expect(schemaOnly.tools.denied).toEqual(
+        expect.arrayContaining(["run_query_tab", "open_table_tab"]),
+      );
+      expect(schemaOnly.statementTypes).toEqual({
+        allowed: ["INFORMATION"],
+        alwaysAsk: [],
+        denied: ["LISTING", "MODIFICATION", "ANON_BLOCK", "UNKNOWN"],
+      });
+
+      const other = await createClient();
+      renderers.get("sid-mcp").addMethod("cli/requestAccess", async () => ({
+        ...globals.cli.fullAccess,
+        executeQueryModification: "always-ask",
+      }));
+      const asking = JSON.parse(
+        text(await other.callTool({ name: "request_access" })),
+      );
+      expect(asking.preset).toBe("custom");
+      expect(asking.tools.denied).toEqual([]);
+      expect(asking.statementTypes).toEqual({
+        allowed: ["LISTING", "INFORMATION", "ANON_BLOCK", "UNKNOWN"],
+        alwaysAsk: ["MODIFICATION"],
+        denied: [],
+      });
+    });
+
+    it("never promises writes on a read only connection", async () => {
+      connection.usedConfig.readOnlyMode = true;
+      renderers
+        .get("sid-mcp")
+        .addMethod("cli/requestAccess", async () => globals.cli.fullAccess);
+      const approved = JSON.parse(
+        text(await client.callTool({ name: "request_access" })),
+      );
+      expect(approved.connection.readOnlyMode).toBe(true);
+      expect(approved.preset).toBe("custom");
+      expect(approved.statementTypes).toEqual({
+        allowed: ["LISTING", "INFORMATION"],
+        alwaysAsk: [],
+        denied: ["MODIFICATION", "ANON_BLOCK", "UNKNOWN"],
+      });
+    });
+
     it("doesn't run what the user didn't permit", async () => {
       await client.callTool({ name: "request_access" });
       connection.cliClients[0].access.listTables = "deny";
@@ -519,7 +640,7 @@ describe("CliServer", () => {
         versionNegotiation: { mode: { pin: "2026-07-28" } },
       });
       const result = await modernClient.callTool({ name: "request_access" });
-      expect(text(result)).toBe("Done.");
+      expect(JSON.parse(text(result)).preset).toBe("custom");
       expect(asked[0].clientName).toBe("test-agent");
     });
 

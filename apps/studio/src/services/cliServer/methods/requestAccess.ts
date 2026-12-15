@@ -10,8 +10,11 @@ export const requestAccessParamsSchema = z.object({
 export const requestAccessTool: McpTool = {
   name: "request_access",
   title: "Request access",
-  description:
-    "Ask the user to approve access to a connection. Other tools need this first. After the user denied or revoked access, only ask again if they want to.",
+  description: [
+    "Ask the user to approve access to a connection. Other tools need this first.",
+    "Returns what the user allowed: the preset, the tools this client may call, and the statement types it may run with execute_query and run_query_tab (LISTING: SELECT, SHOW. INFORMATION: EXPLAIN, DESCRIBE. MODIFICATION: INSERT, UPDATE, DELETE, DDL. ANON_BLOCK: DO, BEGIN ... END. UNKNOWN: the rest). Types under alwaysAsk wait for the user to confirm each run.",
+    "After the user denied or revoked access, only ask again if they want to.",
+  ].join(" "),
   inputSchema: z.object({
     connection: z
       .string()

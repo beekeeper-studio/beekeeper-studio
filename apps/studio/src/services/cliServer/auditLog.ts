@@ -72,6 +72,9 @@ export function summarizeResult(
         affectedRows: sum(results.map((r) => r?.affectedRows)),
       };
     }
+    case "requestAccess":
+      // bks gets a token, which stays out of the log. An MCP client gets the access the user allowed.
+      return typeof result.preset === "string" ? { preset: result.preset } : {};
     default:
       return {};
   }
