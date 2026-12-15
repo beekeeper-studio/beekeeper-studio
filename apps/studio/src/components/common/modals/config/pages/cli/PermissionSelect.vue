@@ -1,5 +1,13 @@
 <template>
+  <input
+    v-if="!askable"
+    type="checkbox"
+    :checked="value === 'allow'"
+    :disabled="disabled"
+    @change="$emit('input', $event.target.checked ? 'allow' : 'deny')"
+  >
   <select
+    v-else
     class="auto-width"
     :value="value"
     :disabled="disabled"
@@ -32,7 +40,7 @@ export default Vue.extend({
     options() {
       return [
         { value: "allow", label: "Allow" },
-        ...(this.askable ? [{ value: "always-ask", label: "Always ask" }] : []),
+        { value: "always-ask", label: "Always ask" },
         { value: "deny", label: "Deny" },
       ];
     },

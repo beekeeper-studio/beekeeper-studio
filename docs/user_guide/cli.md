@@ -106,15 +106,16 @@ Once approved, it prints a token. Pass it with `--token` to every later command:
 bks tables --token bks_3f9a...
 ```
 
-![The Review Request page on the MCP / CLI page, with the Custom preset expanded](../assets/images/cli-review-request.png)
+![The Review Request page on the MCP / CLI page, with its preset and options](../assets/images/cli-review-request.png)
 
 The request shows the client's name and a preset to start from:
 
 - **Read only**: reads the metadata and row data.
+- **Schema only**: reads the metadata, and writes SQL in query tabs for you to run.
 - **Full access**: reads, writes and runs any statement.
 - **Custom**: granular access control over each option.
 
-In **Custom**, each option can be **Allow** or **Deny**. The **Run custom queries** options can also be **Always ask**:
+The options below the preset show what it allows. Changing one switches to **Custom**. Each option is a checkbox, or for **Run custom queries**, **Allow**, **Always ask** or **Deny**. Search filters the options, and **Allow?** toggles them all:
 
 | Option | Covers |
 |---|---|
@@ -130,7 +131,7 @@ In **Custom**, each option can be **Allow** or **Deny**. The **Run custom querie
 | Read triggers | |
 | **Run custom queries** | |
 | Listing | `SELECT`, `SHOW` |
-| Information | `EXPLAIN` (not `EXPLAIN ANALYZE`), `DESCRIBE` |
+| Explain and describe | `EXPLAIN`, `DESCRIBE`. `EXPLAIN ANALYZE` runs the query, so it also needs that query's own type |
 | Modification | `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `DROP` |
 | Anonymous blocks | Procedural code, e.g. `DO` or `BEGIN ... END` |
 | Unknown | Statements not covered above |

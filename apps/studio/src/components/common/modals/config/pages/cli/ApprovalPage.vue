@@ -14,96 +14,35 @@
         </span>
       </div>
 
-      <control-row class="presets" fieldset direction="column">
-        <expandable-control-row description="Reads the metadata and row data.">
-          <template #title>Read only</template>
-          <template #leading>
-            <input
-              v-model="preset"
-              type="radio"
-              name="cli-preset"
-              value="read-only"
-            />
-          </template>
-          <access-form
-            :value="readOnlyAccess"
-            :hide-options="[
-              'executeQueryModification',
-              'executeQueryAnonBlock',
-              'executeQueryUnknown',
-              'listSavedQueries',
-              'getSavedQuery',
-              'createSavedQuery',
-              'updateSavedQuery',
-              'deleteSavedQuery',
-              'openTab',
-              'switchTab',
-              'listTabs',
-              'getTab',
-              'openTableTab',
-              'openTableStructureTab',
-              'openSavedQueryTab',
-              'updateTab',
-              'runQueryTab',
-              'closeTab',
-              'getQueryTabResult',
-              'getTableTabData',
-            ]"
-            disabled
-            class="hide-permission-dropdowns"
-          />
-        </expandable-control-row>
-
-        <expandable-control-row
-          description="Reads, writes and runs any statement."
-        >
-          <template #title>
-            Full access
-            <i v-if="isCommunity" class="material-icons">stars</i>
-          </template>
-          <template #append v-if="isCommunity && preset === 'full'">
-            <upgrade-alert feature-name="Full access" />
-          </template>
-          <template #leading>
-            <input
-              v-model="preset"
-              type="radio"
-              name="cli-preset"
-              value="full"
-            />
-          </template>
-          <access-form
-            :value="fullAccess"
-            disabled
-            class="hide-permission-dropdowns"
-          />
-        </expandable-control-row>
-
-        <expandable-control-row
-          description="Granular access control over each option."
-        >
-          <template #title>
-            Custom
-            <i v-if="isCommunity" class="material-icons">stars</i>
-          </template>
-          <template #append v-if="isCommunity && preset === 'custom'">
-            <upgrade-alert feature-name="Granular access" />
-          </template>
-          <template #leading>
-            <input
-              v-model="preset"
-              type="radio"
-              name="cli-preset"
-              value="custom"
-            />
-          </template>
-          <access-form
-            :value="cliCustomAccess"
-            :disabled="isCommunity"
-            @input="editCustomAccess"
-          />
-        </expandable-control-row>
+      <control-row
+        class="presets"
+        title="Preset"
+        :description="presetDescription"
+      >
+        <select v-model="preset" class="auto-width">
+          <option
+            v-for="option in presetOptions"
+            :key="option.value"
+            :value="option.value"
+          >
+            {{ option.title }}
+          </option>
+        </select>
       </control-row>
+      <upgrade-alert
+        v-if="isCommunity && (preset === 'full' || preset === 'schema-only')"
+        feature-name="Full access"
+      />
+      <upgrade-alert
+        v-if="isCommunity && preset === 'custom'"
+        feature-name="Granular access"
+      />
+
+      <access-form
+        :value="access"
+        :disabled="isCommunity"
+        @input="editCustomAccess"
+      />
     </div>
     <p v-else class="text-muted">No pending request</p>
     <template v-if="pendingApproval" #footer="footer">
@@ -134,7 +73,6 @@ import { mapActions, mapGetters, mapState } from "vuex";
 import ControlRow from "@/components/common/ControlRow.vue";
 import ConfigPage from "@/components/common/modals/config/ConfigPage.vue";
 import type { ConfigPageFooter } from "@/components/common/modals/config/ConfigPage.vue";
-import ExpandableControlRow from "@/components/common/ExpandableControlRow.vue";
 import AccessForm from "@/components/common/modals/config/pages/cli/AccessForm.vue";
 import UpgradeAlert from "@/components/upsell/UpgradeAlert.vue";
 import type { Access } from "@beekeeperstudio/client";
@@ -144,7 +82,6 @@ export default Vue.extend({
   components: {
     ControlRow,
     ConfigPage,
-    ExpandableControlRow,
     AccessForm,
     UpgradeAlert,
   },
@@ -154,14 +91,28 @@ export default Vue.extend({
     };
   },
   computed: {
+    presetOptions() {
+      return [
+        { value: "read-only", title: "Read only", description: "Reads the metadata and row data." },
+        { value: "schema-only", title: "Schema only", description: "Reads the metadata, and writes SQL in query tabs for the user to run." },
+        { value: "full", title: "Full access", description: "Reads, writes and runs any statement." },
+        { value: "custom", title: "Custom", description: "Granular access control over each option." },
+      ];
+    },
     ...mapState("cli", ["pendingApproval"]),
     ...mapGetters("settings", ["cliApprovalPreset", "cliCustomAccess"]),
     ...mapGetters(["isCommunity"]),
+    presetDescription(): string {
+      return this.presetOptions.find((option) => option.value === this.preset)?.description;
+    },
     readOnlyAccess(): Access {
       return globals.cli.readOnlyAccess;
     },
     fullAccess(): Access {
       return globals.cli.fullAccess;
+    },
+    schemaOnlyAccess(): Access {
+      return globals.cli.schemaOnlyAccess;
     },
     canApprove(): boolean {
       return !this.isCommunity || this.preset === "read-only";
@@ -169,6 +120,9 @@ export default Vue.extend({
     access(): Access {
       if (this.preset === "read-only") {
         return this.readOnlyAccess;
+      }
+      if (this.preset === "schema-only") {
+        return this.schemaOnlyAccess;
       }
       if (this.preset === "full") {
         return this.fullAccess;
@@ -207,29 +161,12 @@ export default Vue.extend({
 </script>
 
 <style lang="scss" scoped>
-::v-deep {
-  .presets.control-row > .control > * {
-    &:first-child {
-      margin-bottom: 0.5rem;
-    }
+.presets {
+  margin-bottom: 1rem;
+}
 
-    &:not(:first-child, :last-child) {
-      margin-block: 0.5rem;
-    }
-
-    &:last-child {
-      margin-bottom: 0.5rem;
-    }
-  }
-
-  .access-form {
-    margin-left: 2rem;
-    margin-right: 0.6rem;
-  }
-
-  .hide-permission-dropdowns select {
-    display: none;
-  }
+.access-form {
+  margin-top: 1rem;
 }
 
 .client-name {
@@ -238,16 +175,6 @@ export default Vue.extend({
 
 .approval-summary {
   margin: 0 0 0.75rem;
-}
-
-.expandable-control-row ::v-deep {
-  .control-row.form-group {
-    padding-right: 0;
-  }
-
-  .expandable-control-row-append .alert {
-    margin-left: 2.5rem;
-  }
 }
 
 .approval-actions {

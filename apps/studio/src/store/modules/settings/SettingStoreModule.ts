@@ -106,7 +106,7 @@ const SettingStoreModule: Module<State, any> = {
       !_.isEmpty(state.settings["startedEditingResult"]?.value),
     cliApprovalPreset(state) {
       const value = state.settings.cliApprovalPreset?.value;
-      return ["read-only", "full", "custom"].includes(value as string)
+      return ["read-only", "schema-only", "full", "custom"].includes(value as string)
         ? value
         : "read-only";
     },
