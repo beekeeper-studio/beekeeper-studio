@@ -40,7 +40,7 @@ export default Vue.extend({
     options() {
       return [
         { value: "allow", label: "Allow" },
-        { value: "always-ask", label: "Always ask" },
+        ...(this.askable ? [{ value: "always-ask", label: "Always ask" }] : []),
         { value: "deny", label: "Deny" },
       ];
     },

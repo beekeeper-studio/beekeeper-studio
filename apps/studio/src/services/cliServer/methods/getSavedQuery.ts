@@ -2,13 +2,11 @@ import {
   CliError,
   type SavedQueryParams,
   type SavedQueryResult,
-} from "@/cli/protocol";
-import { z } from "zod";
-import { savedQueryIdProp, tokenProp } from "@/cli/params";
-import type { CliRequestContext } from "../types";
-import { loadSavedQuery } from "../helpers";
+} from "@beekeeperstudio/client";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { connectionProp, savedQueryIdProp } from "../mcpHelpers";
+import { z } from "zod";
+import { connectionProp, savedQueryIdProp, tokenProp } from "@/cli/params";
+import type { CliRequestContext } from "../types";
 
 export const getSavedQueryParamsSchema = z.object({
   token: tokenProp,
@@ -25,15 +23,16 @@ export async function getSavedQuery(
     .where("q.id = :id", { id: params.id })
     .getOne();
   if (!query) {
-    throw new CliError(
-      "NOT_FOUND",
-      `No saved query with id ${params.id}. List the saved queries to see their ids.`,
-    );
+    throw new CliError("NOT_FOUND", `No saved query with id ${params.id}.`, {
+      hint: "Run `bks saved-query list` to see the ids.",
+      mcpHint: "Call `list_saved_queries` to see the ids.",
+    });
   }
   return { savedQuery: { ...query.toSummary(), text: query.text } };
 }
 
 export const getSavedQueryParamsSchema = z.object({
+  token: tokenProp,
   id: savedQueryIdProp,
 });
 
@@ -42,8 +41,8 @@ export const getSavedQueryTool: McpTool = {
   title: "Get a saved query",
   description: "Get a saved query, its full SQL included.",
   inputSchema: getSavedQueryParamsSchema
-    .safeExtend({ connection: connectionProp })
-    .strict(),
+    .omit({ token: true })
+    .safeExtend({ connection: connectionProp.optional() }),
   annotations: {
     readOnlyHint: true,
     openWorldHint: false,

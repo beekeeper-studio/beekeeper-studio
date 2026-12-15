@@ -18,14 +18,13 @@ import {
   tabId,
   filterRows,
   singleValue,
-  formatCliError,
   failRuntime,
   notRunningMessage,
 } from "./helpers";
-import { CliError, Client } from "@beekeeperstudio/client";
+import { Client } from "@beekeeperstudio/client";
 import { defaultCliSocketPath } from "@beekeeperstudio/rpc";
 import { toMarkdown } from "./markdown";
-import { pipeMcp } from "./mcp";
+import { serveMcp } from "./mcp";
 
 /**
  * The `bks` program. Each command sends its request to the running app and
@@ -724,26 +723,14 @@ export function createProgram(options: {
   program
     .command("mcp")
     .description(
-      "Connect an AI agent over the Model Context Protocol: pipes stdin and stdout to the MCP server in the app, which asks for access itself",
+      "Connect an AI agent over the Model Context Protocol, on stdin and stdout. Keeps running while the app is closed",
     )
-    .action(async (_opts, command) => {
-      const socketPath = program.opts().socket ?? defaultCliSocketPath();
-      const { endedBy } = await pipeMcp({
-        socketPath,
+    .action(async () => {
+      await serveMcp({
+        socketPath: program.opts().socket ?? defaultCliSocketPath(),
+        version: options.version,
         signal: options.signal,
-        onConnectError: () =>
-          failRuntime(program, notRunningMessage(socketPath)),
       });
-      if (endedBy === "server") {
-        failRuntime(
-          command,
-          formatCliError(
-            new CliError("APP_CLOSED", "Beekeeper Studio closed the connection.", {
-              hint: "Reconnect this MCP server in the agent once Beekeeper Studio is running.",
-            }),
-          ),
-        );
-      }
     });
 
   return program;

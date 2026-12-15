@@ -151,9 +151,8 @@ module.exports = {
         "@typescript-eslint/no-restricted-imports": ["error", {
           "patterns": [
             {
-              "group": ["@/*", "!@/cli", "!@/cli/*", "!@/lib", "@/lib/*", "!@/lib/rpc", "@commercial/*", "@shared/*", "@bksLogger", "assets/*", "../*", "!../..", "../../*", "!../../package.json"],
-              "message": "src/cli must not import app code, except types;",
-              "allowTypeImports": true
+              "group": ["@/*", "!@/cli", "!@/cli/*", "!@/services", "@/services/*", "!@/services/cliServer", "@/services/cliServer/*", "!@/services/cliServer/methods", "!@/services/cliServer/methods/*", "!@/common", "@/common/*", "!@/common/globals", "!@/lib", "@/lib/*", "!@/lib/db", "@/lib/db/*", "!@/lib/db/errorMessages", "@commercial/*", "@shared/*", "@bksLogger", "assets/*", "../*", "!../..", "../../*", "!../../package.json"],
+              "message": "src/cli must not import app code; it talks to the app over its socket."
             }
           ]
         }]

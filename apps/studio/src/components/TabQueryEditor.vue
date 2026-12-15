@@ -630,7 +630,7 @@
   import { selectedCells, visibleCells } from '@/common/tabulator'
 import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
   import { wait } from '@/shared/lib/wait'
-  import type { GetResultParams } from '@/lib/utility/RendererMethods'
+  import type { GetResultParams, RunQueryTabParams } from '@/lib/utility/RendererMethods'
   import ISavedQuery from '@/common/interfaces/ISavedQuery'
 
   const log = rawlog.scope('query-editor')

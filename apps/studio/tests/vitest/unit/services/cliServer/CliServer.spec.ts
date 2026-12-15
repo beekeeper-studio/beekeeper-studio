@@ -64,6 +64,13 @@ function openConnection(id: string, name: string): State {
   return connectionState;
 }
 
+const context: CliRequestContext = {
+  signal: new AbortController().signal,
+  request: { jsonrpc: "2.0", id: "1", method: "requestAccess", params: {} },
+  startedAt: 0,
+  log: console,
+};
+
 describe("CliServer", () => {
   let serverPort: MessagePort;
   let clientPort: MessagePort;
@@ -403,9 +410,7 @@ describe("CliServer", () => {
         "run_query_tab",
         "close_tab",
         "get_query_tab_result",
-        "select_query_tab_result",
         "get_table_tab_data",
-        "select_table_tab_data",
         "list_saved_queries",
         "get_saved_query",
         "create_saved_query",
@@ -448,7 +453,7 @@ describe("CliServer", () => {
       });
 
       expect(JSON.parse(text(result)).results[0]).toMatchObject({
-        rows: [{ n: 1 }, { n: 2 }],
+        rows: [[1], [2]],
         truncated: true,
       });
     });

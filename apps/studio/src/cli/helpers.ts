@@ -185,7 +185,7 @@ export function notRunningMessage(socketPath: string): string {
   ].join("\n");
 }
 
-export function formatCliError(error: CliError): string {
+function formatCliError(error: CliError): string {
   const lines = [`Error (${error.data.code}): ${error.message}`];
   const connections = (error.data.details as any)?.connections;
   if (Array.isArray(connections) && connections.length > 0) {

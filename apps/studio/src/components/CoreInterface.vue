@@ -128,6 +128,14 @@
           this.$refs.secondarySidebar.$el
         ]
       },
+      rendererMethods() {
+        return [
+          { method: "cli/requestAccess", handler: this.requestCliAccess },
+          { method: "cli/confirmQuery", handler: this.confirmCliAction },
+          { method: "cli/activityStarted", handler: this.onCliActivityStarted },
+          { method: "cli/activityEnded", handler: this.onCliActivityEnded },
+        ];
+      },
       rootBindings() {
         return [
           { event: AppEvent.quickSearch, handler: this.showQuickSearch},

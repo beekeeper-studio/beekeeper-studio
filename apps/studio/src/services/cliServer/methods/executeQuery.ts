@@ -2,79 +2,27 @@ import {
   CliError,
   type QueryParams,
   type QueryResult,
-} from "@/cli/protocol";
+} from "@beekeeperstudio/client";
 import _ from "lodash";
-import { errorMessages } from "@/lib/db/clients/utils";
+import { errorMessages } from "@/lib/db/errorMessages";
 import type { NgQueryResult } from "@/lib/db/models";
+import type { McpTool } from "@beekeeperstudio/rpc";
 import { z } from "zod";
-import { tokenProp } from "@/cli/params";
+import { connectionProp, tokenProp } from "@/cli/params";
 import globals from "@/common/globals";
 import type { CliRequestContext } from "../types";
-import type { ExecutionType } from "sql-query-identifier";
-import {
-  QueryPermissionChecker,
-  QueryPermissionError,
-} from "@/lib/db/sql_tools";
-import { CHANGE_ACCESS_HINTS, confirm } from "../helpers";
-import type { McpTool } from "@beekeeperstudio/rpc";
-import { connectionProp } from "../mcpHelpers";
-import { DEFAULT_MAX_ROWS } from "../mcpHelpers";
-
-const log = rawLog.scope("UtilityApi");
-
-export const executeQueryParamsSchema = z.object({
-  token: tokenProp,
-  sql: z
-    .string()
-    .trim()
-    .min(1, { error: "No SQL was given to run." })
-    .describe("SQL to run. May hold several statements."),
-});
+import { toJsonValue } from "../helpers";
 
 export async function executeQuery(
   params: QueryParams,
   context: CliRequestContext,
-  sql: string,
-): Promise<{ editedSql?: string }> {
-  const { state } = context;
-  const access = context.client.access;
-  const allowed = executionTypesWith(access, "allow");
-  const asked = executionTypesWith(access, "always-ask");
-  try {
-    const checker = new QueryPermissionChecker(state.connection.dialect, [
-      ...allowed,
-      ...asked,
-    ]);
-    checker.assert(sql);
-  } catch (error) {
-    if (error instanceof QueryPermissionError) {
-      // A typo makes a statement unrecognisable, which reads like a permission problem otherwise.
-      const unrecognised =
-        error.needs.length === 1 && error.needs[0] === "UNKNOWN";
-      const message = unrecognised
-        ? "The SQL could not be recognised, " +
-          "and this client is not allowed to run unrecognised statements " +
-          "on this connection."
-        : error.message;
-      const typoHint = unrecognised
-        ? "Check the SQL for typos first. " +
-          'If it is correct, it needs the "Queries: Unknown" permission. '
-        : "";
-      throw new CliError("NOT_PERMITTED", message, {
-        hint: typoHint + CHANGE_ACCESS_HINTS.hint,
-        mcpHint: typoHint + CHANGE_ACCESS_HINTS.mcpHint,
-        details: { statements: error.statements },
-      });
-    }
-    throw error;
-  }
-
-  const types = check.affectedTypes.join(", ");
+): Promise<QueryResult> {
+  const check = context.queryPermissionChecker.check(params.sql);
   if (check.permission === "deny") {
     throw new CliError(
       "NOT_PERMITTED",
-      `Denied because it contains ${types} statements.`,
-      { details: { statements: check.affected } },
+      `Denied because it contains ${check.needs.join(", ")} statements.`,
+      { details: { statements: check.statements } },
     );
   }
 
@@ -82,7 +30,7 @@ export async function executeQuery(
   if (check.permission === "always-ask") {
     const answer = await context.state.rendererClient.confirmQuery(
       context.client.name,
-      `run ${types} statements`,
+      `run ${check.needs.join(", ")} statements`,
       params.sql,
       context.signal,
     );
@@ -118,6 +66,7 @@ export async function executeQuery(
         },
       );
     }
+
     const mcpHint = [
       error?.detail && `Detail: ${error.detail}`,
       error?.hint && `Database hint: ${error.hint}`,
@@ -125,6 +74,7 @@ export async function executeQuery(
     ]
       .filter(Boolean)
       .join("\n");
+
     throw new CliError("QUERY_FAILED", message, {
       mcpHint: mcpHint || undefined,
       details: _.omitBy(
@@ -183,23 +133,21 @@ export const executeQueryTool: McpTool = {
   name: "execute_query",
   title: "Execute a query",
   description: [
-    `Run SQL and return the results, at most \`max_rows\` rows per statement (${DEFAULT_MAX_ROWS} when left out). \`truncated\` is true when there were more.`,
+    `Run SQL and return the results, at most \`max_rows\` rows per statement (${globals.cli.mcp.defaultMaxRows} when left out). \`truncated\` is true when there were more.`,
     "Runs only the statement types the user approved for this client; anything else fails with NOT_PERMITTED and nothing runs.",
     "Some statements first wait for the user to confirm them in Beekeeper Studio, where the user can also edit the SQL. The result then shows the SQL that ran.",
   ].join(" "),
-  inputSchema: executeQueryParamsSchema
-    .safeExtend({
-      connection: connectionProp,
-      max_rows: z
-        .int()
-        .min(1)
-        .max(MAX_QUERY_ROWS)
-        .describe(
-          `Rows to return per statement. ${DEFAULT_MAX_ROWS} when left out.`,
-        )
-        .optional(),
-    })
-    .strict(),
+  inputSchema: executeQueryParamsSchema.omit({ token: true }).safeExtend({
+    connection: connectionProp.optional(),
+    max_rows: z
+      .int()
+      .min(1)
+      .max(globals.cli.maxQueryRows)
+      .describe(
+        `Rows to return per statement. ${globals.cli.mcp.defaultMaxRows} when left out.`,
+      )
+      .optional(),
+  }),
   annotations: {
     readOnlyHint: false,
     destructiveHint: true,

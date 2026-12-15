@@ -1,15 +1,15 @@
 import {
   CliError,
+  type Tab,
   type TableFilterInput,
   type TabParams,
   type TabResult,
-} from "@/cli/protocol";
-import { z } from "zod";
-import { tabIdProp, tokenProp } from "@/cli/params";
-import type { CliRequestContext } from "../types";
-import { findOpenTab, tabIdSchema } from "../helpers";
+} from "@beekeeperstudio/client";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { connectionProp, tabIdProp } from "../mcpHelpers";
+import { z } from "zod";
+import { connectionProp, tabIdProp, tokenProp } from "@/cli/params";
+import type { CliRequestContext } from "../types";
+import { toTabSummary } from "../helpers";
 
 export const getTabParamsSchema = z.object({
   token: tokenProp,
@@ -23,13 +23,13 @@ export async function getTab(
   const tabs = await context.state.rendererClient.request("tabs/list", {});
   const tab = tabs.find((t) => t.id === params.tabId);
   if (!tab) {
-    throw new CliError(
-      "NOT_FOUND",
-      `No open tab with id ${params.tabId}. List the open tabs to see their ids.`,
-    );
+    throw new CliError("NOT_FOUND", `No open tab with id ${params.tabId}.`, {
+      hint: "Run `bks tab list` to see the open tabs.",
+      mcpHint: "Call `list_tabs` to see the open tabs.",
+    });
   }
 
-  const result = normalizeTab(tab);
+  const result: Tab = toTabSummary(tab);
 
   if (tab.tabType === "table" && tab.filters) {
     // A raw condition is stored as a JSON string, builder rows as one row or a list.
@@ -56,13 +56,16 @@ export async function getTab(
         .getOne();
       sql = query?.text;
     }
-    return { tab: { ...result, type: "query", sql: sql ?? "" } };
+    result.sql = sql ?? "";
   }
 
   return { tab: result };
 }
 
-export const getTabParamsSchema = z.object({ tabId: tabIdSchema });
+export const getTabParamsSchema = z.object({
+  token: tokenProp,
+  tabId: tabIdProp,
+});
 
 export const getTabTool: McpTool = {
   name: "get_tab",
@@ -70,8 +73,8 @@ export const getTabTool: McpTool = {
   description:
     "Get an open tab, with the SQL in a query tab's editor or the filters of a table tab.",
   inputSchema: getTabParamsSchema
-    .safeExtend({ tabId: tabIdProp, connection: connectionProp })
-    .strict(),
+    .omit({ token: true })
+    .safeExtend({ connection: connectionProp.optional() }),
   annotations: {
     readOnlyHint: true,
     openWorldHint: false,

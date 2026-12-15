@@ -1,4 +1,4 @@
-import { CliError, type ActionAnswer } from "@/cli/protocol";
+import { CliError, type ActionAnswer } from "@beekeeperstudio/client";
 import {
   RpcClient,
   isCancelError,

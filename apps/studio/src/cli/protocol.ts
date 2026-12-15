@@ -12,7 +12,49 @@ import type {
 import type { TabType } from "@/common/transport/TransportOpenTab";
 import type { TableKey } from "@shared/lib/dialects/models";
 
-export type MethodName = keyof Methods;
+export const METHODS = [
+  "listOpenConnections",
+  "listSchemas",
+  "listTables",
+  "listViews",
+  "listMaterializedViews",
+  "listRoutines",
+  "listTableColumns",
+  "getTableKeys",
+  "listTableIndexes",
+  "listTableTriggers",
+  "executeQuery",
+  "openTab",
+  "switchTab",
+  "listTabs",
+  "getTab",
+  "openTableTab",
+  "openTableStructureTab",
+  "openSavedQueryTab",
+  "updateTab",
+  "runQueryTab",
+  "closeTab",
+  "getQueryTabResult",
+  "getTableTabData",
+  "listSavedQueries",
+  "getSavedQuery",
+  "createSavedQuery",
+  "updateSavedQuery",
+  "deleteSavedQuery",
+  "requestAccess",
+  "revokeToken",
+] as const;
+
+export type MethodName = (typeof METHODS)[number];
+
+export const ENTITY_TYPES = [
+  "table",
+  "view",
+  "materialized-view",
+  "routine",
+] as const;
+
+export type EntityType = (typeof ENTITY_TYPES)[number];
 
 export const TAB_TYPES = ["query"] as const;
 
@@ -172,17 +214,27 @@ export interface ColumnsResult {
   columns: ExtendedTableColumn[];
 }
 
+export interface ColumnsResult {
+  columns: Column[];
+}
+
+/** Empty for views. */
+export interface PrimaryKey {
+  columnName: string;
+  position: number;
+}
+
 export interface KeysResult {
-  primaryKeys: PrimaryKeyColumn[];
-  foreignKeys: TableKey[];
+  primaryKeys: PrimaryKey[];
+  foreignKeys: ForeignKey[];
 }
 
 export interface IndexesResult {
-  indexes: TableIndex[];
+  indexes: Index[];
 }
 
 export interface TriggersResult {
-  triggers: TableTrigger[];
+  triggers: Trigger[];
 }
 
 export interface OpenTabParams {
@@ -452,6 +504,7 @@ export type ErrorCode =
   | "NOT_PERMITTED"
   | "UNKNOWN_CONNECTION"
   | "AMBIGUOUS_CONNECTION"
+  | "INVALID_PARAMS"
   | "NOT_FOUND"
   | "AMBIGUOUS_ENTITY"
   | "READ_ONLY"

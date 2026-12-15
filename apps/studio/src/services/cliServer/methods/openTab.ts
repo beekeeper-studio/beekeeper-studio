@@ -2,14 +2,14 @@ import {
   TAB_TYPES,
   type OpenTabParams,
   type OpenTabResult,
-} from "@/cli/protocol";
-import { z } from "zod";
-import { tokenProp } from "@/cli/params";
-import type { CliRequestContext } from "../types";
+} from "@beekeeperstudio/client";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { connectionProp } from "../mcpHelpers";
+import { z } from "zod";
+import { connectionProp, tokenProp } from "@/cli/params";
+import type { CliRequestContext } from "../types";
 
 export const openTabParamsSchema = z.object({
+  token: tokenProp,
   tab: z
     .enum(TAB_TYPES, {
       error: (issue) =>
@@ -25,8 +25,8 @@ export const openTabTool: McpTool = {
   description:
     "Open a new query tab in Beekeeper Studio and switch to it, prefilled with SQL for the user to review and run. The SQL is not run.",
   inputSchema: openTabParamsSchema
-    .safeExtend({ connection: connectionProp })
-    .strict(),
+    .omit({ token: true })
+    .safeExtend({ connection: connectionProp.optional() }),
   annotations: {
     readOnlyHint: false,
     destructiveHint: false,

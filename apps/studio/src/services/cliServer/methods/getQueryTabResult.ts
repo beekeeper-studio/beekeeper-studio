@@ -2,14 +2,12 @@ import {
   CliError,
   type QueryTabResult,
   type QueryTabResultParams,
-} from "@/cli/protocol";
-import { z } from "zod";
-import { tabIdProp, tokenProp } from "@/cli/params";
-import type { CliRequestContext } from "../types";
-import { findQueryTab } from "../helpers";
-import { toJsonValue } from "./executeQuery";
+} from "@beekeeperstudio/client";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { connectionProp, tabIdProp } from "../mcpHelpers";
+import { z } from "zod";
+import { connectionProp, tabIdProp, tokenProp } from "@/cli/params";
+import type { CliRequestContext } from "../types";
+import { toJsonValue } from "../helpers";
 
 export const getQueryTabResultParamsSchema = z.object({
   token: tokenProp,
@@ -25,10 +23,10 @@ export async function getQueryTabResult(
   const tabs = await context.state.rendererClient.request("tabs/list", {});
   const tab = tabs.find((t) => t.id === params.tabId);
   if (tab?.tabType !== "query") {
-    throw new CliError(
-      "NOT_FOUND",
-      `No open query tab with id ${params.tabId}. List the open tabs to see their ids.`,
-    );
+    throw new CliError("NOT_FOUND", `No open query tab with id ${params.tabId}.`, {
+      hint: "Run `bks tab list` to see the open tabs.",
+      mcpHint: "Call `list_tabs` to see the open tabs.",
+    });
   }
 
   const result = await context.state.rendererClient.request(
@@ -49,7 +47,10 @@ export async function getQueryTabResult(
 export const getQueryTabResultParamsSchema = z.object({
   token: tokenProp,
   tabId: tabIdProp,
-  selected: z.boolean().optional(),
+  selected: z
+    .boolean()
+    .describe("Only the cells the user selected. Defaults to false.")
+    .optional(),
 });
 
 export const getQueryTabResultTool: McpTool = {
@@ -58,15 +59,8 @@ export const getQueryTabResultTool: McpTool = {
   description:
     "Get the result shown in a query tab's result table, or only the cells the user selected in it.",
   inputSchema: getQueryTabResultParamsSchema
-    .safeExtend({
-      tabId: tabIdProp,
-      selected: z
-        .boolean()
-        .describe("Only the cells the user selected. Defaults to false.")
-        .optional(),
-      connection: connectionProp,
-    })
-    .strict(),
+    .omit({ token: true })
+    .safeExtend({ connection: connectionProp.optional() }),
   annotations: {
     readOnlyHint: true,
     openWorldHint: false,

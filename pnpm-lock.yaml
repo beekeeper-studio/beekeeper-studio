@@ -316,6 +316,9 @@ importers:
       '@leeoniya/ufuzzy':
         specifier: ^1.0.19
         version: 1.0.19
+      '@modelcontextprotocol/client':
+        specifier: ^2.5.0
+        version: 2.5.0
       '@modelcontextprotocol/server':
         specifier: ^2.5.0
         version: 2.5.0
@@ -692,9 +695,6 @@ importers:
       '@aws-sdk/types':
         specifier: ^3.127.0
         version: 3.975.0
-      '@modelcontextprotocol/client':
-        specifier: ^2.5.0
-        version: 2.5.0
       '@playwright/test':
         specifier: ^1.44.0
         version: 1.58.1

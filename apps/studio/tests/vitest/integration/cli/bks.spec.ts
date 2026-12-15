@@ -19,6 +19,7 @@ import { CliRendererClient } from "@/services/cliServer/CliRendererClient";
 import {
   RendererMethods,
   type OpenTabParams as RendererOpenTabParams,
+  type RunQueryTabParams,
 } from "@/lib/utility/RendererMethods";
 import { newState, state } from "@/handlers/handlerState";
 import { createProgram } from "@/cli/program";
@@ -181,7 +182,7 @@ describe("bks", () => {
 
     it("does not work without approval", async () => {
       const result = await shell("bks schemas");
-      expect(result.err).toContain("NOT_APPROVED");
+      expect(result.err).toContain("This command needs a token.");
       expect(state("test-state").cliClients.length).toBe(0);
     });
 
@@ -505,6 +506,8 @@ describe("bks", () => {
     /** The tabs the fake app has open. */
     let tabs: TransportOpenTab[];
     let opened: { method: string; params: unknown }[];
+    let ran: RunQueryTabParams[];
+    let confirmed: ActionRequest[];
 
     function open(method: string, tab: Partial<TransportOpenTab>) {
       return async (params: unknown) => {
@@ -521,7 +524,9 @@ describe("bks", () => {
         { id: 2, tabType: "table", title: "users", position: 1, active: false, unsavedChanges: false, tableName: "users" },
       ] as TransportOpenTab[];
       opened = [];
-      // @ts-expect-error only the tab permissions matter here
+      ran = [];
+      confirmed = [];
+      // @ts-expect-error only the tab permissions and a few query ones matter here
       rendererServer.addMethod("cli/requestAccess", async () => ({
         listTabs: "allow",
         getTab: "allow",
@@ -533,7 +538,14 @@ describe("bks", () => {
         getQueryTabResult: "allow",
         getTableTabData: "allow",
       }));
+      rendererServer.addMethod("cli/confirmQuery", async (request) => {
+        confirmed.push(request);
+        return { allowed: true };
+      });
       rendererServer.addMethod("tabs/list", async () => tabs);
+      rendererServer.addMethod("tabs/exists", async ({ tabId }) =>
+        tabs.some((t) => t.id === tabId),
+      );
       rendererServer.addMethod(
         "coreTabs/openTableTab",
         open("openTableTab", { tabType: "table", title: "t" }),
@@ -563,6 +575,14 @@ describe("bks", () => {
               ? [{ columns: ["name"], rows: [["Andy"]] }]
               : [{ columns: ["id", "name"], rows: [[1, "Andy"], [2, "Bob"]] }],
           }),
+          { values: { tabId: tab.id } },
+        );
+        rendererServer.addMethod(
+          "tabQueryEditor/{tabId}/runAll",
+          async (params) => {
+            ran.push(params);
+            return { status: "succeeded", resultCount: 1 };
+          },
           { values: { tabId: tab.id } },
         );
       }

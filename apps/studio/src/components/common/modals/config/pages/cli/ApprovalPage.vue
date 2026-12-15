@@ -18,20 +18,95 @@
         </span>
       </div>
 
-      <control-row
-        class="presets"
-        title="Preset"
-        :description="presetDescription"
-      >
-        <select v-model="preset" class="auto-width">
-          <option
-            v-for="option in presetOptions"
-            :key="option.value"
-            :value="option.value"
-          >
-            {{ option.title }}
-          </option>
-        </select>
+      <control-row class="presets" fieldset direction="column">
+        <expandable-control-row description="Reads the metadata and row data.">
+          <template #title>Read only</template>
+          <template #leading>
+            <input
+              v-model="preset"
+              type="radio"
+              name="cli-preset"
+              value="read-only"
+            />
+          </template>
+          <access-form
+            :value="readOnlyAccess"
+            :hide-options="[
+              'executeQueryModification',
+              'executeQueryAnonBlock',
+              'executeQueryUnknown',
+              'listSavedQueries',
+              'getSavedQuery',
+              'createSavedQuery',
+              'updateSavedQuery',
+              'deleteSavedQuery',
+              'openTab',
+              'switchTab',
+              'listTabs',
+              'getTab',
+              'openTableTab',
+              'openTableStructureTab',
+              'openSavedQueryTab',
+              'updateTab',
+              'runQueryTab',
+              'closeTab',
+              'getQueryTabResult',
+              'getTableTabData',
+            ]"
+            disabled
+            class="hide-permission-dropdowns"
+          />
+        </expandable-control-row>
+
+        <expandable-control-row
+          description="Reads, writes and runs any statement."
+        >
+          <template #title>
+            Full access
+            <i v-if="isCommunity" class="material-icons">stars</i>
+          </template>
+          <template #append v-if="isCommunity && preset === 'full'">
+            <upgrade-alert feature-name="Full access" />
+          </template>
+          <template #leading>
+            <input
+              v-model="preset"
+              type="radio"
+              name="cli-preset"
+              value="full"
+            />
+          </template>
+          <access-form
+            :value="fullAccess"
+            disabled
+            class="hide-permission-dropdowns"
+          />
+        </expandable-control-row>
+
+        <expandable-control-row
+          description="Granular access control over each option."
+        >
+          <template #title>
+            Custom
+            <i v-if="isCommunity" class="material-icons">stars</i>
+          </template>
+          <template #append v-if="isCommunity && preset === 'custom'">
+            <upgrade-alert feature-name="Granular access" />
+          </template>
+          <template #leading>
+            <input
+              v-model="preset"
+              type="radio"
+              name="cli-preset"
+              value="custom"
+            />
+          </template>
+          <access-form
+            :value="cliCustomAccess"
+            :disabled="isCommunity"
+            @input="editCustomAccess"
+          />
+        </expandable-control-row>
       </control-row>
       <div v-if="!canApprove" class="upsell">
         <upgrade-alert

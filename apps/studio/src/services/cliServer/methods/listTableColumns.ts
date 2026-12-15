@@ -1,11 +1,15 @@
-import { CliError, type ColumnsResult, type TableParams } from "@/cli/protocol";
-import { z } from "zod";
+import {
+  CliError,
+  type Column,
+  type ColumnsResult,
+  type TableParams,
+} from "@beekeeperstudio/client";
+import _ from "lodash";
 import type { ExtendedTableColumn } from "@/lib/db/models";
-import { schemaProp, tableProp, tokenProp } from "@/cli/params";
-import type { CliRequestContext } from "../types";
-import { findTable } from "../helpers";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { connectionProp } from "../mcpHelpers";
+import { z } from "zod";
+import { connectionProp, schemaProp, tableProp, tokenProp } from "@/cli/params";
+import type { CliRequestContext } from "../types";
 
 export const listTableColumnsParamsSchema = z.object({
   token: tokenProp,
@@ -17,34 +21,54 @@ export async function listTableColumns(
   params: TableParams,
   context: CliRequestContext,
 ): Promise<ColumnsResult> {
-  const schema = params.schema ?? context.state.defaultSchema;
-  let columns = await context.state.connection.listTableColumns(
+  const entity = await context.state.connection.entityExists(
     params.name,
-    schema,
+    params.schema,
   );
-  if (columns.length === 0) {
-    // Postgres leaves materialized views out of listTableColumns.
-    columns = (await context.state.connection.listMaterializedViewColumns(
-      params.name,
-      schema,
-    )) as ExtendedTableColumn[];
-  }
-  if (columns.length === 0) {
+  if (!entity) {
     throw new CliError(
       "NOT_FOUND",
-      `No table or view named "${params.name}"${schema ? ` in schema "${schema}"` : ""}. ` +
-        "List the tables or views to see the available names.",
+      `No table or view named "${params.name}"${params.schema ? ` in schema "${params.schema}"` : ""}.`,
+      {
+        hint: "Run `bks tables` or `bks views` to see the available names.",
+        mcpHint:
+          "Call `list_tables` or `list_views` to see the available names.",
+      },
     );
   }
-  return { columns };
+
+  const columns = await (entity.entityType === "materialized-view"
+    ? context.state.connection.listMaterializedViewColumns(
+        params.name,
+        params.schema,
+      )
+    : context.state.connection.listTableColumns(params.name, params.schema));
+
+  return {
+    columns: columns.map((column: Partial<ExtendedTableColumn>) => {
+      return _.omitBy(
+        {
+          name: column.columnName,
+          dataType: column.dataType,
+          nullable: column.nullable,
+          defaultValue: column.defaultValue,
+          primaryKey: column.primaryKey,
+          comment: column.comment,
+          ordinalPosition: column.ordinalPosition,
+          generated: column.generated,
+          array: column.array,
+          enumValues: column.enumValues,
+        },
+        _.isUndefined,
+      ) as Column;
+    }),
+  };
 }
 
 export const listTableColumnsParamsSchema = z.object({
-  name: z
-    .string()
-    .min(1, { error: "A table or view name is needed." })
-    .describe("Table or view name."),
-  schema: z.string().describe("Schema of the table or view.").optional(),
+  token: tokenProp,
+  name: tableProp,
+  schema: schemaProp.optional(),
 });
 
 export const listTableColumnsTool: McpTool = {
@@ -52,8 +76,8 @@ export const listTableColumnsTool: McpTool = {
   title: "List table columns",
   description: "List the columns of a table or view, with their types.",
   inputSchema: listTableColumnsParamsSchema
-    .safeExtend({ connection: connectionProp })
-    .strict(),
+    .omit({ token: true })
+    .safeExtend({ connection: connectionProp.optional() }),
   annotations: {
     readOnlyHint: true,
     openWorldHint: false,

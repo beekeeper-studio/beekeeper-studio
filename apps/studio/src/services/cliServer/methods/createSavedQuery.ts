@@ -1,18 +1,11 @@
 import type {
   CreateSavedQueryParams,
   SavedQueryResult,
-} from "@/cli/protocol";
-import { z } from "zod";
-import { tokenProp } from "@/cli/params";
-import globals from "@/common/globals";
-import type { CliRequestContext } from "../types";
-import {
-  loadSavedQuery,
-  notifySavedQueryChanged,
-  EXCERPT_LENGTH,
-} from "../helpers";
+} from "@beekeeperstudio/client";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { connectionProp } from "../mcpHelpers";
+import { z } from "zod";
+import { connectionProp, tokenProp } from "@/cli/params";
+import type { CliRequestContext } from "../types";
 
 export const createSavedQueryParamsSchema = z.object({
   token: tokenProp,
@@ -35,7 +28,7 @@ export async function createSavedQuery(
   const query = new context.appdb.FavoriteQuery().withProps({
     title: params.title,
     text: params.text,
-    excerpt: params.text.slice(0, globals.queryExcerptLength),
+    excerpt: params.text.slice(0, 250),
     database: context.state.database,
   });
   await query.save();
@@ -62,8 +55,8 @@ export const createSavedQueryTool: McpTool = {
   title: "Save a query",
   description: "Save a new query in Beekeeper Studio.",
   inputSchema: createSavedQueryParamsSchema
-    .safeExtend({ connection: connectionProp })
-    .strict(),
+    .omit({ token: true })
+    .safeExtend({ connection: connectionProp.optional() }),
   annotations: {
     readOnlyHint: false,
     destructiveHint: false,

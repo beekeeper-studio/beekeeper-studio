@@ -2,14 +2,11 @@ import {
   CliError,
   type OpenSavedQueryTabParams,
   type OpenTabResult,
-} from "@/cli/protocol";
-import { z } from "zod";
-import { savedQueryIdProp, tokenProp } from "@/cli/params";
-import type { CliRequestContext } from "../types";
-import { findSavedQuery } from "../helpers";
-import { getSavedQueryParamsSchema } from "./getSavedQuery";
+} from "@beekeeperstudio/client";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { connectionProp } from "../mcpHelpers";
+import { z } from "zod";
+import { connectionProp, savedQueryIdProp, tokenProp } from "@/cli/params";
+import type { CliRequestContext } from "../types";
 
 export const openSavedQueryTabParamsSchema = z.object({
   token: tokenProp,
@@ -22,10 +19,10 @@ export async function openSavedQueryTab(
 ): Promise<OpenTabResult> {
   const query = await context.appdb.FavoriteQuery.findOneBy({ id: params.id });
   if (!query) {
-    throw new CliError(
-      "NOT_FOUND",
-      `No saved query with id ${params.id}. List the saved queries to see their ids.`,
-    );
+    throw new CliError("NOT_FOUND", `No saved query with id ${params.id}.`, {
+      hint: "Run `bks saved-query list` to see the ids.",
+      mcpHint: "Call `list_saved_queries` to see the ids.",
+    });
   }
   const tabId = await context.state.rendererClient.request(
     "coreTabs/openSavedQueryTab",
@@ -34,7 +31,10 @@ export async function openSavedQueryTab(
   return { tabId };
 }
 
-export const openSavedQueryTabParamsSchema = getSavedQueryParamsSchema;
+export const openSavedQueryTabParamsSchema = z.object({
+  token: tokenProp,
+  id: savedQueryIdProp,
+});
 
 export const openSavedQueryTabTool: McpTool = {
   name: "open_saved_query_tab",
@@ -42,8 +42,8 @@ export const openSavedQueryTabTool: McpTool = {
   description:
     "Open a saved query in a tab in Beekeeper Studio and switch to it. The SQL is not run.",
   inputSchema: openSavedQueryTabParamsSchema
-    .safeExtend({ connection: connectionProp })
-    .strict(),
+    .omit({ token: true })
+    .safeExtend({ connection: connectionProp.optional() }),
   annotations: {
     readOnlyHint: false,
     destructiveHint: false,

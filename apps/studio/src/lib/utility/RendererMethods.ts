@@ -4,6 +4,7 @@ import type {
 } from "@/services/cliServer/auditLog";
 import type { CliClientSnapshot } from "@/services/cliServer/types";
 import type { RequestContext } from "@beekeeperstudio/rpc";
+import type { TransportFavoriteQuery } from "@/common/transport";
 import type {
   Access,
   OpenableTabType,
@@ -60,6 +61,12 @@ export interface UpdateTabParams {
 export interface GetResultParams {
   tabId: number;
   selected: boolean;
+}
+
+export interface RunQueryTabParams {
+  tabId: number;
+  /** The SQL that was checked against the client's permissions; exactly this runs. */
+  sql: string;
 }
 
 /** Methods a renderer registers on UtilityConnection, for the utility process to call. */
