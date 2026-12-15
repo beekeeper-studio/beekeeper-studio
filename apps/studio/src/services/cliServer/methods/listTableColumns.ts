@@ -11,6 +11,26 @@ import { z } from "zod";
 import { connectionProp, schemaProp, tableProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 
+export const listTableColumnsParamsSchema = z.object({
+  token: tokenProp,
+  name: tableProp,
+  schema: schemaProp.optional(),
+});
+
+export const listTableColumnsTool: McpTool = {
+  name: "list_table_columns",
+  title: "List table columns",
+  description: "List the columns of a table or view, with their types.",
+  inputSchema: listTableColumnsParamsSchema
+    .omit({ token: true })
+    .safeExtend({ connection: connectionProp.optional() }),
+  annotations: {
+    readOnlyHint: true,
+    openWorldHint: false,
+    title: "List table columns",
+  },
+};
+
 export async function listTableColumns(
   params: TableParams,
   context: CliRequestContext,
@@ -58,23 +78,3 @@ export async function listTableColumns(
     }),
   };
 }
-
-export const listTableColumnsParamsSchema = z.object({
-  token: tokenProp,
-  name: tableProp,
-  schema: schemaProp.optional(),
-});
-
-export const listTableColumnsTool: McpTool = {
-  name: "list_table_columns",
-  title: "List table columns",
-  description: "List the columns of a table or view, with their types.",
-  inputSchema: listTableColumnsParamsSchema
-    .omit({ token: true })
-    .safeExtend({ connection: connectionProp.optional() }),
-  annotations: {
-    readOnlyHint: true,
-    openWorldHint: false,
-    title: "List table columns",
-  },
-};

@@ -8,6 +8,27 @@ import { z } from "zod";
 import { connectionProp, tabIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 
+export const runQueryTabParamsSchema = z.object({
+  token: tokenProp,
+  tabId: tabIdProp,
+});
+
+export const runQueryTabTool: McpTool = {
+  name: "run_query_tab",
+  title: "Run a query tab",
+  description:
+    "Run the SQL in an open query tab, so the user sees the results in Beekeeper Studio. Returns how the run went, not the rows. Runs only the statement types this client was approved for.",
+  inputSchema: runQueryTabParamsSchema
+    .omit({ token: true })
+    .safeExtend({ connection: connectionProp.optional() }),
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: true,
+    openWorldHint: false,
+    title: "Run a query tab",
+  },
+};
+
 /**
  * Runs a query tab in the app, so the user sees the results there. The client
  * only learns how the run went, never the rows.
@@ -69,24 +90,3 @@ export async function runQueryTab(
   );
   return { tabId: params.tabId, ...outcome, editedSql };
 }
-
-export const runQueryTabParamsSchema = z.object({
-  token: tokenProp,
-  tabId: tabIdProp,
-});
-
-export const runQueryTabTool: McpTool = {
-  name: "run_query_tab",
-  title: "Run a query tab",
-  description:
-    "Run the SQL in an open query tab, so the user sees the results in Beekeeper Studio. Returns how the run went, not the rows. Runs only the statement types this client was approved for.",
-  inputSchema: runQueryTabParamsSchema
-    .omit({ token: true })
-    .safeExtend({ connection: connectionProp.optional() }),
-  annotations: {
-    readOnlyHint: false,
-    destructiveHint: true,
-    openWorldHint: false,
-    title: "Run a query tab",
-  },
-};

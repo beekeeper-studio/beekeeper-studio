@@ -8,24 +8,6 @@ import { z } from "zod";
 import { connectionProp, savedQueryIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 
-export async function openSavedQueryTab(
-  params: OpenSavedQueryTabParams,
-  context: CliRequestContext,
-): Promise<OpenTabResult> {
-  const query = await context.appdb.FavoriteQuery.findOneBy({ id: params.id });
-  if (!query) {
-    throw new CliError("NOT_FOUND", `No saved query with id ${params.id}.`, {
-      hint: "Run `bks saved-query list` to see the ids.",
-      mcpHint: "Call `list_saved_queries` to see the ids.",
-    });
-  }
-  const tabId = await context.state.rendererClient.request(
-    "coreTabs/openSavedQueryTab",
-    { id: query.id, title: query.title },
-  );
-  return { tabId };
-}
-
 export const openSavedQueryTabParamsSchema = z.object({
   token: tokenProp,
   id: savedQueryIdProp,
@@ -46,3 +28,21 @@ export const openSavedQueryTabTool: McpTool = {
     title: "Open a saved query tab",
   },
 };
+
+export async function openSavedQueryTab(
+  params: OpenSavedQueryTabParams,
+  context: CliRequestContext,
+): Promise<OpenTabResult> {
+  const query = await context.appdb.FavoriteQuery.findOneBy({ id: params.id });
+  if (!query) {
+    throw new CliError("NOT_FOUND", `No saved query with id ${params.id}.`, {
+      hint: "Run `bks saved-query list` to see the ids.",
+      mcpHint: "Call `list_saved_queries` to see the ids.",
+    });
+  }
+  const tabId = await context.state.rendererClient.request(
+    "coreTabs/openSavedQueryTab",
+    { id: query.id, title: query.title },
+  );
+  return { tabId };
+}

@@ -8,24 +8,6 @@ import { z } from "zod";
 import { connectionProp, savedQueryIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 
-export async function getSavedQuery(
-  params: SavedQueryParams,
-  context: CliRequestContext,
-): Promise<SavedQueryResult> {
-  // text is not selected by default.
-  const query = await context.appdb.FavoriteQuery.createQueryBuilder("q")
-    .addSelect("q.text")
-    .where("q.id = :id", { id: params.id })
-    .getOne();
-  if (!query) {
-    throw new CliError("NOT_FOUND", `No saved query with id ${params.id}.`, {
-      hint: "Run `bks saved-query list` to see the ids.",
-      mcpHint: "Call `list_saved_queries` to see the ids.",
-    });
-  }
-  return { savedQuery: { ...query.toSummary(), text: query.text } };
-}
-
 export const getSavedQueryParamsSchema = z.object({
   token: tokenProp,
   id: savedQueryIdProp,
@@ -44,3 +26,21 @@ export const getSavedQueryTool: McpTool = {
     title: "Get a saved query",
   },
 };
+
+export async function getSavedQuery(
+  params: SavedQueryParams,
+  context: CliRequestContext,
+): Promise<SavedQueryResult> {
+  // text is not selected by default.
+  const query = await context.appdb.FavoriteQuery.createQueryBuilder("q")
+    .addSelect("q.text")
+    .where("q.id = :id", { id: params.id })
+    .getOne();
+  if (!query) {
+    throw new CliError("NOT_FOUND", `No saved query with id ${params.id}.`, {
+      hint: "Run `bks saved-query list` to see the ids.",
+      mcpHint: "Call `list_saved_queries` to see the ids.",
+    });
+  }
+  return { savedQuery: { ...query.toSummary(), text: query.text } };
+}

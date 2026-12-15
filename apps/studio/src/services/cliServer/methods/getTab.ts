@@ -11,6 +11,26 @@ import { connectionProp, tabIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 import { toTabSummary } from "../helpers";
 
+export const getTabParamsSchema = z.object({
+  token: tokenProp,
+  tabId: tabIdProp,
+});
+
+export const getTabTool: McpTool = {
+  name: "get_tab",
+  title: "Get a tab",
+  description:
+    "Get an open tab, with the SQL in a query tab's editor or the filters of a table tab.",
+  inputSchema: getTabParamsSchema
+    .omit({ token: true })
+    .safeExtend({ connection: connectionProp.optional() }),
+  annotations: {
+    readOnlyHint: true,
+    openWorldHint: false,
+    title: "Get a tab",
+  },
+};
+
 export async function getTab(
   params: TabParams,
   context: CliRequestContext,
@@ -56,23 +76,3 @@ export async function getTab(
 
   return { tab: result };
 }
-
-export const getTabParamsSchema = z.object({
-  token: tokenProp,
-  tabId: tabIdProp,
-});
-
-export const getTabTool: McpTool = {
-  name: "get_tab",
-  title: "Get a tab",
-  description:
-    "Get an open tab, with the SQL in a query tab's editor or the filters of a table tab.",
-  inputSchema: getTabParamsSchema
-    .omit({ token: true })
-    .safeExtend({ connection: connectionProp.optional() }),
-  annotations: {
-    readOnlyHint: true,
-    openWorldHint: false,
-    title: "Get a tab",
-  },
-};

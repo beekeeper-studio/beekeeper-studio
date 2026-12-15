@@ -16,70 +16,6 @@ import {
 } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 
-export async function openTableTab(
-  params: OpenTableTabParams,
-  context: CliRequestContext,
-): Promise<OpenTabResult> {
-  const table = await context.state.connection.entityExists(
-    params.name,
-    params.schema,
-  );
-  if (!table) {
-    throw new CliError(
-      "NOT_FOUND",
-      `No table or view named "${params.name}"${params.schema ? ` in schema "${params.schema}"` : ""}.`,
-      {
-        hint: "Run `bks tables` or `bks views` to see the available names.",
-        mcpHint:
-          "Call `list_tables` or `list_views` to see the available names.",
-      },
-    );
-  }
-
-  const disabled = context.state.dialectData?.disabledFeatures ?? {};
-  if (typeof params.filters === "string" && disabled.rawFilters) {
-    throw new CliError(
-      "NOT_PERMITTED",
-      "This database does not support raw filters.",
-    );
-  }
-
-  if (Array.isArray(params.filters) && disabled.builderFilters) {
-    throw new CliError(
-      "NOT_PERMITTED",
-      "This database does not support the filter builder.",
-    );
-  }
-
-  const filters =
-    typeof params.filters === "string"
-      ? params.filters.trim()
-      : params.filters?.map(
-          (filter) =>
-            _.omitBy(
-              {
-                op: filter.op ?? "AND",
-                field: filter.field,
-                type: filter.type,
-                value: filter.value,
-              },
-              _.isUndefined,
-            ) as TableFilter,
-        );
-
-  const tabId = await context.state.rendererClient.request(
-    "coreTabs/openTableTab",
-    {
-      name: table.name,
-      schema: table.schema,
-      entityType: table.entityType,
-      filters,
-    },
-  );
-
-  return { tabId };
-}
-
 const FILTER_HINT =
   "Pass a raw condition such as \"name like 'A%'\", or a list of " +
   '{ "field", "type", "value", "op" } rows. ' +
@@ -196,3 +132,67 @@ export const openTableTabTool: McpTool = {
     title: "Open a table tab",
   },
 };
+
+export async function openTableTab(
+  params: OpenTableTabParams,
+  context: CliRequestContext,
+): Promise<OpenTabResult> {
+  const table = await context.state.connection.entityExists(
+    params.name,
+    params.schema,
+  );
+  if (!table) {
+    throw new CliError(
+      "NOT_FOUND",
+      `No table or view named "${params.name}"${params.schema ? ` in schema "${params.schema}"` : ""}.`,
+      {
+        hint: "Run `bks tables` or `bks views` to see the available names.",
+        mcpHint:
+          "Call `list_tables` or `list_views` to see the available names.",
+      },
+    );
+  }
+
+  const disabled = context.state.dialectData?.disabledFeatures ?? {};
+  if (typeof params.filters === "string" && disabled.rawFilters) {
+    throw new CliError(
+      "NOT_PERMITTED",
+      "This database does not support raw filters.",
+    );
+  }
+
+  if (Array.isArray(params.filters) && disabled.builderFilters) {
+    throw new CliError(
+      "NOT_PERMITTED",
+      "This database does not support the filter builder.",
+    );
+  }
+
+  const filters =
+    typeof params.filters === "string"
+      ? params.filters.trim()
+      : params.filters?.map(
+          (filter) =>
+            _.omitBy(
+              {
+                op: filter.op ?? "AND",
+                field: filter.field,
+                type: filter.type,
+                value: filter.value,
+              },
+              _.isUndefined,
+            ) as TableFilter,
+        );
+
+  const tabId = await context.state.rendererClient.request(
+    "coreTabs/openTableTab",
+    {
+      name: table.name,
+      schema: table.schema,
+      entityType: table.entityType,
+      filters,
+    },
+  );
+
+  return { tabId };
+}

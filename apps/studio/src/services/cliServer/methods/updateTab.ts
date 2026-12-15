@@ -4,24 +4,6 @@ import { z } from "zod";
 import { connectionProp, tabIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 
-export async function updateTab(
-  params: UpdateTabParams,
-  context: CliRequestContext,
-): Promise<void> {
-  const tabs = await context.state.rendererClient.request("tabs/list", {});
-  const tab = tabs.find((t) => t.id === params.tabId);
-  if (tab?.tabType !== "query") {
-    throw new CliError("NOT_FOUND", `No open query tab with id ${params.tabId}.`, {
-      hint: "Run `bks tab list` to see the open tabs.",
-      mcpHint: "Call `list_tabs` to see the open tabs.",
-    });
-  }
-  await context.state.rendererClient.request("tabs/update", {
-    tabId: params.tabId,
-    sql: params.sql,
-  });
-}
-
 export const updateTabParamsSchema = z.object({
   token: tokenProp,
   tabId: tabIdProp,
@@ -46,3 +28,21 @@ export const updateTabTool: McpTool = {
     title: "Update a query tab",
   },
 };
+
+export async function updateTab(
+  params: UpdateTabParams,
+  context: CliRequestContext,
+): Promise<void> {
+  const tabs = await context.state.rendererClient.request("tabs/list", {});
+  const tab = tabs.find((t) => t.id === params.tabId);
+  if (tab?.tabType !== "query") {
+    throw new CliError("NOT_FOUND", `No open query tab with id ${params.tabId}.`, {
+      hint: "Run `bks tab list` to see the open tabs.",
+      mcpHint: "Call `list_tabs` to see the open tabs.",
+    });
+  }
+  await context.state.rendererClient.request("tabs/update", {
+    tabId: params.tabId,
+    sql: params.sql,
+  });
+}

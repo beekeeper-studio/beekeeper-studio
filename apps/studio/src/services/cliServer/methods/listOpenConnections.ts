@@ -7,6 +7,21 @@ import { z } from "zod";
 import type { CliRequestContext } from "../types";
 import { connectionDisplayName } from "../helpers";
 
+export const listOpenConnectionsParamsSchema = z.object({});
+
+export const listOpenConnectionsTool: McpTool = {
+  name: "list_open_connections",
+  title: "List open connections",
+  description:
+    "List the database connections open in Beekeeper Studio. Needs no approval.",
+  inputSchema: listOpenConnectionsParamsSchema,
+  annotations: {
+    readOnlyHint: true,
+    openWorldHint: false,
+    title: "List open connections",
+  },
+};
+
 export async function listOpenConnections(
   _params: ConnectionsParams,
   context: CliRequestContext,
@@ -31,18 +46,3 @@ export async function listOpenConnections(
     }),
   };
 }
-
-export const listOpenConnectionsParamsSchema = z.object({});
-
-export const listOpenConnectionsTool: McpTool = {
-  name: "list_open_connections",
-  title: "List open connections",
-  description:
-    "List the database connections open in Beekeeper Studio. Needs no approval.",
-  inputSchema: listOpenConnectionsParamsSchema,
-  annotations: {
-    readOnlyHint: true,
-    openWorldHint: false,
-    title: "List open connections",
-  },
-};

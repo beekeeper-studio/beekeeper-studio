@@ -13,6 +13,43 @@ import globals from "@/common/globals";
 import type { CliRequestContext } from "../types";
 import { toJsonValue } from "../helpers";
 
+export const executeQueryParamsSchema = z.object({
+  token: tokenProp,
+  sql: z
+    .string()
+    .trim()
+    .min(1, { error: "No SQL was given to run." })
+    .describe("SQL to run. May hold several statements."),
+});
+
+export const executeQueryTool: McpTool = {
+  name: "execute_query",
+  title: "Execute a query",
+  description: [
+    `Run SQL and return the results, at most \`max_rows\` rows per statement (${globals.cli.mcp.defaultMaxRows} when left out). \`truncated\` is true when there were more.`,
+    "Runs only the statement types the user approved for this client; anything else fails with NOT_PERMITTED and nothing runs.",
+    "Some statements first wait for the user to confirm them in Beekeeper Studio, where the user can also edit the SQL. The result then shows the SQL that ran.",
+  ].join(" "),
+  inputSchema: executeQueryParamsSchema.omit({ token: true }).safeExtend({
+    connection: connectionProp.optional(),
+    max_rows: z
+      .int()
+      .min(1)
+      .max(globals.cli.maxQueryRows)
+      .describe(
+        `Rows to return per statement. ${globals.cli.mcp.defaultMaxRows} when left out.`,
+      )
+      .optional(),
+  }),
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: false,
+    openWorldHint: false,
+    title: "Execute a query",
+  },
+};
+
 export async function executeQuery(
   params: QueryParams,
   context: CliRequestContext,
@@ -119,40 +156,3 @@ export async function executeQuery(
     editedSql,
   };
 }
-
-export const executeQueryParamsSchema = z.object({
-  token: tokenProp,
-  sql: z
-    .string()
-    .trim()
-    .min(1, { error: "No SQL was given to run." })
-    .describe("SQL to run. May hold several statements."),
-});
-
-export const executeQueryTool: McpTool = {
-  name: "execute_query",
-  title: "Execute a query",
-  description: [
-    `Run SQL and return the results, at most \`max_rows\` rows per statement (${globals.cli.mcp.defaultMaxRows} when left out). \`truncated\` is true when there were more.`,
-    "Runs only the statement types the user approved for this client; anything else fails with NOT_PERMITTED and nothing runs.",
-    "Some statements first wait for the user to confirm them in Beekeeper Studio, where the user can also edit the SQL. The result then shows the SQL that ran.",
-  ].join(" "),
-  inputSchema: executeQueryParamsSchema.omit({ token: true }).safeExtend({
-    connection: connectionProp.optional(),
-    max_rows: z
-      .int()
-      .min(1)
-      .max(globals.cli.maxQueryRows)
-      .describe(
-        `Rows to return per statement. ${globals.cli.mcp.defaultMaxRows} when left out.`,
-      )
-      .optional(),
-  }),
-  annotations: {
-    readOnlyHint: false,
-    destructiveHint: true,
-    idempotentHint: false,
-    openWorldHint: false,
-    title: "Execute a query",
-  },
-};

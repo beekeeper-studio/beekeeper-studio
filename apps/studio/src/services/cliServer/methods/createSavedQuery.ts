@@ -7,21 +7,6 @@ import { z } from "zod";
 import { connectionProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 
-export async function createSavedQuery(
-  params: CreateSavedQueryParams,
-  context: CliRequestContext,
-): Promise<SavedQueryResult> {
-  const query = new context.appdb.FavoriteQuery().withProps({
-    title: params.title,
-    text: params.text,
-    excerpt: params.text.slice(0, 250),
-    database: context.state.database,
-  });
-  await query.save();
-  context.state.rendererClient.notify("appdb/query/saved", { obj: query });
-  return { savedQuery: { ...query.toSummary(), text: query.text } };
-}
-
 export const createSavedQueryParamsSchema = z.object({
   token: tokenProp,
   title: z
@@ -51,3 +36,18 @@ export const createSavedQueryTool: McpTool = {
     title: "Save a query",
   },
 };
+
+export async function createSavedQuery(
+  params: CreateSavedQueryParams,
+  context: CliRequestContext,
+): Promise<SavedQueryResult> {
+  const query = new context.appdb.FavoriteQuery().withProps({
+    title: params.title,
+    text: params.text,
+    excerpt: params.text.slice(0, 250),
+    database: context.state.database,
+  });
+  await query.save();
+  context.state.rendererClient.notify("appdb/query/saved", { obj: query });
+  return { savedQuery: { ...query.toSummary(), text: query.text } };
+}
