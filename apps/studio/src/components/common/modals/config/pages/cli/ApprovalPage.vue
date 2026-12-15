@@ -1,6 +1,10 @@
 <template>
   <config-page id="cli-approval" title="Review Request">
-    <div v-if="pendingApproval" :key="pendingApproval.token">
+    <div
+      v-if="pendingApproval"
+      :key="pendingApproval.token"
+      :class="{ 'has-upsell': !canApprove }"
+    >
       <p class="approval-summary">
         <strong>{{ pendingApproval.clientName }}</strong>
         requests access to
@@ -29,20 +33,15 @@
           </option>
         </select>
       </control-row>
-      <upgrade-alert
-        v-if="isCommunity && (preset === 'full' || preset === 'schema-only')"
-        feature-name="Full access"
-      />
-      <upgrade-alert
-        v-if="isCommunity && preset === 'custom'"
-        feature-name="Granular access"
-      />
+      <div v-if="!canApprove" class="upsell">
+        <upgrade-alert
+          v-if="preset === 'custom'"
+          feature-name="Access beyond read only"
+        />
+        <upgrade-alert v-else feature-name="Full access" />
+      </div>
 
-      <access-form
-        :value="access"
-        :disabled="isCommunity"
-        @input="editCustomAccess"
-      />
+      <access-form :value="access" @input="editCustomAccess" />
     </div>
     <p v-else class="text-muted">No pending request</p>
     <template v-if="pendingApproval" #footer="footer">
@@ -114,8 +113,14 @@ export default Vue.extend({
     schemaOnlyAccess(): Access {
       return globals.cli.schemaOnlyAccess;
     },
+    isWithinReadOnly(): boolean {
+      return Object.keys(this.access).every(
+        (key) =>
+          this.access[key] === "deny" || this.readOnlyAccess[key] === "allow",
+      );
+    },
     canApprove(): boolean {
-      return !this.isCommunity || this.preset === "read-only";
+      return !this.isCommunity || this.isWithinReadOnly;
     },
     access(): Access {
       if (this.preset === "read-only") {
@@ -163,6 +168,34 @@ export default Vue.extend({
 <style lang="scss" scoped>
 .presets {
   margin-bottom: 1rem;
+}
+
+.has-upsell {
+  --upsell-height: 4rem;
+  --access-form-sticky-top: var(--upsell-height);
+
+  .presets {
+    margin-bottom: 0.5rem;
+  }
+
+  .access-form {
+    margin-top: 0;
+  }
+}
+
+.upsell {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: flex-start;
+  height: var(--upsell-height);
+  background: var(--panel-bg);
+
+  .upgrade-alert {
+    flex: 1 1 auto;
+    margin-block: 0;
+  }
 }
 
 .access-form {

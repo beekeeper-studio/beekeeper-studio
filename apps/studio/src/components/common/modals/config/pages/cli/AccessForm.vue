@@ -15,7 +15,6 @@
           type="checkbox"
           :checked="allState === 'all'"
           :indeterminate.prop="allState === 'some'"
-          :disabled="disabled"
           @change="toggleAll($event.target.checked)"
         />
       </label>
@@ -41,7 +40,6 @@
         </template>
         <permission-select
           :value="value[option.key]"
-          :disabled="disabled"
           :askable="queryKeys.includes(option.key)"
           @input="update({ [option.key]: $event })"
         />
@@ -224,7 +222,6 @@ export default Vue.extend({
       type: Object as PropType<Access>,
       required: true,
     },
-    disabled: Boolean,
   },
   computed: {
     queryKeys(): string[] {
@@ -309,7 +306,7 @@ export default Vue.extend({
   gap: 0.75rem;
   height: 2.5rem;
   position: sticky;
-  top: 0;
+  top: var(--access-form-sticky-top, 0px);
   z-index: 2;
   padding-bottom: 0.5rem;
   padding-inline: 0.5rem;
@@ -330,7 +327,7 @@ export default Vue.extend({
   justify-content: space-between;
   align-items: baseline;
   position: sticky;
-  top: 2.5rem;
+  top: calc(var(--access-form-sticky-top, 0px) + 2.5rem);
   z-index: 1;
   background: var(--panel-bg);
 }
@@ -338,7 +335,7 @@ export default Vue.extend({
 // Takes no space: it overlays the Allow column onto whichever group heading is pinned.
 .access-header {
   position: sticky;
-  top: 2.5rem;
+  top: calc(var(--access-form-sticky-top, 0px) + 2.5rem);
   z-index: 2;
   height: 0;
 
