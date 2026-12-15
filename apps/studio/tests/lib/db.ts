@@ -575,6 +575,18 @@ export class DBTestUtil {
     result = r.result.map((r: any) => r.select_col || r.SELECT_COL)
     expect(result).toMatchObject(['abc'])
 
+    // The table view opens without an initial sort (#1417), so paging has to
+    // work without an ORDER BY. Row order is undefined, so only check counts.
+    r = await this.connection.selectTop("group_table", 0, 10, [], [], this.defaultSchema)
+    result = r.result.map((r: any) => r.select_col || r.SELECT_COL)
+    expect(result.sort()).toMatchObject(['abc', 'bar'])
+
+    r = await this.connection.selectTop("group_table", 0, 1, [], [], this.defaultSchema)
+    expect(r.result).toHaveLength(1)
+
+    r = await this.connection.selectTop("group_table", 1, 10, [], [], this.defaultSchema)
+    expect(r.result).toHaveLength(1)
+
     r = await this.connection.selectTop("MixedCase", 0, 1, [], [], this.defaultSchema)
     result = r.result.map((r: any) => r.bananas || r.BANANAS)
     expect(result).toMatchObject(["pears"])

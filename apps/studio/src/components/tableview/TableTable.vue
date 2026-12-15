@@ -610,30 +610,6 @@ export default Vue.extend({
       if (!this.usedConfig.id) return null;
       return `workspace-${this.workspaceId}.connection-${this.usedConfig.id}.db-${this.database || 'none'}.schema-${this.table.schema || 'none'}.table-${this.table.name}`
     },
-    initialSort() {
-      // FIXME: Don't specify an initial sort order
-      // because it can slow down some databases.
-      // However - some databases require an 'order by' for limit, so needs some
-      // integration tests first.
-      if (!this.table?.columns?.length) {
-        return [];
-      }
-
-      if (this.dialectData.disabledFeatures?.initialSort) {
-        return [];
-      }
-
-      // Prefer the primary key: it is indexed, so `ORDER BY pk LIMIT n` is an
-      // index scan. Sorting by an arbitrary first column forces a full scan +
-      // sort, which never finishes on very large tables.
-      const columnNames = this.table.columns.map((c) => c.columnName)
-      const primaryKeys = (this.primaryKeys || []).filter((pk) => columnNames.includes(pk))
-      if (primaryKeys.length) {
-        return primaryKeys.map((pk) => ({ column: pk, dir: "asc" }));
-      }
-
-      return [{ column: this.table.columns[0].columnName, dir: "asc" }];
-    },
     shouldInitialize() {
       return this.tablesInitialLoaded && this.active && !this.initialized
     },
@@ -1259,7 +1235,6 @@ export default Vue.extend({
         paginationSize: this.limit,
         paginationElement: this.$refs.paginationArea,
         paginationButtonCount: 0,
-        initialSort: this.initialSort,
         initialFilter: this.initialFilters ?? [{}],
 
         // callbacks
