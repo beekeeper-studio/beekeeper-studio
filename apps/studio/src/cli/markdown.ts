@@ -13,7 +13,6 @@ import type {
   KeysResult,
   IndexesResult,
   TriggersResult,
-  TableResult,
   TabsResult,
 } from "@beekeeperstudio/client";
 
@@ -43,17 +42,6 @@ function cell(value: unknown): string {
     .replace(/\\/g, "\\\\")
     .replace(/\|/g, "\\|")
     .replace(/\r\n|\r|\n/g, "<br>");
-}
-
-function tableSection(result: TableResult, ...body: string[]): string {
-  const fullName = result.schema
-    ? `${result.schema}.${result.name}`
-    : result.name;
-  return [
-    `# ${fullName} (${result.entityType})`,
-    "",
-    ...body,
-  ].join("\n");
 }
 
 function yesNo(value: unknown): string {
@@ -121,9 +109,7 @@ const markdownFormatters = {
 
   columns(result: ColumnsResult): string {
     const columns = result.columns || [];
-    return tableSection(
-      result,
-      columns.length === 0
+    return columns.length === 0
         ? "No columns."
         : table(
             ["Name", "Type", "Nullable", "Default"],
@@ -133,17 +119,17 @@ const markdownFormatters = {
               c.nullable === undefined ? "" : yesNo(c.nullable),
               c.defaultValue ?? "",
             ]),
-          ),
-    );
+          );
   },
 
   keys(result: KeysResult): string {
     const primaryKeys = result.primaryKeys || [];
     const foreignKeys = result.foreignKeys || [];
-    return tableSection(
-      result,
+    return [
       "## Primary key",
-      primaryKeys.length ? primaryKeys.join(", ") : "None",
+      primaryKeys.length
+        ? primaryKeys.map((key) => key.columnName).join(", ")
+        : "None",
       "",
       "## Foreign keys",
       foreignKeys.length === 0
@@ -159,14 +145,12 @@ const markdownFormatters = {
               r.onDelete ?? "",
             ]),
           ),
-    );
+    ].join("\n");
   },
 
   indexes(result: IndexesResult): string {
     const indexes = result.indexes || [];
-    return tableSection(
-      result,
-      indexes.length === 0
+    return indexes.length === 0
         ? "None"
         : table(
             ["Name", "Columns", "Unique", "Primary"],
@@ -178,21 +162,17 @@ const markdownFormatters = {
               yesNo(i.unique),
               yesNo(i.primary),
             ]),
-          ),
-    );
+          );
   },
 
   triggers(result: TriggersResult): string {
     const triggers = result.triggers || [];
-    return tableSection(
-      result,
-      triggers.length === 0
+    return triggers.length === 0
         ? "None"
         : table(
             ["Name", "Timing", "Event", "Action"],
             triggers.map((t) => [t.name, t.timing, t.manipulation, t.action]),
-          ),
-    );
+          );
   },
 
   query(result: QueryResult): string {
@@ -241,7 +221,7 @@ const markdownFormatters = {
         lines.push(
           table(
             r.columns,
-            r.rows.map((row) => r.columns.map((c) => row[c])),
+            r.rows,
           ),
         );
       }

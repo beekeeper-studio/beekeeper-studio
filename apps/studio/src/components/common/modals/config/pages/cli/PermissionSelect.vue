@@ -17,21 +17,22 @@
 
 <script lang="ts">
 import Vue, { PropType } from "vue";
-import type { Permission } from "@beekeeperstudio/client";
+import type { QueryPermission } from "@beekeeperstudio/client";
 
 export default Vue.extend({
   props: {
     value: {
-      type: String as PropType<Permission>,
+      type: String as PropType<QueryPermission>,
       required: true,
     },
     disabled: Boolean,
+    askable: Boolean,
   },
   computed: {
     options() {
       return [
         { value: "allow", label: "Allow" },
-        { value: "always-ask", label: "Always ask" },
+        ...(this.askable ? [{ value: "always-ask", label: "Always ask" }] : []),
         { value: "deny", label: "Deny" },
       ];
     },

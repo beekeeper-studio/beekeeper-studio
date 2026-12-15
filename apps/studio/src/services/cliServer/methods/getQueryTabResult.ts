@@ -1,26 +1,35 @@
-import type {
-  QueryTabResult,
-  QueryTabResultParams,
+import {
+  CliError,
+  type QueryTabResult,
+  type QueryTabResultParams,
 } from "@beekeeperstudio/client";
-import { z } from "zod";
-import type { CliRequestContext } from "../types";
-import { findQueryTab, tabIdSchema } from "../helpers";
-import { toJsonValue } from "./executeQuery";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { connectionProp, tabIdProp } from "../mcpHelpers";
+import { z } from "zod";
+import { connectionProp, tabIdProp, tokenProp } from "@/cli/params";
+import type { CliRequestContext } from "../types";
+import { toJsonValue } from "../helpers";
 
 /** The shown result of a query tab, or only the cells the user selected. */
 export async function getQueryTabResult(
   params: QueryTabResultParams,
   context: CliRequestContext,
 ): Promise<QueryTabResult> {
-  const tab = await findQueryTab(context, Number(params.tabId));
+  const tabs = await context.state.rendererClient.request("tabs/list", {});
+  const tab = tabs.find((t) => t.id === params.tabId);
+  if (tab?.tabType !== "query") {
+    throw new CliError("NOT_FOUND", `No open query tab with id ${params.tabId}.`, {
+      hint: "Run `bks tab list` to see the open tabs.",
+      mcpHint: "Call `list_tabs` to see the open tabs.",
+    });
+  }
+
   const result = await context.state.rendererClient.request(
     "tabQueryEditor/{tabId}/getResult",
-    { tabId: tab.id, selected: params.selected ?? false },
+    { tabId: params.tabId, selected: params.selected ?? false },
   );
+
   return {
-    tabId: tab.id,
+    tabId: params.tabId,
     ...result,
     ranges: result.ranges.map((range) => ({
       columns: range.columns,
@@ -30,8 +39,12 @@ export async function getQueryTabResult(
 }
 
 export const getQueryTabResultParamsSchema = z.object({
-  tabId: tabIdSchema,
-  selected: z.boolean().optional(),
+  token: tokenProp,
+  tabId: tabIdProp,
+  selected: z
+    .boolean()
+    .describe("Only the cells the user selected. Defaults to false.")
+    .optional(),
 });
 
 export const getQueryTabResultTool: McpTool = {
@@ -40,15 +53,8 @@ export const getQueryTabResultTool: McpTool = {
   description:
     "Get the result shown in a query tab's result table, or only the cells the user selected in it.",
   inputSchema: getQueryTabResultParamsSchema
-    .safeExtend({
-      tabId: tabIdProp,
-      selected: z
-        .boolean()
-        .describe("Only the cells the user selected. Defaults to false.")
-        .optional(),
-      connection: connectionProp,
-    })
-    .strict(),
+    .omit({ token: true })
+    .safeExtend({ connection: connectionProp.optional() }),
   annotations: {
     readOnlyHint: true,
     openWorldHint: false,

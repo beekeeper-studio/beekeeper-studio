@@ -16,18 +16,15 @@ import {
   tableTarget,
   savedQueryId,
   tabId,
-  rowRange,
-  columnList,
   filterRows,
   singleValue,
-  formatCliError,
   failRuntime,
   notRunningMessage,
 } from "./helpers";
-import { CliError, Client } from "@beekeeperstudio/client";
+import { Client } from "@beekeeperstudio/client";
 import { defaultCliSocketPath } from "@beekeeperstudio/rpc";
 import { toMarkdown } from "./markdown";
-import { pipeMcp } from "./mcp";
+import { serveMcp } from "./mcp";
 
 /**
  * The `bks` program. Each command sends its request to the running app and
@@ -540,39 +537,6 @@ export function createProgram(options: {
       );
     });
 
-  queryTabResult
-    .command("select")
-    .description(
-      "Select cells in the result shown in a query tab, in place of the current selection. Prints the selected cells",
-    )
-    .addArgument(new Argument("<id>", "Id of the tab").argParser(tabId))
-    .addOption(
-      new Option("--rows <from:to>", "Rows by position, from 1, e.g. 1:20")
-        .argParser(rowRange)
-        .makeOptionMandatory(),
-    )
-    .addOption(
-      new Option(
-        "--columns <names>",
-        "Comma-separated columns. The selection spans from the first to the last. Every column when left out",
-      ).argParser(columnList),
-    )
-    .addOption(tokenOption)
-    .action(async (id, opts, command) => {
-      await send(command, () =>
-        client.request(
-          "selectQueryTabResult",
-          {
-            token: opts.token,
-            tabId: id,
-            ...opts.rows,
-            columns: opts.columns,
-          },
-          requestOptions,
-        ),
-      );
-    });
-
   const tableTab = program
     .command("table-tab")
     .description("Open, read and select the rows of table tabs");
@@ -635,39 +599,6 @@ export function createProgram(options: {
         client.request(
           "getTableTabData",
           { token: opts.token, tabId: id, selected: Boolean(opts.selected) },
-          requestOptions,
-        ),
-      );
-    });
-
-  tableTab
-    .command("select")
-    .description(
-      "Select cells in the rows a table tab shows, in place of the current selection. Prints the selected cells",
-    )
-    .addArgument(new Argument("<id>", "Id of the tab").argParser(tabId))
-    .addOption(
-      new Option("--rows <from:to>", "Rows by position, from 1, e.g. 1:20")
-        .argParser(rowRange)
-        .makeOptionMandatory(),
-    )
-    .addOption(
-      new Option(
-        "--columns <names>",
-        "Comma-separated columns. The selection spans from the first to the last. Every column when left out",
-      ).argParser(columnList),
-    )
-    .addOption(tokenOption)
-    .action(async (id, opts, command) => {
-      await send(command, () =>
-        client.request(
-          "selectTableTabData",
-          {
-            token: opts.token,
-            tabId: id,
-            ...opts.rows,
-            columns: opts.columns,
-          },
           requestOptions,
         ),
       );
@@ -809,26 +740,14 @@ export function createProgram(options: {
   program
     .command("mcp")
     .description(
-      "Connect an AI agent over the Model Context Protocol: pipes stdin and stdout to the MCP server in the app",
+      "Connect an AI agent over the Model Context Protocol, on stdin and stdout. Keeps running while the app is closed",
     )
-    .action(async (_opts, command) => {
-      const socketPath = program.opts().socket ?? defaultCliSocketPath();
-      const { endedBy } = await pipeMcp({
-        socketPath,
+    .action(async () => {
+      await serveMcp({
+        socketPath: program.opts().socket ?? defaultCliSocketPath(),
+        version: options.version,
         signal: options.signal,
-        onConnectError: () =>
-          failRuntime(program, notRunningMessage(socketPath)),
       });
-      if (endedBy === "server") {
-        failRuntime(
-          command,
-          formatCliError(
-            new CliError("APP_CLOSED", "Beekeeper Studio closed the connection.", {
-              hint: "Reconnect this MCP server in the agent once Beekeeper Studio is running.",
-            }),
-          ),
-        );
-      }
     });
 
   return program;

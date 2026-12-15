@@ -140,7 +140,7 @@ function cliBoundaryPlugin() {
     name: 'cli-boundary-plugin',
     setup(build) {
       build.onResolve({ filter: /^(electron|@\/|@commercial\/|@shared\/|@bksLogger|assets\/)/ }, (args) => {
-        if (args.path.startsWith('@/cli/')) {
+        if (args.path.startsWith('@/cli/') || args.path.startsWith('@/services/cliServer/methods/') || args.path === '@/common/globals' || args.path === '@/lib/db/errorMessages') {
           return null
         }
         return {
@@ -167,7 +167,7 @@ const cliArgs = {
     'process.env.NODE_ENV': env
   },
   // a CLI rebuild has no reason to restart electron
-  plugins: [cliBoundaryPlugin(), getElectronPlugin("CLI", () => {})]
+  plugins: [cliBoundaryPlugin(), inlinePlugin(), getElectronPlugin("CLI", () => {})]
 }
 
 if(isWatching) {

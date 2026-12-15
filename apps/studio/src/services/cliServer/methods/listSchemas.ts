@@ -1,8 +1,8 @@
 import type { SchemasParams, SchemasResult } from "@beekeeperstudio/client";
-import type { CliRequestContext } from "../types";
-import { z } from "zod";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { connectionProp } from "../mcpHelpers";
+import { z } from "zod";
+import { connectionProp, tokenProp } from "@/cli/params";
+import type { CliRequestContext } from "../types";
 
 export async function listSchemas(
   _params: SchemasParams,
@@ -12,13 +12,17 @@ export async function listSchemas(
   return { schemas: schemas || [] };
 }
 
+export const listSchemasParamsSchema = z.object({
+  token: tokenProp,
+});
+
 export const listSchemasTool: McpTool = {
   name: "list_schemas",
   title: "List schemas",
   description: "List the schemas in the database.",
-  inputSchema: z.strictObject({
-    connection: connectionProp,
-  }),
+  inputSchema: listSchemasParamsSchema
+    .omit({ token: true })
+    .safeExtend({ connection: connectionProp.optional() }),
   annotations: {
     readOnlyHint: true,
     openWorldHint: false,

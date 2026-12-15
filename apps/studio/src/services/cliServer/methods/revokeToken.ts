@@ -1,14 +1,18 @@
 import { z } from "zod";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { connectionProp } from "../mcpHelpers";
+import { connectionProp, tokenProp } from "@/cli/params";
 
-export const revokeAccessTool: McpTool = {
+export const revokeTokenParamsSchema = z.object({
+  token: tokenProp,
+});
+
+export const revokeTokenTool: McpTool = {
   name: "revoke_access",
   title: "Revoke access",
   description:
     "Give up this client's access to a connection. Later calls on it fail until request_access asks the user again.",
-  inputSchema: z.strictObject({
-    connection: connectionProp,
+  inputSchema: z.object({
+    connection: connectionProp.optional(),
   }),
   annotations: {
     readOnlyHint: false,

@@ -23,28 +23,6 @@ export function savedQueryId(value: string): number {
   return id;
 }
 
-/** `--rows`: `from:to`, 1-based and inclusive, or a single row. */
-export function rowRange(value: string): { fromRow: number; toRow: number } {
-  const parts = value.split(":");
-  const fromRow = Number(parts[0]);
-  const toRow = Number(parts[1] ?? parts[0]);
-  if (
-    parts.length > 2 ||
-    !Number.isInteger(fromRow) ||
-    !Number.isInteger(toRow) ||
-    fromRow < 1 ||
-    toRow < fromRow
-  ) {
-    throw new InvalidArgumentError("Expected rows as from:to, e.g. 1:20.");
-  }
-  return { fromRow, toRow };
-}
-
-/** `--columns`: comma-separated column names. */
-export function columnList(value: string): string[] {
-  return value.split(",").map((column) => column.trim());
-}
-
 /** Tab ids are negative for a connection that isn't saved. */
 export function tabId(value: string): number {
   const id = Number(value);
@@ -211,7 +189,7 @@ export function notRunningMessage(socketPath: string): string {
   ].join("\n");
 }
 
-export function formatCliError(error: CliError): string {
+function formatCliError(error: CliError): string {
   const lines = [`Error (${error.data.code}): ${error.message}`];
   if (error.data.hint) {
     lines.push(error.data.hint);

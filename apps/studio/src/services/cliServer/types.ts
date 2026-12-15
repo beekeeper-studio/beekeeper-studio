@@ -1,5 +1,7 @@
 import type { RpcServerOptions } from "@beekeeperstudio/rpc";
 import type { State } from "@/handlers/handlerState";
+import type { FavoriteQuery } from "@/common/appdb/models/favorite_query";
+import type { QueryPermissionChecker } from "@/lib/db/sql_tools";
 import type { Port, RequestContext } from "@beekeeperstudio/rpc";
 import type { Access, QueryAccessKey } from "@beekeeperstudio/client";
 
@@ -9,6 +11,9 @@ export interface CliRequestContext extends RequestContext {
   client?: CliClientSnapshot;
   /** The connection the client was approved on. */
   state?: State;
+  appdb?: { FavoriteQuery: typeof FavoriteQuery };
+  connectedStates?: State[];
+  queryPermissionChecker?: QueryPermissionChecker;
 }
 
 export interface CliClientSnapshot {

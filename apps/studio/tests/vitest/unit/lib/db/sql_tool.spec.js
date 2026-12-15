@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { splitQueries, removeQueryQuotes, extractParams, isTextSelected, deparameterizeQuery, convertParamsForReplacement, QueryPermissionChecker, QueryPermissionError } from "@/lib/db/sql_tools";
+import { splitQueries, removeQueryQuotes, extractParams, isTextSelected, deparameterizeQuery, convertParamsForReplacement, QueryPermissionChecker } from "@/lib/db/sql_tools";
 
 const testCases = {
   "select* from foo; select * from bar": 2,
@@ -220,64 +220,53 @@ describe("Postgres dollar-quoted function bodies", () => {
 });
 
 describe("QueryPermissionChecker", () => {
+  const check = (access, sql) =>
+    new QueryPermissionChecker("psql", access).check(sql);
+
   it("allows a statement whose execution type was granted", () => {
-    const checker = new QueryPermissionChecker("psql", ["MODIFICATION"]);
-    expect(() => checker.assert("delete from t")).not.toThrow();
+    expect(check({ executeQueryModification: "allow" }, "delete from t").permission).toBe("allow");
   });
 
-  it("rejects a statement whose execution type was not granted", () => {
-    const checker = new QueryPermissionChecker("psql", ["LISTING"]);
-    expect(() => checker.assert("delete from t")).toThrow(
-      QueryPermissionError,
-    );
-    expect(() => checker.assert("delete from t")).toThrow(
-      "Not allowed to run MODIFICATION statements on this connection.",
-    );
+  it("denies a statement whose execution type was not granted", () => {
+    expect(check({ executeQueryListing: "allow" }, "delete from t")).toEqual({
+      permission: "deny",
+      needs: ["MODIFICATION"],
+      statements: [{ text: "delete from t", needs: ["MODIFICATION"] }],
+    });
   });
 
-  it("reports only the statements and types that are missing", () => {
-    const checker = new QueryPermissionChecker("psql", ["LISTING"]);
-    let error;
-    try {
-      checker.assert("select 1; delete from t;");
-    } catch (e) {
-      error = e;
-    }
-    expect(error.needs).toEqual(["MODIFICATION"]);
-    expect(error.statements).toEqual([
-      { text: "delete from t;", needs: ["MODIFICATION"] },
-    ]);
+  it("asks when the only missing types are set to always-ask", () => {
+    const access = { executeQueryListing: "allow", executeQueryModification: "always-ask" };
+    expect(check(access, "select 1; delete from t;")).toEqual({
+      permission: "always-ask",
+      needs: ["MODIFICATION"],
+      statements: [{ text: "delete from t;", needs: ["MODIFICATION"] }],
+    });
+  });
+
+  it("denies when any type is denied, even if others would ask", () => {
+    const access = { executeQueryModification: "always-ask" };
+    expect(check(access, "select 1; delete from t;").permission).toBe("deny");
   });
 
   it("needs the explained statement too for EXPLAIN ANALYZE, since it runs it", () => {
-    const allowed = new QueryPermissionChecker("psql", [
-      "INFORMATION",
-      "LISTING",
-    ]);
-    expect(() => allowed.assert("explain analyze select 1")).not.toThrow();
-    expect(() =>
-      allowed.assert("explain (analyze, buffers) delete from t"),
-    ).toThrow(QueryPermissionError);
+    const access = { executeQueryInformation: "allow", executeQueryListing: "allow" };
+    expect(check(access, "explain analyze select 1").permission).toBe("allow");
+    expect(check(access, "explain (analyze, buffers) delete from t").permission).toBe("deny");
   });
 
   it("sees writes hidden in a CTE", () => {
     const sql = "with d as (delete from t returning *) select * from d";
-
-    const listingOnly = new QueryPermissionChecker("psql", ["LISTING"]);
-    expect(() => listingOnly.assert(sql)).toThrow(QueryPermissionError);
-
-    const withModification = new QueryPermissionChecker("psql", [
-      "LISTING",
-      "MODIFICATION",
-    ]);
-    expect(() => withModification.assert(sql)).not.toThrow();
+    expect(check({ executeQueryListing: "allow" }, sql).permission).toBe("deny");
+    expect(
+      check({ executeQueryListing: "allow", executeQueryModification: "allow" }, sql).permission,
+    ).toBe("allow");
   });
 
   it("lets transaction control through", () => {
-    const checker = new QueryPermissionChecker("psql", ["MODIFICATION"]);
-    expect(() =>
-      checker.assert("begin; update t set a = 1; commit;"),
-    ).not.toThrow();
+    expect(
+      check({ executeQueryModification: "allow" }, "begin; update t set a = 1; commit;").permission,
+    ).toBe("allow");
   });
 });
 

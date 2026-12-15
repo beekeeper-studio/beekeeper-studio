@@ -11,7 +11,7 @@ import {
   type JSONRPCServerMiddlewareNext,
   type JSONRPCResponse,
 } from "json-rpc-2.0";
-import type { ZodType } from "zod";
+import type { ZodObject, ZodType } from "zod";
 import {
   CLIENT_INFO_META_KEY,
   McpServer,
@@ -66,12 +66,12 @@ export function errorResponse(id: JSONRPCID, e: any): JSONRPCErrorResponse {
 }
 
 export interface RpcServerHooks {
-  beforeInvocation: (
+  onRequest: (context: RequestContext) => Promise<void> | void;
+  beforeValidation: (
     params: unknown,
     context: RequestContext,
   ) => Promise<void> | void;
-  beforeReceive: (context: RequestContext) => Promise<void> | void;
-  afterReceive: (
+  afterRequest: (
     context: RequestContext,
     response: JSONRPCResponse | null,
   ) => Promise<void> | void;
@@ -100,7 +100,7 @@ export interface RpcServerOptions {
 }
 
 export interface AddMethodOptions<Params> {
-  paramsSchema?: ZodType<Params>;
+  paramsSchema?: ZodObject & ZodType<Params>;
   mcpTool?: McpTool;
   /** Fills each `{name}` in the method, such as `{ tabId: 3 }`. */
   values?: Partial<Params>;
@@ -111,16 +111,16 @@ export class RpcServer<
   MethodMap extends Record<keyof MethodMap, Method> = Record<string, Method>,
 > {
   private readonly handlers = new Map<string, MethodMap[keyof MethodMap]>();
-  private readonly paramsSchemas = new Map<string, ZodType | undefined>();
+  protected readonly paramsSchemas = new Map<string, ZodObject | undefined>();
   private readonly tools = new Map<string, McpTool>();
   private readonly runningRequests = new Map<JSONRPCID, AbortController>();
   protected readonly log: Logger;
   private readonly hooks: {
     [K in keyof RpcServerHooks]: RpcServerHooks[K][];
   } = {
-    beforeInvocation: [],
-    beforeReceive: [],
-    afterReceive: [],
+    onRequest: [],
+    beforeValidation: [],
+    afterRequest: [],
     mcpClosed: [],
   };
 
@@ -194,7 +194,7 @@ export class RpcServer<
         for (const [method, { name, ...config }] of this.tools) {
           server.registerTool(
             name,
-            config,
+            { ...config, inputSchema: config.inputSchema.strict() },
             (args: unknown, ctx: ServerContext) => {
               const event = { method, args, ctx, server, mcpClientId: id };
               return this.handleMcpTool(event);
@@ -228,7 +228,8 @@ export class RpcServer<
   ): Disposable {
     const method = expandMethod(String(name), options.values);
     this.handlers.set(method, handler);
-    this.paramsSchemas.set(method, options.paramsSchema);
+    // A param the method doesn't know is a mistake, not something to drop silently.
+    this.paramsSchemas.set(method, options.paramsSchema?.strict());
     if (options.mcpTool) {
       this.tools.set(method, options.mcpTool);
     }
@@ -378,7 +379,7 @@ export class RpcServer<
         );
       }
       this.runningRequests.set(request.id, options.controller);
-      for (const hook of this.hooks.beforeInvocation) {
+      for (const hook of this.hooks.beforeValidation) {
         await hook(request.params, options.context);
       }
 
@@ -399,20 +400,23 @@ export class RpcServer<
         );
       }
 
-      const paramsSchema = this.paramsSchemas.get(request.method);
+      // The MCP server already checked an agent's call against the tool's inputSchema.
+      const paramsSchema = options.context.mcp
+        ? undefined
+        : this.paramsSchemas.get(request.method);
       const parsed = paramsSchema?.safeParse(request.params);
       if (parsed && !parsed.success) {
         const issue = parsed.error.issues[0];
-        const hint = "params" in issue ? issue.params?.hint : undefined;
+        const params = "params" in issue ? issue.params : undefined;
         throw new JSONRPCErrorException(
           issue.message,
           JSONRPCErrorCode.InvalidParams,
-          { hint },
+          { code: params?.code, hint: params?.hint, mcpHint: params?.mcpHint },
         );
       }
 
       const result = await Promise.race([
-        handler(request.params, options.context),
+        handler(parsed ? parsed.data : request.params, options.context),
         cancelled.promise,
       ]);
 
@@ -455,6 +459,7 @@ export class RpcServer<
       request,
       startedAt: Date.now(),
       signal: controller.signal,
+      log: this.log,
     };
     const signal = serverParams.signal;
     const cancelled = new JSONRPCErrorException(
@@ -472,7 +477,7 @@ export class RpcServer<
     try {
       let response: JSONRPCResponse | null;
       try {
-        for (const hook of this.hooks.beforeReceive) {
+        for (const hook of this.hooks.onRequest) {
           await hook(context);
         }
         const options: RespondOptions = { signal, context, controller };
@@ -482,7 +487,7 @@ export class RpcServer<
           request.id === undefined ? null : errorResponse(request.id, e);
       }
 
-      for (const hook of this.hooks.afterReceive) {
+      for (const hook of this.hooks.afterRequest) {
         await hook(context, response);
       }
       return response;

@@ -47,9 +47,7 @@
               'runQueryTab',
               'closeTab',
               'getQueryTabResult',
-              'selectQueryTabResult',
               'getTableTabData',
-              'selectTableTabData',
             ]"
             disabled
             class="hide-permission-dropdowns"

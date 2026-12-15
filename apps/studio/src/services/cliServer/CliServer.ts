@@ -5,153 +5,100 @@ import {
   QUERY_ACCESS_EXECUTION_TYPES,
   WRITE_EXECUTION_TYPES,
   type Access,
-  type MethodName,
   type ApprovalRequester,
   type RequestAccessParams,
   type RequestAccessResult,
   type OpenConnection,
   type RevokeTokenParams,
 } from "@beekeeperstudio/client";
+import { tools } from "@/cli/mcpTools";
+import {
+} from "@/cli/params";
 import type { JSONRPCResponse } from "json-rpc-2.0";
 import { getConnectedStates, state } from "@/handlers/handlerState";
 import _ from "lodash";
 import type { AccessKey, CliRequestContext } from "./types";
+import { requestAccessParamsSchema } from "./methods/requestAccess";
+import { revokeTokenParamsSchema } from "./methods/revokeToken";
 import {
   listOpenConnections,
-  listOpenConnectionsTool,
+  listOpenConnectionsParamsSchema,
 } from "./methods/listOpenConnections";
-import {
-  listSchemas,
-  listSchemasTool,
-} from "./methods/listSchemas";
-import {
-  listTables,
-  listTablesTool,
-} from "./methods/listTables";
-import {
-  listViews,
-  listViewsTool,
-} from "./methods/listViews";
-import {
-  listMaterializedViews,
-  listMaterializedViewsTool,
-} from "./methods/listMaterializedViews";
-import {
-  listRoutines,
-  listRoutinesTool,
-} from "./methods/listRoutines";
+import { listSchemas, listSchemasParamsSchema } from "./methods/listSchemas";
+import { listTables, listTablesParamsSchema } from "./methods/listTables";
+import { listViews, listViewsParamsSchema } from "./methods/listViews";
+import { listMaterializedViews, listMaterializedViewsParamsSchema } from "./methods/listMaterializedViews";
+import { listRoutines, listRoutinesParamsSchema } from "./methods/listRoutines";
 import {
   listTableColumns,
   listTableColumnsParamsSchema,
-  listTableColumnsTool,
 } from "./methods/listTableColumns";
 import {
   getTableKeys,
   getTableKeysParamsSchema,
-  getTableKeysTool,
 } from "./methods/getTableKeys";
 import {
   listTableIndexes,
   listTableIndexesParamsSchema,
-  listTableIndexesTool,
 } from "./methods/listTableIndexes";
 import {
   listTableTriggers,
   listTableTriggersParamsSchema,
-  listTableTriggersTool,
 } from "./methods/listTableTriggers";
 import {
   executeQuery,
   executeQueryParamsSchema,
-  executeQueryTool,
 } from "./methods/executeQuery";
-import {
-  openTab,
-  openTabParamsSchema,
-  openTabTool,
-} from "./methods/openTab";
-import {
-  switchTab,
-  switchTabParamsSchema,
-  switchTabTool,
-} from "./methods/switchTab";
+import { openTab, openTabParamsSchema } from "./methods/openTab";
+import { switchTab, switchTabParamsSchema } from "./methods/switchTab";
 import {
   listSavedQueries,
-  listSavedQueriesTool,
+  listSavedQueriesParamsSchema,
 } from "./methods/listSavedQueries";
 import {
   getSavedQuery,
   getSavedQueryParamsSchema,
-  getSavedQueryTool,
 } from "./methods/getSavedQuery";
-import { listTabs, listTabsTool } from "./methods/listTabs";
-import { getTab, getTabParamsSchema, getTabTool } from "./methods/getTab";
+import { listTabs, listTabsParamsSchema } from "./methods/listTabs";
+import { getTab, getTabParamsSchema } from "./methods/getTab";
 import {
   openTableTab,
   openTableTabParamsSchema,
-  openTableTabTool,
 } from "./methods/openTableTab";
 import {
   openTableStructureTab,
   openTableStructureTabParamsSchema,
-  openTableStructureTabTool,
 } from "./methods/openTableStructureTab";
 import {
   openSavedQueryTab,
   openSavedQueryTabParamsSchema,
-  openSavedQueryTabTool,
 } from "./methods/openSavedQueryTab";
-import {
-  updateTab,
-  updateTabParamsSchema,
-  updateTabTool,
-} from "./methods/updateTab";
-import {
-  runQueryTab,
-  runQueryTabParamsSchema,
-  runQueryTabTool,
-} from "./methods/runQueryTab";
-import {
-  closeTab,
-  closeTabParamsSchema,
-  closeTabTool,
-} from "./methods/closeTab";
+import { updateTab, updateTabParamsSchema } from "./methods/updateTab";
+import { runQueryTab, runQueryTabParamsSchema } from "./methods/runQueryTab";
+import { closeTab, closeTabParamsSchema } from "./methods/closeTab";
 import {
   getQueryTabResult,
   getQueryTabResultParamsSchema,
-  getQueryTabResultTool,
 } from "./methods/getQueryTabResult";
-import {
-  selectQueryTabResult,
-  selectQueryTabResultParamsSchema,
-  selectQueryTabResultTool,
-} from "./methods/selectQueryTabResult";
 import {
   getTableTabData,
   getTableTabDataParamsSchema,
-  getTableTabDataTool,
 } from "./methods/getTableTabData";
-import {
-  selectTableTabData,
-  selectTableTabDataParamsSchema,
-  selectTableTabDataTool,
-} from "./methods/selectTableTabData";
 import {
   createSavedQuery,
   createSavedQueryParamsSchema,
-  createSavedQueryTool,
 } from "./methods/createSavedQuery";
 import {
   updateSavedQuery,
   updateSavedQueryParamsSchema,
-  updateSavedQueryTool,
 } from "./methods/updateSavedQuery";
 import {
   deleteSavedQuery,
   deleteSavedQueryParamsSchema,
-  deleteSavedQueryTool,
 } from "./methods/deleteSavedQuery";
-import { CHANGE_ACCESS_HINTS, confirm } from "./helpers";
+import { CHANGE_ACCESS_HINTS } from "./helpers";
+import { FavoriteQuery } from "@/common/appdb/models/favorite_query";
+import { QueryPermissionChecker } from "@/lib/db/sql_tools";
 import { buildEndedEntry, buildStartedEntry, hashToken } from "./auditLog";
 import { redactMessage } from "@/lib/log/redact";
 import type {
@@ -159,8 +106,6 @@ import type {
   CliServerOptions,
   PendingClient,
 } from "./types";
-import { requestAccessTool } from "./methods/requestAccess";
-import { revokeAccessTool } from "./methods/revokeAccess";
 
 const PERMISSION_LABELS: Record<AccessKey, string> = {
   listSchemas: "list schemas",
@@ -183,20 +128,13 @@ const PERMISSION_LABELS: Record<AccessKey, string> = {
   runQueryTab: "run query tabs",
   closeTab: "close tabs",
   getQueryTabResult: "read query results",
-  selectQueryTabResult: "select query results",
   getTableTabData: "read table tab rows",
-  selectTableTabData: "select table tab rows",
   listSavedQueries: "list saved queries",
   getSavedQuery: "read saved queries",
   createSavedQuery: "create saved queries",
   updateSavedQuery: "edit saved queries",
   deleteSavedQuery: "delete saved queries",
 };
-
-const TOKENLESS_METHODS: readonly string[] = [
-  "listOpenConnections",
-  "requestAccess",
-] satisfies MethodName[];
 
 function normalizeClientName(raw: unknown): string {
   const name = typeof raw === "string" ? raw.trim().slice(0, 100) : "";
@@ -206,6 +144,7 @@ function normalizeClientName(raw: unknown): string {
 /** The socket server for bks. Refuses every call while the CLI is switched off, so bks can say so instead of finding nothing to talk to. */
 export class CliServer extends RpcServer {
   private readonly bksConfig: CliServerOptions["bksConfig"];
+
   readonly pendingClients = new Map<string, PendingClient>();
 
   constructor(options: CliServerOptions) {
@@ -214,140 +153,145 @@ export class CliServer extends RpcServer {
     this.bksConfig = options.bksConfig;
     this.logActivityStarted = this.logActivityStarted.bind(this);
     this.logActivityEnded = this.logActivityEnded.bind(this);
-    this.validateRequest = this.validateRequest.bind(this);
+    this.authorizeRequest = this.authorizeRequest.bind(this);
     this.requestAccess = this.requestAccess.bind(this);
     this.revokeToken = this.revokeToken.bind(this);
     this.revokeMcpClient = this.revokeMcpClient.bind(this);
   }
 
   initialize(): void {
-    this.on("beforeReceive", this.identifyClient);
-    this.on("beforeReceive", this.logActivityStarted);
-    this.on("afterReceive", this.logActivityEnded);
-    this.on("afterReceive", this.limitMcpResult);
+    this.on("onRequest", this.provideDependencies);
+    this.on("onRequest", this.identifyClient);
+    this.on("onRequest", this.logActivityStarted);
+    this.on("beforeValidation", this.authorizeRequest);
+    this.on("beforeValidation", this.requirePermission);
+    this.on("afterRequest", this.logActivityEnded);
+    this.on("afterRequest", this.limitMcpResult);
     this.on("mcpClosed", this.revokeMcpClient);
-    this.on("beforeInvocation", this.validateRequest);
-    this.on("beforeInvocation", this.requirePermission);
 
     this.addMethod("listOpenConnections", listOpenConnections, {
-      mcpTool: listOpenConnectionsTool,
+      paramsSchema: listOpenConnectionsParamsSchema,
+      mcpTool: tools.listOpenConnections,
     });
     this.addMethod("listSchemas", listSchemas, {
-      mcpTool: listSchemasTool,
+      paramsSchema: listSchemasParamsSchema,
+      mcpTool: tools.listSchemas,
     });
     this.addMethod("listTables", listTables, {
-      mcpTool: listTablesTool,
+      paramsSchema: listTablesParamsSchema,
+      mcpTool: tools.listTables,
     });
     this.addMethod("listViews", listViews, {
-      mcpTool: listViewsTool,
+      paramsSchema: listViewsParamsSchema,
+      mcpTool: tools.listViews,
     });
     this.addMethod("listMaterializedViews", listMaterializedViews, {
-      mcpTool: listMaterializedViewsTool,
+      paramsSchema: listMaterializedViewsParamsSchema,
+      mcpTool: tools.listMaterializedViews,
     });
     this.addMethod("listRoutines", listRoutines, {
-      mcpTool: listRoutinesTool,
+      paramsSchema: listRoutinesParamsSchema,
+      mcpTool: tools.listRoutines,
     });
     this.addMethod("listTableColumns", listTableColumns, {
       paramsSchema: listTableColumnsParamsSchema,
-      mcpTool: listTableColumnsTool,
+      mcpTool: tools.listTableColumns,
     });
     this.addMethod("getTableKeys", getTableKeys, {
       paramsSchema: getTableKeysParamsSchema,
-      mcpTool: getTableKeysTool,
+      mcpTool: tools.getTableKeys,
     });
     this.addMethod("listTableIndexes", listTableIndexes, {
       paramsSchema: listTableIndexesParamsSchema,
-      mcpTool: listTableIndexesTool,
+      mcpTool: tools.listTableIndexes,
     });
     this.addMethod("listTableTriggers", listTableTriggers, {
       paramsSchema: listTableTriggersParamsSchema,
-      mcpTool: listTableTriggersTool,
+      mcpTool: tools.listTableTriggers,
     });
     this.addMethod("executeQuery", executeQuery, {
       paramsSchema: executeQueryParamsSchema,
-      mcpTool: executeQueryTool,
+      mcpTool: tools.executeQuery,
     });
     this.addMethod("openTab", openTab, {
       paramsSchema: openTabParamsSchema,
-      mcpTool: openTabTool,
+      mcpTool: tools.openTab,
     });
     this.addMethod("switchTab", switchTab, {
       paramsSchema: switchTabParamsSchema,
-      mcpTool: switchTabTool,
+      mcpTool: tools.switchTab,
     });
-    this.addMethod("listTabs", listTabs, { mcpTool: listTabsTool });
+    this.addMethod("listTabs", listTabs, {
+      paramsSchema: listTabsParamsSchema,
+      mcpTool: tools.listTabs,
+    });
     this.addMethod("getTab", getTab, {
       paramsSchema: getTabParamsSchema,
-      mcpTool: getTabTool,
+      mcpTool: tools.getTab,
     });
     this.addMethod("openTableTab", openTableTab, {
       paramsSchema: openTableTabParamsSchema,
-      mcpTool: openTableTabTool,
+      mcpTool: tools.openTableTab,
     });
     this.addMethod("openTableStructureTab", openTableStructureTab, {
       paramsSchema: openTableStructureTabParamsSchema,
-      mcpTool: openTableStructureTabTool,
+      mcpTool: tools.openTableStructureTab,
     });
     this.addMethod("openSavedQueryTab", openSavedQueryTab, {
       paramsSchema: openSavedQueryTabParamsSchema,
-      mcpTool: openSavedQueryTabTool,
+      mcpTool: tools.openSavedQueryTab,
     });
     this.addMethod("updateTab", updateTab, {
       paramsSchema: updateTabParamsSchema,
-      mcpTool: updateTabTool,
+      mcpTool: tools.updateTab,
     });
     this.addMethod("runQueryTab", runQueryTab, {
       paramsSchema: runQueryTabParamsSchema,
-      mcpTool: runQueryTabTool,
+      mcpTool: tools.runQueryTab,
     });
     this.addMethod("closeTab", closeTab, {
       paramsSchema: closeTabParamsSchema,
-      mcpTool: closeTabTool,
+      mcpTool: tools.closeTab,
     });
     this.addMethod("getQueryTabResult", getQueryTabResult, {
       paramsSchema: getQueryTabResultParamsSchema,
-      mcpTool: getQueryTabResultTool,
-    });
-    this.addMethod("selectQueryTabResult", selectQueryTabResult, {
-      paramsSchema: selectQueryTabResultParamsSchema,
-      mcpTool: selectQueryTabResultTool,
+      mcpTool: tools.getQueryTabResult,
     });
     this.addMethod("getTableTabData", getTableTabData, {
       paramsSchema: getTableTabDataParamsSchema,
-      mcpTool: getTableTabDataTool,
-    });
-    this.addMethod("selectTableTabData", selectTableTabData, {
-      paramsSchema: selectTableTabDataParamsSchema,
-      mcpTool: selectTableTabDataTool,
+      mcpTool: tools.getTableTabData,
     });
     this.addMethod("listSavedQueries", listSavedQueries, {
-      mcpTool: listSavedQueriesTool,
+      paramsSchema: listSavedQueriesParamsSchema,
+      mcpTool: tools.listSavedQueries,
     });
     this.addMethod("getSavedQuery", getSavedQuery, {
       paramsSchema: getSavedQueryParamsSchema,
-      mcpTool: getSavedQueryTool,
+      mcpTool: tools.getSavedQuery,
     });
     this.addMethod("createSavedQuery", createSavedQuery, {
       paramsSchema: createSavedQueryParamsSchema,
-      mcpTool: createSavedQueryTool,
+      mcpTool: tools.createSavedQuery,
     });
     this.addMethod("updateSavedQuery", updateSavedQuery, {
       paramsSchema: updateSavedQueryParamsSchema,
-      mcpTool: updateSavedQueryTool,
+      mcpTool: tools.updateSavedQuery,
     });
     this.addMethod("deleteSavedQuery", deleteSavedQuery, {
       paramsSchema: deleteSavedQueryParamsSchema,
-      mcpTool: deleteSavedQueryTool,
+      mcpTool: tools.deleteSavedQuery,
     });
     this.addMethod("requestAccess", this.requestAccess, {
-      mcpTool: requestAccessTool,
+      paramsSchema: requestAccessParamsSchema,
+      mcpTool: tools.requestAccess,
     });
     this.addMethod("revokeToken", this.revokeToken, {
-      mcpTool: revokeAccessTool,
+      paramsSchema: revokeTokenParamsSchema,
+      mcpTool: tools.revokeToken,
     });
   }
 
-  private async validateRequest(params: unknown, context: CliRequestContext) {
+  private async authorizeRequest(params: unknown, context: CliRequestContext) {
     if (this.bksConfig.cliSystem.disabled) {
       throw new CliError(
         "CLI_DISABLED",
@@ -360,14 +304,11 @@ export class CliServer extends RpcServer {
       );
     }
 
-    const method = context.request.method;
-    const token = params?.["token"];
-
-    if (token == null && TOKENLESS_METHODS.includes(method)) {
-      return;
-    }
-
-    if (context.mcp && !context.client) {
+    if (
+      context.mcp &&
+      !context.client &&
+      this.paramsSchemas.get(context.request.method)?.shape.token
+    ) {
       throw new CliError(
         "NOT_APPROVED",
         "This client has no access to the connection.",
@@ -380,19 +321,16 @@ export class CliServer extends RpcServer {
       );
     }
 
-    if (token == null && !context.mcp) {
-      throw new CliError("NOT_APPROVED", "This command needs a token.", {
-        hint:
-          "Run `bks request-access`, approve it in Beekeeper Studio, " +
-          "then pass the token it prints with --token.",
-      });
-    }
-
-    if (!context.client) {
+    if (params?.["token"] != null && !context.client) {
       throw new CliError("INVALID_TOKEN", "The token is not valid.", {
         hint: "Run `bks request-access` to get a new token.",
       });
     }
+  }
+
+  private provideDependencies(context: CliRequestContext): void {
+    context.appdb = { FavoriteQuery };
+    context.connectedStates = getConnectedStates();
   }
 
   private identifyClient(context: CliRequestContext): void {
@@ -407,6 +345,10 @@ export class CliServer extends RpcServer {
       if (approved.length === 1) {
         context.state = approved[0];
         context.client = approved[0].findMcpClient(context.mcp.id);
+        context.queryPermissionChecker = new QueryPermissionChecker(
+          context.state.connection.dialect,
+          context.client.access,
+        );
       }
 
       return;
@@ -428,6 +370,10 @@ export class CliServer extends RpcServer {
 
     context.client = client;
     context.state = state(client.connectionId);
+    context.queryPermissionChecker = new QueryPermissionChecker(
+      context.state.connection.dialect,
+      client.access,
+    );
   }
 
   private logActivityStarted(context: CliRequestContext): void {
@@ -449,29 +395,22 @@ export class CliServer extends RpcServer {
     this.log.info(entry);
   }
 
-
   private async requirePermission(
     _params: unknown,
     context: CliRequestContext,
   ): Promise<void> {
     const method = context.request.method;
 
-    if (TOKENLESS_METHODS.includes(method)) {
+    if (!context.client) {
       return;
     }
 
-    const permission = context.client.access[method];
-
-    if (permission === "deny") {
+    if (context.client.access[method] === "deny") {
       throw new CliError(
         "NOT_PERMITTED",
         `This client is not allowed to ${PERMISSION_LABELS[method]} on this connection.`,
         CHANGE_ACCESS_HINTS,
       );
-    }
-
-    if (permission === "always-ask") {
-      await confirm(context, PERMISSION_LABELS[method]);
     }
   }
 
@@ -480,7 +419,10 @@ export class CliServer extends RpcServer {
     params: RequestAccessParams,
     context: CliRequestContext,
   ): Promise<RequestAccessResult> {
-    const result = await listOpenConnections({}, context);
+    const result = await listOpenConnections(
+      {},
+      { ...context, connectedStates: getConnectedStates() },
+    );
     const all = result.connections;
     const details = { connections: all };
     const pickOne =

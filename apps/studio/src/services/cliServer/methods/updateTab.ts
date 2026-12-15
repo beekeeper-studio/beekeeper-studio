@@ -1,23 +1,30 @@
-import type { UpdateTabParams } from "@beekeeperstudio/client";
-import { z } from "zod";
-import type { CliRequestContext } from "../types";
-import { findQueryTab, tabIdSchema } from "../helpers";
+import { CliError, type UpdateTabParams } from "@beekeeperstudio/client";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { connectionProp, tabIdProp } from "../mcpHelpers";
+import { z } from "zod";
+import { connectionProp, tabIdProp, tokenProp } from "@/cli/params";
+import type { CliRequestContext } from "../types";
 
 export async function updateTab(
   params: UpdateTabParams,
   context: CliRequestContext,
 ): Promise<void> {
-  const tab = await findQueryTab(context, Number(params.tabId));
+  const tabs = await context.state.rendererClient.request("tabs/list", {});
+  const tab = tabs.find((t) => t.id === params.tabId);
+  if (tab?.tabType !== "query") {
+    throw new CliError("NOT_FOUND", `No open query tab with id ${params.tabId}.`, {
+      hint: "Run `bks tab list` to see the open tabs.",
+      mcpHint: "Call `list_tabs` to see the open tabs.",
+    });
+  }
   await context.state.rendererClient.request("tabs/update", {
-    tabId: tab.id,
+    tabId: params.tabId,
     sql: params.sql,
   });
 }
 
 export const updateTabParamsSchema = z.object({
-  tabId: tabIdSchema,
+  token: tokenProp,
+  tabId: tabIdProp,
   sql: z
     .string({ error: "update needs the new SQL for the tab." })
     .describe("New SQL for the query tab's editor. It is not run or saved."),
@@ -29,8 +36,8 @@ export const updateTabTool: McpTool = {
   description:
     "Replace the SQL in an open query tab's editor. The SQL is not run or saved.",
   inputSchema: updateTabParamsSchema
-    .safeExtend({ tabId: tabIdProp, connection: connectionProp })
-    .strict(),
+    .omit({ token: true })
+    .safeExtend({ connection: connectionProp.optional() }),
   annotations: {
     readOnlyHint: false,
     destructiveHint: true,

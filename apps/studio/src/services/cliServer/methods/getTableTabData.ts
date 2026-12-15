@@ -1,26 +1,35 @@
-import type {
-  QueryTabResultParams,
-  TableTabData,
+import {
+  CliError,
+  type QueryTabResultParams,
+  type TableTabData,
 } from "@beekeeperstudio/client";
-import { z } from "zod";
-import type { CliRequestContext } from "../types";
-import { findTableTab, tabIdSchema } from "../helpers";
-import { toJsonValue } from "./executeQuery";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { connectionProp, tabIdProp } from "../mcpHelpers";
+import { z } from "zod";
+import { connectionProp, tabIdProp, tokenProp } from "@/cli/params";
+import type { CliRequestContext } from "../types";
+import { toJsonValue } from "../helpers";
 
 /** The rows a table tab shows, or only the cells the user selected. */
 export async function getTableTabData(
   params: QueryTabResultParams,
   context: CliRequestContext,
 ): Promise<TableTabData> {
-  const tab = await findTableTab(context, Number(params.tabId));
+  const tabs = await context.state.rendererClient.request("tabs/list", {});
+  const tab = tabs.find((t) => t.id === params.tabId);
+  if (tab?.tabType !== "table") {
+    throw new CliError("NOT_FOUND", `No open table tab with id ${params.tabId}.`, {
+      hint: "Run `bks tab list` to see the open tabs.",
+      mcpHint: "Call `list_tabs` to see the open tabs.",
+    });
+  }
+
   const data = await context.state.rendererClient.request(
     "tableTable/{tabId}/getData",
-    { tabId: tab.id, selected: params.selected ?? false },
+    { tabId: params.tabId, selected: params.selected ?? false },
   );
+
   return {
-    tabId: tab.id,
+    tabId: params.tabId,
     ranges: data.ranges.map((range) => ({
       columns: range.columns,
       rows: range.rows.map((row) => row.map(toJsonValue)),
@@ -29,8 +38,12 @@ export async function getTableTabData(
 }
 
 export const getTableTabDataParamsSchema = z.object({
-  tabId: tabIdSchema,
-  selected: z.boolean().optional(),
+  token: tokenProp,
+  tabId: tabIdProp,
+  selected: z
+    .boolean()
+    .describe("Only the cells the user selected. Defaults to false.")
+    .optional(),
 });
 
 export const getTableTabDataTool: McpTool = {
@@ -39,15 +52,8 @@ export const getTableTabDataTool: McpTool = {
   description:
     "Get the columns and rows a table tab shows, or only the cells the user selected in it.",
   inputSchema: getTableTabDataParamsSchema
-    .safeExtend({
-      tabId: tabIdProp,
-      selected: z
-        .boolean()
-        .describe("Only the cells the user selected. Defaults to false.")
-        .optional(),
-      connection: connectionProp,
-    })
-    .strict(),
+    .omit({ token: true })
+    .safeExtend({ connection: connectionProp.optional() }),
   annotations: {
     readOnlyHint: true,
     openWorldHint: false,

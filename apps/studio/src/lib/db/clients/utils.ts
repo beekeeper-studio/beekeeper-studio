@@ -378,10 +378,7 @@ export function isAllowedReadOnlyQuery (identifiedQueries: IdentifyResult[], rea
   return (!readOnlyMode || readOnlyMode && identifiedQueries.every(f => ['LISTING', 'INFORMATION'].includes(f.executionType?.toUpperCase())))
 }
 
-export const errorMessages = {
-  readOnly: 'Write action(s) not allowed in Read-Only Mode.',
-  maxReservedConnections: 'You have reserved the max connections available for manual transactions. Stop one of your active transactions to start a new one.'
-}
+export { errorMessages } from '@/lib/db/errorMessages'
 
 export async function resolveAWSCredentials(iamOptions: IamAuthOptions): Promise<AWSCredentials> {
   if (iamOptions.accessKeyId && iamOptions.secretAccessKey) {

@@ -13,6 +13,7 @@
         <permission-select
           :value="value[option.key]"
           :disabled="disabled"
+          :askable="queryKeys.includes(option.key)"
           @input="update({ [option.key]: $event })"
         />
       </control-row>
@@ -22,7 +23,7 @@
 
 <script lang="ts">
 import Vue, { PropType } from "vue";
-import type { Access } from "@beekeeperstudio/client";
+import { QUERY_ACCESS_EXECUTION_TYPES, type Access } from "@beekeeperstudio/client";
 import ControlRow from "@/components/common/ControlRow.vue";
 import PermissionSelect from "@/components/common/modals/config/pages/cli/PermissionSelect.vue";
 
@@ -87,14 +88,12 @@ const GROUPS: AccessGroup[] = [
     title: "Query Tab Results",
     options: [
       { key: "getQueryTabResult", title: "Read", description: "The result shown in a query tab, or the cells selected in it." },
-      { key: "selectQueryTabResult", title: "Select", description: "Selects cells in a query tab's result, replacing the user's selection." },
     ],
   },
   {
     title: "Table Tab",
     options: [
       { key: "getTableTabData", title: "Read", description: "The rows a table tab shows, or the cells selected in them." },
-      { key: "selectTableTabData", title: "Select", description: "Selects cells in a table tab, replacing the user's selection." },
     ],
   },
 ];
@@ -114,6 +113,9 @@ export default Vue.extend({
     },
   },
   computed: {
+    queryKeys(): string[] {
+      return Object.keys(QUERY_ACCESS_EXECUTION_TYPES);
+    },
     visibleGroups(): AccessGroup[] {
       return GROUPS.map((group) => ({
         ...group,

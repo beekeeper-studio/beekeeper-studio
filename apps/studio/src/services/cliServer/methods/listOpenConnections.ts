@@ -2,19 +2,17 @@ import type {
   ConnectionsParams,
   ConnectionsResult,
 } from "@beekeeperstudio/client";
-import { getConnectedStates } from "@/handlers/handlerState";
+import type { McpTool } from "@beekeeperstudio/rpc";
+import { z } from "zod";
 import type { CliRequestContext } from "../types";
 import { connectionDisplayName } from "../helpers";
-import { z } from "zod";
-import type { McpTool } from "@beekeeperstudio/rpc";
 
 export async function listOpenConnections(
   _params: ConnectionsParams,
-  _context: CliRequestContext,
+  context: CliRequestContext,
 ): Promise<ConnectionsResult> {
-  const connectedStates = getConnectedStates();
   return {
-    connections: connectedStates.map((state) => {
+    connections: context.connectedStates.map((state) => {
       const connectionType =
         state.usedConfig?.connectionType ||
         state.connection?.connectionType ||
@@ -34,12 +32,14 @@ export async function listOpenConnections(
   };
 }
 
+export const listOpenConnectionsParamsSchema = z.object({});
+
 export const listOpenConnectionsTool: McpTool = {
   name: "list_open_connections",
   title: "List open connections",
   description:
     "List the database connections open in Beekeeper Studio. Needs no approval.",
-  inputSchema: z.strictObject({}),
+  inputSchema: listOpenConnectionsParamsSchema,
   annotations: {
     readOnlyHint: true,
     openWorldHint: false,

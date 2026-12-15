@@ -149,7 +149,7 @@
       rendererMethods() {
         return [
           { method: "cli/requestAccess", handler: this.requestCliAccess },
-          { method: "cli/confirmAction", handler: this.confirmCliAction },
+          { method: "cli/confirmQuery", handler: this.confirmCliAction },
           { method: "cli/activityStarted", handler: this.onCliActivityStarted },
           { method: "cli/activityEnded", handler: this.onCliActivityEnded },
         ];

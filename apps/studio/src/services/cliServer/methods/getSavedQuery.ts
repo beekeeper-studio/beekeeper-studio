@@ -1,21 +1,33 @@
-import type {
-  SavedQueryParams,
-  SavedQueryResult,
+import {
+  CliError,
+  type SavedQueryParams,
+  type SavedQueryResult,
 } from "@beekeeperstudio/client";
-import { z } from "zod";
-import type { CliRequestContext } from "../types";
-import { loadSavedQuery } from "../helpers";
 import type { McpTool } from "@beekeeperstudio/rpc";
-import { connectionProp, savedQueryIdProp } from "../mcpHelpers";
+import { z } from "zod";
+import { connectionProp, savedQueryIdProp, tokenProp } from "@/cli/params";
+import type { CliRequestContext } from "../types";
 
 export async function getSavedQuery(
   params: SavedQueryParams,
-  _context: CliRequestContext,
+  context: CliRequestContext,
 ): Promise<SavedQueryResult> {
-  return { savedQuery: await loadSavedQuery(Number(params.id)) };
+  // text is not selected by default.
+  const query = await context.appdb.FavoriteQuery.createQueryBuilder("q")
+    .addSelect("q.text")
+    .where("q.id = :id", { id: params.id })
+    .getOne();
+  if (!query) {
+    throw new CliError("NOT_FOUND", `No saved query with id ${params.id}.`, {
+      hint: "Run `bks saved-query list` to see the ids.",
+      mcpHint: "Call `list_saved_queries` to see the ids.",
+    });
+  }
+  return { savedQuery: { ...query.toSummary(), text: query.text } };
 }
 
 export const getSavedQueryParamsSchema = z.object({
+  token: tokenProp,
   id: savedQueryIdProp,
 });
 
@@ -24,8 +36,8 @@ export const getSavedQueryTool: McpTool = {
   title: "Get a saved query",
   description: "Get a saved query, its full SQL included.",
   inputSchema: getSavedQueryParamsSchema
-    .safeExtend({ connection: connectionProp })
-    .strict(),
+    .omit({ token: true })
+    .safeExtend({ connection: connectionProp.optional() }),
   annotations: {
     readOnlyHint: true,
     openWorldHint: false,

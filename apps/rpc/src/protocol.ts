@@ -8,6 +8,7 @@ import {
   type JSONRPCResponse,
 } from "json-rpc-2.0";
 import type { McpCaller } from "./mcp";
+import type { Logger } from "./SocketServerPort";
 
 export interface RequestOptions {
   /** Id for this request, so it can be cancelled with cancel(). Generated when left out. */
@@ -28,6 +29,7 @@ export interface RequestContext {
   startedAt: number;
   /** Set for calls from an MCP client. Comes from its socket, never from the params. */
   mcp?: McpCaller;
+  log: Logger;
 }
 
 

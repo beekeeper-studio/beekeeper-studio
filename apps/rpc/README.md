@@ -15,6 +15,18 @@
 
 `@beekeeperstudio/rpc` is the JSON-RPC layer behind the Beekeeper Studio CLI socket: the wire protocol and its types, `RpcClient` and `RpcServer`, the socket ports and the socket path. Scripts should use [`@beekeeperstudio/client`](../client/README.md) instead.
 
+## Lifecycle
+
+```
+Client sends a request
+  → onRequest
+  → beforeValidation
+  → params are checked against `paramsSchema` or McpTool.inputSchema
+  → >>method handler runs<<
+  → afterRequest
+  → reply is sent to the client
+```
+
 ## Contributing
 
 Run the tests and the type check from this folder:

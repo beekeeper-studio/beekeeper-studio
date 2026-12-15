@@ -1,5 +1,4 @@
 import _ from 'lodash'
-import CodeMirror from 'codemirror'
 import { Version } from '@/common/version'
 import { ExtendedTableColumn } from '@/lib/db/models'
 

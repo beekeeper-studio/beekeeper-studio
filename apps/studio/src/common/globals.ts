@@ -29,6 +29,8 @@ export default {
   azureCloudTokenUrl: 'https://app.beekeeperstudio.io/api/cloud_tokens',
   azureCloudScopes: ['https://database.windows.net/.default', 'offline_access'],
   cli: {
+    /** Hard cap on the number of rows a single `executeQuery` result returns. */
+    maxQueryRows: 20000,
     readOnlyAccess: {
       listSchemas: "allow",
       listTables: "allow",
@@ -60,9 +62,7 @@ export default {
       runQueryTab: "deny",
       closeTab: "deny",
       getQueryTabResult: "deny",
-      selectQueryTabResult: "deny",
       getTableTabData: "deny",
-      selectTableTabData: "deny",
     } satisfies Access,
     fullAccess: {
       listSchemas: "allow",
@@ -95,12 +95,14 @@ export default {
       runQueryTab: "allow",
       closeTab: "allow",
       getQueryTabResult: "allow",
-      selectQueryTabResult: "allow",
       getTableTabData: "allow",
-      selectTableTabData: "allow",
     } satisfies Access,
     mcp: {
       description: "Browse and query the databases open in the Beekeeper Studio desktop app.",
+      /** Largest message an agent may send, in bytes. */
+      maxBufferSize: 16 * 1024 * 1024,
+      /** Rows per statement that execute_query returns when the call doesn't say. */
+      defaultMaxRows: 100,
       /** Sent to AI agents when they connect, to explain how to use the tools. */
       instructions: [
         "These tools work with the database connections that are open in the Beekeeper Studio desktop app.",

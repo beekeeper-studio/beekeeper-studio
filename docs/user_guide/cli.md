@@ -49,8 +49,8 @@ Commands:
   structure-tab                 Open structure tabs
   saved-query                   Read and write the queries saved in the app
   mcp                           Connect an AI agent over the Model Context
-                                Protocol: pipes stdin and stdout to the MCP
-                                server in the app
+                                Protocol, on stdin and stdout. Keeps running
+                                while the app is closed
   help [command]                display help for command
 ```
 
@@ -114,7 +114,7 @@ The request shows the client's name and a preset to start from:
 - **Full access**: reads, writes and runs any statement.
 - **Custom**: granular access control over each option.
 
-In **Custom**, each option can be **Allow**, **Always ask** or **Deny**:
+In **Custom**, each option can be **Allow** or **Deny**. The **Run custom queries** options can also be **Always ask**:
 
 | Option | Covers |
 |---|---|
@@ -506,7 +506,7 @@ bks saved-query delete <id> [options]
 
 ### `mcp`
 
-Connects an AI agent over the Model Context Protocol. It pipes stdin and stdout to the MCP server in the app, so it takes no `--token` and no other options besides `--socket`. See [Using it as an MCP server](#using-it-as-an-mcp-server).
+Connects an AI agent over the Model Context Protocol, on stdin and stdout. It takes no `--token` and no other options besides `--socket`. See [Using it as an MCP server](#using-it-as-an-mcp-server).
 
 ```bash
 bks mcp
@@ -569,7 +569,7 @@ Use the `bks` command to work with my database through Beekeeper Studio. Run `bk
 
 ## Using it as an MCP server
 
-Agents that use the [Model Context Protocol](https://modelcontextprotocol.io) can run `bks mcp` as an MCP server instead of running `bks` commands. `bks mcp` passes the agent's messages to the MCP server in the app and its replies back. Access is approved in the app, the same as for `bks request-access`, and the agent never sees a token.
+Agents that use the [Model Context Protocol](https://modelcontextprotocol.io) can run `bks mcp` as an MCP server instead of running `bks` commands. `bks mcp` gives the agent the app's tools and passes each call on to the app. Access is approved in the app, the same as for `bks request-access`, and the agent never sees a token.
 
 The **MCP / CLI** page in Settings has the setup for Claude Code and Claude Desktop, with the path to `bks` filled in: click **Set up…** next to **Connect Claude Code**.
 
@@ -610,11 +610,13 @@ Use the full path to `bks` for `command`. Claude Desktop doesn't start it from a
 
 Most agents take the same JSON: `command` is the path to `bks` and `args` is `["mcp"]`. With the Linux AppImage, `command` is the AppImage and `args` is `["bks", "mcp"]`.
 
-Beekeeper Studio has to be running when the agent starts `bks mcp`. If the app quits, `bks mcp` exits and the agent shows the server as failed. Reconnect it once the app is running again; in Claude Code, that's **Reconnect** in `/mcp`.
+The agent can start `bks mcp` while Beekeeper Studio is closed, and it keeps running when the app quits. The agent sees the tools either way, but a call fails with `NOT_RUNNING` until the app is open again. Access approved before the app quit has to be approved again.
+
+After Beekeeper Studio updates, restart the server in the agent so that `bks mcp` matches the app; in Claude Code, that's **Reconnect** in `/mcp`.
 
 ## How it works
 
-`bks` sends one request over a local socket (a named pipe on Windows) that only your user account can open, and prints the reply. `bks mcp` keeps its connection open for as long as the agent runs it. Nothing is exposed on the network and no credentials leave the app.
+`bks` sends one request over a local socket (a named pipe on Windows) that only your user account can open, and prints the reply. `bks mcp` connects when the agent first calls a tool, and keeps that connection open while the app runs. Nothing is exposed on the network and no credentials leave the app.
 
 ## How clients are identified and approved
 

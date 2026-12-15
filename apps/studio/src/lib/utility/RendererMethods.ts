@@ -4,6 +4,7 @@ import type {
 } from "@/services/cliServer/auditLog";
 import type { CliClientSnapshot } from "@/services/cliServer/types";
 import type { RequestContext } from "@beekeeperstudio/rpc";
+import type { TransportFavoriteQuery } from "@/common/transport";
 import type {
   Access,
   TabType,
@@ -62,13 +63,6 @@ export interface GetResultParams {
   selected: boolean;
 }
 
-export interface SelectRangeParams {
-  tabId: number;
-  fromRow: number;
-  toRow: number;
-  columns?: string[];
-}
-
 export interface RunQueryTabParams {
   tabId: number;
   /** The SQL that was checked against the client's permissions; exactly this runs. */
@@ -101,6 +95,10 @@ export interface RendererMethods {
     params: OpenSavedQueryTabParams,
     context: RequestContext,
   ) => Promise<number>;
+  "tabs/exists": (
+    params: TabIdParams,
+    context: RequestContext,
+  ) => Promise<boolean>;
   "tabs/update": (
     params: UpdateTabParams,
     context: RequestContext,
@@ -113,27 +111,27 @@ export interface RendererMethods {
     params: GetResultParams,
     context: RequestContext,
   ) => Promise<Omit<QueryTabResult, "tabId">>;
-  "tabQueryEditor/{tabId}/selectRange": (
-    params: SelectRangeParams,
-    context: RequestContext,
-  ) => Promise<Omit<QueryTabResult, "tabId">>;
   "tableTable/{tabId}/getData": (
     params: GetResultParams,
-    context: RequestContext,
-  ) => Promise<Omit<TableTabData, "tabId">>;
-  "tableTable/{tabId}/selectRange": (
-    params: SelectRangeParams,
     context: RequestContext,
   ) => Promise<Omit<TableTabData, "tabId">>;
   "coreTabs/closeTab": (
     params: TabIdParams,
     context: RequestContext,
   ) => Promise<boolean>;
+  "appdb/query/saved": (
+    params: { obj: TransportFavoriteQuery },
+    context: RequestContext,
+  ) => Promise<void>;
+  "appdb/query/removed": (
+    params: { obj: TransportFavoriteQuery },
+    context: RequestContext,
+  ) => Promise<void>;
   "cli/requestAccess": (
     params: ApprovalRequester,
     context: RequestContext,
   ) => Promise<Access>;
-  "cli/confirmAction": (
+  "cli/confirmQuery": (
     params: ActionRequest,
     context: RequestContext,
   ) => Promise<ActionAnswer>;
