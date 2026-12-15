@@ -12,6 +12,23 @@ export const updateTabParamsSchema = z.object({
     .describe("New SQL for the query tab's editor. It is not run or saved."),
 });
 
+export const updateTabTool: McpTool = {
+  name: "update_tab",
+  title: "Update a query tab",
+  description:
+    "Replace the SQL in an open query tab's editor. The SQL is not run or saved.",
+  inputSchema: updateTabParamsSchema
+    .omit({ token: true })
+    .safeExtend({ connection: connectionProp.optional() }),
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: true,
+    openWorldHint: false,
+    title: "Update a query tab",
+  },
+};
+
 export async function updateTab(
   params: UpdateTabParams,
   context: CliRequestContext,
@@ -29,28 +46,3 @@ export async function updateTab(
     sql: params.sql,
   });
 }
-
-export const updateTabParamsSchema = z.object({
-  token: tokenProp,
-  tabId: tabIdProp,
-  sql: z
-    .string({ error: "update needs the new SQL for the tab." })
-    .describe("New SQL for the query tab's editor. It is not run or saved."),
-});
-
-export const updateTabTool: McpTool = {
-  name: "update_tab",
-  title: "Update a query tab",
-  description:
-    "Replace the SQL in an open query tab's editor. The SQL is not run or saved.",
-  inputSchema: updateTabParamsSchema
-    .omit({ token: true })
-    .safeExtend({ connection: connectionProp.optional() }),
-  annotations: {
-    readOnlyHint: false,
-    destructiveHint: true,
-    idempotentHint: true,
-    openWorldHint: false,
-    title: "Update a query tab",
-  },
-};

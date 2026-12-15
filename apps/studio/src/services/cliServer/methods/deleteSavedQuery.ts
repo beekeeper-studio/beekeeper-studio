@@ -13,6 +13,22 @@ export const deleteSavedQueryParamsSchema = z.object({
   id: savedQueryIdProp,
 });
 
+export const deleteSavedQueryTool: McpTool = {
+  name: "delete_saved_query",
+  title: "Delete a saved query",
+  description: "Delete a query saved in Beekeeper Studio.",
+  inputSchema: deleteSavedQueryParamsSchema
+    .omit({ token: true })
+    .safeExtend({ connection: connectionProp.optional() }),
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: true,
+    openWorldHint: false,
+    title: "Delete a saved query",
+  },
+};
+
 export async function deleteSavedQuery(
   params: SavedQueryParams,
   context: CliRequestContext,
@@ -30,24 +46,3 @@ export async function deleteSavedQuery(
   });
   return { deleted: params.id };
 }
-
-export const deleteSavedQueryParamsSchema = z.object({
-  token: tokenProp,
-  id: savedQueryIdProp,
-});
-
-export const deleteSavedQueryTool: McpTool = {
-  name: "delete_saved_query",
-  title: "Delete a saved query",
-  description: "Delete a query saved in Beekeeper Studio.",
-  inputSchema: deleteSavedQueryParamsSchema
-    .omit({ token: true })
-    .safeExtend({ connection: connectionProp.optional() }),
-  annotations: {
-    readOnlyHint: false,
-    destructiveHint: true,
-    idempotentHint: true,
-    openWorldHint: false,
-    title: "Delete a saved query",
-  },
-};

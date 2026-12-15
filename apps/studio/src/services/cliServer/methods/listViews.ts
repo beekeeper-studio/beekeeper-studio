@@ -9,6 +9,20 @@ export const listViewsParamsSchema = z.object({
   schema: schemaProp.optional(),
 });
 
+export const listViewsTool: McpTool = {
+  name: "list_views",
+  title: "List views",
+  description: "List the views in the database.",
+  inputSchema: listViewsParamsSchema
+    .omit({ token: true })
+    .safeExtend({ connection: connectionProp.optional() }),
+  annotations: {
+    readOnlyHint: true,
+    openWorldHint: false,
+    title: "List views",
+  },
+};
+
 export async function listViews(
   params: ViewsParams,
   context: CliRequestContext,
@@ -24,22 +38,3 @@ export async function listViews(
     })),
   };
 }
-
-export const listViewsParamsSchema = z.object({
-  token: tokenProp,
-  schema: schemaProp.optional(),
-});
-
-export const listViewsTool: McpTool = {
-  name: "list_views",
-  title: "List views",
-  description: "List the views in the database.",
-  inputSchema: listViewsParamsSchema
-    .omit({ token: true })
-    .safeExtend({ connection: connectionProp.optional() }),
-  annotations: {
-    readOnlyHint: true,
-    openWorldHint: false,
-    title: "List views",
-  },
-};

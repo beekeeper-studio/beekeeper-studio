@@ -9,6 +9,20 @@ export const listTablesParamsSchema = z.object({
   schema: schemaProp.optional(),
 });
 
+export const listTablesTool: McpTool = {
+  name: "list_tables",
+  title: "List tables",
+  description: "List the tables in the database.",
+  inputSchema: listTablesParamsSchema
+    .omit({ token: true })
+    .safeExtend({ connection: connectionProp.optional() }),
+  annotations: {
+    readOnlyHint: true,
+    openWorldHint: false,
+    title: "List tables",
+  },
+};
+
 export async function listTables(
   params: TablesParams,
   context: CliRequestContext,
@@ -24,22 +38,3 @@ export async function listTables(
     })),
   };
 }
-
-export const listTablesParamsSchema = z.object({
-  token: tokenProp,
-  schema: schemaProp.optional(),
-});
-
-export const listTablesTool: McpTool = {
-  name: "list_tables",
-  title: "List tables",
-  description: "List the tables in the database.",
-  inputSchema: listTablesParamsSchema
-    .omit({ token: true })
-    .safeExtend({ connection: connectionProp.optional() }),
-  annotations: {
-    readOnlyHint: true,
-    openWorldHint: false,
-    title: "List tables",
-  },
-};

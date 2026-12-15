@@ -19,6 +19,20 @@ export const listTableIndexesParamsSchema = z.object({
   schema: schemaProp.optional(),
 });
 
+export const listTableIndexesTool: McpTool = {
+  name: "list_table_indexes",
+  title: "List table indexes",
+  description: "List the indexes of a table. Views have none.",
+  inputSchema: listTableIndexesParamsSchema
+    .omit({ token: true })
+    .safeExtend({ connection: connectionProp.optional() }),
+  annotations: {
+    readOnlyHint: true,
+    openWorldHint: false,
+    title: "List table indexes",
+  },
+};
+
 export async function listTableIndexes(
   params: TableParams,
   context: CliRequestContext,
@@ -41,23 +55,3 @@ export async function listTableIndexes(
   );
   return { indexes };
 }
-
-export const listTableIndexesParamsSchema = z.object({
-  token: tokenProp,
-  name: tableProp,
-  schema: schemaProp.optional(),
-});
-
-export const listTableIndexesTool: McpTool = {
-  name: "list_table_indexes",
-  title: "List table indexes",
-  description: "List the indexes of a table. Views have none.",
-  inputSchema: listTableIndexesParamsSchema
-    .omit({ token: true })
-    .safeExtend({ connection: connectionProp.optional() }),
-  annotations: {
-    readOnlyHint: true,
-    openWorldHint: false,
-    title: "List table indexes",
-  },
-};

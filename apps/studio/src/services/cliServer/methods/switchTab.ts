@@ -6,20 +6,6 @@ import type { CliRequestContext } from "../types";
 
 export const switchTabParamsSchema = z.object({
   token: tokenProp,
-  tabId: tabIdProp,
-});
-
-export async function switchTab(
-  params: SwitchTabParams,
-  context: CliRequestContext,
-): Promise<void> {
-  await context.state.rendererClient.request("coreTabs/switchTab", {
-    tabId: params.tabId,
-  });
-}
-
-export const switchTabParamsSchema = z.object({
-  token: tokenProp,
   tabId: z
     .number({ error: "A tab id is needed." })
     .describe("Id of the tab."),
@@ -41,3 +27,12 @@ export const switchTabTool: McpTool = {
     title: "Switch tab",
   },
 };
+
+export async function switchTab(
+  params: SwitchTabParams,
+  context: CliRequestContext,
+): Promise<void> {
+  await context.state.rendererClient.request("coreTabs/switchTab", {
+    tabId: params.tabId,
+  });
+}

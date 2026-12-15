@@ -34,3 +34,14 @@ export const openTabTool: McpTool = {
     title: "Open a tab",
   },
 };
+
+export async function openTab(
+  params: OpenTabParams,
+  context: CliRequestContext,
+): Promise<OpenTabResult> {
+  const tabId = await context.state.rendererClient.request("coreTabs/openTab", {
+    tab: params.tab,
+    sql: params.sql,
+  });
+  return { tabId };
+}

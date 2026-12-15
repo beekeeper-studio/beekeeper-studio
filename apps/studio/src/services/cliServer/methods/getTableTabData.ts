@@ -12,8 +12,26 @@ import { toJsonValue } from "../helpers";
 export const getTableTabDataParamsSchema = z.object({
   token: tokenProp,
   tabId: tabIdProp,
-  selected: z.boolean().optional(),
+  selected: z
+    .boolean()
+    .describe("Only the cells the user selected. Defaults to false.")
+    .optional(),
 });
+
+export const getTableTabDataTool: McpTool = {
+  name: "get_table_tab_data",
+  title: "Get a table tab's rows",
+  description:
+    "Get the columns and rows a table tab shows, or only the cells the user selected in it.",
+  inputSchema: getTableTabDataParamsSchema
+    .omit({ token: true })
+    .safeExtend({ connection: connectionProp.optional() }),
+  annotations: {
+    readOnlyHint: true,
+    openWorldHint: false,
+    title: "Get a table tab's rows",
+  },
+};
 
 /** The rows a table tab shows, or only the cells the user selected. */
 export async function getTableTabData(
@@ -42,27 +60,3 @@ export async function getTableTabData(
     })),
   };
 }
-
-export const getTableTabDataParamsSchema = z.object({
-  token: tokenProp,
-  tabId: tabIdProp,
-  selected: z
-    .boolean()
-    .describe("Only the cells the user selected. Defaults to false.")
-    .optional(),
-});
-
-export const getTableTabDataTool: McpTool = {
-  name: "get_table_tab_data",
-  title: "Get a table tab's rows",
-  description:
-    "Get the columns and rows a table tab shows, or only the cells the user selected in it.",
-  inputSchema: getTableTabDataParamsSchema
-    .omit({ token: true })
-    .safeExtend({ connection: connectionProp.optional() }),
-  annotations: {
-    readOnlyHint: true,
-    openWorldHint: false,
-    title: "Get a table tab's rows",
-  },
-};

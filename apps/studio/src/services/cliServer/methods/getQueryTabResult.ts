@@ -12,8 +12,26 @@ import { toJsonValue } from "../helpers";
 export const getQueryTabResultParamsSchema = z.object({
   token: tokenProp,
   tabId: tabIdProp,
-  selected: z.boolean().optional(),
+  selected: z
+    .boolean()
+    .describe("Only the cells the user selected. Defaults to false.")
+    .optional(),
 });
+
+export const getQueryTabResultTool: McpTool = {
+  name: "get_query_tab_result",
+  title: "Get a query tab's result",
+  description:
+    "Get the result shown in a query tab's result table, or only the cells the user selected in it.",
+  inputSchema: getQueryTabResultParamsSchema
+    .omit({ token: true })
+    .safeExtend({ connection: connectionProp.optional() }),
+  annotations: {
+    readOnlyHint: true,
+    openWorldHint: false,
+    title: "Get a query tab's result",
+  },
+};
 
 /** The shown result of a query tab, or only the cells the user selected. */
 export async function getQueryTabResult(
@@ -43,27 +61,3 @@ export async function getQueryTabResult(
     })),
   };
 }
-
-export const getQueryTabResultParamsSchema = z.object({
-  token: tokenProp,
-  tabId: tabIdProp,
-  selected: z
-    .boolean()
-    .describe("Only the cells the user selected. Defaults to false.")
-    .optional(),
-});
-
-export const getQueryTabResultTool: McpTool = {
-  name: "get_query_tab_result",
-  title: "Get a query tab's result",
-  description:
-    "Get the result shown in a query tab's result table, or only the cells the user selected in it.",
-  inputSchema: getQueryTabResultParamsSchema
-    .omit({ token: true })
-    .safeExtend({ connection: connectionProp.optional() }),
-  annotations: {
-    readOnlyHint: true,
-    openWorldHint: false,
-    title: "Get a query tab's result",
-  },
-};

@@ -12,6 +12,20 @@ export const listMaterializedViewsParamsSchema = z.object({
   schema: schemaProp.optional(),
 });
 
+export const listMaterializedViewsTool: McpTool = {
+  name: "list_materialized_views",
+  title: "List materialized views",
+  description: "List the materialized views in the database.",
+  inputSchema: listMaterializedViewsParamsSchema
+    .omit({ token: true })
+    .safeExtend({ connection: connectionProp.optional() }),
+  annotations: {
+    readOnlyHint: true,
+    openWorldHint: false,
+    title: "List materialized views",
+  },
+};
+
 export async function listMaterializedViews(
   params: MaterializedViewsParams,
   context: CliRequestContext,
@@ -27,22 +41,3 @@ export async function listMaterializedViews(
     })),
   };
 }
-
-export const listMaterializedViewsParamsSchema = z.object({
-  token: tokenProp,
-  schema: schemaProp.optional(),
-});
-
-export const listMaterializedViewsTool: McpTool = {
-  name: "list_materialized_views",
-  title: "List materialized views",
-  description: "List the materialized views in the database.",
-  inputSchema: listMaterializedViewsParamsSchema
-    .omit({ token: true })
-    .safeExtend({ connection: connectionProp.optional() }),
-  annotations: {
-    readOnlyHint: true,
-    openWorldHint: false,
-    title: "List materialized views",
-  },
-};

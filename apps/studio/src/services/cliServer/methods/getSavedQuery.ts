@@ -13,6 +13,20 @@ export const getSavedQueryParamsSchema = z.object({
   id: savedQueryIdProp,
 });
 
+export const getSavedQueryTool: McpTool = {
+  name: "get_saved_query",
+  title: "Get a saved query",
+  description: "Get a saved query, its full SQL included.",
+  inputSchema: getSavedQueryParamsSchema
+    .omit({ token: true })
+    .safeExtend({ connection: connectionProp.optional() }),
+  annotations: {
+    readOnlyHint: true,
+    openWorldHint: false,
+    title: "Get a saved query",
+  },
+};
+
 export async function getSavedQuery(
   params: SavedQueryParams,
   context: CliRequestContext,
@@ -30,22 +44,3 @@ export async function getSavedQuery(
   }
   return { savedQuery: { ...query.toSummary(), text: query.text } };
 }
-
-export const getSavedQueryParamsSchema = z.object({
-  token: tokenProp,
-  id: savedQueryIdProp,
-});
-
-export const getSavedQueryTool: McpTool = {
-  name: "get_saved_query",
-  title: "Get a saved query",
-  description: "Get a saved query, its full SQL included.",
-  inputSchema: getSavedQueryParamsSchema
-    .omit({ token: true })
-    .safeExtend({ connection: connectionProp.optional() }),
-  annotations: {
-    readOnlyHint: true,
-    openWorldHint: false,
-    title: "Get a saved query",
-  },
-};

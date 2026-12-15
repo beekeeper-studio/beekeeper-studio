@@ -13,6 +13,22 @@ export const openSavedQueryTabParamsSchema = z.object({
   id: savedQueryIdProp,
 });
 
+export const openSavedQueryTabTool: McpTool = {
+  name: "open_saved_query_tab",
+  title: "Open a saved query tab",
+  description:
+    "Open a saved query in a tab in Beekeeper Studio and switch to it. The SQL is not run.",
+  inputSchema: openSavedQueryTabParamsSchema
+    .omit({ token: true })
+    .safeExtend({ connection: connectionProp.optional() }),
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    openWorldHint: false,
+    title: "Open a saved query tab",
+  },
+};
+
 export async function openSavedQueryTab(
   params: OpenSavedQueryTabParams,
   context: CliRequestContext,
@@ -30,24 +46,3 @@ export async function openSavedQueryTab(
   );
   return { tabId };
 }
-
-export const openSavedQueryTabParamsSchema = z.object({
-  token: tokenProp,
-  id: savedQueryIdProp,
-});
-
-export const openSavedQueryTabTool: McpTool = {
-  name: "open_saved_query_tab",
-  title: "Open a saved query tab",
-  description:
-    "Open a saved query in a tab in Beekeeper Studio and switch to it. The SQL is not run.",
-  inputSchema: openSavedQueryTabParamsSchema
-    .omit({ token: true })
-    .safeExtend({ connection: connectionProp.optional() }),
-  annotations: {
-    readOnlyHint: false,
-    destructiveHint: false,
-    openWorldHint: false,
-    title: "Open a saved query tab",
-  },
-};

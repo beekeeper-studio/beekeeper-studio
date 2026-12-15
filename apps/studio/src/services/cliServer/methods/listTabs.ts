@@ -7,19 +7,6 @@ import { toTabSummary } from "../helpers";
 
 export const listTabsParamsSchema = z.object({ token: tokenProp });
 
-export async function listTabs(
-  _params: TabsParams,
-  context: CliRequestContext,
-): Promise<TabsResult> {
-  const tabs = await context.state.rendererClient.request(
-    "tabs/list",
-    {},
-  );
-  return { tabs: tabs.map(normalizeTab) };
-}
-
-export const listTabsParamsSchema = z.object({ token: tokenProp });
-
 export const listTabsTool: McpTool = {
   name: "list_tabs",
   title: "List tabs",
@@ -34,3 +21,14 @@ export const listTabsTool: McpTool = {
     title: "List tabs",
   },
 };
+
+export async function listTabs(
+  _params: TabsParams,
+  context: CliRequestContext,
+): Promise<TabsResult> {
+  const tabs = await context.state.rendererClient.request(
+    "tabs/list",
+    {},
+  );
+  return { tabs: tabs.map(toTabSummary) };
+}

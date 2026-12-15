@@ -8,35 +8,6 @@ import { z } from "zod";
 import { connectionProp, savedQueryIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 
-export async function updateSavedQuery(
-  params: UpdateSavedQueryParams,
-  context: CliRequestContext,
-): Promise<SavedQueryResult> {
-  // text is not selected by default.
-  const query = await context.appdb.FavoriteQuery.createQueryBuilder("q")
-    .addSelect("q.text")
-    .where("q.id = :id", { id: params.id })
-    .getOne();
-  if (!query) {
-    throw new CliError("NOT_FOUND", `No saved query with id ${params.id}.`, {
-      hint: "Run `bks saved-query list` to see the ids.",
-      mcpHint: "Call `list_saved_queries` to see the ids.",
-    });
-  }
-
-  if (params.title !== undefined) {
-    query.title = params.title;
-  }
-  if (params.text !== undefined) {
-    query.text = params.text;
-    query.excerpt = params.text.slice(0, 250);
-  }
-  await query.save();
-  context.state.rendererClient.notify("appdb/query/saved", { obj: query });
-
-  return { savedQuery: { ...query.toSummary(), text: query.text } };
-}
-
 // Refinements block .omit(), so the tool is built from the fields alone.
 const updateSavedQueryFieldsSchema = z.object({
   token: tokenProp,
@@ -75,3 +46,32 @@ export const updateSavedQueryTool: McpTool = {
     title: "Update a saved query",
   },
 };
+
+export async function updateSavedQuery(
+  params: UpdateSavedQueryParams,
+  context: CliRequestContext,
+): Promise<SavedQueryResult> {
+  // text is not selected by default.
+  const query = await context.appdb.FavoriteQuery.createQueryBuilder("q")
+    .addSelect("q.text")
+    .where("q.id = :id", { id: params.id })
+    .getOne();
+  if (!query) {
+    throw new CliError("NOT_FOUND", `No saved query with id ${params.id}.`, {
+      hint: "Run `bks saved-query list` to see the ids.",
+      mcpHint: "Call `list_saved_queries` to see the ids.",
+    });
+  }
+
+  if (params.title !== undefined) {
+    query.title = params.title;
+  }
+  if (params.text !== undefined) {
+    query.text = params.text;
+    query.excerpt = params.text.slice(0, 250);
+  }
+  await query.save();
+  context.state.rendererClient.notify("appdb/query/saved", { obj: query });
+
+  return { savedQuery: { ...query.toSummary(), text: query.text } };
+}
