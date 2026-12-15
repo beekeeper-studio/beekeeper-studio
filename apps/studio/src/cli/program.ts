@@ -514,7 +514,7 @@ export function createProgram(options: {
 
   const queryTabResult = program
     .command("query-tab-result")
-    .description("Read and select the result shown in a query tab");
+    .description("Read the result shown in a query tab");
 
   queryTabResult
     .command("get")
@@ -539,7 +539,7 @@ export function createProgram(options: {
 
   const tableTab = program
     .command("table-tab")
-    .description("Open, read and select the rows of table tabs");
+    .description("Open and read the rows of table tabs");
 
   tableTab
     .command("create")

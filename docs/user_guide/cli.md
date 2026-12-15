@@ -44,8 +44,8 @@ Commands:
                                 the client was approved for
   tab                           List, focus and close the tabs open in the app
   query-tab                     Open, read, change and run query tabs
-  query-tab-result              Read and select the result shown in a query tab
-  table-tab                     Open, read and select the rows of table tabs
+  query-tab-result              Read the result shown in a query tab
+  table-tab                     Open and read the rows of table tabs
   structure-tab                 Open structure tabs
   saved-query                   Read and write the queries saved in the app
   mcp                           Connect an AI agent over the Model Context
@@ -154,10 +154,8 @@ The options below the preset show what it allows. Changing one switches to **Cus
 | Close | |
 | **Query Tab Results** | |
 | Read | `query-tab-result get`. The result shown in a query tab, or the cells selected in it |
-| Select | `query-tab-result select`. Replaces your selection in a query tab's result |
 | **Table Tab** | |
 | Read | `table-tab get`. The rows a table tab shows, or the cells selected in them |
-| Select | `table-tab select`. Replaces your selection in a table tab |
 
 !!! tip "Always ask"
     With **Always ask**, the app prompts you for each command that uses the option.
@@ -385,17 +383,15 @@ The tab doesn't have to be the active one: it runs in the background and the app
 
 ### `query-tab-result`
 
-Reads and selects the result shown in a query tab.
+Reads the result shown in a query tab.
 
 ```bash
 bks query-tab-result get <id> [--selected | --all] [options]
-bks query-tab-result select <id> --rows <from:to> [--columns <names>] [options]
 ```
 
 | Subcommand | What it does | Permission |
 | ---------- | ------------ | ---------- |
 | `get` | Prints the shown result, or only the selected cells | **Query Tab Results › Read** |
-| `select` | Selects cells in the shown result, in place of the current selection, and prints them | **Query Tab Results › Select** |
 
 `get` prints the shown result as one range with every column and row. With `--selected`, it prints only the cells you selected, so you can point an agent at part of a result. Each selected range (drag, Shift+click, or Ctrl+click for another range) is one entry, with the column titles and one array of values per row:
 
@@ -405,34 +401,28 @@ bks query-tab-result select <id> --rows <from:to> [--columns <names>] [options]
 
 `ranges` is empty when the tab has no results, or with `--selected` when nothing is selected.
 
-`select` lets an agent point you at part of a result. It prints the cells it selected, in the same shape as `get --selected`.
-
 | Option | Description |
 | ------ | ----------- |
-| `--selected` | `get`: only the selected cells |
-| `--all` | `get`: the whole shown result (default) |
-| `--rows <from:to>` | `select`: rows by position, counting from 1, e.g. `1:20`, or one row, e.g. `5` |
-| `--columns <names>` | `select`: comma-separated column names. The selection spans from the first to the last. Every column when left out |
+| `--selected` | Only the selected cells |
+| `--all` | The whole shown result (default) |
 
 ### `table-tab`
 
-Opens table tabs and reads and selects the rows they show.
+Opens table tabs and reads the rows they show.
 
 ```bash
 bks table-tab create <name> [--where <condition> | --filters <json>] [options]
 bks table-tab get <id> [--selected | --all] [options]
-bks table-tab select <id> --rows <from:to> [--columns <names>] [options]
 ```
 
 | Subcommand | What it does | Permission |
 | ---------- | ------------ | ---------- |
 | `create` | Opens the data of a table or view, optionally filtered. Also available as `open` | **Tabs › Open table tab** |
 | `get` | Prints the columns and rows the tab shows, or only the selected cells | **Table Tab › Read** |
-| `select` | Selects cells in the rows the tab shows, in place of the current selection, and prints them | **Table Tab › Select** |
 
 `create` takes the same `<name>` and `--schema` as [`columns`](#columns). If a tab for that table is already open, the app switches to it instead of opening another one.
 
-`get` and `select` print `{ "tabId": 2, "ranges": [...] }`, in the same shape as [`query-tab-result`](#query-tab-result). `get` returns only the rows loaded in the tab, not the whole table.
+`get` prints `{ "tabId": 2, "ranges": [...] }`, in the same shape as [`query-tab-result`](#query-tab-result). It returns only the rows loaded in the tab, not the whole table.
 
 #### Filtering a table tab
 
@@ -453,8 +443,6 @@ bks table-tab create orders --filters '[{"field":"status","type":"in","value":["
 | `--filters <json>` | `create`: filter builder rows as JSON |
 | `--selected` | `get`: only the selected cells |
 | `--all` | `get`: every row shown (default) |
-| `--rows <from:to>` | `select`: rows by position, counting from 1, e.g. `1:20`, or one row, e.g. `5` |
-| `--columns <names>` | `select`: comma-separated column names. The selection spans from the first to the last. Every column when left out |
 
 ### `structure-tab`
 
