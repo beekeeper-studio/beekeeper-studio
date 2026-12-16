@@ -230,7 +230,7 @@
     "tmp": "^0.2.7",
     "tsx": "^4.20.3",
     "typescript": "~5.8.3",
-    "vite": "^8.1.6",
+    "vite": "^8.1.7",
     "vite-ng-plugin-vue2": "^1.0.0",
     "vite-plugin-commonjs": "^0.10.1",
     "vitest": "~4.1.11",
