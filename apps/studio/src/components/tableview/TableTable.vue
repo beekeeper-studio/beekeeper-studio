@@ -1974,9 +1974,10 @@ export default Vue.extend({
     },
     openQueryTab() {
       const page = this.tabulator.getPage();
-      const orderBy = [
-        _.pick(this.tabulator.getSorters()[0], ["field", "dir"]),
-      ];
+      // empty until the user sorts a column
+      const orderBy = this.tabulator
+        .getSorters()
+        .map((sorter) => _.pick(sorter, ["field", "dir"]));
       const limit = this.tabulator.getPageSize() ?? this.limit;
       const offset = (this.tabulator.getPage() - 1) * limit;
       // column hiding and reordering are front-end only, so bake the
