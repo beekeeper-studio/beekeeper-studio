@@ -50,17 +50,17 @@ describe("TableIndexes", () => {
     expect(nameCol.resizable).toBe(true);
   });
 
-  it("keeps ASC order for column names that end in an order keyword", () => {
+  function getIndexColumns(connectionType: string, columns: string[]) {
     const store = new Vuex.Store({
       state: {
-        connectionType: "postgresql",
+        connectionType,
         usedConfig: { readOnlyMode: false },
         connection: {
           supportedFeatures: () => ({ indexNullsNotDistinct: false }),
         },
       },
       getters: {
-        dialect: () => "postgresql",
+        dialect: () => connectionType,
         dialectData: () => ({
           disabledFeatures: {},
         }),
@@ -87,14 +87,47 @@ describe("TableIndexes", () => {
       getData: () => ({
         name: "users_index_1",
         unique: false,
-        columns: JSON.stringify(["ITEM_DESC", "context", "title DESC"]),
+        columns: JSON.stringify(columns),
       }),
     }];
 
-    expect(vm.getPayload().additions[0].columns).toEqual([
+    const result = vm.getPayload().additions[0].columns;
+    wrapper.destroy();
+    return result;
+  }
+
+  it("keeps ASC order for column names that end in an order keyword", () => {
+    expect(getIndexColumns("postgresql", ["ITEM_DESC", "context", "title DESC"])).toEqual([
       { name: "ITEM_DESC", order: "ASC" },
       { name: "context", order: "ASC" },
       { name: "title", order: "DESC" },
+    ]);
+  });
+
+  it("does not interpret a SQL column name ending in TEXT as a MongoDB index", () => {
+    expect(getIndexColumns("postgresql", ["body TEXT"])).toEqual([
+      { name: "body TEXT", order: "ASC" },
+    ]);
+  });
+
+  it("keeps TEXT in a descending SQL column name", () => {
+    expect(getIndexColumns("postgresql", ["body TEXT DESC"])).toEqual([
+      { name: "body TEXT", order: "DESC" },
+    ]);
+  });
+
+  it("parses MongoDB index types only as separate keywords", () => {
+    expect(getIndexColumns("mongodb", ["context", "body TEXT", "location 2DSPHERE", "title DESC"])).toEqual([
+      { name: "context", order: "ASC" },
+      { name: "body", order: "text" },
+      { name: "location", order: "2dsphere" },
+      { name: "title", order: "DESC" },
+    ]);
+  });
+
+  it("preserves MySQL index prefix lengths", () => {
+    expect(getIndexColumns("mysql", ["title(10) DESC"])).toEqual([
+      { name: "title", order: "DESC", prefix: 10 },
     ]);
   });
 });
