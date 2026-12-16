@@ -13,6 +13,7 @@ export const MongoDBData: DialectData = {
   queryDialectOverride: 'postgresql',
   textEditorMode: 'text/x-pgsql',
   disabledFeatures: {
+    dropDatabase: true,
     manualCommit: true,
     rawFilters: true,
     truncateElement: true,
