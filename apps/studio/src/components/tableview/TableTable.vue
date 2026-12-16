@@ -611,21 +611,6 @@ export default Vue.extend({
       if (!this.usedConfig.id) return null;
       return `workspace-${this.workspaceId}.connection-${this.usedConfig.id}.db-${this.database || 'none'}.schema-${this.table.schema || 'none'}.table-${this.table.name}`
     },
-    initialSort() {
-      // FIXME: Don't specify an initial sort order
-      // because it can slow down some databases.
-      // However - some databases require an 'order by' for limit, so needs some
-      // integration tests first.
-      if (!this.table?.columns?.length) {
-        return [];
-      }
-
-      if (this.dialectData.disabledFeatures?.initialSort) {
-        return [];
-      }
-
-      return [{ column: this.table.columns[0].columnName, dir: "asc" }];
-    },
     shouldInitialize() {
       return this.tablesInitialLoaded && this.active && !this.initialized
     },
@@ -1257,7 +1242,6 @@ export default Vue.extend({
         paginationSize: this.limit,
         paginationElement: this.$refs.paginationArea,
         paginationButtonCount: 0,
-        initialSort: this.initialSort,
         initialFilter: this.initialFilters ?? [{}],
 
         // callbacks
@@ -2006,9 +1990,10 @@ export default Vue.extend({
     },
     openQueryTab() {
       const page = this.tabulator.getPage();
-      const orderBy = [
-        _.pick(this.tabulator.getSorters()[0], ["field", "dir"]),
-      ];
+      // empty until the user sorts a column
+      const orderBy = this.tabulator
+        .getSorters()
+        .map((sorter) => _.pick(sorter, ["field", "dir"]));
       const limit = this.tabulator.getPageSize() ?? this.limit;
       const offset = (this.tabulator.getPage() - 1) * limit;
       // column hiding and reordering are front-end only, so bake the

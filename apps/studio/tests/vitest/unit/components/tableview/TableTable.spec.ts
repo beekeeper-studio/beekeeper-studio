@@ -416,3 +416,46 @@ describe("TableTable.vue — issue #4843 UX fixes", () => {
     expect(updateSidebarSpy).toHaveBeenCalled();
   });
 });
+
+// Tables open without an initial sort (#1417), so "Copy view to SQL" has to
+// handle an empty sorter list instead of sending an empty order by entry.
+describe("TableTable.vue — openQueryTab", () => {
+  const openQueryTab = (TableTable as any).options.methods.openQueryTab;
+
+  function orderByFor(sorters: Record<string, unknown>[]) {
+    const selectTopSql = vi.fn().mockResolvedValue("SELECT * FROM users");
+    openQueryTab.call({
+      tabulator: {
+        getPage: () => 1,
+        getPageSize: () => 100,
+        getSorters: () => sorters,
+      },
+      columnsWithFilterAndOrder: [],
+      page: 1,
+      limit: 100,
+      filters: [],
+      table: { name: "users", schema: "public" },
+      connection: { selectTopSql },
+      queryDialect: "postgresql",
+      $root: { $emit: vi.fn() },
+      $noty: { error: vi.fn() },
+    });
+    return selectTopSql.mock.calls[0][3];
+  }
+
+  it("sends an empty order by when the table is not sorted", () => {
+    expect(orderByFor([])).toEqual([]);
+  });
+
+  it("sends only the field and direction of every active sorter", () => {
+    expect(
+      orderByFor([
+        { column: {}, field: "name", dir: "desc" },
+        { column: {}, field: "id", dir: "asc" },
+      ])
+    ).toEqual([
+      { field: "name", dir: "desc" },
+      { field: "id", dir: "asc" },
+    ]);
+  });
+});
