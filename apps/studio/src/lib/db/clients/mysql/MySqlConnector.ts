@@ -9,7 +9,7 @@ import BksConfig from "@/common/bksConfig";
 import { uuidv4 } from "@/lib/uuid";
 import { IDbConnectionServer } from "../../backendTypes";
 import globals from "../../../../common/globals";
-import { AzureAuthService } from "@/lib/db/authentication/azure";
+import { AzureAuthService, AzureTokenCredential } from "@/lib/db/authentication/azure";
 import {
   ConnectionPoolOptions,
   DatabaseConnector,
@@ -44,6 +44,7 @@ export class MySqlConnector extends DatabaseConnector<mysql.PoolConnection> {
   };
   private interval: NodeJS.Timeout;
   private clientId: string;
+  private azureCredential?: AzureTokenCredential;
 
   constructor(options: ConnectionPoolOptions) {
     super(options);
@@ -98,21 +99,25 @@ export class MySqlConnector extends DatabaseConnector<mysql.PoolConnection> {
     };
 
     if (this.server.config.iamAuthOptions?.iamAuthenticationEnabled) {
-      this.interval = setInterval(async () => {
-        try {
-          this.conn.pool.getConnection(async (err, connection) => {
-            if (err) throw err;
+      this.interval = setInterval(() => {
+        this.conn.pool.getConnection(async (err, connection) => {
+          if (err || !connection) {
+            log.error("Could not refresh token!", err);
+            return;
+          }
+          try {
             connection.config.password = await refreshTokenIfNeeded(
               this.server.config.iamAuthOptions,
               this.server,
               this.server.config.port || 3306
             );
-            connection.release();
             log.info("Token refreshed successfully.");
-          });
-        } catch (err) {
-          log.error("Could not refresh token!");
-        }
+          } catch (refreshErr) {
+            log.error("Could not refresh token!", refreshErr);
+          } finally {
+            connection.release();
+          }
+        });
       }, globals.iamRefreshTime);
     }
 
@@ -144,7 +149,14 @@ export class MySqlConnector extends DatabaseConnector<mysql.PoolConnection> {
     this.conn?.pool.end();
   }
 
-  protected doGetClient(): Promise<mysql.PoolConnection> {
+  protected async doGetClient(): Promise<mysql.PoolConnection> {
+    if (this.azureCredential) {
+      // The pool logs new connections in with the password on its shared connection
+      // config, so keep a token there that hasn't expired (#5128).
+      const { token } = await this.azureCredential.getToken(globals.azureCloudScopes);
+      (this.conn.pool as any).config.connectionConfig.password = token;
+    }
+
     return new Promise((resolve, reject) => {
       this.conn.pool.getConnection((err, connection) => {
         if (err) {
@@ -199,7 +211,9 @@ export class MySqlConnector extends DatabaseConnector<mysql.PoolConnection> {
 
     if (server.config.azureAuthOptions?.azureAuthEnabled) {
       const authService = new AzureAuthService();
-      return authService.configDB(server, config);
+      const azureConfig = await authService.configDB(server, config);
+      this.azureCredential = authService.tokenCredential;
+      return azureConfig;
     }
 
     if (server.config.socketPathEnabled) {

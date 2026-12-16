@@ -8,6 +8,7 @@ import { BeeCursor, TableColumn, TableFilter, TableOrView } from '../db/models'
 import { ExportOptions, ExportStatus, ProgressCallback, ExportProgress } from './models'
 import _ from 'lodash'
 import { Mutators } from '../data/tools'
+import { uniqueColumnNames } from '@shared/lib/uniqueColumnNames'
 import { BasicDatabaseClient } from '../db/clients/BasicDatabaseClient'
 
 const log = rawlog.scope('export/export')
@@ -67,16 +68,8 @@ export abstract class Export {
 
   get dedupedColumns(): TableColumn[] {
     if (!this.columns) return []
-    const found: Map<string, number> = new Map()
-    return this.columns.map((c) => {
-      const nuCol: TableColumn = { ...c }
-      found.set(c.columnName, (found.get(c.columnName) || 0) + 1)
-      const counter = found.get(c.columnName) || 0
-      if (counter > 1) {
-        nuCol.columnName = `${c.columnName}_${counter}`
-      }
-      return nuCol
-    })
+    const names = uniqueColumnNames(this.columns.map((c) => c.columnName))
+    return this.columns.map((c, i) => ({ ...c, columnName: names[i] }))
   }
 
 

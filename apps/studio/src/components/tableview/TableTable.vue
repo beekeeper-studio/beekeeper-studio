@@ -62,6 +62,7 @@
         </x-button>
         <!-- Info -->
         <table-length
+          ref="tableLength"
           v-if="!minimalMode"
           :table="table"
           :filters="filters"
@@ -337,7 +338,7 @@ import {AppEvent} from '../../common/AppEvent';
 import { vueEditor } from '@shared/lib/tabulator/helpers';
 import NullableInputEditorVue from '@shared/components/tabulator/NullableInputEditor.vue'
 import TableLength from '@/components/common/TableLength.vue'
-import { mapGetters, mapState } from 'vuex';
+import { mapActions, mapGetters, mapState } from 'vuex';
 import { TableUpdate, TableUpdateResult, ExtendedTableColumn } from '@/lib/db/models';
 import { dialectFor, formatOptionsFor, TableKey } from '@shared/lib/dialects/models'
 import { normalizeFilters, safeSqlFormat, createTableFilter, isNumericDataType, isDateDataType, rowHeaderField, joinFilters } from '@/common/utils'
@@ -763,6 +764,10 @@ export default Vue.extend({
     this.registerHandlers(this.rootBindings)
   },
   methods: {
+    ...mapActions('tableLengths', {
+      invalidateTableLength: 'invalidate',
+      setCachedTableLength: 'setCount',
+    }),
     onTableWrapperContextMenu(e: MouseEvent) {
       const target = e.target as HTMLElement;
       // Do not show custom menu if click is on a row, header, row header, or corner.
@@ -985,7 +990,9 @@ export default Vue.extend({
         cssClass += ' primary-key';
       } else if (hasKeyDatas) {
         cssClass += ' foreign-key';
-      } else if (isNumericDataType(column.dataType) || isDateDataType(column.dataType)) {
+      }
+
+      if (isNumericDataType(column.dataType) || isDateDataType(column.dataType)) {
         cssClass += ' text-right'
       }
 
@@ -1568,9 +1575,9 @@ export default Vue.extend({
       }
 
       // reflect changes in the detail view
-      if (this.positionRowOf(cell.getRow()) === this.selectedRowIndex) {
+      if (this.selectedRow === cell.getRow() || this.positionRowOf(cell.getRow()) === this.selectedRowPosition) {
         cell.getRow().invalidateForeignCache(cell.getField())
-        this.updateJsonViewer()
+        this.updateJsonViewer({ row: cell.getRow() })
       }
 
       // Dont handle cell edit if made on a pending insert
@@ -1673,6 +1680,7 @@ export default Vue.extend({
       this.tabulator.addRow({}, true).then(row => {
         this.addRowToPendingInserts(row)
         this.tabulator.scrollToRow(row, 'center', true)
+        this.updateJsonViewer({ row })
       })
     },
     async handlePasteAsNewRows() {
@@ -1882,8 +1890,9 @@ export default Vue.extend({
 
           const result = await this.connection.applyChanges(payload);
           const updateIncludedPK = this.pendingChanges.updates.find(e => e.column === e.pkColumn)
+          const rowCountChanged = this.hasPendingInserts || this.hasPendingDeletes
 
-          if (updateIncludedPK || this.hasPendingInserts || this.hasPendingDeletes || this.addedCol) {
+          if (updateIncludedPK || rowCountChanged || this.addedCol) {
             replaceData = true
             this.addedCol = false;
           } else if (this.hasPendingUpdates) {
@@ -1912,6 +1921,13 @@ export default Vue.extend({
           }
 
           this.resetPendingChanges()
+
+          if (rowCountChanged) {
+            await this.invalidateTableLength(this.table)
+            if (this.$bksConfig?.ui?.tableTable?.autoFetchRowCount) {
+              (this.$refs.tableLength as any)?.maybeAutoFetch?.()
+            }
+          }
 
 
         } catch (ex) {
@@ -2180,6 +2196,7 @@ export default Vue.extend({
           totalRows = Number(count) || 0
         } else {
           totalRows = await this.connection.getTableLength(this.table.name, this.table.schema)
+          await this.setCachedTableLength({ table: this.table, count: totalRows })
         }
 
         const lastPage = Math.max(1, Math.ceil(totalRows / this.limit))
@@ -2204,6 +2221,7 @@ export default Vue.extend({
       // Re-fetch column metadata on explicit refresh so renames show up without
       // reopening the connection (issue #4567). No-ops when columns are unchanged.
       await this.$store.dispatch('updateTableColumns', this.table)
+      await this.invalidateTableLength(this.table)
 
       await this.tabulator.replaceData()
       const layout = this.tabulator.getColumnLayout();
@@ -2211,13 +2229,16 @@ export default Vue.extend({
       this.tabulator.setColumnLayout(layout);
       this.tabulator.setPage(page)
       if (!this.active) this.forceRedraw = true
+      if (this.$bksConfig?.ui?.tableTable?.autoFetchRowCount) {
+        (this.$refs.tableLength as any)?.maybeAutoFetch?.()
+      }
     },
     positionRowOf(row: RowComponent) {
       return (this.limit * (this.page - 1)) + (row.getPosition() || 0)
     },
-    updateJsonViewer(options: { range?: RangeComponent } = {}) {
+    updateJsonViewer(options: { range?: RangeComponent, row?: RowComponent } = {}) {
       const range = options.range ?? this.tabulator.getRanges()[0]
-      const row = range?.getRows?.()?.[0]
+      const row = options.row ?? range?.getRows?.()?.[0]
       if (!row || row.getElement()?.classList?.contains('deleted')) {
         this.selectedRow = null
         this.selectedRowPosition = null
@@ -2229,7 +2250,7 @@ export default Vue.extend({
       }
       const position = this.positionRowOf(row)
       const data = row.getData("withForeignData")
-      const cachedExpandablePaths = row.getExpandablePaths()
+      const cachedExpandablePaths = row.getExpandablePaths ? row.getExpandablePaths() : []
       this.selectedRow = row
 
       // Clean the data first
@@ -2239,17 +2260,17 @@ export default Vue.extend({
       this.selectedRowIndex = this.primaryKeys?.map((key: string) => data[key]).join(',');
       this.selectedRowData = parseRowDataForJsonViewer(cleanedData, this.tableColumns)
       this.expandablePaths = this.rawTableKeys
-        .filter((key) => !row.hasForeignData([key.fromColumn]))
+        .filter((key) => !row.hasForeignData || !row.hasForeignData([key.fromColumn]))
         .map((key) => ({
           path: [key.fromColumn],
           tableKey: key,
         }))
-      this.expandablePaths.push(...cachedExpandablePaths)
+      this.expandablePaths.push(...(cachedExpandablePaths || []))
       this.updateJsonViewerSidebar()
     },
     updateJsonViewerSidebar() {
       const updatedData: UpdateOptions = {
-        dataId: this.selectedRowIndex,
+        dataId: this.selectedRowIndex || (this.selectedRowPosition !== null ? String(this.selectedRowPosition) : -1),
         value: this.selectedRowData,
         expandablePaths: this.expandablePaths,
         signs: this.selectedRowDataSigns,

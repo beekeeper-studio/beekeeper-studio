@@ -11,6 +11,7 @@ import Papa from "papaparse";
 import { stringifyRangeData, rowHeaderField, isNumericDataType } from "@/common/utils";
 import { defaultEscapeString } from "@shared/lib/dialects/models";
 import { escapeHtml } from "@shared/lib/tabulator";
+import { uniqueColumnNames } from "@shared/lib/uniqueColumnNames";
 import _ from "lodash";
 // ?? not sure about this but :shrug:
 import Vue from "vue";
@@ -18,7 +19,10 @@ import Vue from "vue";
 type ColumnMenuItem = MenuObject<ColumnComponent>;
 type RangeData = Record<string, any>[];
 interface ExtractedData {
+  /** Rows keyed by column title, made unique (num, num_2, ...) */
   data: RangeData;
+  /** The real title behind each key of `data`, for header rows */
+  titles: Record<string, string>;
   sources: RangeComponent[];
 }
 
@@ -140,10 +144,14 @@ export async function buildCopyText(
     table?: string;
     schema?: string;
     escapeString?: (s: string, quote?: boolean) => string;
-  }
+  },
+  // Real column titles by key. Header rows show these, so columns that share
+  // a title read the same as in every other copy and export (num | num).
+  titles: Record<string, string> = {}
 ): Promise<string> {
   let text = "";
   const stringifiedRangeData = stringifyRangeData(rangeData);
+  const headerOf = (key: string) => titles[key] ?? key;
 
   switch (options.type) {
     case "plain": {
@@ -172,7 +180,7 @@ export async function buildCopyText(
       text = JSON.stringify(rangeData);
       break;
     case "markdown": {
-      const headers = Object.keys(stringifiedRangeData[0]);
+      const headers = Object.keys(stringifiedRangeData[0]).map(headerOf);
       text = markdownTable([
         headers,
         ...stringifiedRangeData.map((item) => Object.values(item)),
@@ -206,7 +214,7 @@ export async function buildCopyText(
       });
       break;
     case "columnName":
-      text = Object.keys(rangeData[0]).join(" ");
+      text = Object.keys(rangeData[0]).map(headerOf).join(" ");
       break;
   }
 
@@ -220,10 +228,8 @@ export function extractRanges(ranges: RangeComponent[]): ExtractedData {
     const rangeData = ranges[0].getData() as RangeData;
     // Replace column identifiers with column titles
     const columns = ranges[0].getColumns();
-    const mappedData = mapColumnIdsToTitles(rangeData, columns);
-
     return {
-      data: mappedData,
+      ...mapColumnIdsToTitles(rangeData, columns),
       sources: [ranges[0]],
     };
   }
@@ -249,10 +255,8 @@ export function extractRanges(ranges: RangeComponent[]): ExtractedData {
     const allData = ranges.reduce((data, range) => data.concat(range.getData()), []);
     // Replace column identifiers with column titles
     const columns = ranges[0].getColumns();
-    const mappedData = mapColumnIdsToTitles(allData, columns);
-
     return {
-      data: mappedData,
+      ...mapColumnIdsToTitles(allData, columns),
       sources: ranges,
     };
   }
@@ -272,10 +276,8 @@ export function extractRanges(ranges: RangeComponent[]): ExtractedData {
     // Replace column identifiers with column titles
     const allColumns = sorted.reduce((cols, range) => cols.concat(range.getColumns()), []);
     const uniqueColumns = _.uniqBy(allColumns, col => col.getField());
-    const mappedData = mapColumnIdsToTitles(rows, uniqueColumns);
-
     return {
-      data: mappedData,
+      ...mapColumnIdsToTitles(rows, uniqueColumns),
       sources: ranges,
     };
   }
@@ -285,10 +287,8 @@ export function extractRanges(ranges: RangeComponent[]): ExtractedData {
 
   // Replace column identifiers with column titles
   const columns = source.getColumns();
-  const mappedData = mapColumnIdsToTitles(rangeData, columns);
-
   return {
-    data: mappedData,
+    ...mapColumnIdsToTitles(rangeData, columns),
     sources: [source],
   };
 }
@@ -375,26 +375,29 @@ export async function pasteRange(range: RangeComponent) {
   }
 }
 
-// Helper function to map column IDs to column titles
-function mapColumnIdsToTitles(data: RangeData, columns: ColumnComponent[]): RangeData {
-  if (!data || !data.length || !columns || !columns.length) return data;
+// Key each row by its columns' titles instead of their ids. Titles are made
+// unique (num, num_2, ...) so columns that share one are all kept; `titles`
+// maps each key back to the real title for header rows.
+function mapColumnIdsToTitles(
+  data: RangeData,
+  columns: ColumnComponent[]
+): { data: RangeData; titles: Record<string, string> } {
+  if (!data || !data.length || !columns || !columns.length) return { data, titles: {} };
 
-  const colIdToTitleMap = new Map();
-  columns.forEach(col => {
-    const field = col.getField();
-    if (field === rowHeaderField) return; // Skip row header
-    const title = col.getDefinition().title;
-    if (title) colIdToTitleMap.set(field, title);
-  });
+  const cols = columns.filter((col) => col.getField() !== rowHeaderField); // Skip row header
+  const realTitles = cols.map((col) => col.getDefinition().title || col.getField());
+  const keys = uniqueColumnNames(realTitles);
+  const keyByField = new Map(cols.map((col, i) => [col.getField(), keys[i]]));
+  const titles = Object.fromEntries(keys.map((key, i) => [key, realTitles[i]]));
 
-  return data.map(row => {
+  const mapped = data.map(row => {
     const newRow = {};
-    Object.entries(row).forEach(([key, value]) => {
-      const newKey = colIdToTitleMap.get(key) || key;
-      newRow[newKey] = value;
+    Object.entries(row).forEach(([field, value]) => {
+      newRow[keyByField.get(field) || field] = value;
     });
     return newRow;
   });
+  return { data: mapped, titles };
 }
 
 export function copyActionsMenu(options: {

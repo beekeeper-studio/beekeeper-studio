@@ -1,5 +1,5 @@
 import { MysqlClient } from "./mysql";
-import { FilterOptions, PrimaryKeyColumn, Routine, TableChanges } from "../models";
+import { FilterOptions, PrimaryKeyColumn, Routine, SupportedFeatures, TableChanges } from "../models";
 import { IDbConnectionDatabase } from "../types";
 import { IDbConnectionServer } from "../backendTypes";
 import knexlib from "knex";
@@ -9,6 +9,16 @@ export class StarRocksClient extends MysqlClient {
   constructor(server: IDbConnectionServer, database: IDbConnectionDatabase) {
     super(server, database);
     this.knex = knexlib({ client: Client_StarRocks });
+  }
+
+  // StarRocks has no backup/restore command client, so don't inherit MySQL's support
+  async supportedFeatures(): Promise<SupportedFeatures> {
+    return {
+      ...(await super.supportedFeatures()),
+      backups: false,
+      backDirFormat: false,
+      restore: false,
+    };
   }
 
   // StarRocks' SQL transactions are too limited to wrap applyChanges in one transaction

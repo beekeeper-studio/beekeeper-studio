@@ -139,7 +139,8 @@ let menuHandler
 log.debug("registering schema")
 // Scheme must be registered before the app is ready
 protocol.registerSchemesAsPrivileged([
-  {scheme: 'app', privileges: { secure: true, standard: true } },
+  // stream: lets <video> play clips served from app:// (upgrade modal demos).
+  {scheme: 'app', privileges: { secure: true, standard: true, stream: true } },
   {scheme: 'plugin', privileges: { secure: true, standard: true } },
   {scheme: 'theme', privileges: { secure: true, standard: true, corsEnabled: true } }
 ])

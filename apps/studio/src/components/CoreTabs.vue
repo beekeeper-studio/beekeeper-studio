@@ -361,7 +361,8 @@ import PluginShell from './TabPluginShell.vue'
 import PluginBase from './TabPluginBase.vue'
 import { AppEvent } from '../common/AppEvent'
 import { managePluginsItem, noPluginsItem, openPluginManager } from '@/lib/menu/pluginMenuItems'
-import { mapGetters, mapState } from 'vuex'
+import { RecentTabCycle } from '@/lib/tabs/RecentTabCycle'
+import { mapActions, mapGetters, mapState } from 'vuex'
 import Draggable from 'vuedraggable'
 import ShortcutHints from './editor/ShortcutHints.vue'
 import { FormatterDialect } from '@shared/lib/dialects/models'
@@ -414,6 +415,8 @@ export default Vue.extend({
   },
   data() {
     return {
+      // a walk through recently used tabs, while the modifier key is held
+      recentTabCycle: null as RecentTabCycle<TransportOpenTab> | null,
       showExportModal: false,
       tableExportOptions: null,
       dragOptions: {
@@ -559,8 +562,8 @@ export default Vue.extend({
     },
     keymap() {
       const result = this.$vHotkeyKeymap({
-        'tab.nextTab': this.nextTab,
-        'tab.previousTab': this.previousTab,
+        'tab.nextTab': this.switchToNextTab,
+        'tab.previousTab': this.switchToPreviousTab,
         'tab.reopenLastClosedTab': this.reopenLastClosedTab,
         'tab.switchTab1': this.handleSwitchTab.bind(this, 0),
         'tab.switchTab2': this.handleSwitchTab.bind(this, 1),
@@ -585,6 +588,10 @@ export default Vue.extend({
     this.$root.$refs.CoreTabs = this;
   },
   methods: {
+    ...mapActions('tableLengths', {
+      invalidateTableLength: 'invalidate',
+      invalidateSchemaTableLengths: 'invalidateSchema',
+    }),
     async updateTab(tab: TransportOpenTab) {
       const newTab = Object.assign({}, tab);
       await this.$store.commit('tabs/replaceTab', newTab);
@@ -603,6 +610,11 @@ export default Vue.extend({
         try {
           if (this.dbAction.toLowerCase() === 'drop') {
             await this.connection.dropElement(dbName, entityType?.toUpperCase(), schema);
+            if (dbName) {
+              await this.invalidateTableLength({ name: dbName, schema, entityType });
+            } else if (schema) {
+              await this.invalidateSchemaTableLengths(schema);
+            }
             // timeout is more about aesthetics so it doesn't refresh the table right away.
 
               setTimeout(() => {
@@ -614,6 +626,7 @@ export default Vue.extend({
           // TODO (@day): is this right?
           if (this.dbAction.toLowerCase() === 'truncate') {
             await this.connection.truncateElement(dbName, entityType?.toUpperCase(), schema);
+            await this.invalidateTableLength({ name: dbName, schema, entityType });
           }
 
           this.$noty.success(`${this.dbAction} completed successfully`)
@@ -768,6 +781,33 @@ export default Vue.extend({
       } else {
         this.setActiveTab(this.tabItems[this.activeIdx - 1])
       }
+    },
+    // The tab shortcuts. nextTab and previousTab always follow the tab bar.
+    switchToNextTab() {
+      if (this.switchesByRecentUse()) this.cycleRecentTabs(1)
+      else this.nextTab()
+    },
+    switchToPreviousTab() {
+      if (this.switchesByRecentUse()) this.cycleRecentTabs(-1)
+      else this.previousTab()
+    },
+    switchesByRecentUse() {
+      return this.$bksConfig.ui.tabs.switchingOrder === 'recent'
+    },
+    cycleRecentTabs(direction: 1 | -1) {
+      if (!this.activeTab) return
+      if (!this.recentTabCycle?.covers(this.tabItems)) {
+        this.recentTabCycle = new RecentTabCycle(this.tabItems, this.activeTab)
+      }
+      this.setActiveTab(this.recentTabCycle.step(direction))
+    },
+    endRecentTabCycle(event?: Event) {
+      if (!this.recentTabCycle) return
+      const key = event as KeyboardEvent
+      if (event?.type === 'keyup' && (key.ctrlKey || key.metaKey || key.altKey)) return
+      const passed = this.recentTabCycle.passedThrough(this.activeTab)
+      this.recentTabCycle = null
+      if (passed.length) this.$store.dispatch('tabs/restoreLastActive', passed)
     },
     closeCurrentTab(_id?:number, options?: CloseTabOptions) {
       if (this.activeTab) this.close(this.activeTab, options)
@@ -1309,11 +1349,16 @@ export default Vue.extend({
   },
   beforeDestroy() {
     this.unregisterHandlers(this.rootBindings)
+    window.removeEventListener('keyup', this.endRecentTabCycle, true)
+    window.removeEventListener('blur', this.endRecentTabCycle)
     this.$bks.removeWindowListener('close', this.handleWindowClose)
   },
 
   async mounted() {
     this.registerHandlers(this.rootBindings)
+    // Releasing the modifier key ends a walk through recently used tabs
+    window.addEventListener('keyup', this.endRecentTabCycle, true)
+    window.addEventListener('blur', this.endRecentTabCycle)
   }
 })
 </script>

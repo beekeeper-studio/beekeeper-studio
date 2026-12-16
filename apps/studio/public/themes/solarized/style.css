@@ -22,6 +22,7 @@
 
 .light-theme {
   --background: #fff6e3;
+  --table-cell-edited-bg: var(--yellow-bg-hover-a);
 
   --base03: #fdf6e3;
   --base02: #eee8d5;
@@ -61,6 +62,7 @@
 
 .dark-theme {
   --background: #002b36;
+  --table-cell-edited-bg: var(--yellow-bg-active-a);
 
   --base03: #002b36;
   --base02: #073642;
@@ -134,6 +136,11 @@
   --editor-vim-panel-replace-bg: rgb(from var(--base-red) r g b / 0.15);
   --editor-vim-panel-replace-fg: var(--base-red);
   --editor-vim-panel-border: 1px solid var(--base02);
+
+  /* ===== Table ===== */
+
+  --table-row-added-bg: rgb(from var(--base-green) r g b / 0.3);
+  --table-cell-readonly-fg: var(--base00);
 
   /* ===== Color Syntax ===== */
 

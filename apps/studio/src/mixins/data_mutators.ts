@@ -26,7 +26,7 @@ export function buildFormatterWithTooltip(cellValue: string, tooltip: string, ic
     return `<div class="cell-link-wrapper" title="${escapeHtml(tooltip)}">${escapeHtml(cellValue)}</div>`
   }
 
-  return `<div class="cell-link-wrapper">${escapeHtml(cellValue)}<i class="material-icons fk-link" title="${escapeHtml(tooltip)}">${escapeHtml(icon)}</i></div>`
+  return `<div class="cell-link-wrapper"><span class="cell-link-text">${escapeHtml(cellValue)}</span><i class="material-icons fk-link" title="${escapeHtml(tooltip)}">${escapeHtml(icon)}</i></div>`
 }
 
 export default {

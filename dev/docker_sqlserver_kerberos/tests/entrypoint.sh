@@ -7,6 +7,8 @@ set -euo pipefail
 
 cd /app
 
+mise install pnpm
+
 # node_modules live in container-private volumes; populate them on first run.
 if [ ! -d /app/node_modules/vitest ]; then
   echo "::group::pnpm install (first run)"

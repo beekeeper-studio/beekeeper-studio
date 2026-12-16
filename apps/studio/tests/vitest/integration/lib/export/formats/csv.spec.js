@@ -49,4 +49,22 @@ describe("CSV Exporter", () => {
     const result = fs.readFileSync(filename, { encoding: 'utf-8'})
     expect(result).toEqual('name\nfoo\nbar\n"ba\nz"\n')
   })
+
+  it("keeps every column of a query whose columns share a name", async () => {
+    const filename = tmp.tmpNameSync()
+    const exporter = new CsvExporter(
+      filename,
+      util.connection,
+      null,
+      'SELECT 1 AS num, 2 AS num, 3 AS num UNION ALL SELECT 4, 5, 6',
+      'dupes',
+      [],
+      { deleteOnAbort: true, chunkSize: 1 },
+      { header: true, delimiter: ',' }
+    )
+    await exporter.exportToFile()
+    const result = fs.readFileSync(filename, { encoding: 'utf-8' })
+    // a header row shows the real names, like every other copy and download
+    expect(result).toEqual('num,num,num\n1,2,3\n4,5,6\n')
+  })
 })
