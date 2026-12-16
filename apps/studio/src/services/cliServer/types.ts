@@ -13,6 +13,8 @@ export interface CliRequestContext extends RequestContext {
   state?: State;
   appdb?: { FavoriteQuery: typeof FavoriteQuery };
   connectedStates?: State[];
+  /** Clients waiting for the user's approval, by connection id. */
+  pendingClients?: Map<string, PendingClient>;
   queryPermissionChecker?: QueryPermissionChecker;
 }
 

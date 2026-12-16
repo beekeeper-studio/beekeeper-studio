@@ -304,7 +304,6 @@ async function init() {
   context.pluginManager = pluginManager;
   context.themeManager = themeManager;
   context.cliSocket = cliSocket;
-  context.cliServer = cliServer;
   context.cliLogFilePath = cliLogFile.getFile().path;
 
   pluginManager.initialize().catch((e) => {

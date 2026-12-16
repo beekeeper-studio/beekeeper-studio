@@ -74,6 +74,13 @@ export class State {
         "mcpId" in client && client.mcpId === mcpId,
     );
   }
+
+  revokeCliClient(token: string): void {
+    this.cliClients = this.cliClients.filter(
+      (client) => client.token !== token,
+    );
+    this.rendererClient?.notify("cli/setClients", this.cliClients);
+  }
 }
 
 /** State per renderer session, keyed by `sId` */

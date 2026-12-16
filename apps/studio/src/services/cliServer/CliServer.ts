@@ -1,25 +1,12 @@
 import { RpcServer, isErrorResponse } from "@beekeeperstudio/rpc";
-import { describeAccess, limitQuery, type ApprovedAccess } from "./mcpHelpers";
-import {
-  CliError,
-  QUERY_ACCESS_EXECUTION_TYPES,
-  WRITE_EXECUTION_TYPES,
-  type Access,
-  type ApprovalRequester,
-  type RequestAccessParams,
-  type RequestAccessResult,
-  type OpenConnection,
-  type RevokeTokenParams,
-} from "@beekeeperstudio/client";
+import { limitQuery } from "./mcpHelpers";
+import { CliError } from "@beekeeperstudio/client";
 import { tools } from "@/cli/mcpTools";
-import {
-} from "@/cli/params";
 import type { JSONRPCResponse } from "json-rpc-2.0";
 import { getConnectedStates, state } from "@/handlers/handlerState";
-import _ from "lodash";
 import type { AccessKey, CliRequestContext } from "./types";
-import { requestAccessParamsSchema } from "./methods/requestAccess";
-import { revokeTokenParamsSchema } from "./methods/revokeToken";
+import { requestAccess, requestAccessParamsSchema } from "./methods/requestAccess";
+import { revokeToken, revokeTokenParamsSchema } from "./methods/revokeToken";
 import {
   listOpenConnections,
   listOpenConnectionsParamsSchema,
@@ -96,16 +83,12 @@ import {
   deleteSavedQuery,
   deleteSavedQueryParamsSchema,
 } from "./methods/deleteSavedQuery";
-import { CHANGE_ACCESS_HINTS, approvedConnection, presetOf } from "./helpers";
+import { CHANGE_ACCESS_HINTS } from "./helpers";
 import { FavoriteQuery } from "@/common/appdb/models/favorite_query";
 import { QueryPermissionChecker } from "@/lib/db/sql_tools";
-import { buildEndedEntry, buildStartedEntry, hashToken } from "./auditLog";
+import { buildEndedEntry, buildStartedEntry } from "./auditLog";
 import { redactMessage } from "@/lib/log/redact";
-import type {
-  CliClientSnapshot,
-  CliServerOptions,
-  PendingClient,
-} from "./types";
+import type { CliServerOptions, PendingClient } from "./types";
 
 const PERMISSION_LABELS: Record<AccessKey, string> = {
   listSchemas: "list schemas",
@@ -136,11 +119,6 @@ const PERMISSION_LABELS: Record<AccessKey, string> = {
   deleteSavedQuery: "delete saved queries",
 };
 
-function normalizeClientName(raw: unknown): string {
-  const name = typeof raw === "string" ? raw.trim().slice(0, 100) : "";
-  return name || "Unknown client";
-}
-
 /** The socket server for bks. Refuses every call while the CLI is switched off, so bks can say so instead of finding nothing to talk to. */
 export class CliServer extends RpcServer {
   private readonly bksConfig: CliServerOptions["bksConfig"];
@@ -154,8 +132,7 @@ export class CliServer extends RpcServer {
     this.logActivityStarted = this.logActivityStarted.bind(this);
     this.logActivityEnded = this.logActivityEnded.bind(this);
     this.authorizeRequest = this.authorizeRequest.bind(this);
-    this.requestAccess = this.requestAccess.bind(this);
-    this.revokeToken = this.revokeToken.bind(this);
+    this.provideDependencies = this.provideDependencies.bind(this);
     this.revokeMcpClient = this.revokeMcpClient.bind(this);
   }
 
@@ -281,11 +258,11 @@ export class CliServer extends RpcServer {
       paramsSchema: deleteSavedQueryParamsSchema,
       mcpTool: tools.deleteSavedQuery,
     });
-    this.addMethod("requestAccess", this.requestAccess, {
+    this.addMethod("requestAccess", requestAccess, {
       paramsSchema: requestAccessParamsSchema,
       mcpTool: tools.requestAccess,
     });
-    this.addMethod("revokeToken", this.revokeToken, {
+    this.addMethod("revokeToken", revokeToken, {
       paramsSchema: revokeTokenParamsSchema,
       mcpTool: tools.revokeToken,
     });
@@ -331,6 +308,7 @@ export class CliServer extends RpcServer {
   private provideDependencies(context: CliRequestContext): void {
     context.appdb = { FavoriteQuery };
     context.connectedStates = getConnectedStates();
+    context.pendingClients = this.pendingClients;
   }
 
   private identifyClient(context: CliRequestContext): void {
@@ -414,193 +392,6 @@ export class CliServer extends RpcServer {
     }
   }
 
-  /** Makes a token for the client once the user approves it on a connection, and reports the approved access. An MCP client gets the access without a token. */
-  private async requestAccess(
-    params: RequestAccessParams,
-    context: CliRequestContext,
-  ): Promise<RequestAccessResult | ApprovedAccess> {
-    const result = await listOpenConnections(
-      {},
-      { ...context, connectedStates: getConnectedStates() },
-    );
-    const all = result.connections;
-    const details = { connections: all };
-    const pickOne =
-      "Pass `connection` with the id of one of these open connections:\n" +
-      all
-        .map(
-          (c) =>
-            `  - ${c.name} [${c.connectionType}] id=${c.id}${c.readOnlyMode ? " (read only)" : ""}`,
-        )
-        .join("\n");
-
-    if (all.length === 0) {
-      throw new CliError(
-        "NO_OPEN_CONNECTIONS",
-        "No database connection is open in Beekeeper Studio.",
-        {
-          hint:
-            "Connect to a database in the Beekeeper Studio app, " +
-            "then run the command again.",
-          mcpHint:
-            "Ask the user to connect to a database in Beekeeper Studio, " +
-            "then call the tool again.",
-        },
-      );
-    }
-
-    let selected: OpenConnection;
-    if (params.connection) {
-      const needle = params.connection.trim().toLowerCase();
-      const matches = all.filter(
-        (item) =>
-          item.id === params.connection.trim() ||
-          (!context.mcp && item.name.toLowerCase() === needle),
-      );
-      if (matches.length === 0) {
-        throw new CliError(
-          "UNKNOWN_CONNECTION",
-          `No open connection is named "${params.connection}".`,
-          {
-            hint:
-              "Pass --connection with the exact name or id " +
-              "of one of the open connections below.",
-            mcpHint: pickOne,
-            details,
-          },
-        );
-      }
-      if (matches.length > 1) {
-        throw new CliError(
-          "AMBIGUOUS_CONNECTION",
-          `${matches.length} open connections are named "${params.connection}".`,
-          {
-            hint: "Pass --connection with the id of one of the open connections below.",
-            mcpHint: pickOne,
-            details,
-          },
-        );
-      }
-      selected = matches[0];
-    } else if (all.length === 1) {
-      selected = all[0];
-    } else {
-      throw new CliError(
-        "AMBIGUOUS_CONNECTION",
-        `${all.length} connections are open.`,
-        {
-          hint:
-            "Pass --connection with the name or id " +
-            "of one of the open connections below.",
-          mcpHint: pickOne,
-          details,
-        },
-      );
-    }
-
-    if (context.mcp) {
-      context.client = state(selected.id).findMcpClient(context.mcp.id);
-
-      if (context.client) {
-        return describeAccess(selected, context.client.access);
-      }
-    }
-
-    const pending = this.pendingClients.get(selected.id);
-    if (pending) {
-      throw new CliError(
-        "APPROVAL_PENDING",
-        `${pending.name} is already waiting for approval on "${selected.name}".`,
-        {
-          hint: "Run `bks request-access` again once that request is answered.",
-          mcpHint: "Call the tool again once that request is answered.",
-        },
-      );
-    }
-
-    const token = `bks_${crypto.randomUUID()}`;
-    const clientName = normalizeClientName(
-      context.mcp?.name ?? params.clientName,
-    );
-    const requester: ApprovalRequester = {
-      token,
-      clientName,
-      connectionName: selected.name,
-      readOnlyMode: selected.readOnlyMode,
-    };
-
-    this.pendingClients.set(selected.id, { name: clientName });
-    let reply: Access | false;
-    try {
-      reply = await state(selected.id).rendererClient.request(
-        "cli/requestAccess",
-        { ...requester },
-        { signal: context.signal },
-      );
-    } catch (error) {
-      const code = error.data?.code;
-      if (code === "CONNECTION_CLOSED" || code === "APP_CLOSED") {
-        throw error;
-      }
-      reply = false;
-    } finally {
-      this.pendingClients.delete(selected.id);
-    }
-
-    if (!reply) {
-      throw new CliError(
-        "APPROVAL_DENIED",
-        `Approval for "${selected.name}" was denied for ${clientName}.`,
-        {
-          hint: "Run `bks request-access` again to ask again.",
-          mcpHint:
-            "Don't ask again unless the user wants to. Then call `request_access`.",
-        },
-      );
-    }
-
-    const access: Access = { ...reply };
-    _.map(QUERY_ACCESS_EXECUTION_TYPES, (type, key) => {
-      if (selected.readOnlyMode && WRITE_EXECUTION_TYPES.includes(type)) {
-        access[key] = "deny";
-      }
-    });
-    const connectionState = state(selected.id);
-    const client: CliClientSnapshot = {
-      id: hashToken(token),
-      token,
-      name: clientName,
-      connectionId: selected.id,
-      access,
-      approvedAt: Date.now(),
-    };
-    connectionState.cliClients.push(
-      context.mcp ? { ...client, mcpId: context.mcp.id } : client,
-    );
-    context.client = client;
-    connectionState.rendererClient?.notify(
-      "cli/clientsChanged",
-      connectionState.cliClients,
-    );
-    // An MCP client is recognized by its socket and must not see the token.
-    if (context.mcp) {
-      return describeAccess(selected, access);
-    }
-    return {
-      token,
-      connection: approvedConnection(selected),
-      preset: presetOf(access),
-      access,
-    };
-  }
-
-  private async revokeToken(
-    _params: RevokeTokenParams,
-    context: CliRequestContext,
-  ): Promise<void> {
-    this.revokeClient(context.client.token);
-  }
-
   /** Keeps a query result small enough for a model's context. */
   private limitMcpResult(
     context: CliRequestContext,
@@ -623,23 +414,7 @@ export class CliServer extends RpcServer {
     for (const connectionState of getConnectedStates()) {
       const client = connectionState.findMcpClient(mcpId);
       if (client) {
-        this.revokeClient(client.token);
-      }
-    }
-  }
-
-  /** Removes the client's approval on every connection. */
-  revokeClient(token: string): void {
-    for (const connectionState of getConnectedStates()) {
-      const remaining = connectionState.cliClients.filter(
-        (client) => client.token !== token,
-      );
-      if (remaining.length !== connectionState.cliClients.length) {
-        connectionState.cliClients = remaining;
-        connectionState.rendererClient?.notify(
-          "cli/clientsChanged",
-          connectionState.cliClients,
-        );
+        connectionState.revokeCliClient(client.token);
       }
     }
   }

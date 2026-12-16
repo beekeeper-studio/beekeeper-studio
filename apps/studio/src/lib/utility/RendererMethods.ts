@@ -137,5 +137,5 @@ export interface RendererMethods {
   ) => Promise<ActionAnswer>;
   "cli/activityStarted": (entry: CliActivityStarted) => void;
   "cli/activityEnded": (entry: CliActivityEnded) => void;
-  "cli/clientsChanged": (clients: CliClientSnapshot[]) => void;
+  "cli/setClients": (clients: CliClientSnapshot[]) => void;
 }

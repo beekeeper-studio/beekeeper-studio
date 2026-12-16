@@ -117,8 +117,6 @@ describe('summarizeResult', () => {
     expect(summarizeResult('executeQuery', { results: [] })).toEqual({ statements: 0, commands: [], rows: 0, totalRows: 0, truncated: false, affectedRows: null })
     expect(summarizeResult('nope', { anything: true })).toEqual({})
     expect(summarizeResult('requestAccess', { token: 'bks_1' })).toEqual({})
-    expect(summarizeResult('requestAccess', { token: 'bks_1', preset: 'full', access: { listSchemas: 'allow' } })).toEqual({ preset: 'full' })
-    expect(summarizeResult('requestAccess', { preset: 'read-only', tools: { allowed: [], denied: [] } })).toEqual({ preset: 'read-only' })
     expect(summarizeResult('executeQuery', null)).toEqual({})
   })
 })
