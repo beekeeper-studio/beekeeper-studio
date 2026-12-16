@@ -100,7 +100,7 @@ bks request-access
 bks request-access --connection "Local Postgres"
 ```
 
-Once approved, it prints a token. Pass it with `--token` to every later command:
+Once approved, it prints the token, the connection, the preset and the access you allowed. Pass the token with `--token` to every later command:
 
 ```bash
 bks tables --token bks_3f9a...
@@ -454,7 +454,16 @@ bks structure-tab create <name> [options]
 
 ### `request-access`
 
-Also available as `bks r`. Asks for access to a connection: shows the request in the app and waits for the answer. Prints `{ "token": "..." }`. Pass that token with `--token` to every later command. See [Approving clients](#approving-clients).
+Also available as `bks r`. Asks for access to a connection: shows the request in the app and waits for the answer. Prints the token, the connection it was approved on, the preset the access matches (`read-only`, `schema-only`, `full` or `custom`) and the access itself, one key per option with `allow`, `deny` or, under **Run custom queries**, `always-ask`. Pass the token with `--token` to every later command. See [Approving clients](#approving-clients).
+
+```json
+{
+  "token": "bks_3f9a...",
+  "connection": { "id": "7c1d...", "name": "Local Postgres", "connectionType": "postgresql", "readOnlyMode": false },
+  "preset": "read-only",
+  "access": { "listSchemas": "allow", "listTables": "allow", "executeQueryListing": "allow", "executeQueryModification": "deny" }
+}
+```
 
 ```bash
 bks request-access [options]

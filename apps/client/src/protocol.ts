@@ -429,8 +429,23 @@ export interface RequestAccessParams {
   connection?: string;
 }
 
+/** The access presets offered when approving a client. Custom is any other combination. */
+export type AccessPreset = "read-only" | "schema-only" | "full" | "custom";
+
+/** The connection a client was approved on. The database path is left out. */
+export type ApprovedConnection = Pick<
+  OpenConnection,
+  "id" | "name" | "connectionType" | "readOnlyMode"
+>;
+
 export interface RequestAccessResult {
+  /** Pass it with --token to every later command. */
   token: string;
+  connection: ApprovedConnection;
+  /** The preset the access matches, or custom. */
+  preset: AccessPreset;
+  /** What the user allowed, by method. The query keys can also be always-ask. */
+  access: Access;
 }
 
 export interface RevokeTokenParams {

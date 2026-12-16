@@ -96,7 +96,7 @@ import {
   deleteSavedQuery,
   deleteSavedQueryParamsSchema,
 } from "./methods/deleteSavedQuery";
-import { CHANGE_ACCESS_HINTS } from "./helpers";
+import { CHANGE_ACCESS_HINTS, approvedConnection, presetOf } from "./helpers";
 import { FavoriteQuery } from "@/common/appdb/models/favorite_query";
 import { QueryPermissionChecker } from "@/lib/db/sql_tools";
 import { buildEndedEntry, buildStartedEntry, hashToken } from "./auditLog";
@@ -414,7 +414,7 @@ export class CliServer extends RpcServer {
     }
   }
 
-  /** Makes a token for the client once the user approves it on a connection. An MCP client gets the approved access instead. */
+  /** Makes a token for the client once the user approves it on a connection, and reports the approved access. An MCP client gets the access without a token. */
   private async requestAccess(
     params: RequestAccessParams,
     context: CliRequestContext,
@@ -582,8 +582,16 @@ export class CliServer extends RpcServer {
       "cli/clientsChanged",
       connectionState.cliClients,
     );
-    // An MCP client is recognized by its socket and must not see the token. It gets what the user allowed instead.
-    return context.mcp ? describeAccess(selected, access) : { token };
+    // An MCP client is recognized by its socket and must not see the token.
+    if (context.mcp) {
+      return describeAccess(selected, access);
+    }
+    return {
+      token,
+      connection: approvedConnection(selected),
+      preset: presetOf(access),
+      access,
+    };
   }
 
   private async revokeToken(

@@ -146,6 +146,25 @@ describe("CliServer", () => {
       );
     });
 
+    it("returns the approved access with the token", async () => {
+      const result = await clientA.request("requestAccess", {});
+
+      expect(result).toStrictEqual({
+        token: expect.stringMatching(/^bks_/),
+        connection: {
+          id: "sid-test",
+          name: "Test",
+          connectionType: "sqlite",
+          readOnlyMode: false,
+        },
+        preset: "custom",
+        access: {
+          ...globals.cli.readOnlyAccess,
+          executeQueryInformation: "deny",
+        },
+      });
+    });
+
     it("rejects a token it didn't make", async () => {
       await expect(
         clientB.request("whoami", { token: "bks_mine" }),

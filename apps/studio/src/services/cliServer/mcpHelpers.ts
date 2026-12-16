@@ -1,24 +1,21 @@
 import {
   QUERY_ACCESS_EXECUTION_TYPES,
   type Access,
+  type AccessPreset,
+  type ApprovedConnection,
   type OpenConnection,
   type QueryAccessKey,
   type QueryResult,
 } from "@beekeeperstudio/client";
 import type { ExecutionType } from "sql-query-identifier";
-import _ from "lodash";
 import globals from "@/common/globals";
 import { tools } from "@/cli/mcpTools";
+import { approvedConnection, presetOf } from "./helpers";
 import type { AccessKey } from "./types";
-
-export type AccessPreset = "read-only" | "schema-only" | "full" | "custom";
 
 /** What request_access returns to an MCP client in place of a token: the access the user approved. */
 export interface ApprovedAccess {
-  connection: Pick<
-    OpenConnection,
-    "id" | "name" | "connectionType" | "readOnlyMode"
-  >;
+  connection: ApprovedConnection;
   /** The preset the access matches, or custom. */
   preset: AccessPreset;
   /** The tools the approval covers. execute_query and run_query_tab also depend on the statement types. */
@@ -29,18 +26,6 @@ export interface ApprovedAccess {
     alwaysAsk: ExecutionType[];
     denied: ExecutionType[];
   };
-}
-
-const PRESETS: Record<Exclude<AccessPreset, "custom">, Access> = {
-  "read-only": globals.cli.readOnlyAccess,
-  "schema-only": globals.cli.schemaOnlyAccess,
-  full: globals.cli.fullAccess,
-};
-
-/** The preset `access` matches, or custom. */
-export function presetOf(access: Access): AccessPreset {
-  const names = Object.keys(PRESETS) as (keyof typeof PRESETS)[];
-  return names.find((name) => _.isEqual(PRESETS[name], access)) ?? "custom";
 }
 
 /** The access the user approved, by tool and statement type, so an agent can plan without probing. */
@@ -83,12 +68,7 @@ export function describeAccess(
   }
 
   return {
-    connection: _.pick(connection, [
-      "id",
-      "name",
-      "connectionType",
-      "readOnlyMode",
-    ]),
+    connection: approvedConnection(connection),
     preset: presetOf(access),
     tools: toolAccess,
     statementTypes,

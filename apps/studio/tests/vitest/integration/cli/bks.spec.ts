@@ -152,7 +152,13 @@ describe("bks", () => {
         executeQueryInformation: "deny",
       }));
 
-      token = (await shell("bks r")).json().token;
+      const approved = (await shell("bks r")).json();
+      token = approved.token;
+      expect(approved).toMatchObject({
+        connection: { id: "test-state", connectionType: "sqlite" },
+        preset: "custom",
+        access: { listSchemas: "allow", executeQueryInformation: "deny" },
+      });
       const result = await shell(`bks schemas -t ${token}`);
       expect(result.err).toBeFalsy();
       expect(result.json()).toStrictEqual({ schemas: [] });
