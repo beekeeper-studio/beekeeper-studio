@@ -43,7 +43,7 @@
       >
         <link
           rel="stylesheet"
-          :href="`theme://${themeId}/style.css?preview&t=${reloadedAt}`"
+          :href="`${themeHref}?preview&t=${reloadedAt}`"
         >
         <span
           v-for="mode in modes"
@@ -153,6 +153,7 @@ import Vue, { PropType } from "vue";
 import { mapGetters } from "vuex";
 import { AppEvent } from "@/common/AppEvent";
 import type { ThemeSnapshot } from "@/services/plugin/types";
+import { themeUrl } from "@/lib/theme/themeUrl";
 
 export default Vue.extend({
   props: {
@@ -173,6 +174,9 @@ export default Vue.extend({
     }),
     themeId(): string {
       return this.theme.manifest.id;
+    },
+    themeHref(): string {
+      return themeUrl(this.themeId);
     },
     selected(): boolean {
       return this.currentThemeId === this.themeId;

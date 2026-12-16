@@ -31,7 +31,9 @@
     "test:integration": "../../bin/integration-tests.sh",
     "test:integration:setup": "../../bin/get-instant-client.sh .instant",
     "dev:esbuild": "node ./esbuild.mjs watch",
-    "dev:vite": "vite dev"
+    "dev:vite": "vite dev",
+    "web:build": "pnpm build:deps && node ./esbuild.web.mjs && vite build --config vite.web.config.mjs",
+    "web:start": "node dist/web-engine.js"
   },
   "main": "dist/main.js",
   "dependencies": {
