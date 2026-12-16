@@ -27,9 +27,22 @@
             <option>No clients</option>
           </select>
         </div>
+        <button
+          type="button"
+          class="btn btn-icon"
+          v-tooltip="'Clear'"
+          :disabled="!clearableCount"
+          @click.prevent="clear"
+        >
+          <i class="material-icons">delete_sweep</i>
+        </button>
       </div>
       <div v-show="!rows.length" class="empty-placeholder">
-        No activity since the app started
+        <p>No activity recorded</p>
+        <p class="empty-placeholder-sub">
+          See the full log in
+          <a href="#" @click.prevent="showFullLog">cli.log</a>
+        </p>
       </div>
       <div class="table-view-wrapper">
         <div ref="table" class="spreadsheet-table" />
@@ -60,14 +73,6 @@
         </div>
 
         <div class="col x4 statusbar-actions flex-right">
-          <button
-            type="button"
-            class="btn btn-flat"
-            :disabled="!clearableCount"
-            @click.prevent="clear"
-          >
-            Clear
-          </button>
           <span
             v-if="hiddenColumnCount"
             class="btn hidden-column-count statusbar-item"
@@ -99,7 +104,7 @@
 
 <script lang="ts">
 import Vue from "vue";
-import { mapMutations, mapState } from "vuex";
+import { mapActions, mapMutations, mapState } from "vuex";
 import _ from "lodash";
 import type {
   CellComponent,
@@ -119,11 +124,9 @@ import {
   commonColumnMenu,
   copyActionsMenu,
   createMenuItem,
-  resizeAllColumnsToFitContent,
-  resizeAllColumnsToFixedWidth,
 } from "@/lib/menu/tableMenu";
 import type { CliActivity } from "@/store/modules/CliModule";
-import type { ApprovedClientSnapshot } from "@/services/cliServer/types";
+import type { CliClientSnapshot } from "@/services/cliServer/types";
 
 interface Row {
   requestId: JSONRPCID;
@@ -190,7 +193,7 @@ export default Vue.extend({
     }),
     currentClientApproved(): boolean {
       return this.clients.some(
-        (client: ApprovedClientSnapshot) =>
+        (client: CliClientSnapshot) =>
           client.id === this.tab.context.clientId,
       );
     },
@@ -364,6 +367,7 @@ export default Vue.extend({
   },
   methods: {
     ...mapMutations("cli", ["focusActivity", "clearActivities"]),
+    ...mapActions("tabs", { saveTab: "save" }),
     initialize() {
       this.tabulator = tabulatorForTableData(this.$refs.table as HTMLElement, {
         persistenceID: `cli-activity-${this.tab.context.clientId}`,
@@ -409,12 +413,10 @@ export default Vue.extend({
     },
     openClientActivity(clientId: string) {
       const client = this.clients.find(
-        (client: ApprovedClientSnapshot) => client.id === clientId,
+        (client: CliClientSnapshot) => client.id === clientId,
       );
-      this.trigger(AppEvent.openCliActivity, {
-        clientId: client.id,
-        clientName: client.name,
-      });
+      this.tab.context = { clientId: client.id, clientName: client.name };
+      this.saveTab(this.tab);
     },
     async showFullLog() {
       const logFilePath = await this.$util.send("cliServer/logFilePath");
@@ -500,6 +502,30 @@ export default Vue.extend({
 </script>
 
 <style lang="scss" scoped>
+.empty-placeholder {
+  z-index: 1;
+  text-align: center;
+  margin-top: 1.5rem;
+
+  p {
+    margin: 0;
+  }
+
+  p + p {
+    margin-top: 0.5rem;
+  }
+}
+
+.empty-placeholder-sub {
+  font-size: 1rem;
+  font-weight: normal;
+  color: var(--text-light);
+
+  a {
+    text-decoration: underline;
+  }
+}
+
 .cli-activity-header {
   display: flex;
   align-items: center;

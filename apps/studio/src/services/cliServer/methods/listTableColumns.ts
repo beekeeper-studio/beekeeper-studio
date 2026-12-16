@@ -1,47 +1,80 @@
-import type {
-  Column,
-  TableParams,
-  ColumnsResult,
+import {
+  CliError,
+  type Column,
+  type ColumnsResult,
+  type TableParams,
 } from "@beekeeperstudio/client";
-import { z } from "zod";
 import _ from "lodash";
 import type { ExtendedTableColumn } from "@/lib/db/models";
+import type { McpTool } from "@beekeeperstudio/rpc";
+import { z } from "zod";
+import { connectionProp, schemaProp, tableProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
-import { findTable } from "../helpers";
+
+export const listTableColumnsParamsSchema = z.object({
+  token: tokenProp,
+  name: tableProp,
+  schema: schemaProp.optional(),
+});
+
+export const listTableColumnsTool: McpTool = {
+  name: "list_table_columns",
+  title: "List table columns",
+  description: "List the columns of a table or view, with their types.",
+  inputSchema: listTableColumnsParamsSchema
+    .omit({ token: true })
+    .safeExtend({ connection: connectionProp.optional() }),
+  annotations: {
+    readOnlyHint: true,
+    openWorldHint: false,
+    title: "List table columns",
+  },
+};
 
 export async function listTableColumns(
   params: TableParams,
   context: CliRequestContext,
 ): Promise<ColumnsResult> {
-  const { state } = context;
-  const table = await findTable(params, context);
-  const columns = await (table.entityType === "materialized-view"
-    ? state.connection.listMaterializedViewColumns(table.name, table.schema)
-    : state.connection.listTableColumns(table.name, table.schema));
-  const mapped = columns.map((column) => {
-    const extended = column as Partial<ExtendedTableColumn>;
-    return _.omitBy(
+  const entity = await context.state.connection.entityExists(
+    params.name,
+    params.schema,
+  );
+  if (!entity) {
+    throw new CliError(
+      "NOT_FOUND",
+      `No table or view named "${params.name}"${params.schema ? ` in schema "${params.schema}"` : ""}.`,
       {
-        name: column.columnName,
-        dataType: column.dataType,
-        nullable: extended.nullable,
-        defaultValue: extended.defaultValue,
-        primaryKey: extended.primaryKey,
-        comment: extended.comment,
-        ordinalPosition: extended.ordinalPosition,
-        generated: extended.generated,
-        array: extended.array,
-        enumValues: extended.enumValues,
+        hint: "Run `bks tables` or `bks views` to see the available names.",
+        mcpHint:
+          "Call `list_tables` or `list_views` to see the available names.",
       },
-      _.isUndefined,
-    ) as Column;
-  });
-  return { ...table, columns: mapped };
-}
+    );
+  }
 
-export const listTableColumnsParamsSchema = z.object({
-  name: z
-    .string()
-    .min(1, { error: "A table or view name is needed." })
-    .describe("Table or view name."),
-});
+  const columns = await (entity.entityType === "materialized-view"
+    ? context.state.connection.listMaterializedViewColumns(
+        params.name,
+        params.schema,
+      )
+    : context.state.connection.listTableColumns(params.name, params.schema));
+
+  return {
+    columns: columns.map((column: Partial<ExtendedTableColumn>) => {
+      return _.omitBy(
+        {
+          name: column.columnName,
+          dataType: column.dataType,
+          nullable: column.nullable,
+          defaultValue: column.defaultValue,
+          primaryKey: column.primaryKey,
+          comment: column.comment,
+          ordinalPosition: column.ordinalPosition,
+          generated: column.generated,
+          array: column.array,
+          enumValues: column.enumValues,
+        },
+        _.isUndefined,
+      ) as Column;
+    }),
+  };
+}

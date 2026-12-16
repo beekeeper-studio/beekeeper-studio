@@ -1,24 +1,46 @@
-import type {
-  SavedQueryParams,
-  SavedQueryResult,
+import {
+  CliError,
+  type SavedQueryParams,
+  type SavedQueryResult,
 } from "@beekeeperstudio/client";
+import type { McpTool } from "@beekeeperstudio/rpc";
 import { z } from "zod";
+import { connectionProp, savedQueryIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
-import { loadSavedQuery } from "../helpers";
+
+export const getSavedQueryParamsSchema = z.object({
+  token: tokenProp,
+  id: savedQueryIdProp,
+});
+
+export const getSavedQueryTool: McpTool = {
+  name: "get_saved_query",
+  title: "Get a saved query",
+  description: "Get a saved query, its full SQL included.",
+  inputSchema: getSavedQueryParamsSchema
+    .omit({ token: true })
+    .safeExtend({ connection: connectionProp.optional() }),
+  annotations: {
+    readOnlyHint: true,
+    openWorldHint: false,
+    title: "Get a saved query",
+  },
+};
 
 export async function getSavedQuery(
   params: SavedQueryParams,
-  _context: CliRequestContext,
+  context: CliRequestContext,
 ): Promise<SavedQueryResult> {
-  return { savedQuery: await loadSavedQuery(Number(params.id)) };
+  // text is not selected by default.
+  const query = await context.appdb.FavoriteQuery.createQueryBuilder("q")
+    .addSelect("q.text")
+    .where("q.id = :id", { id: params.id })
+    .getOne();
+  if (!query) {
+    throw new CliError("NOT_FOUND", `No saved query with id ${params.id}.`, {
+      hint: "Run `bks saved-query list` to see the ids.",
+      mcpHint: "Call `list_saved_queries` to see the ids.",
+    });
+  }
+  return { savedQuery: { ...query.toSummary(), text: query.text } };
 }
-
-export const getSavedQueryParamsSchema = z.object({
-  id: z.unknown().refine(
-    (id) => Number.isInteger(Number(id)) && Number(id) > 0,
-    {
-      error: (issue) => `"${issue.input}" is not a saved query id.`,
-      params: { hint: "Run `bks saved-queries list` to see the ids." },
-    },
-  ).describe("Id of the saved query, from list_saved_queries."),
-});

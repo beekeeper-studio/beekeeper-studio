@@ -1,12 +1,13 @@
 import Vue from "vue";
 import { Module } from "vuex";
 import { State as RootState } from "../index";
-import type { ApprovedClientSnapshot } from "@/services/cliServer/types";
+import type { CliClientSnapshot } from "@/services/cliServer/types";
 import type {
   CliActivityEnded,
   CliActivityStarted,
 } from "@/services/cliServer/auditLog";
 import type { JSONRPCID } from "json-rpc-2.0";
+import type { RequestContext } from "@beekeeperstudio/rpc";
 import type { Access } from "@beekeeperstudio/client";
 import type {
   ActionAnswer,
@@ -24,17 +25,21 @@ export interface CliActivity {
 /** Older activity is dropped past this, so a busy client cannot grow the store forever. */
 const MAX_ACTIVITIES = 1000;
 
-interface ReviewingAction {
+export interface ReviewingAction {
   request: ActionRequest;
   resolvers: PromiseWithResolvers<ActionAnswer>;
 }
 
 interface State {
-  clients: ApprovedClientSnapshot[];
+  clients: CliClientSnapshot[];
   pendingApproval: ApprovalRequester | null;
   approvalResolvers: PromiseWithResolvers<Access> | null;
+  /** Queries waiting for the user to allow or deny them. */
+  pendingActions: ReviewingAction[];
   reviewingAction: ReviewingAction | null;
   activities: CliActivity[];
+  /** The latest call refused for lack of permission. */
+  lastRejected: CliActivityEnded | null;
   /** The call an activity tab should select when it next shows. */
   focusedActivity: { clientId: string; requestId: JSONRPCID } | null;
 }
@@ -45,8 +50,10 @@ export const CliModule: Module<State, RootState> = {
     clients: [],
     pendingApproval: null,
     approvalResolvers: null,
+    pendingActions: [],
     reviewingAction: null,
     activities: [],
+    lastRejected: null,
     focusedActivity: null,
   }),
   getters: {
@@ -58,7 +65,7 @@ export const CliModule: Module<State, RootState> = {
     },
   },
   mutations: {
-    setClients(state, clients: ApprovedClientSnapshot[]) {
+    setClients(state, clients: CliClientSnapshot[]) {
       state.clients = clients;
     },
     setPendingApproval(
@@ -70,6 +77,12 @@ export const CliModule: Module<State, RootState> = {
     ) {
       state.pendingApproval = pending?.requester ?? null;
       state.approvalResolvers = pending?.resolvers ?? null;
+    },
+    addPendingAction(state, action: ReviewingAction) {
+      state.pendingActions = [...state.pendingActions, action];
+    },
+    removePendingAction(state, action: ReviewingAction) {
+      state.pendingActions = state.pendingActions.filter((a) => a !== action);
     },
     setReviewingAction(state, action: ReviewingAction | null) {
       state.reviewingAction = action;
@@ -98,6 +111,9 @@ export const CliModule: Module<State, RootState> = {
       });
     },
     activityEnded(state, entry: CliActivityEnded) {
+      if (["NOT_PERMITTED", "READ_ONLY"].includes(entry.error?.code)) {
+        state.lastRejected = entry;
+      }
       const activity = state.activities.find(
         (a) => a.requestId === entry.requestId,
       );
@@ -117,6 +133,75 @@ export const CliModule: Module<State, RootState> = {
     },
   },
   actions: {
+    getRendererMethods(context) {
+      return [
+        {
+          method: "cli/requestAccess",
+          handler: (requester: ApprovalRequester, { signal }: RequestContext) =>
+            context.dispatch("requestAccess", { requester, signal }),
+        },
+        {
+          method: "cli/confirmQuery",
+          handler: (request: ActionRequest, { signal }: RequestContext) =>
+            context.dispatch("confirmQuery", { request, signal }),
+        },
+        {
+          method: "cli/activityStarted",
+          handler: (entry: CliActivityStarted) =>
+            context.commit("activityStarted", entry),
+        },
+        {
+          method: "cli/activityEnded",
+          handler: (entry: CliActivityEnded) =>
+            context.commit("activityEnded", entry),
+        },
+        {
+          method: "cli/setClients",
+          handler: (clients: CliClientSnapshot[]) =>
+            context.commit("setClients", clients),
+        },
+      ];
+    },
+    async requestAccess(
+      context,
+      params: { requester: ApprovalRequester; signal: AbortSignal },
+    ): Promise<Access> {
+      const resolvers = Promise.withResolvers<Access>();
+      params.signal.addEventListener(
+        "abort",
+        () => resolvers.reject(
+          new DOMException("The request was cancelled.", "AbortError"),
+        ),
+        { once: true },
+      );
+      context.commit("setPendingApproval", {
+        requester: params.requester,
+        resolvers,
+      });
+      try {
+        return await resolvers.promise;
+      } finally {
+        context.commit("setPendingApproval", null);
+      }
+    },
+    async confirmQuery(
+      context,
+      params: { request: ActionRequest; signal: AbortSignal },
+    ): Promise<ActionAnswer> {
+      const resolvers = Promise.withResolvers<ActionAnswer>();
+      params.signal.addEventListener(
+        "abort",
+        () => resolvers.resolve({ allowed: false }),
+        { once: true },
+      );
+      const action: ReviewingAction = { request: params.request, resolvers };
+      context.commit("addPendingAction", action);
+      try {
+        return await resolvers.promise;
+      } finally {
+        context.commit("removePendingAction", action);
+      }
+    },
     async approvePending(
       context,
       approval: { access: Access; preset: string },

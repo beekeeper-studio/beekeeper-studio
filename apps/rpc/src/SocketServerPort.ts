@@ -5,9 +5,10 @@ import { isWindowsPipePath } from "./socketPath";
 import {
   JSONRPCErrorCode,
   createJSONRPCErrorResponse,
+  type JSONRPCRequest,
   type JSONRPCResponse,
 } from "json-rpc-2.0";
-import { isErrorResponse } from "./protocol";
+import { isErrorResponse, isMessage } from "./protocol";
 
 const DEFAULT_MAX_REQUEST_BYTES = 16 * 1024 * 1024;
 
@@ -18,7 +19,7 @@ export interface Logger {
 }
 
 /** JSON has no bigint; keep it a number when that loses nothing. */
-function serializeBigInt(_key: string, value: unknown): unknown {
+export function serializeBigInt(_key: string, value: unknown): unknown {
   if (typeof value === "bigint") {
     const num = Number(value);
     return Number.isSafeInteger(num) ? num : value.toString();
@@ -68,6 +69,20 @@ export interface SocketMessageEvent {
   signal: AbortSignal;
 }
 
+/**
+ * A connection's first message, before it is answered here. A batch is never
+ * shown. Call preventDefault() to take the socket over instead, such as for an
+ * MCP client piped through `bks mcp`. `received` is everything read so far,
+ * first line included, as utf8 text. After preventDefault() the socket is
+ * paused: pipe() or resume() it to read the rest, and stop() still closes it.
+ */
+export interface StreamEvent {
+  message: JSONRPCRequest;
+  socket: net.Socket;
+  received: string;
+  preventDefault(): void;
+}
+
 /** Resolves true when something is listening at the path, false when nothing answers. */
 export function probeSocket(
   socketPath: string,
@@ -90,6 +105,7 @@ export function probeSocket(
 /** A port adapter that lets RpcServer serve requests over a local socket. */
 export class SocketServerPort extends EventEmitter<{
   message: (event: SocketMessageEvent) => void;
+  stream: (event: StreamEvent) => void;
 }> {
   private server: net.Server | null = null;
   private started = false;
@@ -284,7 +300,34 @@ export class SocketServerPort extends EventEmitter<{
         return;
       }
       handled = true;
-      this.receive(socket, buffer.slice(0, newline));
+      const line = buffer.slice(0, newline);
+      let message: unknown;
+      try {
+        message = JSON.parse(line);
+      } catch {
+        // receive() answers it with a parse error
+      }
+      let prevented = false;
+      if (isMessage(message)) {
+        this.emit("stream", {
+          message,
+          socket,
+          received: buffer,
+          preventDefault: () => {
+            if (prevented) {
+              return;
+            }
+            prevented = true;
+            socket.off("data", onData);
+            socket.off("end", onEnd);
+            // Paused until the handler reads: pipe() resumes it.
+            socket.pause();
+          },
+        });
+      }
+      if (!prevented) {
+        this.receive(socket, line);
+      }
     };
 
     // A client that half-closes without a trailing newline still gets an answer.

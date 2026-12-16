@@ -81,7 +81,7 @@ import Vue from "vue";
 import { mapActions, mapState } from "vuex";
 import ControlRow from "@/components/common/ControlRow.vue";
 import { AppEvent } from "@/common/AppEvent";
-import type { ApprovedClientSnapshot } from "@/services/cliServer/types";
+import type { CliClientSnapshot } from "@/services/cliServer/types";
 import ApprovalPage from "@/components/common/modals/config/pages/cli/ApprovalPage.vue";
 import AgentSetupPage from "@/components/common/modals/config/pages/cli/AgentSetupPage.vue";
 
@@ -119,7 +119,7 @@ export default Vue.extend({
   },
   methods: {
     ...mapActions("cli", ["revokeClient"]),
-    openActivity(client: ApprovedClientSnapshot) {
+    openActivity(client: CliClientSnapshot) {
       this.$modal.hide("config-modal");
       this.trigger(AppEvent.openCliActivity, {
         clientId: client.id,

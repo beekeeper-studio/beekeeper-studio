@@ -1,4 +1,5 @@
 import _ from 'lodash'
+import { QUERY_ACCESS_EXECUTION_TYPES, type Access, type QueryAccessKey, type QueryPermission } from '@beekeeperstudio/client'
 import { identify, Options, Dialect as IdentifierDialect } from 'sql-query-identifier'
 import { ExecutionType, IdentifyResult } from 'sql-query-identifier/lib/defines'
 import { EntityFilter } from '@/store/models'
@@ -142,44 +143,48 @@ export interface StatementPermissions {
   needs: ExecutionType[]
 }
 
-/** Thrown when a query has statements the given permissions do not cover. */
-export class QueryPermissionError extends Error {
-  /** The permissions missing across all statements. */
-  readonly needs: ExecutionType[]
-
-  constructor(readonly statements: StatementPermissions[]) {
-    const needs = _.uniq(statements.flatMap((s) => s.needs))
-    super(`Not allowed to run ${needs.join(', ')} statements on this connection.`)
-    this.name = 'QueryPermissionError'
-    this.needs = needs
-  }
-}
-
 const EXPLAIN_ANALYZE = /^\s*explain\s+(\([^)]*\banaly[sz]e\b[^)]*\)|(verbose\s+)?analy[sz]e\b)/i
 const EXPLAIN_OPTIONS = /^\s*explain\s+(\([^)]*\)\s*|(analy[sz]e|verbose|buffers|costs|format\s+\w+)\s+)*/i
 
 // A WITH query can carry an INSERT/UPDATE/DELETE in a CTE and still identify as SELECT.
 const CTE_WRITE = /\b(update\s+[\w."`[\]]+\s+set|delete\s+from|insert\s+into|merge\s+into)\b/i
 
-/** Checks queries against the execution types a client may run. */
+/** Checks queries against the query permissions a client was given. */
 export class QueryPermissionChecker {
   constructor(
     private readonly dialect: IdentifierDialect,
-    private readonly permissions: ExecutionType[]
+    private readonly access: Access
   ) {}
 
-  /** @throws {QueryPermissionError} when the permissions do not cover every statement in `sql` */
-  assert(sql: string): void {
-    const disallowed = this.disallowedStatements(sql)
-    if (disallowed.length > 0) {
-      throw new QueryPermissionError(disallowed)
+  /** Which permission `sql` falls under, with the statements that need more than "allow". */
+  check(sql: string): { permission: QueryPermission, needs: ExecutionType[], statements: StatementPermissions[] } {
+    const allowed = this.executionTypesWith('allow')
+    const asked = this.executionTypesWith('always-ask')
+
+    const denied = this.disallowedStatements(sql, [...allowed, ...asked])
+    if (denied.length > 0) {
+      return { permission: 'deny', needs: _.uniq(denied.flatMap((s) => s.needs)), statements: denied }
     }
+
+    const toAsk = this.disallowedStatements(sql, allowed)
+    if (toAsk.length > 0) {
+      return { permission: 'always-ask', needs: _.uniq(toAsk.flatMap((s) => s.needs)), statements: toAsk }
+    }
+
+    return { permission: 'allow', needs: [], statements: [] }
+  }
+
+  private executionTypesWith(permission: QueryPermission): ExecutionType[] {
+    const keys = Object.keys(QUERY_ACCESS_EXECUTION_TYPES) as QueryAccessKey[]
+    return keys
+      .filter((key) => this.access[key] === permission)
+      .map((key) => QUERY_ACCESS_EXECUTION_TYPES[key])
   }
 
   /** The statements the permissions do not cover, each with the permissions it is missing. */
-  private disallowedStatements(sql: string): StatementPermissions[] {
+  private disallowedStatements(sql: string, permissions: ExecutionType[]): StatementPermissions[] {
     return this.permissionsFor(sql)
-      .map((s) => ({ text: s.text, needs: s.needs.filter((n) => !this.permissions.includes(n)) }))
+      .map((s) => ({ text: s.text, needs: s.needs.filter((n) => !permissions.includes(n)) }))
       .filter((s) => s.needs.length > 0)
   }
 
@@ -196,7 +201,7 @@ export class QueryPermissionChecker {
     if (statement.executionType === 'TRANSACTION') {
       return []
     }
-    if (statement.type === 'EXPLAIN' && EXPLAIN_ANALYZE.test(statement.text)) {
+    if ((statement.type === 'EXPLAIN' || statement.type === 'EXPLAIN_ANALYZE') && EXPLAIN_ANALYZE.test(statement.text)) {
       const inner = statement.text.replace(EXPLAIN_OPTIONS, '')
       const innerNeeds = this.permissionsFor(inner).flatMap((s) => s.needs)
       // EXPLAIN ANALYZE runs the statement, so the statement itself has to be allowed too.

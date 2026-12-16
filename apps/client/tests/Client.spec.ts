@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { Client, Methods, isCancelError } from "../src";
+import { Client, isCancelError } from "../src";
 import { RpcServer, SocketServerPort } from "@beekeeperstudio/rpc";
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -11,7 +11,7 @@ const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 describe("Client", () => {
   let tmpDir: string;
   let port: SocketServerPort;
-  let app: RpcServer<Methods>;
+  let app: RpcServer;
   let client: Client;
 
   beforeEach(async () => {
@@ -50,13 +50,13 @@ describe("Client", () => {
 
   it("can cancel a request by id", async () => {
     const { promise: isRunning, resolve } = Promise.withResolvers<void>();
-    app.addMethod("executeQuery", () => {
+    app.addMethod("executeQuery", async () => {
       resolve();
-      delay(60_000);
+      await delay(60_000);
       throw "not cancelled";
     });
     const error = client
-      .request("executeQuery", {}, { id: "id-1" })
+      .request("executeQuery", { token: "t", sql: "select 1" }, { id: "id-1" })
       .catch((e) => e);
     await isRunning;
     client.cancel("id-1");

@@ -1,5 +1,13 @@
 <template>
+  <input
+    v-if="!askable"
+    type="checkbox"
+    :checked="value === 'allow'"
+    :disabled="disabled"
+    @change="$emit('input', $event.target.checked ? 'allow' : 'deny')"
+  >
   <select
+    v-else
     class="auto-width"
     :value="value"
     :disabled="disabled"
@@ -17,15 +25,16 @@
 
 <script lang="ts">
 import Vue, { PropType } from "vue";
-import type { Permission } from "@beekeeperstudio/client";
+import type { QueryPermission } from "@beekeeperstudio/client";
 
 export default Vue.extend({
   props: {
     value: {
-      type: String as PropType<Permission>,
+      type: String as PropType<QueryPermission>,
       required: true,
     },
     disabled: Boolean,
+    askable: Boolean,
   },
   computed: {
     options() {

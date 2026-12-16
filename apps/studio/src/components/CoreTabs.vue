@@ -389,6 +389,7 @@ import Shell from './TabShell.vue'
 
 import { safeSqlFormat as safeFormat } from '@/common/utils';
 import { TabTypeConfig, TransportOpenTab, TransportPluginTab, setFilters, matches, duplicate } from '@/common/transport/TransportOpenTab'
+import type { TransportFavoriteQuery } from '@/common/transport'
 import { wait } from '@/shared/lib/wait'
 import rawLog from '@bksLogger'
 import type {
@@ -549,6 +550,8 @@ export default Vue.extend({
           handler: this.openSavedQueryTab,
         },
         { method: "coreTabs/closeTab", handler: this.closeTab },
+        { method: "appdb/query/saved", handler: this.savedQuerySaved },
+        { method: "appdb/query/removed", handler: this.savedQueryRemoved },
       ];
     },
     rootBindings() {
@@ -582,7 +585,6 @@ export default Vue.extend({
         { event: AppEvent.restoreDatabase, handler: this.restoreDatabase },
         { event: AppEvent.switchUserKeymap, handler: this.switchUserKeymap },
         { event: AppEvent.pasteAsNewRows, handler: this.pasteAsNewRowsWrongTabCheck },
-        { event: AppEvent.cliSavedQueryChanged, handler: this.savedQueryChanged },
       ]
     },
     lastTab() {
@@ -1422,8 +1424,11 @@ export default Vue.extend({
       await this.close(tab)
       return !this.tabItems.some((t) => t.id === params.tabId)
     },
-    savedQueryChanged({ id }: { id: number }) {
-      return this.reloadSavedQuery(id)
+    savedQuerySaved({ obj }: { obj: TransportFavoriteQuery }) {
+      return this.reloadSavedQuery(obj.id)
+    },
+    savedQueryRemoved({ obj }: { obj: TransportFavoriteQuery }) {
+      return this.reloadSavedQuery(obj.id)
     },
     copyName(item) {
       if (item.tabType !== 'table' && item.tabType !== "table-properties") return;

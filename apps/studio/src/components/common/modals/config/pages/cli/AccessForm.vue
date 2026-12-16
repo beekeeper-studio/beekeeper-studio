@@ -1,418 +1,357 @@
 <template>
   <div class="access-form">
-    <control-row
-      v-if="!hideOptions.includes('listSchemas')"
-      title="List schemas"
-    >
-      <permission-select
-        :value="value.listSchemas"
-        :disabled="disabled"
-        @input="update({ listSchemas: $event })"
+    <div class="access-search">
+      <input
+        v-model="search"
+        type="search"
+        class="form-control"
+        placeholder="Search permissions"
       />
-    </control-row>
-
-    <control-row
-      v-if="!hideOptions.includes('listTables')"
-      title="List tables"
-      description="Names of tables."
-    >
-      <permission-select
-        :value="value.listTables"
-        :disabled="disabled"
-        @input="update({ listTables: $event })"
-      />
-    </control-row>
-
-    <control-row
-      v-if="!hideOptions.includes('listViews')"
-      title="List views"
-      description="Names of views."
-    >
-      <permission-select
-        :value="value.listViews"
-        :disabled="disabled"
-        @input="update({ listViews: $event })"
-      />
-    </control-row>
-
-    <control-row
-      v-if="!hideOptions.includes('listMaterializedViews')"
-      title="List materialized views"
-      description="Names of materialized views."
-    >
-      <permission-select
-        :value="value.listMaterializedViews"
-        :disabled="disabled"
-        @input="update({ listMaterializedViews: $event })"
-      />
-    </control-row>
-
-    <control-row
-      v-if="!hideOptions.includes('listRoutines')"
-      title="List routines"
-      description="Names of functions and procedures."
-    >
-      <permission-select
-        :value="value.listRoutines"
-        :disabled="disabled"
-        @input="update({ listRoutines: $event })"
-      />
-    </control-row>
-
-    <control-row
-      v-if="!hideOptions.includes('listTableColumns')"
-      title="Read columns"
-      description="Column names and types."
-    >
-      <permission-select
-        :value="value.listTableColumns"
-        :disabled="disabled"
-        @input="update({ listTableColumns: $event })"
-      />
-    </control-row>
-
-    <control-row
-      v-if="!hideOptions.includes('getTableKeys')"
-      title="Read keys"
-      description="Primary key and foreign keys."
-    >
-      <permission-select
-        :value="value.getTableKeys"
-        :disabled="disabled"
-        @input="update({ getTableKeys: $event })"
-      />
-    </control-row>
-
-    <control-row
-      v-if="!hideOptions.includes('listTableIndexes')"
-      title="Read indexes"
-    >
-      <permission-select
-        :value="value.listTableIndexes"
-        :disabled="disabled"
-        @input="update({ listTableIndexes: $event })"
-      />
-    </control-row>
-
-    <control-row
-      v-if="!hideOptions.includes('listTableTriggers')"
-      title="Read triggers"
-    >
-      <permission-select
-        :value="value.listTableTriggers"
-        :disabled="disabled"
-        @input="update({ listTableTriggers: $event })"
-      />
-    </control-row>
-
-    <control-row
-      v-if="!hideOptions.includes('executeQueryListing')"
-      title="Queries: Listing"
-      description="Custom queries that read data, e.g. SELECT"
-    >
-      <permission-select
-        :value="value.executeQueryListing"
-        :disabled="disabled"
-        @input="update({ executeQueryListing: $event })"
-      />
-    </control-row>
-
-    <control-row
-      v-if="!hideOptions.includes('executeQueryInformation')"
-      title="Queries: Information"
-      description="Custom queries that describe tables or plans, e.g. EXPLAIN (not EXPLAIN ANALYZE)"
-    >
-      <permission-select
-        :value="value.executeQueryInformation"
-        :disabled="disabled"
-        @input="update({ executeQueryInformation: $event })"
-      />
-    </control-row>
-
-    <control-row
-      v-if="!hideOptions.includes('executeQueryModification')"
-      title="Queries: Modification"
-      description="Custom queries that change data or schema, e.g. INSERT, DROP"
-    >
-      <permission-select
-        :value="value.executeQueryModification"
-        :disabled="disabled"
-        @input="update({ executeQueryModification: $event })"
-      />
-    </control-row>
-
-    <control-row
-      v-if="!hideOptions.includes('executeQueryAnonBlock')"
-      title="Queries: Anonymous blocks"
-      description="Custom procedural code, e.g. DO or BEGIN ... END"
-    >
-      <permission-select
-        :value="value.executeQueryAnonBlock"
-        :disabled="disabled"
-        @input="update({ executeQueryAnonBlock: $event })"
-      />
-    </control-row>
-
-    <control-row
-      v-if="!hideOptions.includes('executeQueryUnknown')"
-      title="Queries: Unknown"
-      description="Custom queries not covered above."
-    >
-      <permission-select
-        :value="value.executeQueryUnknown"
-        :disabled="disabled"
-        @input="update({ executeQueryUnknown: $event })"
-      />
-    </control-row>
-
-    <control-row
-      v-if="!hideOptions.includes('listSavedQueries')"
-      title="List saved queries"
-      description="Titles and excerpts."
-    >
-      <permission-select
-        :value="value.listSavedQueries"
-        :disabled="disabled"
-        @input="update({ listSavedQueries: $event })"
-      />
-    </control-row>
-
-    <control-row
-      v-if="!hideOptions.includes('getSavedQuery')"
-      title="Read saved queries"
-      description="Full SQL of one saved query."
-    >
-      <permission-select
-        :value="value.getSavedQuery"
-        :disabled="disabled"
-        @input="update({ getSavedQuery: $event })"
-      />
-    </control-row>
-
-    <control-row
-      v-if="!hideOptions.includes('createSavedQuery')"
-      title="Create saved queries"
-    >
-      <permission-select
-        :value="value.createSavedQuery"
-        :disabled="disabled"
-        @input="update({ createSavedQuery: $event })"
-      />
-    </control-row>
-
-    <control-row
-      v-if="!hideOptions.includes('updateSavedQuery')"
-      title="Edit saved queries"
-    >
-      <permission-select
-        :value="value.updateSavedQuery"
-        :disabled="disabled"
-        @input="update({ updateSavedQuery: $event })"
-      />
-    </control-row>
-
-    <control-row
-      v-if="!hideOptions.includes('deleteSavedQuery')"
-      title="Delete saved queries"
-    >
-      <permission-select
-        :value="value.deleteSavedQuery"
-        :disabled="disabled"
-        @input="update({ deleteSavedQuery: $event })"
-      />
-    </control-row>
-
-    <control-row
-      v-if="!hideOptions.includes('openTab')"
-      title="Open query tabs"
-    >
-      <permission-select
-        :value="value.openTab"
-        :disabled="disabled"
-        @input="update({ openTab: $event })"
-      />
-    </control-row>
-
-    <control-row
-      v-if="!hideOptions.includes('switchTab')"
-      title="Switch tabs"
-    >
-      <permission-select
-        :value="value.switchTab"
-        :disabled="disabled"
-        @input="update({ switchTab: $event })"
-      />
-    </control-row>
-
-    <control-row
-      v-if="!hideOptions.includes('listTabs')"
-      title="List tabs"
-      description="Titles and types of the open tabs."
-    >
-      <permission-select
-        :value="value.listTabs"
-        :disabled="disabled"
-        @input="update({ listTabs: $event })"
-      />
-    </control-row>
-
-    <control-row
-      v-if="!hideOptions.includes('getTab')"
-      title="Read tabs"
-      description="SQL of a query tab, or filter of a table tab."
-    >
-      <permission-select
-        :value="value.getTab"
-        :disabled="disabled"
-        @input="update({ getTab: $event })"
-      />
-    </control-row>
-
-    <control-row
-      v-if="!hideOptions.includes('openTableTab')"
-      title="Open table tabs"
-      description="Table data is shown in the app, not sent to the client."
-    >
-      <permission-select
-        :value="value.openTableTab"
-        :disabled="disabled"
-        @input="update({ openTableTab: $event })"
-      />
-    </control-row>
-
-    <control-row
-      v-if="!hideOptions.includes('openTableStructureTab')"
-      title="Open table structure tabs"
-    >
-      <permission-select
-        :value="value.openTableStructureTab"
-        :disabled="disabled"
-        @input="update({ openTableStructureTab: $event })"
-      />
-    </control-row>
-
-    <control-row
-      v-if="!hideOptions.includes('openSavedQueryTab')"
-      title="Open saved query tabs"
-    >
-      <permission-select
-        :value="value.openSavedQueryTab"
-        :disabled="disabled"
-        @input="update({ openSavedQueryTab: $event })"
-      />
-    </control-row>
-
-    <control-row
-      v-if="!hideOptions.includes('updateTab')"
-      title="Edit query tabs"
-      description="Replaces the SQL in a query tab's editor."
-    >
-      <permission-select
-        :value="value.updateTab"
-        :disabled="disabled"
-        @input="update({ updateTab: $event })"
-      />
-    </control-row>
-
-    <control-row
-      v-if="!hideOptions.includes('runQueryTab')"
-      title="Run query tabs"
-      description="Results are shown in the app, not sent to the client. The SQL also needs the Queries permissions."
-    >
-      <permission-select
-        :value="value.runQueryTab"
-        :disabled="disabled"
-        @input="update({ runQueryTab: $event })"
-      />
-    </control-row>
-
-    <control-row
-      v-if="!hideOptions.includes('closeTab')"
-      title="Close tabs"
-    >
-      <permission-select
-        :value="value.closeTab"
-        :disabled="disabled"
-        @input="update({ closeTab: $event })"
-      />
-    </control-row>
-
-    <control-row
-      v-if="!hideOptions.includes('getQueryTabResult')"
-      title="Read query results"
-      description="The result shown in a query tab, or the cells selected in it."
-    >
-      <permission-select
-        :value="value.getQueryTabResult"
-        :disabled="disabled"
-        @input="update({ getQueryTabResult: $event })"
-      />
-    </control-row>
-
-    <control-row
-      v-if="!hideOptions.includes('selectQueryTabResult')"
-      title="Select query results"
-      description="Selects cells in a query tab's result, replacing the user's selection."
-    >
-      <permission-select
-        :value="value.selectQueryTabResult"
-        :disabled="disabled"
-        @input="update({ selectQueryTabResult: $event })"
-      />
-    </control-row>
-
-    <control-row
-      v-if="!hideOptions.includes('getTableTabData')"
-      title="Read table tab rows"
-      description="The rows a table tab shows, or the cells selected in them."
-    >
-      <permission-select
-        :value="value.getTableTabData"
-        :disabled="disabled"
-        @input="update({ getTableTabData: $event })"
-      />
-    </control-row>
-
-    <control-row
-      v-if="!hideOptions.includes('selectTableTabData')"
-      title="Select table tab rows"
-      description="Selects cells in a table tab, replacing the user's selection."
-    >
-      <permission-select
-        :value="value.selectTableTabData"
-        :disabled="disabled"
-        @input="update({ selectTableTabData: $event })"
-      />
-    </control-row>
+    </div>
+    <div class="access-header">
+      <label class="access-group-allow">
+        Allow?
+        <input
+          type="checkbox"
+          :checked="allState === 'all'"
+          :indeterminate.prop="allState === 'some'"
+          @change="toggleAll($event.target.checked)"
+        />
+      </label>
+    </div>
+    <div v-for="group in groups" :key="group.title" class="access-group">
+      <div class="access-group-title">
+        <span v-if="group.highlight" v-html="group.highlight" />
+        <span v-else>{{ group.title }}</span>
+      </div>
+      <control-row
+        v-for="option in group.options"
+        :key="option.key"
+        :description="option.description"
+      >
+        <template #title>
+          <span v-if="option.highlight" v-html="option.highlight" />
+          <template v-else>
+            {{ option.title }}
+          </template>
+        </template>
+        <template v-if="option.descriptionHighlight" #description>
+          <span v-html="option.descriptionHighlight" />
+        </template>
+        <permission-select
+          :value="value[option.key]"
+          :askable="queryKeys.includes(option.key)"
+          @input="update({ [option.key]: $event })"
+        />
+      </control-row>
+    </div>
   </div>
 </template>
 
 <script lang="ts">
 import Vue, { PropType } from "vue";
-import type { Access } from "@beekeeperstudio/client";
+import _ from "lodash";
+import { searchItems } from "@/store/modules/SearchModule";
+import {
+  QUERY_ACCESS_EXECUTION_TYPES,
+  type Access,
+} from "@beekeeperstudio/client";
 import ControlRow from "@/components/common/ControlRow.vue";
 import PermissionSelect from "@/components/common/modals/config/pages/cli/PermissionSelect.vue";
 
 export type AccessOption = keyof Access;
 
+interface AccessGroup {
+  title: string;
+  highlight?: string;
+  options: {
+    key: AccessOption;
+    title: string;
+    description?: string;
+    highlight?: string;
+    descriptionHighlight?: string;
+  }[];
+}
+
+const GROUPS: AccessGroup[] = [
+  {
+    title: "Schema",
+    options: [
+      { key: "listSchemas", title: "List schemas" },
+      {
+        key: "listTables",
+        title: "List tables",
+        description: "Names of tables.",
+      },
+      { key: "listViews", title: "List views", description: "Names of views." },
+      {
+        key: "listMaterializedViews",
+        title: "List materialized views",
+        description: "Names of materialized views.",
+      },
+      {
+        key: "listRoutines",
+        title: "List routines",
+        description: "Names of functions and procedures.",
+      },
+      {
+        key: "listTableColumns",
+        title: "Read columns",
+        description: "Column names and types.",
+      },
+      {
+        key: "getTableKeys",
+        title: "Read keys",
+        description: "Primary key and foreign keys.",
+      },
+      { key: "listTableIndexes", title: "Read indexes" },
+      { key: "listTableTriggers", title: "Read triggers" },
+    ],
+  },
+  {
+    title: "Run custom queries",
+    options: [
+      {
+        key: "executeQueryListing",
+        title: "Listing",
+        description: "Custom queries that read data, e.g. SELECT",
+      },
+      {
+        key: "executeQueryInformation",
+        title: "Explain and describe",
+        description:
+          "Query plans and table descriptions, e.g. EXPLAIN or DESCRIBE (except EXPLAIN ANALYZE).",
+      },
+      {
+        key: "executeQueryModification",
+        title: "Modification",
+        description:
+          "Custom queries that change data or schema, e.g. INSERT, DROP",
+      },
+      {
+        key: "executeQueryAnonBlock",
+        title: "Anonymous blocks",
+        description: "Custom procedural code, e.g. DO or BEGIN ... END",
+      },
+      {
+        key: "executeQueryUnknown",
+        title: "Unknown",
+        description: "Custom queries not covered above.",
+      },
+    ],
+  },
+  {
+    title: "Saved queries",
+    options: [
+      {
+        key: "listSavedQueries",
+        title: "List",
+        description: "Titles and excerpts.",
+      },
+      {
+        key: "getSavedQuery",
+        title: "Read",
+        description: "Full SQL of one saved query.",
+      },
+      { key: "createSavedQuery", title: "Create" },
+      { key: "updateSavedQuery", title: "Edit" },
+      { key: "deleteSavedQuery", title: "Delete" },
+    ],
+  },
+  {
+    title: "Tabs",
+    options: [
+      {
+        key: "listTabs",
+        title: "List",
+        description: "Titles and types of the open tabs.",
+      },
+      {
+        key: "getTab",
+        title: "Read",
+        description: "SQL of a query tab, or filter of a table tab.",
+      },
+      { key: "openTab", title: "Open query tab" },
+      { key: "openTableTab", title: "Open table tab" },
+      { key: "openTableStructureTab", title: "Open table structure tab" },
+      { key: "openSavedQueryTab", title: "Open saved query tab" },
+      { key: "updateTab", title: "Edit query tab" },
+      {
+        key: "runQueryTab",
+        title: "Run query tab",
+        description:
+          "Results are not sent to the CLI / MCP. The SQL also needs the Run custom queries permissions.",
+      },
+      { key: "switchTab", title: "Focus tab" },
+      { key: "closeTab", title: "Close" },
+    ],
+  },
+  {
+    title: "Query Tab Results",
+    options: [
+      {
+        key: "getQueryTabResult",
+        title: "Read",
+        description:
+          "The result shown in a query tab, or the cells selected in it.",
+      },
+    ],
+  },
+  {
+    title: "Table Tab",
+    options: [
+      {
+        key: "getTableTabData",
+        title: "Read",
+        description:
+          "The rows a table tab shows, or the cells selected in them.",
+      },
+    ],
+  },
+];
+
 export default Vue.extend({
   components: { ControlRow, PermissionSelect },
+  data() {
+    return {
+      search: "",
+    };
+  },
   props: {
     value: {
       type: Object as PropType<Access>,
       required: true,
     },
-    disabled: Boolean,
-    /** Keys of `value` whose rows are hidden, e.g. "executeQueryModification". */
-    hideOptions: {
-      type: Array as PropType<AccessOption[]>,
-      default: () => [] as AccessOption[],
+  },
+  computed: {
+    queryKeys(): string[] {
+      return Object.keys(QUERY_ACCESS_EXECUTION_TYPES);
+    },
+    allState(): "all" | "some" | "none" {
+      const values = Object.values(this.value);
+      if (values.every((value) => value === "allow")) {
+        return "all";
+      }
+      return values.some((value) => value === "allow") ? "some" : "none";
+    },
+    groups(): AccessGroup[] {
+      if (!this.search.trim()) {
+        return GROUPS;
+      }
+      const matchedGroups = searchItems(GROUPS, this.search, Infinity);
+      const options = GROUPS.flatMap((group) => group.options);
+      const matchedOptions = searchItems(options, this.search, Infinity);
+      const matchedDescriptions = searchItems(
+        options
+          .filter((option) => option.description)
+          .map((option) => ({ ...option, title: option.description })),
+        this.search,
+        Infinity,
+      );
+      const matched = _.uniqBy(
+        [...matchedOptions, ...matchedDescriptions],
+        "key",
+      ).map((option) => {
+        const titleMatch = matchedOptions.find(
+          (match) => match.key === option.key,
+        );
+        const descriptionMatch = matchedDescriptions.find(
+          (match) => match.key === option.key,
+        );
+        return {
+          ...options.find((o) => o.key === option.key),
+          highlight: titleMatch?.highlight,
+          descriptionHighlight: descriptionMatch?.highlight,
+        };
+      });
+      const rank = (group: AccessGroup) => {
+        const index = matchedGroups.findIndex(
+          (match) => match.title === group.title,
+        );
+        return index === -1 ? matchedGroups.length : index;
+      };
+      return GROUPS.map((group) => {
+        const groupMatch = matchedGroups.find(
+          (match) => match.title === group.title,
+        );
+        return {
+          ...group,
+          highlight: groupMatch?.highlight,
+          options: groupMatch
+            ? group.options
+            : matched.filter((option) =>
+                group.options.some((o) => o.key === option.key),
+              ),
+        };
+      })
+        .filter((group) => group.options.length > 0)
+        .sort((a, b) => rank(a) - rank(b));
     },
   },
   methods: {
+    toggleAll(allow: boolean) {
+      this.$emit("input", _.mapValues(this.value, () => (allow ? "allow" : "deny")));
+    },
     update(patch: Partial<Access>) {
       this.$emit("input", { ...this.value, ...patch });
     },
   },
 });
 </script>
+
+<style lang="scss" scoped>
+.access-search {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  height: 2.5rem;
+  position: sticky;
+  top: var(--access-form-sticky-top, 0px);
+  z-index: 2;
+  padding-bottom: 0.5rem;
+  padding-inline: 0.5rem;
+  background: var(--panel-bg);
+}
+
+
+.access-group + .access-group {
+  margin-top: 0.5rem;
+}
+
+.access-group-title {
+  padding: 0.4rem 0 0.6rem;
+  margin: 0 0.5rem 0.25rem;
+  color: var(--text);
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  position: sticky;
+  top: calc(var(--access-form-sticky-top, 0px) + 2.5rem);
+  z-index: 1;
+  background: var(--panel-bg);
+}
+
+// Takes no space: it overlays the Allow column onto whichever group heading is pinned.
+.access-header {
+  position: sticky;
+  top: calc(var(--access-form-sticky-top, 0px) + 2.5rem);
+  z-index: 2;
+  height: 0;
+
+  .access-group-allow {
+    position: absolute;
+    top: 0.4rem;
+    right: 0.5rem;
+  }
+}
+
+.access-group-allow {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+</style>

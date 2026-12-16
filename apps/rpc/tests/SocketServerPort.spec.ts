@@ -199,6 +199,86 @@ describe("SocketServerPort", () => {
     );
   });
 
+  describe("streams", () => {
+    const opening =
+      '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}\n' +
+      '{"jsonrpc":"2.0","method":"notifications/initialized"}\n';
+
+    it("hands the connection to a stream listener with what was read", async () => {
+      const app = createApp();
+      app.server.addMethod("method1", async () => ({ ok: true }));
+      const streams: string[] = [];
+      app.adapter.on("stream", (event) => {
+        if (event.message.method !== "initialize") {
+          return;
+        }
+        event.preventDefault();
+        const { socket } = event;
+        streams.push(event.received);
+        socket.on("data", (chunk) => socket.end(`echo ${chunk}`));
+        socket.resume();
+        socket.write("hello\n");
+      });
+      await app.adapter.start();
+
+      const received = await new Promise<string>((resolve, reject) => {
+        const socket = net.createConnection(socketPath);
+        let text = "";
+        socket.setEncoding("utf8");
+        socket.on("data", (chunk: string) => {
+          text += chunk;
+          if (text === "hello\n") {
+            socket.write("more\n");
+          }
+        });
+        socket.on("connect", () => socket.write(opening));
+        socket.on("close", () => resolve(text));
+        socket.on("error", reject);
+      });
+
+      expect(streams).toEqual([opening]);
+      expect(received).toBe("hello\necho more\n");
+      // Other requests on the same server are still answered here.
+      await expect(send(req("1", "method1", {}))).resolves.toEqual({
+        jsonrpc: "2.0",
+        id: "1",
+        result: { ok: true },
+      });
+    });
+
+    it("answers the message itself when no listener takes it over", async () => {
+      const app = createApp();
+      app.server.addMethod("method1", async () => ({ ok: true }));
+      const seen: string[] = [];
+      app.adapter.on("stream", (event) => seen.push(event.message.method));
+      await app.adapter.start();
+
+      await expect(send(req("1", "method1", {}))).resolves.toEqual({
+        jsonrpc: "2.0",
+        id: "1",
+        result: { ok: true },
+      });
+      expect(seen).toEqual(["method1"]);
+    });
+
+    it("closes handed-off connections on stop", async () => {
+      const app = createApp();
+      const handedOff = Promise.withResolvers<void>();
+      app.adapter.on("stream", (event) => {
+        event.preventDefault();
+        event.socket.resume();
+        handedOff.resolve();
+      });
+      await app.adapter.start();
+
+      const closed = sendRawString(opening);
+      await handedOff.promise;
+      await app.adapter.stop();
+
+      await expect(closed).resolves.toBe("");
+    });
+  });
+
   it("refuses to start without a socket path", async () => {
     const adapter = new SocketServerPort({ socketPath: "" });
     const error = await adapter.start().then(

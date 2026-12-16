@@ -325,6 +325,23 @@ export abstract class BasicDatabaseClient<RawResultType extends BaseQueryResult 
   abstract listMaterializedViews(filter?: FilterOptions): Promise<TableOrView[]>;
   abstract getPrimaryKey(table: string, schema?: string): Promise<string | null>;
   abstract getPrimaryKeys(table: string, schema?: string): Promise<PrimaryKeyColumn[]>;
+
+  /** The table, view or materialized view with this name, or null. */
+  async entityExists(name: string, schema?: string): Promise<TableOrView | null> {
+    const filter = { schema: schema ?? null };
+    // Not every driver fills in entityType.
+    const entities: TableOrView[] = [
+      ...(await this.listTables(filter)).map((t) => ({ ...t, entityType: "table" as const })),
+      ...(await this.listViews(filter)).map((v) => ({ ...v, entityType: "view" as const })),
+      ...(await this.listMaterializedViews(filter)).map((v) => ({ ...v, entityType: "materialized-view" as const })),
+    ];
+    return entities.find((e) => e.name === name) ?? null;
+  }
+
+  async tableExists(table: string, schema?: string): Promise<boolean> {
+    const tables = await this.listTables({ schema: schema ?? null });
+    return tables.some((t) => t.name === table);
+  }
   // ****************************************************************************
 
   // Create Structure ***********************************************************

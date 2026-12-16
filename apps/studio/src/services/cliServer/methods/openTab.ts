@@ -3,8 +3,37 @@ import {
   type OpenTabParams,
   type OpenTabResult,
 } from "@beekeeperstudio/client";
+import type { McpTool } from "@beekeeperstudio/rpc";
 import { z } from "zod";
+import { connectionProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
+
+export const openTabParamsSchema = z.object({
+  token: tokenProp,
+  tab: z
+    .enum(TAB_TYPES, {
+      error: (issue) =>
+        `Unknown tab type "${issue.input}". Tab types: ${TAB_TYPES.join(", ")}.`,
+    })
+    .describe("Type of tab."),
+  sql: z.string().describe("SQL to put in the tab.").optional(),
+});
+
+export const openTabTool: McpTool = {
+  name: "open_tab",
+  title: "Open a tab",
+  description:
+    "Open a new query tab in Beekeeper Studio and switch to it, prefilled with SQL for the user to review and run. The SQL is not run.",
+  inputSchema: openTabParamsSchema
+    .omit({ token: true })
+    .safeExtend({ connection: connectionProp.optional() }),
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    openWorldHint: false,
+    title: "Open a tab",
+  },
+};
 
 export async function openTab(
   params: OpenTabParams,
@@ -16,13 +45,3 @@ export async function openTab(
   });
   return { tabId };
 }
-
-export const openTabParamsSchema = z.object({
-  tab: z.unknown().refine(
-    (tab) => (TAB_TYPES as readonly unknown[]).includes(tab),
-    {
-      error: (issue) => `Unknown tab type "${issue.input}".`,
-      params: { hint: `Tab types: ${TAB_TYPES.join(", ")}.` },
-    },
-  ).describe("Type of tab."),
-});

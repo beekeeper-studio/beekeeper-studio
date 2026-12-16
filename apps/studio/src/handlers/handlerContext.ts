@@ -1,13 +1,11 @@
 import { PluginManager } from "@/services/plugin";
 import { ThemeManager } from "@/services/theme/ThemeManager";
 import { SocketServerPort } from "@beekeeperstudio/rpc";
-import { CliServer } from "@/services/cliServer/CliServer";
 
 class Context {
   pluginManager: PluginManager;
   themeManager: ThemeManager;
   cliSocket: SocketServerPort;
-  cliServer: CliServer;
   cliLogFilePath: string;
 }
 

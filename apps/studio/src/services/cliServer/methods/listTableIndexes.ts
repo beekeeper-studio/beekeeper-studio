@@ -1,27 +1,57 @@
-import type { TableParams, IndexesResult } from "@beekeeperstudio/client";
+import {
+  CliError,
+  type IndexesResult,
+  type TableParams,
+} from "@beekeeperstudio/client";
+import type { McpTool } from "@beekeeperstudio/rpc";
 import { z } from "zod";
+import {
+  connectionProp,
+  schemaProp,
+  tableProp,
+  tokenProp,
+} from "@/cli/params";
 import type { CliRequestContext } from "../types";
-import { findTable } from "../helpers";
+
+export const listTableIndexesParamsSchema = z.object({
+  token: tokenProp,
+  name: tableProp,
+  schema: schemaProp.optional(),
+});
+
+export const listTableIndexesTool: McpTool = {
+  name: "list_table_indexes",
+  title: "List table indexes",
+  description: "List the indexes of a table. Views have none.",
+  inputSchema: listTableIndexesParamsSchema
+    .omit({ token: true })
+    .safeExtend({ connection: connectionProp.optional() }),
+  annotations: {
+    readOnlyHint: true,
+    openWorldHint: false,
+    title: "List table indexes",
+  },
+};
 
 export async function listTableIndexes(
   params: TableParams,
   context: CliRequestContext,
 ): Promise<IndexesResult> {
-  const { state } = context;
-  const table = await findTable(params, context);
-  if (table.entityType !== "table") {
-    return { ...table, indexes: [] };
+  if (
+    !(await context.state.connection.tableExists(params.name, params.schema))
+  ) {
+    throw new CliError(
+      "NOT_FOUND",
+      `No table named "${params.name}"${params.schema ? ` in schema "${params.schema}"` : ""}.`,
+      {
+        hint: "Run `bks tables` to see the available names.",
+        mcpHint: "Call `list_tables` to see the available names.",
+      },
+    );
   }
-  const indexes = await state.connection.listTableIndexes(
-    table.name,
-    table.schema,
+  const indexes = await context.state.connection.listTableIndexes(
+    params.name,
+    params.schema,
   );
-  return { ...table, indexes };
+  return { indexes };
 }
-
-export const listTableIndexesParamsSchema = z.object({
-  name: z
-    .string()
-    .min(1, { error: "A table or view name is needed." })
-    .describe("Table or view name."),
-});

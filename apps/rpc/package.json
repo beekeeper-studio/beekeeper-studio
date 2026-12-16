@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "^2.5.0",
     "json-rpc-2.0": "^1.8.1",
     "zod": "^4.2.0"
   },

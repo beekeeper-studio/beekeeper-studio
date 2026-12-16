@@ -1,9 +1,6 @@
 import { JSONRPCErrorException } from "json-rpc-2.0";
 import type { ExecutionType } from "sql-query-identifier";
 
-/** Hard cap on the number of rows a single `executeQuery` result returns. */
-export const MAX_QUERY_ROWS = 20000;
-
 export const METHODS = [
   "listOpenConnections",
   "listSchemas",
@@ -27,9 +24,7 @@ export const METHODS = [
   "runQueryTab",
   "closeTab",
   "getQueryTabResult",
-  "selectQueryTabResult",
   "getTableTabData",
-  "selectTableTabData",
   "listSavedQueries",
   "getSavedQuery",
   "createSavedQuery",
@@ -106,7 +101,10 @@ export const WRITE_EXECUTION_TYPES: readonly ExecutionType[] = [
   "UNKNOWN",
 ];
 
-export type Permission = "allow" | "always-ask" | "deny";
+export type Permission = "allow" | "deny";
+
+/** Queries can also wait for the user to confirm each run. */
+export type QueryPermission = "allow" | "always-ask" | "deny";
 
 /** The Access keys that hold one permission per query execution type. */
 export type QueryAccessKey =
@@ -138,11 +136,11 @@ export interface Access {
   getTableKeys: Permission;
   listTableIndexes: Permission;
   listTableTriggers: Permission;
-  executeQueryListing: Permission;
-  executeQueryInformation: Permission;
-  executeQueryModification: Permission;
-  executeQueryAnonBlock: Permission;
-  executeQueryUnknown: Permission;
+  executeQueryListing: QueryPermission;
+  executeQueryInformation: QueryPermission;
+  executeQueryModification: QueryPermission;
+  executeQueryAnonBlock: QueryPermission;
+  executeQueryUnknown: QueryPermission;
   listSavedQueries: Permission;
   getSavedQuery: Permission;
   createSavedQuery: Permission;
@@ -159,9 +157,7 @@ export interface Access {
   runQueryTab: Permission;
   closeTab: Permission;
   getQueryTabResult: Permission;
-  selectQueryTabResult: Permission;
   getTableTabData: Permission;
-  selectTableTabData: Permission;
 }
 
 /** What the notice for an "always-ask" permission shows. */
@@ -253,23 +249,26 @@ export interface TableResult {
   entityType: EntityType;
 }
 
-export interface ColumnsResult extends TableResult {
+export interface ColumnsResult {
   columns: Column[];
 }
 
 /** Empty for views. */
-export interface KeysResult extends TableResult {
-  primaryKeys: string[];
+export interface PrimaryKey {
+  columnName: string;
+  position: number;
+}
+
+export interface KeysResult {
+  primaryKeys: PrimaryKey[];
   foreignKeys: ForeignKey[];
 }
 
-/** Empty for views. */
-export interface IndexesResult extends TableResult {
+export interface IndexesResult {
   indexes: Index[];
 }
 
-/** Empty for views. */
-export interface TriggersResult extends TableResult {
+export interface TriggersResult {
   triggers: Trigger[];
 }
 
@@ -414,15 +413,6 @@ export interface QueryTabResult {
   ranges: ResultRange[];
 }
 
-export interface SelectRangeParams extends TabParams {
-  /** 1-based position of the first row in the table. */
-  fromRow: number;
-  /** 1-based position of the last row, inclusive. */
-  toRow: number;
-  /** Column names. Every column when left out. */
-  columns?: string[];
-}
-
 export interface TableTabData {
   tabId: number;
   /** The rows shown as one range, or each selected range. */
@@ -439,9 +429,11 @@ export interface RequestAccessParams {
   connection?: string;
 }
 
-export interface RequestAccessResult {
+/** The token, and what the user allowed by method. The query keys can also be always-ask. */
+export type RequestAccessResult = Access & {
+  /** Pass it with --token to every later command. */
   token: string;
-}
+};
 
 export interface RevokeTokenParams {
   token: string;
@@ -520,9 +512,7 @@ export interface Methods {
   runQueryTab: (params: RunQueryTabParams) => RunQueryTabResult;
   closeTab: (params: TabParams) => CloseTabResult;
   getQueryTabResult: (params: QueryTabResultParams) => QueryTabResult;
-  selectQueryTabResult: (params: SelectRangeParams) => QueryTabResult;
   getTableTabData: (params: QueryTabResultParams) => TableTabData;
-  selectTableTabData: (params: SelectRangeParams) => TableTabData;
   listSavedQueries: (params: SavedQueriesParams) => SavedQueriesResult;
   getSavedQuery: (params: SavedQueryParams) => SavedQueryResult;
   createSavedQuery: (params: CreateSavedQueryParams) => SavedQueryResult;
@@ -576,7 +566,8 @@ export interface BinaryValue {
 export interface StatementResult {
   command: string | null;
   columns: string[];
-  rows: Record<string, unknown>[];
+  /** One array per row, in the order of `columns`. */
+  rows: unknown[][];
   rowCount: number;
   totalRowCount: number;
   truncated: boolean;
@@ -639,6 +630,7 @@ export type ErrorCode =
   | "NOT_PERMITTED"
   | "UNKNOWN_CONNECTION"
   | "AMBIGUOUS_CONNECTION"
+  | "INVALID_PARAMS"
   | "NOT_FOUND"
   | "AMBIGUOUS_ENTITY"
   | "READ_ONLY"
@@ -652,6 +644,8 @@ export interface CliErrorData {
   code: ErrorCode;
   /** What to do about it. Written for whoever (or whatever) reads the terminal. */
   hint?: string;
+  /** Shown to MCP clients instead of `hint`, for hints that name `bks` commands or flags. */
+  mcpHint?: string;
   details?: unknown;
 }
 
@@ -661,11 +655,12 @@ export class CliError extends JSONRPCErrorException {
   constructor(
     code: ErrorCode,
     message: string,
-    options: { hint?: string; details?: unknown } = {},
+    options: { hint?: string; mcpHint?: string; details?: unknown } = {},
   ) {
     super(message, CLI_ERROR_CODE, {
       code,
       hint: options.hint,
+      mcpHint: options.mcpHint,
       details: options.details,
     });
     // json-rpc-2.0 resets the prototype, which breaks instanceof CliError
