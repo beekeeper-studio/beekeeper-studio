@@ -18,7 +18,8 @@ import {
 import {
   type ApprovalRequester,
   type Methods,
-} from "@/cli/protocol";
+  type RequestAccessResult,
+} from "@beekeeperstudio/client";
 import { CliServer } from "@/services/cliServer/CliServer";
 import globals from "@/common/globals";
 import { CliRendererClient } from "@/services/cliServer/CliRendererClient";
@@ -63,13 +64,6 @@ function openConnection(id: string, name: string): State {
   );
   return connectionState;
 }
-
-const context: CliRequestContext = {
-  signal: new AbortController().signal,
-  request: { jsonrpc: "2.0", id: "1", method: "requestAccess", params: {} },
-  startedAt: 0,
-  log: console,
-};
 
 describe("CliServer", () => {
   let serverPort: MessagePort;
@@ -152,17 +146,8 @@ describe("CliServer", () => {
 
       expect(result).toStrictEqual({
         token: expect.stringMatching(/^bks_/),
-        connection: {
-          id: "sid-test",
-          name: "Test",
-          connectionType: "sqlite",
-          readOnlyMode: false,
-        },
-        preset: "custom",
-        access: {
-          ...globals.cli.readOnlyAccess,
-          executeQueryInformation: "deny",
-        },
+        ...globals.cli.readOnlyAccess,
+        executeQueryInformation: "deny",
       });
     });
 
@@ -241,10 +226,10 @@ describe("CliServer", () => {
 
     describe("requestAccess", () => {
       it("grants the token on the approved connection only", async () => {
-        const { token } = await requestAccess(
+        const { token } = (await requestAccess(
           { connection: "Dev" },
           context,
-        );
+        )) as RequestAccessResult;
 
         const { schemas } = await listSchemas(
           { token },
@@ -261,8 +246,8 @@ describe("CliServer", () => {
       });
 
       it("keeps two tokens apart", async () => {
-        const a = await requestAccess({ connection: "Dev" }, context);
-        const b = await requestAccess({ connection: "Dev" }, context);
+        const a = (await requestAccess({ connection: "Dev" }, context)) as RequestAccessResult;
+        const b = (await requestAccess({ connection: "Dev" }, context)) as RequestAccessResult;
         expect(a.token).not.toBe(b.token);
         expect(dev.cliClients).toHaveLength(2);
       });
@@ -308,10 +293,10 @@ describe("CliServer", () => {
 
     describe("revokeCliClient", () => {
       it("removes its approval and tells the connection's window", async () => {
-        const result = await requestAccess(
+        const result = (await requestAccess(
           { connection: "Dev" },
           context,
-        );
+        )) as RequestAccessResult;
 
         const notify = vi.spyOn(dev.rendererClient, "notify");
 
@@ -479,51 +464,8 @@ describe("CliServer", () => {
       );
 
       expect(approved).toStrictEqual({
-        connection: {
-          id: "sid-mcp",
-          name: "Dev",
-          connectionType: "sqlite",
-          readOnlyMode: false,
-        },
-        preset: "custom",
-        tools: {
-          allowed: [
-            "list_schemas",
-            "list_tables",
-            "list_views",
-            "list_materialized_views",
-            "list_routines",
-            "list_table_columns",
-            "get_table_keys",
-            "list_table_indexes",
-            "list_table_triggers",
-            "execute_query",
-          ],
-          denied: [
-            "open_tab",
-            "switch_tab",
-            "list_tabs",
-            "get_tab",
-            "open_table_tab",
-            "open_table_structure_tab",
-            "open_saved_query_tab",
-            "update_tab",
-            "run_query_tab",
-            "close_tab",
-            "get_query_tab_result",
-            "get_table_tab_data",
-            "list_saved_queries",
-            "get_saved_query",
-            "create_saved_query",
-            "update_saved_query",
-            "delete_saved_query",
-          ],
-        },
-        statementTypes: {
-          allowed: ["LISTING"],
-          alwaysAsk: [],
-          denied: ["INFORMATION", "MODIFICATION", "ANON_BLOCK", "UNKNOWN"],
-        },
+        ...globals.cli.readOnlyAccess,
+        executeQueryInformation: "deny",
       });
 
       const again = JSON.parse(
@@ -534,47 +476,7 @@ describe("CliServer", () => {
       const logged = auditLog.filter(
         (entry) => entry.method === "requestAccess" && entry.event === "ended",
       );
-      expect(logged).toMatchObject([
-        { result: { preset: "custom" } },
-        { result: { preset: "custom" } },
-      ]);
-    });
-
-    it("names the preset the access matches, and the statement types that wait for the user", async () => {
-      renderers
-        .get("sid-mcp")
-        .addMethod("cli/requestAccess", async () => globals.cli.schemaOnlyAccess);
-      const schemaOnly = JSON.parse(
-        text(await client.callTool({ name: "request_access" })),
-      );
-      expect(schemaOnly.preset).toBe("schema-only");
-      expect(schemaOnly.tools.allowed).toEqual(
-        expect.arrayContaining(["open_tab", "update_tab", "list_tabs", "get_tab"]),
-      );
-      expect(schemaOnly.tools.denied).toEqual(
-        expect.arrayContaining(["run_query_tab", "open_table_tab"]),
-      );
-      expect(schemaOnly.statementTypes).toEqual({
-        allowed: ["INFORMATION"],
-        alwaysAsk: [],
-        denied: ["LISTING", "MODIFICATION", "ANON_BLOCK", "UNKNOWN"],
-      });
-
-      const other = await createClient();
-      renderers.get("sid-mcp").addMethod("cli/requestAccess", async () => ({
-        ...globals.cli.fullAccess,
-        executeQueryModification: "always-ask",
-      }));
-      const asking = JSON.parse(
-        text(await other.callTool({ name: "request_access" })),
-      );
-      expect(asking.preset).toBe("custom");
-      expect(asking.tools.denied).toEqual([]);
-      expect(asking.statementTypes).toEqual({
-        allowed: ["LISTING", "INFORMATION", "ANON_BLOCK", "UNKNOWN"],
-        alwaysAsk: ["MODIFICATION"],
-        denied: [],
-      });
+      expect(logged).toHaveLength(2);
     });
 
     it("never promises writes on a read only connection", async () => {
@@ -585,12 +487,11 @@ describe("CliServer", () => {
       const approved = JSON.parse(
         text(await client.callTool({ name: "request_access" })),
       );
-      expect(approved.connection.readOnlyMode).toBe(true);
-      expect(approved.preset).toBe("custom");
-      expect(approved.statementTypes).toEqual({
-        allowed: ["LISTING", "INFORMATION"],
-        alwaysAsk: [],
-        denied: ["MODIFICATION", "ANON_BLOCK", "UNKNOWN"],
+      expect(approved).toStrictEqual({
+        ...globals.cli.fullAccess,
+        executeQueryModification: "deny",
+        executeQueryAnonBlock: "deny",
+        executeQueryUnknown: "deny",
       });
     });
 
@@ -668,7 +569,7 @@ describe("CliServer", () => {
         versionNegotiation: { mode: { pin: "2026-07-28" } },
       });
       const result = await modernClient.callTool({ name: "request_access" });
-      expect(JSON.parse(text(result)).preset).toBe("custom");
+      expect(JSON.parse(text(result)).listTables).toBe("allow");
       expect(asked[0].clientName).toBe("test-agent");
     });
 

@@ -1,6 +1,6 @@
 import { PluginManager } from "@/services/plugin";
 import { ThemeManager } from "@/services/theme/ThemeManager";
-import { SocketServerPort } from "@/lib/rpc";
+import { SocketServerPort } from "@beekeeperstudio/rpc";
 
 class Context {
   pluginManager: PluginManager;

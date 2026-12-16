@@ -1,36 +1,9 @@
 import {
-  type Access,
-  type AccessPreset,
-  type ApprovedConnection,
   type BinaryValue,
-  type OpenConnection,
   type TabSummary,
 } from "@beekeeperstudio/client";
-import _ from "lodash";
-import globals from "@/common/globals";
 import type { TransportOpenTab } from "@/common/transport/TransportOpenTab";
 import type { State } from "@/handlers/handlerState";
-
-const ACCESS_PRESETS: Record<Exclude<AccessPreset, "custom">, Access> = {
-  "read-only": globals.cli.readOnlyAccess,
-  "schema-only": globals.cli.schemaOnlyAccess,
-  full: globals.cli.fullAccess,
-};
-
-/** The preset `access` matches, or custom. */
-export function presetOf(access: Access): AccessPreset {
-  const names = Object.keys(ACCESS_PRESETS) as (keyof typeof ACCESS_PRESETS)[];
-  return (
-    names.find((name) => _.isEqual(ACCESS_PRESETS[name], access)) ?? "custom"
-  );
-}
-
-/** The connection as request-access reports it, without the database path. */
-export function approvedConnection(
-  connection: OpenConnection,
-): ApprovedConnection {
-  return _.pick(connection, ["id", "name", "connectionType", "readOnlyMode"]);
-}
 
 /** An open tab as the CLI describes it in a list. */
 export function toTabSummary(tab: TransportOpenTab): TabSummary {
