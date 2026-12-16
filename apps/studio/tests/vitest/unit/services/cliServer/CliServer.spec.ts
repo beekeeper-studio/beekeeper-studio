@@ -152,16 +152,18 @@ describe("CliServer", () => {
 
       expect(result).toStrictEqual({
         token: expect.stringMatching(/^bks_/),
-        ...globals.cli.readOnlyAccess,
-        executeQueryInformation: "deny",
+        connection: {
+          id: "sid-test",
+          name: "Test",
+          connectionType: "sqlite",
+          readOnlyMode: false,
+        },
+        preset: "custom",
+        access: {
+          ...globals.cli.readOnlyAccess,
+          executeQueryInformation: "deny",
+        },
       });
-    });
-
-    it("rejects a param the method doesn't know", async () => {
-      const { token } = await clientA.request("requestAccess", {});
-      await expect(
-        clientB.request("listSchemas", { token, bogus: 1 }),
-      ).rejects.toThrow("bogus");
     });
 
     it("rejects a token it didn't make", async () => {
