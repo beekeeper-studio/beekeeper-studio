@@ -93,11 +93,37 @@ export function manageUpdates(allowBeta: boolean, debug?: boolean): void {
   // An MSI install never downloads or installs updates itself: the NSIS
   // installer the updater runs would leave a second, per-user copy behind.
   if (!platformInfo.isMsi) {
+    let downloadInProgress = false
+
+    // downloadUpdate() rejects when the download fails (electron-updater 6.3
+    // also emits 'error' from that same rejection). checkForUpdates() emits
+    // 'error' too, so the promise is the download-failure signal.
+    const reportDownloadFailure = (error: unknown) => {
+      if (!downloadInProgress) return
+      downloadInProgress = false
+      log.error('Update download failed', error)
+      getActiveWindows().forEach(beeWin => beeWin.send('update-error'))
+    }
+
     ipcMain.on('download-update', () => {
-      autoUpdater.downloadUpdate()
+      if (downloadInProgress) return
+      downloadInProgress = true
+      try {
+        const pending = autoUpdater.downloadUpdate()
+        void Promise.resolve(pending).catch((error: unknown) => {
+          reportDownloadFailure(error)
+        })
+      } catch (error) {
+        reportDownloadFailure(error)
+      }
+    })
+
+    autoUpdater.on('download-progress', (progress) => {
+      getActiveWindows().forEach(beeWin => beeWin.send('download-progress', progress))
     })
 
     autoUpdater.on('update-downloaded', () => {
+      downloadInProgress = false
       getActiveWindows().forEach(beeWin => beeWin.send('update-downloaded'))
     })
 

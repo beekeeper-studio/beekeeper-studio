@@ -52,6 +52,7 @@ describe("manageUpdates", () => {
     for (const key of Object.keys(mocks.ipcHandlers)) delete mocks.ipcHandlers[key];
     for (const key of Object.keys(mocks.updaterHandlers)) delete mocks.updaterHandlers[key];
     mocks.sent.length = 0;
+    mocks.autoUpdater.downloadUpdate.mockReset();
     mocks.config.general.checkForUpdatesDisabled = false;
   });
 
@@ -68,7 +69,71 @@ describe("manageUpdates", () => {
     expect(mocks.sent).toEqual([["update-available", "6.2.0"]]);
     expect(mocks.ipcHandlers["download-update"]).toBeTypeOf("function");
     expect(mocks.ipcHandlers["install-update"]).toBeTypeOf("function");
+    expect(mocks.updaterHandlers["download-progress"]).toBeTypeOf("function");
     expect(mocks.autoUpdater.allowPrerelease).toBe(true);
+  });
+
+  it("forwards download progress to active windows", () => {
+    windowsInstall();
+    manageUpdates(false);
+
+    const progress = { percent: 42.2, transferred: 10, total: 100, bytesPerSecond: 5, delta: 10 };
+    mocks.updaterHandlers["download-progress"](progress);
+
+    expect(mocks.sent).toEqual([["download-progress", progress]]);
+  });
+
+  it("reports a download failure once when the error event and the promise both fire", async () => {
+    windowsInstall();
+    manageUpdates(false);
+    mocks.autoUpdater.downloadUpdate.mockImplementationOnce(() => {
+      mocks.updaterHandlers["error"]?.(new Error("<img src=x>"));
+      return Promise.reject(new Error("<img src=x>"));
+    });
+
+    mocks.ipcHandlers["download-update"]();
+    await Promise.resolve();
+
+    expect(mocks.sent).toEqual([["update-error"]]);
+    expect(JSON.stringify(mocks.sent)).not.toContain("<img");
+  });
+
+  it("reports a synchronous downloadUpdate failure once", () => {
+    windowsInstall();
+    manageUpdates(false);
+    mocks.autoUpdater.downloadUpdate.mockImplementationOnce(() => {
+      throw new Error("sync failure");
+    });
+
+    mocks.ipcHandlers["download-update"]();
+
+    expect(mocks.sent).toEqual([["update-error"]]);
+  });
+
+  it("does not report an update-check error as a download failure", async () => {
+    windowsInstall();
+    manageUpdates(false);
+    mocks.autoUpdater.downloadUpdate.mockImplementationOnce(() => new Promise(() => {}));
+
+    mocks.ipcHandlers["download-update"]();
+    mocks.updaterHandlers["error"]?.(new Error("check failed"));
+    await Promise.resolve();
+
+    expect(mocks.updaterHandlers["error"]).toBeUndefined();
+    expect(mocks.sent).toEqual([]);
+  });
+
+  it("does not report an error after the download has finished", async () => {
+    windowsInstall();
+    manageUpdates(false);
+    mocks.autoUpdater.downloadUpdate.mockResolvedValueOnce(["/tmp/update"]);
+
+    mocks.ipcHandlers["download-update"]();
+    mocks.updaterHandlers["update-downloaded"]();
+    await Promise.resolve();
+    mocks.updaterHandlers["error"]?.(new Error("late"));
+
+    expect(mocks.sent).toEqual([["update-downloaded"]]);
   });
 
   it("points portable users to the website", () => {
@@ -97,6 +162,8 @@ describe("manageUpdates", () => {
       expect(mocks.ipcHandlers["download-update"]).toBeUndefined();
       expect(mocks.ipcHandlers["install-update"]).toBeUndefined();
       expect(mocks.updaterHandlers["update-downloaded"]).toBeUndefined();
+      expect(mocks.updaterHandlers["download-progress"]).toBeUndefined();
+      expect(mocks.updaterHandlers["error"]).toBeUndefined();
     });
 
     it("only reports stable releases, even with the beta channel selected", () => {
