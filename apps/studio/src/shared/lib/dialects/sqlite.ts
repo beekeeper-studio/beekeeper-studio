@@ -48,6 +48,7 @@ export const SqliteData: DialectData = {
   },
   textEditorMode: "text/x-sqlite",
   disabledFeatures: {
+    dropDatabase: true,
     manualCommit: true,
     shell: true,
     schema: true,

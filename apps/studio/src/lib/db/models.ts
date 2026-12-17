@@ -165,6 +165,8 @@ export interface TableResult {
   fields: BksField[];
 }
 
+export interface DropDatabaseResult { name: string; error?: string }
+
 export interface BksField {
   name: string;
   bksType: BksFieldType;

@@ -390,6 +390,35 @@ export class DBTestUtil {
     expect(dbs.length).toBeLessThan(newDBsCount.length)
   }
 
+  async dropDatabasesTests() {
+    const suffix = Date.now()
+    const collation = 'utf8_general_ci'
+    let charset = 'utf8'
+    if (this.dbType === 'postgresql') {
+      charset = 'UTF8'
+    }
+    const a = `drop_db_a_${suffix}`
+    const b = `drop_db_b_${suffix}`
+    await this.connection.createDatabase(a, charset, collation)
+    await this.connection.createDatabase(b, charset, collation)
+
+    const results = await this.connection.dropDatabases([a, b, 'does_not_exist_xyz'])
+    expect(results[0]).toMatchObject({ name: a })
+    expect(results[0].error).toBeUndefined()
+    expect(results[1]).toMatchObject({ name: b })
+    expect(results[1].error).toBeUndefined()
+    expect(results[2].name).toBe('does_not_exist_xyz')
+    expect(results[2].error).toBeDefined()
+
+    const databases = await this.connection.listDatabases()
+    expect(databases).not.toContain(a)
+    expect(databases).not.toContain(b)
+
+    const currentDatabaseResult = await this.connection.dropDatabases([this.connection.db])
+    expect(currentDatabaseResult[0].error).toBeDefined()
+    expect(await this.connection.listDatabases()).toContain(this.connection.db)
+  }
+
   async badCreateDatabaseTests() {
     // sqlserver seems impervious to bad database names or bad charsets or anything.
     if (this.dbType === 'sqlserver' || this.dbType === 'clickhouse') {

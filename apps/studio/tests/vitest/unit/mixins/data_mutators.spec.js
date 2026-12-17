@@ -59,7 +59,7 @@ describe("cellFormatter", () => {
   it('render tooltip with escaped html', () => {
     const formatted = buildFormatterWithTooltip('<a>ne-er do-well</a>', '<a>ne-er do-well</a>', 'launch')
 
-    const shouldBe = '<div class="cell-link-wrapper">&lt;a&gt;ne-er do-well&lt;/a&gt;<i class="material-icons fk-link" title="&lt;a&gt;ne-er do-well&lt;/a&gt;">launch</i></div>'
+    const shouldBe = '<div class="cell-link-wrapper"><span class="cell-link-text">&lt;a&gt;ne-er do-well&lt;/a&gt;</span><i class="material-icons fk-link" title="&lt;a&gt;ne-er do-well&lt;/a&gt;">launch</i></div>'
 
     expect(formatted).toBe(shouldBe)
   })
