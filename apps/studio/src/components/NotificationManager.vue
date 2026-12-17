@@ -14,49 +14,17 @@ import {
   shouldOfferArm64Build,
 } from '@/common/arm64BuildNotice'
 
-const UPSELL_LAST_SHOWN_KEY = 'upsell/notification-last-shown'
-const UPSELL_FREQUENCY = 1000 * 60 * 60 * 24 * 7 // one week
-const UPSELL_CHECK_INTERVAL = 1000 * 60 * 60 // hourly, so long sessions still get it
-const UPSELL_INITIAL_DELAY = 1000 * 60 * 5
-
 export default Vue.extend({
   data: () => {
     return {
-      notificationInterval: null,
-      timeoutID: null,
-      isShowingOnboardingNoty: false,
-      upsellNotificationOptions: {
-        text: "Upgrade for features like the JSON row viewer, AI shell, & NoSQL support. All purchases come with a <strong>lifetime usage license</strong>.",
-        timeout: 1000 * 60 * 5,
-        queue: "upsell",
-        killer: 'upsell',
-        layout: 'bottomRight',
-        closeWith: ['button'],
-        buttons: [
-          Noty.button('Close', 'btn btn-flat', () => Noty.closeAll('upsell')),
-          Noty.button('Get Started', 'btn btn-primary', () => window.main.openExternally('https://beekeeperstudio.io/pricing/'))
-        ]
-      },
       onboardingNoty: null as Noty | null,
     }
   },
   computed: {
-    ...mapGetters({
-      'isCommunity': 'isCommunity',
-    }),
-    ...mapGetters(['onboardingNotyShown', 'connected']),
-    /**
-     * The trial-ended and lifetime-version dialogs are decision points that
-     * cannot be dismissed, so nothing should be stacked on top of them: an
-     * upsell toast over a full upsell dialog is both redundant and in the way.
-     */
-    ...mapState('licenses', { blockingDialog: (state: any) => state.blockingDialog }),
+    ...mapGetters(['onboardingNotyShown']),
     ...mapState(['connected']),
   },
   watch: {
-    isCommunity() {
-      this.initNotifyInterval()
-    },
     connected() {
       if (this.connected && !this.onboardingNotyShown) {
         this.setOnboardingNotyShown()
@@ -66,45 +34,6 @@ export default Vue.extend({
   },
   methods: {
     ...mapActions(['setOnboardingNotyShown']),
-    initNotifyInterval() {
-      if (this.notificationInterval) {
-        clearInterval(this.notificationInterval)
-        this.notificationInterval = null
-      }
-      if (this.timeoutID) {
-        clearTimeout(this.timeoutID)
-        this.timeoutID = null
-      }
-      if (!this.isCommunity) {
-        return
-      }
-
-      // The upsell shows at most once a week. The last time it was shown is
-      // kept in local storage so restarting the app doesn't reset the clock.
-      this.notificationInterval = setInterval(() => {
-        this.maybeNotifyUpsell()
-      }, UPSELL_CHECK_INTERVAL)
-
-      this.timeoutID = setTimeout(() => {
-        this.maybeNotifyUpsell()
-      }, UPSELL_INITIAL_DELAY)
-    },
-    maybeNotifyUpsell() {
-      const lastShown = SmartLocalStorage.getDate(UPSELL_LAST_SHOWN_KEY)
-      if (lastShown && Date.now() - lastShown.getTime() < UPSELL_FREQUENCY) {
-        return
-      }
-      if (this.notifyUpsell()) {
-        SmartLocalStorage.setDate(UPSELL_LAST_SHOWN_KEY, new Date())
-      }
-    },
-    notifyUpsell(): boolean {
-      if (this.isShowingOnboardingNoty || this.blockingDialog) {
-        return false
-      }
-      new Noty(this.upsellNotificationOptions).show()
-      return true
-    },
     async notifyOnboarding() {
       Noty.closeAll('onboarding');
 
@@ -136,7 +65,6 @@ export default Vue.extend({
         layout: 'bottomRight',
         timeout: false,
         queue: 'onboarding',
-        killer: 'upsell',
         buttons: [
           Noty.button("Don't show again", 'btn btn-flat', () => {
             this.setOnboardingNotyShown()
@@ -144,11 +72,7 @@ export default Vue.extend({
           }),
         ],
         callbacks: {
-          beforeShow: () => {
-            this.isShowingOnboardingNoty = true
-          },
           afterClose: () => {
-            this.isShowingOnboardingNoty = false
             this.onboardingNoty = null
           }
         },
@@ -186,7 +110,6 @@ export default Vue.extend({
     },
   },
   mounted() {
-    this.initNotifyInterval()
     this.notifyOnboarding()
     this.notifyArm64Build()
   }
