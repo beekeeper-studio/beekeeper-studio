@@ -522,8 +522,8 @@ importers:
         specifier: ^1.0.0
         version: 1.0.4
       semver:
-        specifier: ^7.7.2
-        version: 7.7.4
+        specifier: ^7.8.6
+        version: 7.8.6
       simple-encryptor:
         specifier: ^3.0.0
         version: 3.0.0
@@ -6688,13 +6688,13 @@ packages:
     resolution: {integrity: sha512-BR7VvDCVHO+q2xBEWskxS6DJE1qRnb7DxzUrogb71CWoSficBxYsiAGd+Kl0mmq/MprG9yArRkyrQxTO6XjMzA==}
     hasBin: true
 
-  semver@7.6.3:
-    resolution: {integrity: sha512-oVekP1cKtI+CTDvHWYFUcMtsK/00wmAEfyqKfNdARm8u1wNVhSgaX7A8d4UuIlUI5e84iEwOhs7ZPYRmzU9U6A==}
+  semver@7.7.4:
+    resolution: {integrity: sha512-vFKC2IEtQnVhpT78h1Yp8wzwrf8CM+MzKMHGJZfBtzhZNycRFnXsHk6E5TxIkkMsgNS7mdX3AGB7x2QM2di4lA==}
     engines: {node: '>=10'}
     hasBin: true
 
-  semver@7.7.4:
-    resolution: {integrity: sha512-vFKC2IEtQnVhpT78h1Yp8wzwrf8CM+MzKMHGJZfBtzhZNycRFnXsHk6E5TxIkkMsgNS7mdX3AGB7x2QM2di4lA==}
+  semver@7.8.6:
+    resolution: {integrity: sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==}
     engines: {node: '>=10'}
     hasBin: true
 
@@ -9050,7 +9050,7 @@ snapshots:
       env-paths: 3.0.0
       graceful-fs: 4.2.11
       progress: 2.0.3
-      semver: 7.7.4
+      semver: 7.8.6
       sumchecker: 3.0.1(supports-color@8.1.1)
     optionalDependencies:
       undici: 7.30.1
@@ -9606,7 +9606,7 @@ snapshots:
   '@mongodb-js/mongodb-constants@0.20.2(bson@7.2.0)':
     dependencies:
       bson: 7.2.0
-      semver: 7.7.4
+      semver: 7.8.6
 
   '@mongodb-js/mongodb-ts-autocomplete@0.6.8(@aws-sdk/credential-providers@3.1030.0)(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)(zod@3.25.76)':
     dependencies:
@@ -9679,7 +9679,7 @@ snapshots:
       '@mongodb-js/mongodb-constants': 0.20.2(bson@7.2.0)
       '@mongodb-js/mongodb-ts-autocomplete': 0.6.8(@aws-sdk/credential-providers@3.1030.0)(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)(zod@3.25.76)
       '@mongosh/shell-api': 5.1.6(@aws-sdk/credential-providers@3.1030.0)(bson@7.2.0)(gcp-metadata@7.0.1(supports-color@8.1.1))(kerberos@2.2.2)(mongodb-client-encryption@7.0.0)(socks@2.8.7)(supports-color@8.1.1)(zod@3.25.76)
-      semver: 7.7.4
+      semver: 7.8.6
     transitivePeerDependencies:
       - '@aws-sdk/credential-providers'
       - '@mongodb-js/zstd'
@@ -10775,7 +10775,7 @@ snapshots:
       globby: 11.1.0
       is-glob: 4.0.3
       minimatch: 9.0.9
-      semver: 7.7.4
+      semver: 7.8.6
       ts-api-utils: 1.4.3(typescript@5.8.3)
     optionalDependencies:
       typescript: 5.8.3
@@ -11862,7 +11862,7 @@ snapshots:
       '@one-ini/wasm': 0.1.1
       commander: 10.0.1
       minimatch: 9.0.9
-      semver: 7.7.4
+      semver: 7.8.6
 
   ee-first@1.1.1: {}
 
@@ -11898,7 +11898,7 @@ snapshots:
   electron-devtools-installer@3.2.1:
     dependencies:
       rimraf: 3.0.2
-      semver: 7.7.4
+      semver: 7.8.6
       tslib: 2.8.1
       unzip-crx-3: 0.2.0
 
@@ -12163,7 +12163,7 @@ snapshots:
       natural-compare: 1.4.0
       nth-check: 2.1.1
       postcss-selector-parser: 6.1.5
-      semver: 7.7.4
+      semver: 7.8.6
       vue-eslint-parser: 9.4.3(eslint@8.57.1(supports-color@8.1.1))(supports-color@8.1.1)
       xml-name-validator: 4.0.0
     transitivePeerDependencies:
@@ -12673,7 +12673,7 @@ snapshots:
       es6-error: 4.1.1
       matcher: 3.0.0
       roarr: 2.15.4
-      semver: 7.7.4
+      semver: 7.8.6
       serialize-error: 7.0.1
     optional: true
 
@@ -13221,7 +13221,7 @@ snapshots:
       lodash.isstring: 4.0.1
       lodash.once: 4.1.1
       ms: 2.1.3
-      semver: 7.7.4
+      semver: 7.8.6
 
   jszip@3.10.1:
     dependencies:
@@ -13724,7 +13724,7 @@ snapshots:
 
   node-abi@4.35.0:
     dependencies:
-      semver: 7.7.4
+      semver: 7.8.6
 
   node-addon-api@6.1.0:
     optional: true
@@ -13736,7 +13736,7 @@ snapshots:
 
   node-api-version@0.2.1:
     dependencies:
-      semver: 7.7.4
+      semver: 7.8.6
 
   node-cache@5.1.2:
     dependencies:
@@ -13768,7 +13768,7 @@ snapshots:
       graceful-fs: 4.2.11
       nopt: 9.0.0
       proc-log: 6.1.0
-      semver: 7.7.4
+      semver: 7.8.6
       tar: 7.5.24
       tinyglobby: 0.2.17
       undici: 6.29.1
@@ -14615,9 +14615,9 @@ snapshots:
 
   semver@6.3.1: {}
 
-  semver@7.6.3: {}
-
   semver@7.7.4: {}
+
+  semver@7.8.6: {}
 
   send@1.2.1(supports-color@8.1.1):
     dependencies:
@@ -14749,7 +14749,7 @@ snapshots:
 
   simple-update-notifier@2.0.0:
     dependencies:
-      semver: 7.7.4
+      semver: 7.8.6
 
   slash@3.0.0: {}
 
@@ -15538,7 +15538,7 @@ snapshots:
       espree: 9.6.1
       esquery: 1.7.0
       lodash: 4.18.1
-      semver: 7.7.4
+      semver: 7.8.6
     transitivePeerDependencies:
       - supports-color
 
@@ -15574,7 +15574,7 @@ snapshots:
     dependencies:
       '@volar/typescript': 2.4.10(typescript@5.8.3)
       '@vue/language-core': 2.1.10(typescript@5.8.3)
-      semver: 7.6.3
+      semver: 7.8.6
       typescript: 5.8.3
 
   vue-virtual-scroll-list@2.3.5: {}
