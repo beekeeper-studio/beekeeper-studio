@@ -101,6 +101,50 @@ describe('sql exporter', () => {
     expect(result).toBe(`insert into "table" ("") values (1)`);
   });
 
+  it("Should not treat '?' in column names as a binding", () => {
+    const defaultExporter = new SqlExporter(
+      "./tmp/sql.export",
+      { connectionType: "postgresql" },
+      { name: "table" },
+      "",
+      "",
+      [],
+      {},
+      { preserveColumnOrder: false }
+    );
+
+    const columns = [
+      { columnName: "b", dataType: "varchar" },
+      { columnName: "what?", dataType: "varchar" },
+    ];
+    defaultExporter.columns = columns;
+
+    const result = defaultExporter.formatRow(["x", "y"], columns);
+    expect(result).toBe(`insert into "table" ("b", "what?") values ('x', 'y')`);
+  });
+
+  it("Should not treat '?' in column names as a binding when preserving column order", () => {
+    const orderedExporter = new SqlExporter(
+      "./tmp/sql.export",
+      { connectionType: "postgresql" },
+      { name: "table" },
+      "",
+      "",
+      [],
+      {},
+      { preserveColumnOrder: true }
+    );
+
+    const columns = [
+      { columnName: "what?", dataType: "varchar" },
+      { columnName: "b", dataType: "varchar" },
+    ];
+    orderedExporter.columns = columns;
+
+    const result = orderedExporter.formatRow(["x", "y"], columns);
+    expect(result).toBe(`insert into "table" ("what?", "b") values ('x', 'y')`);
+  });
+
   it("Should fall back to generated names when a column name is missing", () => {
     const columns = [{ dataType: "int" }];
 

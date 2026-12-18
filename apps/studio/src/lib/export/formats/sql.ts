@@ -100,12 +100,14 @@ export class SqlExporter extends Export {
       knex = knex.withSchema(this.table.schema)
     }
 
+    const escapeIdentifier = (name: string) => name.replaceAll('?', '\\?')
+
     if (this.outputOptions.preserveColumnOrder !== true) {
-      const row = this.rowToObject(sanitized)
+      const row = _.mapKeys(this.rowToObject(sanitized), (_value, key) => escapeIdentifier(key))
       return knex.insert(row).toQuery()
     }
 
-    const columnNames = this.getColumnNames(sanitized.length, columns)
+    const columnNames = this.getColumnNames(sanitized.length, columns).map(escapeIdentifier)
     const values = sanitized.map(value => {
       if (value === undefined) {
         if (this.connection.connectionType === "sqlite") {
