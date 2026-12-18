@@ -123,6 +123,7 @@
     "mkdirp": "^1.0.4",
     "module-alias": "^2.2.3",
     "mongodb": "^6.12.0",
+    "mongodb-legacy": "npm:mongodb@6.16.0",
     "mssql": "^12.2.1",
     "mysql2": "~3.23.1",
     "node-firebird": "^1.1.9",

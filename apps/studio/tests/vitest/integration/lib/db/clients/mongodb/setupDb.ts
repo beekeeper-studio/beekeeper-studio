@@ -34,8 +34,9 @@ const addressesData = [
     { street: '707 Confederation Blvd', city: 'Ottawa', province: 'ON', postalCode: 'K1A 0A9', country: 'Canada' }
 ];
 
-export async function setupDB(url: string) {
-  const conn = new MongoClient(url);
+// Client is injectable so legacy servers (MongoDB 4.0) can be seeded with the legacy driver.
+export async function setupDB(url: string, Client: { new (url: string): Pick<MongoClient, "db" | "close"> } = MongoClient) {
+  const conn = new Client(url);
   const db = conn.db();
 
   const users = await db.createCollection('users');
