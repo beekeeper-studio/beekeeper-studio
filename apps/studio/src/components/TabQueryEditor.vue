@@ -71,6 +71,7 @@
         :vim-keymaps="vimKeymaps"
         :entities="entities"
         :columns-getter="columnsGetter"
+        :relations-getter="relationsGetter"
         :default-schema="defaultSchema"
         :language-id="languageIdForDialect"
         :keyword-casing="autocompleteKeywordCasing"
@@ -2058,6 +2059,17 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
         }
 
         return table?.columns.map((c) => c.columnName);
+      },
+      relationsGetter(tableName: string) {
+        const lower = tableName.toLowerCase();
+        const matches = (name: string) => name === tableName;
+        const matchesIgnoringCase = (name: string) => name.toLowerCase() === lower;
+        const find = (match: (name: string) => boolean) => this.tables.find(
+          (t: TableOrView) => match(t.name) || match(`${t.schema}.${t.name}`)
+        );
+        const table = find(matches) || find(matchesIgnoringCase);
+        if (!table) return [];
+        return this.$store.dispatch("tableRelations/fetch", { name: table.name, schema: table.schema });
       },
       handleQuerySelectionChange({ queries, selectedQuery, error }) {
         this.individualQueries = queries;
