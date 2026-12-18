@@ -50,4 +50,46 @@ describe("TableRelations", () => {
     expect(nameCol.widthGrow).toBe(2);
     expect(nameCol.resizable).toBe(true);
   });
+
+  it("offers raw column and table names as list editor values", () => {
+    const store = new Vuex.Store({
+      state: {
+        tables: [{ name: "x&y", schema: "public", columns: [] }],
+        usedConfig: { readOnlyMode: false },
+        connection: {},
+      },
+      getters: {
+        dialect: () => "postgresql",
+        schemas: () => ["a<b"],
+        schemaTables: () => [],
+        dialectData: () => ({
+          constraintActions: [],
+          disabledFeatures: {},
+        }),
+      },
+    });
+
+    const wrapper = shallowMount(TableRelations, {
+      localVue,
+      store,
+      propsData: {
+        table: { name: "users", columns: [{ columnName: "a&b" }] },
+        properties: { relations: [] },
+        tabId: "test-tab",
+        active: false,
+        tabState: { dirty: false },
+      },
+      mocks: {
+        $vHotkeyKeymap: () => ({}),
+      },
+    });
+
+    const vm = wrapper.vm as any;
+    const valueOf = (item: any) => (typeof item === "string" ? item : item.value);
+    const fromColumn = vm.tableColumns.find((c: any) => c && c.field === "fromColumn");
+    const cell = { getRow: () => ({ getData: () => ({}) }) };
+
+    expect(fromColumn.editorParams.valuesLookup().map(valueOf)).toEqual(["a&b"]);
+    expect(vm.getTables(cell).map(valueOf)).toEqual(["x&y"]);
+  });
 });
