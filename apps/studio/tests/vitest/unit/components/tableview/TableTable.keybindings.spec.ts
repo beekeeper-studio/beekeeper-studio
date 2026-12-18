@@ -39,6 +39,7 @@ describe("TableTable.vue — row delete keybindings", () => {
         cellAddRow: vi.fn(),
         saveChanges: vi.fn(),
         copyToSql: vi.fn(),
+        selectAll: vi.fn(),
         copySelection: vi.fn(),
         pasteSelection: vi.fn(),
         cloneSelection: vi.fn(),
