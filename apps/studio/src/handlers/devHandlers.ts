@@ -13,6 +13,7 @@ export const DevHandlers: IDevHandlers = {
     }
 
     const yesterday = new Date(new Date().setDate(new Date().getDate() - 1));
+    const daysFromNow = (days: number) => new Date(new Date().setDate(new Date().getDate() + days));
     const nextMonth = new Date(new Date().setMonth(new Date().getMonth() + 1));
     switch (state) {
       case DevLicenseState.firstInstall:
@@ -66,6 +67,14 @@ export const DevHandlers: IDevHandlers = {
         await license.save();
         break;
       }
+      case DevLicenseState.trialNineDaysLeft:
+        await LicenseKey.clear();
+        await LicenseKey.createTrialLicense(daysFromNow(9), daysFromNow(9));
+        break;
+      case DevLicenseState.trialLastDay:
+        await LicenseKey.clear();
+        await LicenseKey.createTrialLicense(daysFromNow(1), daysFromNow(1));
+        break;
       default:
         console.warn("Unknown license state");
     }

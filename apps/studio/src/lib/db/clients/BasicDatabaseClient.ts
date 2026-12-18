@@ -1,4 +1,4 @@
-import { SupportedFeatures, FilterOptions, TableOrView, Routine, TableColumn, SchemaFilterOptions, DatabaseFilterOptions, TableChanges, OrderBy, TableFilter, TableResult, StreamResults, CancelableQuery, ExtendedTableColumn, PrimaryKeyColumn, TableProperties, TableIndex, TableTrigger, TableInsert, NgQueryResult, TablePartition, TableUpdateResult, ImportFuncOptions, DatabaseEntity, BksField, FieldDescriptor, FieldReadOnlyReason, ServerStatistics, FieldEditData, PluginExecuteOptions } from '../models';
+import { SupportedFeatures, FilterOptions, TableOrView, Routine, TableColumn, SchemaFilterOptions, DatabaseFilterOptions, TableChanges, OrderBy, TableFilter, TableResult, StreamResults, CancelableQuery, ExtendedTableColumn, PrimaryKeyColumn, TableProperties, TableIndex, TableTrigger, TableInsert, NgQueryResult, TablePartition, TableUpdateResult, ImportFuncOptions, DatabaseEntity, BksField, FieldDescriptor, FieldReadOnlyReason, ServerStatistics, FieldEditData, PluginExecuteOptions, DropDatabaseResult } from '../models';
 import { AlterPartitionsSpec, AlterTableSpec, CreateTableSpec, ForeignKeyRow, IndexAlterations, RelationAlterations, TableKey } from '@shared/lib/dialects/models';
 import { buildInsertQueries, buildInsertQuery, errorMessages, groupForeignKeyRows, isAllowedReadOnlyQuery, joinQueries, applyChangesSql } from './utils';
 import { Knex } from 'knex';
@@ -8,6 +8,7 @@ import { ConnectionType, DatabaseElement, IBasicDatabaseClient, IDbConnectionDat
 import rawLog from "@bksLogger";
 import { IDbConnectionServer } from '../backendTypes';
 import { Dialect as IdentifierDialect, IdentifyResult } from 'sql-query-identifier/lib/defines';
+import { Options } from 'sql-query-identifier';
 import { Transcoder } from '../serialization/transcoders';
 import { DatabaseConnector, NoopConnector } from './DatabaseConnector';
 import { ColumnReference, TableReference } from 'sql-query-identifier/lib/defines';
@@ -128,6 +129,11 @@ export abstract class BasicDatabaseClient<RawResultType extends BaseQueryResult,
       // terminate any previous lost connection for this DB
       if (this.database.connected) {
         await this.disconnect();
+      } else if (this.connector.isConnected && !(this.connector instanceof NoopConnector)) {
+        // Not every client sets database.connected. Without this a reconnect returns early
+        // from connector.connect() and keeps the old pool and its credentials, so it should
+        // build them again the way a fresh connect does (#5128).
+        await this.connector.disconnect();
       }
 
       await this.connector.connect({ signal });
@@ -432,6 +438,23 @@ export abstract class BasicDatabaseClient<RawResultType extends BaseQueryResult,
 
   abstract dropElement(elementName: string, typeOfElement: DatabaseElement, schema?: string): Promise<void>;
 
+  async dropDatabases(databases: string[]): Promise<DropDatabaseResult[]> {
+    const results: DropDatabaseResult[] = [];
+    for (const name of databases) {
+      if (name === this.db) {
+        results.push({ name, error: 'Cannot drop the database you are connected to' });
+        continue;
+      }
+      try {
+        await this.dropElement(name, DatabaseElement.DATABASE);
+        results.push({ name });
+      } catch (e) {
+        results.push({ name, error: e instanceof Error ? e.message : String(e) });
+      }
+    }
+    return results;
+  }
+
   abstract truncateElementSql(elementName: string, typeOfElement: DatabaseElement, schema?: string): Promise<string>;
 
   async truncateElement(elementName: string, typeOfElement: DatabaseElement, schema?: string): Promise<void> {
@@ -673,8 +696,8 @@ export abstract class BasicDatabaseClient<RawResultType extends BaseQueryResult,
     return !isAllowedReadOnlyQuery(statements, this.readOnlyMode || options.forceReadOnly) && !options.overrideReadonly
   }
 
-  protected identifyCommands(queryText: string): IdentifyResult[] {
-    const { queries: commands, error } = safelyIdentify(queryText, { dialect: this.dialect });
+  protected identifyCommands(queryText: string, identifyOptions: Partial<Options> = {}): IdentifyResult[] {
+    const { queries: commands, error } = safelyIdentify(queryText, { dialect: this.dialect, ...identifyOptions });
 
     if (error) {
       log.error('Was not able to properly identify query: ', error.message);
@@ -793,9 +816,8 @@ export abstract class BasicDatabaseClient<RawResultType extends BaseQueryResult,
       queryBuilder = this.knex.where(filter.field, filter.type, filter.value);
     }
 
-    return queryBuilder.toString()
-      .split("where")[1]
-      .trim();
+    const query = queryBuilder.toString();
+    return query.slice(query.indexOf("where") + "where".length).trim();
   }
 
   // Manual transaction management

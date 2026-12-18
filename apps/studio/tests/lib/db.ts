@@ -390,6 +390,35 @@ export class DBTestUtil {
     expect(dbs.length).toBeLessThan(newDBsCount.length)
   }
 
+  async dropDatabasesTests() {
+    const suffix = Date.now()
+    const collation = 'utf8_general_ci'
+    let charset = 'utf8'
+    if (this.dbType === 'postgresql') {
+      charset = 'UTF8'
+    }
+    const a = `drop_db_a_${suffix}`
+    const b = `drop_db_b_${suffix}`
+    await this.connection.createDatabase(a, charset, collation)
+    await this.connection.createDatabase(b, charset, collation)
+
+    const results = await this.connection.dropDatabases([a, b, 'does_not_exist_xyz'])
+    expect(results[0]).toMatchObject({ name: a })
+    expect(results[0].error).toBeUndefined()
+    expect(results[1]).toMatchObject({ name: b })
+    expect(results[1].error).toBeUndefined()
+    expect(results[2].name).toBe('does_not_exist_xyz')
+    expect(results[2].error).toBeDefined()
+
+    const databases = await this.connection.listDatabases()
+    expect(databases).not.toContain(a)
+    expect(databases).not.toContain(b)
+
+    const currentDatabaseResult = await this.connection.dropDatabases([this.connection.db])
+    expect(currentDatabaseResult[0].error).toBeDefined()
+    expect(await this.connection.listDatabases()).toContain(this.connection.db)
+  }
+
   async badCreateDatabaseTests() {
     // sqlserver seems impervious to bad database names or bad charsets or anything.
     if (this.dbType === 'sqlserver' || this.dbType === 'clickhouse') {
@@ -1214,6 +1243,8 @@ export class DBTestUtil {
       postgresql: `create table "test_table" ("id" serial not null, constraint "test_table_pkey" primary key ("id"))`,
       greengage: `create table "test_table" ("id" serial not null, constraint "test_table_pkey" primary key ("id"))`,
       mysql: "create table `test_table` (`id` int unsigned not null, primary key (`id`)); alter table `test_table` modify column `id` int unsigned not null auto_increment",
+      // TiDB can't add auto_increment with `alter table ... modify column`, so it's set inline
+      tidb: "create table `test_table` (`id` int unsigned auto_increment not null, primary key (`id`))",
       sqlite: "create table `test_table` (`id` integer not null primary key autoincrement, unique (`id`))",
       sqlserver: "CREATE TABLE [test_table] ([id] int identity(1,1) not null, CONSTRAINT [test_table_pkey] PRIMARY KEY ([id]))",
       cockroachdb: `create table "test_table" ("id" serial not null, constraint "test_table_pkey" primary key ("id"))`,
@@ -2084,13 +2115,23 @@ export class DBTestUtil {
       clickhouse: `"bananas" = 'pears'`,
     }
 
+    const expectedQuery = expectedQueries[this.dbType] || expectedQueries[this.dialect]
+
     const actualQuery = await this.connection.getQueryForFilter({
       field: "bananas",
       type: "=",
       value: "pears",
     })
 
-    expect(actualQuery).toBe(expectedQueries[this.dbType] || expectedQueries[this.dialect])
+    expect(actualQuery).toBe(expectedQuery)
+
+    const actualQueryWithWhere = await this.connection.getQueryForFilter({
+      field: "bananas",
+      type: "=",
+      value: "somewhere",
+    })
+
+    expect(actualQueryWithWhere).toBe(expectedQuery.replace("'pears'", "'somewhere'"))
   }
 
   private async createTables() {

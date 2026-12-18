@@ -67,6 +67,12 @@ Editar un documento JSON en una pequena celda de tabla no es una gran experienci
 
 ![Editando valores JSON en base de datos SQL usando Beekeeper Studio](../assets/images/table-view-modal-edit.png)
 
+### Editar columnas enum
+
+Cuando el tipo de una columna es un enum de la base de datos, el editor de la celda es una lista desplegable con los valores del enum en lugar de un campo de texto libre. Los valores se leen del catalogo de la base de datos, por lo que los cambios al tipo se reflejan al volver a cargar la tabla. Para columnas enum que aceptan `NULL`, la lista tambien incluye `(NULL)`.
+
+La lista desplegable esta disponible para PostgreSQL, CockroachDB, MySQL/MariaDB, ClickHouse (`Enum8` / `Enum16`) y DuckDB (`ENUM(...)`).
+
 ### Editar tablas que no tienen claves primarias
 
 Beekeeper Studio tipicamente no te permite editar una tabla que no contiene una clave primaria, pero otras GUIs de base de datos lo permiten, entonces que pasa?

@@ -25,20 +25,36 @@
         :value="config.azureAuthOptions.cliPath"
         @input="val => $set(config.azureAuthOptions, 'cliPath', val)"
       />
-      <div class="form-group">
-        <label for="server">
-          Server
-          <i
-            class="material-icons"
-            style="padding-left: 0.25rem"
-            v-tooltip="{
-              content:
-                'This is the <code>\'Server name\'</code> field on your database in Azure, <br/> you might also think of this as the hostname. <br/> Eg. <code>example.database.windows.net</code>',
-              html: true,
-            }"
-          >help_outlined</i>
-        </label>
-        <masked-input :value="config.host" @input="val => config.host = val" :disabled="disabled" />
+      <div class="row gutter">
+        <div class="col s9 form-group">
+          <label for="server">
+            Server
+            <i
+              class="material-icons"
+              style="padding-left: 0.25rem"
+              v-tooltip="{
+                content:
+                  'This is the <code>\'Server name\'</code> field on your database in Azure, <br/> you might also think of this as the hostname. <br/> Eg. <code>example.database.windows.net</code>',
+                html: true,
+              }"
+            >help_outlined</i>
+          </label>
+          <masked-input
+            :value="config.host"
+            @input="val => config.host = val"
+            @paste.native="onHostPaste"
+            :disabled="disabled"
+          />
+        </div>
+        <div class="col s3 form-group">
+          <label for="port">Port</label>
+          <masked-input
+            :value="config.port"
+            :type="'number'"
+            @input="val => config.port = val"
+            :disabled="disabled"
+          />
+        </div>
       </div>
       <div class="form-group">
         <label for="database">Database</label>
@@ -114,6 +130,7 @@ import { AzureAuthType } from "@/lib/db/types";
 import { AppEvent } from "@/common/AppEvent";
 import _ from "lodash";
 import MaskedInput from '@/components/MaskedInput.vue'
+import { handleSqlServerHostPaste } from './sqlServerHostPaste'
 import PasswordInput from '@/components/common/form/PasswordInput.vue'
 import CommonSsl from './CommonSsl.vue'
 import { mapState, mapGetters } from 'vuex'
@@ -180,6 +197,9 @@ export default {
     },
   },
   methods: {
+    onHostPaste(event) {
+      handleSqlServerHostPaste(event, this.config)
+    },
     toggleIAMAuthentication() {
       this.azureAuthEnabled = !this.azureAuthEnabled;
       this.config.azureAuthOptions.azureAuthEnabled = this.azureAuthEnabled;

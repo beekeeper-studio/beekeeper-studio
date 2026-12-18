@@ -68,6 +68,12 @@ Editing a JSON document in a tiny table cell isn't a great experience. Instead y
 
 ![Editing JSON values in SQL Database using Beekeeper Studio](../assets/images/table-view-modal-edit.png)
 
+### Editing enum columns
+
+When a column's type is a database enum, the cell editor is a dropdown of the enum's values instead of a free-text field. The values are read from the database's own catalog, so changes to the enum type show up when the table is reloaded. For nullable enum columns the dropdown also offers `(NULL)`.
+
+Enum dropdowns are available for PostgreSQL, CockroachDB, MySQL/MariaDB, ClickHouse (`Enum8` / `Enum16`), and DuckDB (`ENUM(...)`).
+
 ### Editing tables that don't have primary keys
 
 Beekeeper Studio doesn't typically allow you to edit a table that does not contain a primary key, but other database GUIs allow this, so what gives?

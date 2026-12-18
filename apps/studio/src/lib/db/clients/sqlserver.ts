@@ -203,7 +203,9 @@ export class SQLServerClient extends BasicDatabaseClient<SQLServerResult, Reques
   }
 
   async executeQuery(queryText: string, options: ExecuteOptions = {}): Promise<NgQueryResult[]> {
-    const commands = this.identifyCommands(queryText);
+    // SQL Server stores the exact text of a CREATE/ALTER object in sys.sql_modules,
+    // so keep each statement's leading comments instead of dropping them.
+    const commands = this.identifyCommands(queryText, { includeLeadingComments: true });
 
     const results: NgQueryResult[] = [];
 
@@ -468,8 +470,17 @@ export class SQLServerClient extends BasicDatabaseClient<SQLServerResult, Reques
     return `EXEC sp_rename ${elementName}, ${newElementName};`
   }
 
-  async dropElement (elementName: string, typeOfElement: DatabaseElement, schema: string = this._defaultSchema) {
-    const sql = `DROP ${D.wrapLiteral(typeOfElement)} ${this.wrapIdentifier(schema)}.${this.wrapIdentifier(elementName)}`
+  async dropElement(
+    elementName: string,
+    typeOfElement: DatabaseElement,
+    schema: string = this._defaultSchema
+  ) {
+    const sql =
+      typeOfElement === DatabaseElement.SCHEMA ||
+      typeOfElement === DatabaseElement.DATABASE
+        ? `DROP ${D.wrapLiteral(typeOfElement)} ${this.wrapIdentifier(elementName)}`
+        : `DROP ${D.wrapLiteral(typeOfElement)} ${this.wrapIdentifier(schema)}.${this.wrapIdentifier(elementName)}`
+
     await this.driverExecuteSingle(sql)
   }
 

@@ -13,7 +13,7 @@
       :class="{ active: i === index }"
       :aria-hidden="i !== index"
     >
-      <blockquote>“{{ t.quote }}”</blockquote>
+      <blockquote><span class="quote-mark" aria-hidden="true">“</span>{{ t.quote }}”</blockquote>
       <figcaption>
         <span class="author">{{ t.name }}</span>
         <template v-if="t.title">

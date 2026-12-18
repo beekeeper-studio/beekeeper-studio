@@ -220,7 +220,7 @@
     "@vue/web-component-wrapper": "beekeeper-studio/vue-web-component-wrapper#635e4b427b90e199c273b194cf9db6b744d63e95",
     "codemirror": "^5.63.1",
     "concurrently": "^8.2.2",
-    "cross-spawn": "^7.0.6",
+    "cross-spawn": "^7.1.1",
     "happy-dom": "^21.0.4",
     "ist": "^1.1.7",
     "lodash": "^4.18.1",
