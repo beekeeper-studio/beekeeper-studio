@@ -21,6 +21,13 @@ const pgHbaCmd = [
   "su - gpadmin -c 'source /usr/local/greengage-db-devel/greengage_path.sh 2>/dev/null; cd /gpdb_src/gpAux/gpdemo 2>/dev/null && source gpdemo-env.sh 2>/dev/null && gpstop -u'",
 ]
 
+const testDatabase = 'bks_test'
+
+const createDbCmd = [
+  'bash', '-c',
+  `su - gpadmin -c 'source /usr/local/greengage-db-devel/greengage_path.sh 2>/dev/null; cd /gpdb_src/gpAux/gpdemo 2>/dev/null && source gpdemo-env.sh 2>/dev/null && createdb ${testDatabase}'`,
+]
+
 // Each version has its own spec file (greengage6.spec.ts, greengage7.spec.ts)
 // so CI runs them as separate, parallel jobs: every version has to pull a ~1GB
 // image and initialise a cluster before its first test.
@@ -46,6 +53,11 @@ export function runGreengageTests(version: GreengageVersion) {
       // Apply pg_hba.conf trust rule for external connections (Docker host IP)
       await container.exec(pgHbaCmd)
 
+      const createDb = await container.exec(createDbCmd)
+      if (createDb.exitCode !== 0) {
+        throw new Error(`Failed to create ${testDatabase}: ${createDb.output}`)
+      }
+
       const host = container.getHost()
       const mappedPort = container.getMappedPort(port)
 
@@ -68,7 +80,7 @@ export function runGreengageTests(version: GreengageVersion) {
         readOnlyMode: false,
       }
 
-      util = new DBTestUtil(config, 'postgres', {
+      util = new DBTestUtil(config, testDatabase, {
         dialect: 'greengage',
         defaultSchema: 'public',
         knexConnectionOptions: { host, port: mappedPort },
