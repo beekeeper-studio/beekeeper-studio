@@ -226,6 +226,10 @@ $cell-padding:           $gutter-w;
       color: var(--table-cell-fg);
     }
     &.tabulator-editing {
+      // Tabulator's theme puts a 1px border on the cell being edited. The cell
+      // sizes to its editor (height: auto below), so that border made the row
+      // 2px taller for as long as the edit lasted.
+      border: 0;
       box-shadow: inset 0 -1px var(--text)!important;
       background: var(--table-cell-editing-bg);
       padding-left: 0;
