@@ -329,6 +329,9 @@ importers:
       bcryptjs:
         specifier: ^3.0.2
         version: 3.0.3
+      better-db2:
+        specifier: git+https://github.com/rathboma/db2-node.git#7fa63bc474ceb309a7ff257329ce71521e050649
+        version: https://codeload.github.com/rathboma/db2-node/tar.gz/7fa63bc474ceb309a7ff257329ce71521e050649
       better-sqlite3:
         specifier: ^13.0.3
         version: 13.0.3
@@ -3574,6 +3577,11 @@ packages:
 
   before-after-hook@3.0.2:
     resolution: {integrity: sha512-Nik3Sc0ncrMK4UUdXQmAnRtzmNQTAAXmXIopizwZ1W1t8QmfJj+zL4OA2I7XPTPW5z5TDqv4hRo/JzouDJnX3A==}
+
+  better-db2@https://codeload.github.com/rathboma/db2-node/tar.gz/7fa63bc474ceb309a7ff257329ce71521e050649:
+    resolution: {gitHosted: true, integrity: sha512-9Wty8MUjzmQqecNQFTgS4CFjIucmJFKZQg0Z7dGPSo57c60Drb/GjCJBIpz2lqK8qv/TbyYPhBH3RcE1xS4UDQ==, tarball: https://codeload.github.com/rathboma/db2-node/tar.gz/7fa63bc474ceb309a7ff257329ce71521e050649}
+    version: 0.0.0
+    engines: {node: '>=22'}
 
   better-sqlite3@13.0.3:
     resolution: {integrity: sha512-RbOBxmLBG8uvFUc15X9+9SFemKcQ0WBuISBVkpuiaUB2qblC8UWlHEjdWVoZ8AdhSwmoEgsiXKfopX0CQxaACQ==}
@@ -11223,6 +11231,8 @@ snapshots:
   bcryptjs@3.0.3: {}
 
   before-after-hook@3.0.2: {}
+
+  better-db2@https://codeload.github.com/rathboma/db2-node/tar.gz/7fa63bc474ceb309a7ff257329ce71521e050649: {}
 
   better-sqlite3@13.0.3:
     dependencies:

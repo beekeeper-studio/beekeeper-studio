@@ -11,6 +11,7 @@ import Client_Firebird from '@shared/lib/knex-firebird'
 import Client_Oracledb from '@shared/lib/knex-oracledb'
 import Client_StarRocks from '@shared/lib/knex-starrocks'
 import { SnowflakeDialect } from '@beekeeperstudio/knex-snowflake-dialect'
+import Client_Db2 from '@shared/lib/knex-db2'
 import { safelyIdentify } from '@/lib/db/sql_tools'
 
 interface GeneratorConnection {
@@ -117,6 +118,8 @@ export class SqlGenerator {
         this.knex = knexlib({ client: Client_Oracledb })
     } else if (this.dialect === 'starrocks') {
         this.knex = knexlib({ client: Client_StarRocks })
+    } else if (this.dialect === 'db2') {
+        this.knex = knexlib({ client: Client_Db2 as any })
     } else if (this.isNativeKnex) {
         this.knex = knexlib({ client: this.knexDialect })
     } else if (this.dialect === 'duckdb') {
