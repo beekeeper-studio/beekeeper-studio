@@ -347,12 +347,12 @@ export default Vue.extend({
             if (this.dialectData.disabledFeatures?.index?.desc) {
               return { name: c } as IndexColumn
             }
-            let order = c.endsWith('DESC') ? 'DESC' : 'ASC'
-            const addOrder = AdditionalMongoOrders.find((o) => c.toLowerCase().endsWith(o.toLowerCase()));
-            if (addOrder) order = addOrder;
-
-            let name = c.replaceAll(' DESC', '')
-            name = AdditionalMongoOrders.reduce((n, o) => n.replaceAll(` ${o.toUpperCase()}`, ''), name);
+            let order = c.endsWith(' DESC') ? 'DESC' : 'ASC'
+            if (this.connectionType === 'mongodb') {
+              const mongoOrder = AdditionalMongoOrders.find((o) => c.toLowerCase().endsWith(` ${o.toLowerCase()}`))
+              if (mongoOrder) order = mongoOrder
+            }
+            const name = order === 'ASC' ? c : c.slice(0, -(order.length + 1))
             return { name, order } as IndexColumn
           })
           const payload: CreateIndexSpec = {
