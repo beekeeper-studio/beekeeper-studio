@@ -660,6 +660,19 @@ input[type=file] {
   }
 }
 
+// Splitters sit above the panes so that their grab area, which is wider than
+// the line they draw, can overlap both neighbours. A menu is stacked inside
+// its pane, so where it hangs out of the pane it would be under that grab area
+// and under the next pane. A pane with an open menu goes above the splitters.
+// Only panes that are stacking contexts need this; the primary sidebar is not.
+.split-container > .main-content,
+.split-container > .secondary-sidebar,
+.query-editor > .top-panel {
+  &:has(x-menu[opened]) {
+    z-index: 21;
+  }
+}
+
 
 // Cards
 // ---------------------------------------
