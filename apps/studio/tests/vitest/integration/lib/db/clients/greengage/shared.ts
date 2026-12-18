@@ -2,6 +2,7 @@ import { describe, vi, beforeAll, afterAll } from "vitest"
 import { DockerComposeEnvironment, Wait } from 'testcontainers'
 import { DBTestUtil } from '@tests/lib/db'
 import { runCommonTests } from '../all'
+import { createServer } from '@commercial/backend/lib/db/server'
 
 const greengageTimeout = 600_000
 
@@ -22,11 +23,6 @@ const pgHbaCmd = [
 ]
 
 const testDatabase = 'bks_test'
-
-const createDbCmd = [
-  'bash', '-c',
-  `su - gpadmin -c 'source /usr/local/greengage-db-devel/greengage_path.sh 2>/dev/null; cd /gpdb_src/gpAux/gpdemo 2>/dev/null && source gpdemo-env.sh 2>/dev/null && createdb ${testDatabase}'`,
-]
 
 // Each version has its own spec file (greengage6.spec.ts, greengage7.spec.ts)
 // so CI runs them as separate, parallel jobs: every version has to pull a ~1GB
@@ -53,11 +49,6 @@ export function runGreengageTests(version: GreengageVersion) {
       // Apply pg_hba.conf trust rule for external connections (Docker host IP)
       await container.exec(pgHbaCmd)
 
-      const createDb = await container.exec(createDbCmd)
-      if (createDb.exitCode !== 0) {
-        throw new Error(`Failed to create ${testDatabase}: ${createDb.output}`)
-      }
-
       const host = container.getHost()
       const mappedPort = container.getMappedPort(port)
 
@@ -79,6 +70,11 @@ export function runGreengageTests(version: GreengageVersion) {
         socketPathEnabled: false,
         readOnlyMode: false,
       }
+
+      const tempConn = createServer(config).createConnection('postgres')
+      await tempConn.connect()
+      await tempConn.createDatabase(testDatabase, 'UTF8', null)
+      await tempConn.disconnect()
 
       util = new DBTestUtil(config, testDatabase, {
         dialect: 'greengage',
