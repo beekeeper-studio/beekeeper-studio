@@ -10,5 +10,7 @@ declare global {
     bksConfigSource: BksConfigSource
     bksConfig: BksConfig
     bksPlugin: WebPluginManager
+    /** Set by the browser build: themes are served over HTTP from here instead of theme:// */
+    bksThemeBaseUrl?: string
   }
 }

@@ -39,7 +39,8 @@ export class ThemeProtocol {
     });
   }
 
-  private async serve(url: URL): Promise<Response> {
+  /** Also used by the web engine, which serves themes over HTTP. */
+  async serve(url: URL): Promise<Response> {
     const themeId = url.hostname;
     const segments = this.parsePath(url.pathname);
 

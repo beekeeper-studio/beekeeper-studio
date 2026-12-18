@@ -1,4 +1,5 @@
 import { Store } from "vuex";
+import { themeUrl } from "@/lib/theme/themeUrl";
 import { State } from "@/store/index";
 import { AppEvent } from "@/common/AppEvent";
 import { UtilityConnection } from "@/lib/utility/UtilityConnection";
@@ -139,7 +140,7 @@ export class ThemeRenderer {
     document.body.classList.toggle("light-theme", !dark);
 
     try {
-      await this.loadStylesheet(`theme://${themeId}/style.css`);
+      await this.loadStylesheet(themeUrl(themeId));
     } catch (e) {
       log.error(e);
       if (themeId !== "default") {
