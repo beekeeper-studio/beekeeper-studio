@@ -1,11 +1,13 @@
 import { protocol } from 'electron'
 import * as path from 'path'
 import { readFile } from 'fs'
+import { realpath } from 'fs/promises'
 import { URL } from 'url'
 import rawLog from '@bksLogger'
 import platformInfo from '@/common/platform_info'
 import bksConfig from "@/common/bksConfig";
 import { ThemeProtocol } from "./ThemeProtocol";
+import { isValidManifestId } from "@/services/plugin/utils";
 
 const log = rawLog.scope('ProtocolBuilder')
 
@@ -91,14 +93,36 @@ export const ProtocolBuilder = {
     )
   },
   createPluginProtocol: () => {
-    protocol.registerBufferProtocol("plugin", (request, respond) => {
+    protocol.registerBufferProtocol("plugin", async (request, respond) => {
       // Removes the leading "plugin://" and the query string
       const url = new URL(request.url);
       const pluginId = url.host;
       const pathName = path.join(pluginId, url.pathname);
-      const pluginsRoot = path.resolve(platformInfo.pluginsDirectory)
-      const pluginRoot = path.resolve(path.join(pluginsRoot, pluginId))
-      const fullPath = path.resolve(path.join(pluginsRoot, pathName))
+      if (!isValidManifestId(pluginId)) {
+        respond({ error: -6 }) // file not found
+        return;
+      }
+      if (bksConfig.get(`plugins.${pluginId}.disabled`)) {
+        respond({ error: -20 }) // blocked by client
+        return;
+      }
+      const onError = (error: NodeJS.ErrnoException) => {
+        log.error("error loading plugin file", pathName, error)
+        if (error.code?.toLowerCase() === 'enoent') {
+          respond({ error: -6 })
+        } else {
+          respond({ error: -2 })
+        }
+      }
+      let pluginRoot: string
+      let fullPath: string
+      try {
+        pluginRoot = await realpath(path.join(platformInfo.pluginsDirectory, pluginId))
+        fullPath = await realpath(path.join(pluginRoot, url.pathname))
+      } catch (error) {
+        onError(error)
+        return
+      }
       log.debug("resolving", pathName, 'to', fullPath)
       // Containment check: refuse anything that escapes the plugin's own directory.
       if (
@@ -108,18 +132,9 @@ export const ProtocolBuilder = {
         respond({ error: -6 }) // file not found
         return;
       }
-      if (bksConfig.get(`plugins.${pluginId}.disabled`)) {
-        respond({ error: -20 }) // blocked by client
-        return;
-      }
       readFile(fullPath, (error, data) => {
         if (error) {
-          log.error("error loading plugin file", pathName, error)
-          if (error.code?.toLowerCase() === 'enoent') {
-            respond({ error: -6 })
-          } else {
-            respond({ error: -2 })
-          }
+          onError(error)
           return
         }
 

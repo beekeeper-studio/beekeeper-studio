@@ -79,7 +79,15 @@ async function extractArchive(
   extractDir: string
 ): Promise<void> {
   try {
-    await extract(archivePath, { dir: extractDir });
+    await extract(archivePath, {
+      dir: extractDir,
+      onEntry(entry) {
+        const mode = entry.externalFileAttributes >>> 16;
+        if ((mode & fs.constants.S_IFMT) === fs.constants.S_IFLNK) {
+          throw new Error(`Archive contains a symbolic link: ${entry.fileName}`);
+        }
+      },
+    });
   } catch (error) {
     log.error(`Error extracting archive: ${error.message}`);
     throw new Error(`Failed to extract archive: ${error.message}`);
@@ -138,6 +146,8 @@ export default class ExtensionFileManager<Manifest extends ExtensionManifest> {
       log.debug(`Extracting archive...`);
       await extractArchive(archivePath, tmpDirectory);
 
+      this.assertOnlyFilesAndDirectories(tmpDirectory);
+
       // If we're updating, keep in temp directory
       if (options.tmp) {
         return tmpDirectory;
@@ -170,6 +180,21 @@ export default class ExtensionFileManager<Manifest extends ExtensionManifest> {
     }
   }
 
+  private assertOnlyFilesAndDirectories(directory: string, root = directory) {
+    for (const file of fs.readdirSync(directory)) {
+      const filePath = path.join(directory, file);
+      const stat = fs.lstatSync(filePath);
+
+      if (stat.isDirectory()) {
+        this.assertOnlyFilesAndDirectories(filePath, root);
+      } else if (!stat.isFile()) {
+        throw new Error(
+          `Extension contains an unsupported file type (symbolic link or special file): ${path.relative(root, filePath)}`
+        );
+      }
+    }
+  }
+
   /**
    * Copy all files from source to destination directory
    */
@@ -187,14 +212,16 @@ export default class ExtensionFileManager<Manifest extends ExtensionManifest> {
       const sourcePath = path.join(source, file);
       const destPath = path.join(destination, file);
 
-      const stat = fs.statSync(sourcePath);
+      const stat = fs.lstatSync(sourcePath);
 
       if (stat.isDirectory()) {
         // Recursively copy directories
         this.copyDirectory(sourcePath, destPath);
-      } else {
+      } else if (stat.isFile()) {
         // Copy files
         fs.copyFileSync(sourcePath, destPath);
+      } else {
+        throw new Error(`Refusing to copy unsupported file type: ${sourcePath}`);
       }
     }
   }
