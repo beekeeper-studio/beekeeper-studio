@@ -3,12 +3,20 @@
     class="table-info-table table-schema"
     v-hotkey="hotkeys"
   >
-    <div class="table-info-table-wrap">
+    <div
+      v-if="error"
+      class="table-info-error"
+    >
       <div class="center-wrap">
         <error-alert
           :error="error"
-          v-if="error"
+          :closable="true"
+          @close="error = null"
         />
+      </div>
+    </div>
+    <div class="table-info-table-wrap">
+      <div class="center-wrap">
         <div
           class="notices"
           v-if="notice"
@@ -134,6 +142,7 @@ import { escapeHtml } from '@shared/lib/tabulator'
 import { ExtendedTableColumn } from '@/lib/db/models'
 import { StructureCopyMixin } from '@/mixins/structureCopy'
 import { StructureFilterMixin } from '@/mixins/structureFilter'
+import { formatErrorMessage } from '@/lib/tableinfo/error'
 
 const log = rawLog.scope('table-schema')
 
@@ -414,6 +423,7 @@ export default Vue.extend({
         this.$noty.success(`${this.table.name} Updated`)
       } catch(ex) {
         this.error = ex
+        this.$noty.error(formatErrorMessage(ex))
         console.error(ex)
       }
     },
@@ -427,6 +437,7 @@ export default Vue.extend({
         this.$root.$emit(AppEvent.newTab, formatted)
       } catch (ex) {
         this.error = ex
+        this.$noty.error(formatErrorMessage(ex))
       }
     },
     submitUndo(): void {
