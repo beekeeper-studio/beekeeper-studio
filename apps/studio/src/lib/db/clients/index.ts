@@ -334,5 +334,15 @@ export const CLIENTS: ClientConfig[] = [
     disabledFeatures: [
 
     ]
+  },
+  {
+    key: 'hana',
+    name: 'SAP HANA',
+    defaultPort: 30015,
+    disabledFeatures: [
+      'server:domain',
+      'server:socketPath',
+      'server:socketPathWithCustomPort',
+    ],
   }
 ];
