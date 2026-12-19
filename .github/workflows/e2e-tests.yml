@@ -109,9 +109,10 @@ jobs:
         shell: bash
         run: |
           xvfb-run --auto-servernum --server-args "-screen 0 1600x1000x24" bash -c '
-            pnpm -F beekeeper-studio test:e2e:ci
+            pnpm -F beekeeper-studio test:e2e:ci --reporter=dot,json
           '
         env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: playwright-summary.json
           ELECTRON_ENABLE_LOGGING: 1
           ELECTRON_DISABLE_SANDBOX: 1
           ELECTRON_EXTRA_LAUNCH_ARGS: "--disable-gpu"
@@ -123,3 +124,11 @@ jobs:
           name: test-results
           path: apps/studio/test-results
           retention-days: 7
+
+      - name: Show Playwright retries and failures
+        if: ${{ !cancelled() && hashFiles('apps/studio/playwright-summary.json') != '' }}
+        continue-on-error: true
+        uses: Mattbusel/throng/actions/test-summary@5fc62f88f474d9072680c1f35a4ecf9566f3611a
+        with:
+          report: apps/studio/playwright-summary.json
+          token: ''
