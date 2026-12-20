@@ -55,22 +55,22 @@
     </div>
     <div v-if="!this.isTokenAuth" class="row gutter">
       <div class="form-group col s6">
-        <label for="user">User</label>
+        <label for="user">User <personal-credential-icon category="shareUser" /></label>
         <masked-input
           :value="config.username"
           @input="val => config.username = val"
-          :disabled="disabled"
+          :disabled="credDisabled('shareUser')"
         />
       </div>
       <div class="col s6 form-group">
-        <label for="password">Password</label>
-        <password-input v-model="config.password" :disabled="disabled" />
+        <label for="password">Password <personal-credential-icon category="sharePassword" /></label>
+        <password-input v-model="config.password" :disabled="credDisabled('sharePassword')" />
       </div>
     </div>
     <div v-else class="row gutter">
       <div class="form-group col">
-        <label for="token">Token</label>
-        <password-input v-model="config.surrealDbOptions.token" :disabled="disabled" />
+        <label for="token">Token <personal-credential-icon category="shareCloudTokens" /></label>
+        <password-input v-model="config.surrealDbOptions.token" :disabled="credDisabled('shareCloudTokens')" />
       </div>
     </div>
     <div class="row gutter">
@@ -100,6 +100,7 @@
 </template>
 
 <script lang="ts">
+import CredentialFieldMixin from './CredentialFieldMixin'
 import Vue from 'vue';
 import { SurrealAuthType, SurrealAuthTypes } from '../../lib/db/types';
 import CommonServerInputs from './CommonServerInputs.vue'
@@ -108,6 +109,7 @@ import MaskedInput from '@/components/MaskedInput.vue'
 import PasswordInput from '@/components/common/form/PasswordInput.vue'
 
 export default Vue.extend({
+  mixins: [CredentialFieldMixin],
   components: { CommonServerInputs, MaskedInput, PasswordInput, CommonAdvanced },
   props: {
     config: Object,

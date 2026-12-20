@@ -85,12 +85,12 @@
         </div>
         <div class="row gutter">
           <div class="col s6 form-group">
-            <label for="user">User (optional)</label>
-            <input type="text" name="user" v-model="config.username" class="form-control" :disabled="disabled">
+            <label for="user">User (optional) <personal-credential-icon category="shareUser" /></label>
+            <input type="text" name="user" v-model="config.username" class="form-control" :disabled="credDisabled('shareUser')">
           </div>
           <div class="col s6 form-group">
-            <label for="password">Password (optional)</label>
-            <input type="password" v-model="config.password" class="form-control" :disabled="disabled">
+            <label for="password">Password (optional) <personal-credential-icon category="sharePassword" /></label>
+            <input type="password" v-model="config.password" class="form-control" :disabled="credDisabled('sharePassword')">
           </div>
         </div>
         <small class="help text-muted">
@@ -125,6 +125,7 @@
   </div>
 </template>
 <script lang="ts">
+import CredentialFieldMixin from './CredentialFieldMixin'
 import Vue from 'vue'
 import Noty from 'noty'
 import CommonServerInputs from './CommonServerInputs.vue'
@@ -134,6 +135,7 @@ import { mapState } from 'vuex'
 import { applyOracleConnectionStringPaste, oracleConnectionStringHasPassword } from '@shared/lib/oracleConnectionString'
 
 export default Vue.extend({
+  mixins: [CredentialFieldMixin],
   components: { CommonServerInputs, CommonAdvanced, SettingsInput },
   props: {
     config: Object,

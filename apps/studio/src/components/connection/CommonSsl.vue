@@ -26,30 +26,30 @@
         </div>
         <div class="row gutter">
           <div class="col form-group">
-            <label>CA Cert (optional)</label>
+            <label>CA Cert (optional) <personal-credential-icon category="shareSslConfig" /></label>
             <file-picker
               v-model="config.sslCaFile"
-              :disabled="disabled || !config.ssl"
+              :disabled="credDisabled('shareSslConfig') || !config.ssl"
             />
           </div>
         </div>
 
         <div class="row gutter">
           <div class="col form-group">
-            <label>Certificate (optional)</label>
+            <label>Certificate (optional) <personal-credential-icon category="shareSslConfig" /></label>
             <file-picker
               v-model="config.sslCertFile"
-              :disabled="disabled || !config.ssl"
+              :disabled="credDisabled('shareSslConfig') || !config.ssl"
             />
           </div>
         </div>
 
         <div class="row gutter">
           <div class="col form-group">
-            <label>Key File (optional)</label>
+            <label>Key File (optional) <personal-credential-icon category="shareSslConfig" /></label>
             <file-picker
               v-model="config.sslKeyFile"
-              :disabled="disabled || !config.ssl"
+              :disabled="credDisabled('shareSslConfig') || !config.ssl"
             />
           </div>
         </div>
@@ -102,6 +102,7 @@
 </template>
 
 <script lang="ts">
+import CredentialFieldMixin from './CredentialFieldMixin'
 import FilePicker from '@/components/common/form/FilePicker.vue'
 import ExternalLink from '@/components/common/ExternalLink.vue'
 import ToggleFormArea from '../common/ToggleFormArea.vue'
@@ -110,6 +111,7 @@ import { PropType } from 'vue'
 import { IConnection } from '@/common/interfaces/IConnection'
 
 export default {
+  mixins: [CredentialFieldMixin],
   props: {
     config: Object as PropType<IConnection>,
     sslHelp: String,

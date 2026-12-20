@@ -80,12 +80,12 @@
 
       <div v-show="isKeyAuth">
         <div class="form-group">
-          <label for="Access Key ID">Access Key ID</label>
-          <masked-input :value="config.iamAuthOptions.accessKeyId" @input="val => config.iamAuthOptions.accessKeyId = val" :type="'password'" />
+          <label for="Access Key ID">Access Key ID <personal-credential-icon category="shareCloudTokens" /></label>
+          <masked-input :value="config.iamAuthOptions.accessKeyId" @input="val => config.iamAuthOptions.accessKeyId = val" :type="'password'" :disabled="credDisabled('shareCloudTokens')" />
         </div>
         <div class="form-group">
-          <label for="Secret Access Key">Secret Access Key</label>
-          <masked-input :value="config.iamAuthOptions.secretAccessKey" @input="val => config.iamAuthOptions.secretAccessKey = val" :type="'password'" />
+          <label for="Secret Access Key">Secret Access Key <personal-credential-icon category="shareCloudTokens" /></label>
+          <masked-input :value="config.iamAuthOptions.secretAccessKey" @input="val => config.iamAuthOptions.secretAccessKey = val" :type="'password'" :disabled="credDisabled('shareCloudTokens')" />
         </div>
       </div>
 
@@ -113,10 +113,12 @@
 </template>
 
 <script>
+import CredentialFieldMixin from './CredentialFieldMixin'
 import MaskedInput from '@/components/MaskedInput.vue'
 import CliPathPicker from '@/components/common/form/CliPathPicker.vue'
 
 export default {
+  mixins: [CredentialFieldMixin],
   props: {
     config: Object,
     authType: [String, Number],

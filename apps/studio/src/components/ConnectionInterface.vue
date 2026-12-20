@@ -53,6 +53,10 @@
               </ImportButton>
             </div>
             <error-alert :error="errors" title="Please fix the following errors" />
+            <div v-if="credentialNotice" class="alert alert-info credential-notice">
+              <i class="material-icons-outlined">info</i>
+              <div>{{ credentialNotice }}</div>
+            </div>
             <form @action="submit" v-if="config">
               <div class="connection-type-wrapper">
                 <div class="label">
@@ -197,6 +201,26 @@
                   :disabled="editingDisabled"
                 />
 
+                <toggle-form-area
+                  v-if="canManageSharing"
+                  title="Credential Sharing"
+                  class="credential-sharing"
+                >
+                  <control-row
+                    v-for="category in credentialCategories"
+                    :key="category.key"
+                    :title="`Share ${category.label.toLowerCase()}`"
+                  >
+                    <x-switch
+                      @click.prevent="toggleCredentialSharing(category.key)"
+                      :toggled="config[category.key] !== false"
+                    />
+                  </control-row>
+                  <!-- <p class="help text-muted"> -->
+                    <!-- Turning sharing off clears the shared value. Turning it on shares the value in this form with everyone who can view the connection. -->
+                  <!-- </p> -->
+                </toggle-form-area>
+
                 <!-- Set the database up in read only mode (or not, your choice) -->
                 <div class="form-group" v-if="!shouldUpsell">
                   <label class="checkbox-group" for="readOnlyMode">
@@ -249,6 +273,7 @@
                   :config="config"
                   :folders="connectionFolders"
                   :disabled="editingDisabled"
+                  :save-disabled="editingDisabled && !hasPersonalCredentials"
                   @save="save"
                 />
               </div>
@@ -330,13 +355,24 @@ import ContentPlaceholderHeading from '@/components/common/loading/ContentPlaceh
 import { FriendlyErrorHelper } from '@/frontend/utils/FriendlyErrorHelper'
 import PrivacyBanner from './PrivacyBanner.vue'
 import DatabaseIcon from "@/components/common/DatabaseIcon.vue"
+import ToggleFormArea from '@/components/common/ToggleFormArea.vue'
+import ControlRow from '@/components/common/ControlRow.vue'
+import { CREDENTIAL_CATEGORIES, isCredentialLocked, isPersonal, personalCategories } from '@/lib/cloud/credentialSharing'
 
 const log = rawLog.scope('ConnectionInterface')
 // import ImportUrlForm from './connection/ImportUrlForm';
 
 export default Vue.extend({
   components: { ConnectionSidebar, MysqlForm, BedrockForm, PostgresForm, RedshiftForm, CassandraForm, Sidebar, SqliteForm, SqlServerForm, SaveConnectionForm, ImportButton, ErrorAlert, OracleForm, BigQueryForm, FirebirdForm, UpgradePanel, LibSqlForm: LibSQLForm, LoadingSsoModal: LoadingSSOModal, ClickHouseForm, TrinoForm, MongoDbForm, DuckDbForm, SqlAnywhereForm, RedisForm, DynamoDbForm, ContentPlaceholderHeading, SurrealDbForm, PrivacyBanner, SnowflakeForm,
-    DatabaseIcon,
+    DatabaseIcon, ToggleFormArea, ControlRow,
+  },
+
+  provide() {
+    // Functions rather than values so inputs re-read this.config reactively.
+    return {
+      credentialLocked: (key) => this.isCloud ? isCredentialLocked(this.config, key) : null,
+      credentialPersonal: (key) => this.isCloud && isPersonal(this.config, key),
+    }
   },
 
   data() {
@@ -410,6 +446,26 @@ export default Vue.extend({
     },
     isPersonal() {
       return this.folder?.personal;
+    },
+    credentialCategories() {
+      return CREDENTIAL_CATEGORIES
+    },
+    canManageSharing() {
+      return this.isCloud && !this.shouldUpsell && (this.isNewConnection || this.config.canManage) && !this.isPersonal
+    },
+    personalCredentialLabels() {
+      if (!this.isCloud) return []
+      return personalCategories(this.config).map((c) => c.label)
+    },
+    hasPersonalCredentials() {
+      return this.personalCredentialLabels.length > 0
+    },
+    credentialNotice() {
+      if (!this.isCloud || this.isNewConnection || this.config.canManage) return null
+      if (this.hasPersonalCredentials) {
+        return `Shared connection. Personal fields: ${this.personalCredentialLabels.join(', ')}`
+      }
+      return this.editingDisabled ? 'Read only' : null
     },
     rootBindings() {
       return [
@@ -661,7 +717,9 @@ export default Vue.extend({
           this.config.authId = cacheId;
         }
 
-        const id = await this.$store.dispatch('data/connections/save', this.config)
+        // Read-only members can only save their own Personal credentials.
+        const action = this.editingDisabled ? 'data/connections/saveCredential' : 'data/connections/save'
+        const id = await this.$store.dispatch(action, this.config)
 
         this.$noty.success("Connection Saved")
         // we want to fetch the saved one in case it's changed
@@ -697,6 +755,9 @@ export default Vue.extend({
     },
     loadingSSOCanceled() {
       this.connection.azureCancelAuth();
+    },
+    toggleCredentialSharing(key) {
+      this.$set(this.config, key, this.config[key] === false)
     },
     share() {
       this.trigger(AppEvent.openShareModal, {

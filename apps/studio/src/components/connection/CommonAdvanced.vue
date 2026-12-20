@@ -61,11 +61,11 @@
         </div>
 
         <div class="form-group">
-          <label>Bastion Host Authentication</label>
+          <label>Bastion Host Authentication <personal-credential-icon category="shareSshCreds" /></label>
           <select
             class="form-control"
             v-model="config.sshBastionMode"
-            :disabled="disabled"
+            :disabled="credDisabled('shareSshCreds')"
           >
             <option
               v-for="option in sshModeOptions"
@@ -103,7 +103,7 @@
             <masked-input
               :value="config.sshBastionUsername"
               @input="val => config.sshBastionUsername = val"
-              :disabled="disabled"
+              :disabled="credDisabled('shareSshCreds')"
             />
           </div>
           <platform-warning location="ssh-agent" />
@@ -126,7 +126,7 @@
                 <masked-input
                   :value="config.sshBastionUsername"
                   @input="val => config.sshBastionUsername = val"
-                  :disabled="disabled"
+                  :disabled="credDisabled('shareSshCreds')"
                 />
               </div>
             </div>
@@ -138,7 +138,7 @@
                 v-model="config.sshBastionKeyfile"
                 :show-hidden-files="true"
                 :default-path="filePickerDefaultPath"
-                :disabled="disabled"
+                :disabled="credDisabled('shareSshCreds')"
               />
             </div>
             <div class="col s6 form-group">
@@ -147,7 +147,7 @@
                 type="password"
                 class="form-control"
                 v-model="config.sshBastionKeyfilePassword"
-                :disabled="disabled"
+                :disabled="credDisabled('shareSshCreds')"
               >
             </div>
           </div>
@@ -169,7 +169,7 @@
               <masked-input
                 :value="config.sshBastionUsername"
                 @input="val => config.sshBastionUsername = val"
-                :disabled="disabled"
+                :disabled="credDisabled('shareSshCreds')"
               />
             </div>
           </div>
@@ -180,7 +180,7 @@
                 class="form-control"
                 type="password"
                 v-model="config.sshBastionPassword"
-                :disabled="disabled"
+                :disabled="credDisabled('shareSshCreds')"
               >
             </div>
           </div>
@@ -215,11 +215,11 @@
         </div>
       </div>
       <div class="form-group">
-        <label>SSH Authentication</label>
+        <label>SSH Authentication <personal-credential-icon category="shareSshCreds" /></label>
         <select
           class="form-control"
           v-model="config.sshMode"
-          :disabled="disabled"
+          :disabled="credDisabled('shareSshCreds')"
         >
           <option
             v-for="option in sshModeOptions"
@@ -256,7 +256,7 @@
           <masked-input
             :value="config.sshUsername"
             @input="val => config.sshUsername = val"
-            :disabled="disabled"
+            :disabled="credDisabled('shareSshCreds')"
           />
         </div>
         <platform-warning location="ssh-agent" />
@@ -279,7 +279,7 @@
               <masked-input
                 :value="config.sshUsername"
                 @input="val => config.sshUsername = val"
-                :disabled="disabled"
+                :disabled="credDisabled('shareSshCreds')"
               />
             </div>
           </div>
@@ -292,7 +292,7 @@
               v-model="config.sshKeyfile"
               :show-hidden-files="true"
               :default-path="filePickerDefaultPath"
-              :disabled="disabled"
+              :disabled="credDisabled('shareSshCreds')"
             />
           </div>
           <div class="col s6 form-group">
@@ -301,7 +301,7 @@
               type="password"
               class="form-control"
               v-model="config.sshKeyfilePassword"
-              :disabled="disabled"
+              :disabled="credDisabled('shareSshCreds')"
             >
           </div>
         </div>
@@ -322,7 +322,7 @@
             <masked-input
               :value="config.sshUsername"
               @input="val => config.sshUsername = val"
-              :disabled="disabled"
+              :disabled="credDisabled('shareSshCreds')"
             />
           </div>
         </div>
@@ -333,7 +333,7 @@
               class="form-control"
               type="password"
               v-model="config.sshPassword"
-              :disabled="disabled"
+              :disabled="credDisabled('shareSshCreds')"
             >
           </div>
         </div>
@@ -361,6 +361,7 @@
   </toggle-form-area>
 </template>
 <script>
+import CredentialFieldMixin from './CredentialFieldMixin'
 import FilePicker from '@/components/common/form/FilePicker.vue'
 import ExternalLink from '@/components/common/ExternalLink.vue'
 import ToggleFormArea from '../common/ToggleFormArea.vue'
@@ -369,6 +370,7 @@ import PlatformWarning from './PlatformWarning.vue'
 import AutoModeStatus from './AutoModeStatus.vue'
 
 export default {
+  mixins: [CredentialFieldMixin],
   props: {
     config: Object,
     disabled: {

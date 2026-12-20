@@ -63,7 +63,7 @@
       <button
         class="btn btn-primary save"
         @click.prevent="save"
-        :disabled="disabled"
+        :disabled="saveDisabled ?? disabled"
       >
         Save
       </button>
@@ -76,7 +76,7 @@ import InAppFolderPicker from '../common/form/InAppFolderPicker.vue'
 
 export default {
   components: { ColorPicker, InAppFolderPicker },
-  props: ['config', 'canCancel', 'selectInput', 'folders', 'disabled'],
+  props: ['config', 'canCancel', 'selectInput', 'folders', 'disabled', 'saveDisabled'],
   mounted(){
     if(this.selectInput) {
       const $input = this.$refs.nameInput

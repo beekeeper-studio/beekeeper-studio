@@ -27,4 +27,12 @@ export class ConnectionsController extends GenericController<ICloudSavedConnecti
     })
     return res(response, 'connections')
   }
+
+  // Saves the caller's own values for Personal credential categories.
+  async updateCredential(id: number, fields: Partial<ICloudSavedConnection>): Promise<ICloudSavedConnection> {
+    const response = await this.axios.patch(url(this.path, id, 'credential'), {
+      connectionCredential: fields
+    })
+    return res(response, 'connection')
+  }
 }

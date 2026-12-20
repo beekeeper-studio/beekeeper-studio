@@ -4,6 +4,7 @@ import { havingCli } from "@/store/modules/data/StoreHelpers";
 import { accessGrantMutations, accessGrantActions } from "@/store/modules/data/access_grant/accessGrantStore";
 import { FolderFetchModule, treeActions } from "@/store/modules/data/tree/treeStore";
 import { ItemNodeModule } from "@/store/modules/data/tree/ItemNodeModule";
+import { personalCredentialPayload } from "@/lib/cloud/credentialSharing";
 import _ from "lodash";
 
 type State = DataState<ICloudSavedConnection> & {
@@ -57,6 +58,13 @@ export const CloudConnectionModule: DataStore<ICloudSavedConnection, State> = {
       context.commit('connectionFilter', filter);
       context.dispatch('search', filter);
     }, 500),
+    async saveCredential(context, item: ICloudSavedConnection) {
+      return await havingCli(context, async (cli) => {
+        const updated = await cli.connections.updateCredential(item.id, personalCredentialPayload(item))
+        await context.dispatch('mutate', { type: 'upsert', data: updated })
+        return updated.id
+      })
+    },
     async saveMany(context, items: ICloudSavedConnection[]) {
       // Mark items as pending to protect from poll overwrites
       items.forEach(item => context.commit('addPendingSave', item.id))

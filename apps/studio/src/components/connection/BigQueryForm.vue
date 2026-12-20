@@ -74,19 +74,21 @@
 
       <div class="form-group">
         <label for="KeyFilename">
-          Service Account's JSON Private Key
+          Service Account's JSON Private Key <personal-credential-icon category="shareCloudTokens" />
         </label>
-        <file-picker v-model="config.bigQueryOptions.keyFilename" :disabled="disabled" />
+        <file-picker v-model="config.bigQueryOptions.keyFilename" :disabled="credDisabled('shareCloudTokens')" />
       </div>
     </toggle-form-area>
   </div>
 </template>
 <script lang="ts">
+import CredentialFieldMixin from './CredentialFieldMixin'
 import Vue from 'vue'
 import FilePicker from '@/components/common/form/FilePicker.vue'
 import ToggleFormArea from '../common/ToggleFormArea.vue'
 
 export default Vue.extend({
+  mixins: [CredentialFieldMixin],
   components: { FilePicker, ToggleFormArea },
   data() {
     return {

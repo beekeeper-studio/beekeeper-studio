@@ -24,16 +24,16 @@
     <div v-show="!isServer" class="">
       <div class="row gutter">
         <div class="col s6 form-group">
-          <label for="user">User</label>
+          <label for="user">User <personal-credential-icon category="shareUser" /></label>
           <masked-input
             :value="config.username"
             @input="val => config.username = val"
-            :disabled="disabled"
+            :disabled="credDisabled('shareUser')"
           />
         </div>
         <div class="col s6 form-group">
-          <label for="password">Password</label>
-          <password-input v-model="config.password" :disabled="disabled" />
+          <label for="password">Password <personal-credential-icon category="sharePassword" /></label>
+          <password-input v-model="config.password" :disabled="credDisabled('sharePassword')" />
         </div>
       </div>
       <div class="form-group expand">
@@ -64,12 +64,14 @@
 </template>
 
 <script>
+import CredentialFieldMixin from './CredentialFieldMixin'
 import CommonServerInputs from './CommonServerInputs.vue'
 import FilePicker from "@/components/common/form/FilePicker.vue"
 import MaskedInput from '@/components/MaskedInput.vue'
 import PasswordInput from '@/components/common/form/PasswordInput.vue'
 
 export default {
+  mixins: [CredentialFieldMixin],
   components: { CommonServerInputs, FilePicker, MaskedInput, PasswordInput },
   props: {
     config: Object,

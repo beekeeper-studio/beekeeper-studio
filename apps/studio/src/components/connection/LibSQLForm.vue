@@ -44,14 +44,14 @@
         >
       </div>
       <div class="form-group col">
-        <label for="auth-token" required>Authentication Token</label>
+        <label for="auth-token" required>Authentication Token <personal-credential-icon category="shareCloudTokens" /></label>
         <textarea
           id="auth-token"
           class="form-control"
           v-model="config.libsqlOptions.authToken"
           type="text"
           name="auth-token"
-          :disabled="disabled"
+          :disabled="credDisabled('shareCloudTokens')"
         />
       </div>
     </template>
@@ -83,14 +83,14 @@
         >
       </div>
       <div class="form-group col">
-        <label for="auth-token" required>Authentication Token</label>
+        <label for="auth-token" required>Authentication Token <personal-credential-icon category="shareCloudTokens" /></label>
         <textarea
           id="auth-token"
           class="form-control"
           v-model="config.libsqlOptions.authToken"
           type="text"
           name="auth-token"
-          :disabled="disabled"
+          :disabled="credDisabled('shareCloudTokens')"
         />
       </div>
       <div class="form-group col">
@@ -109,11 +109,13 @@
 </template>
 
 <script lang="ts">
+import CredentialFieldMixin from './CredentialFieldMixin'
 import Vue from "vue";
 import FilePicker from "@/components/common/form/FilePicker.vue";
 import PlatformWarning from "@/components/connection/PlatformWarning.vue";
 import ToggleFormArea from "../common/ToggleFormArea.vue";
 export default Vue.extend({
+  mixins: [CredentialFieldMixin],
   props: {
     config: Object,
     disabled: {

@@ -95,7 +95,7 @@
       </div>
       <div class="form-group" v-show="isServicePrincipal">
         <label for="tenantId">
-          Tenant ID
+          Tenant ID <personal-credential-icon category="shareCloudTokens" />
           <i
             class="material-icons"
             style="padding-left: 0.25rem"
@@ -106,7 +106,7 @@
             }"
           >help_outlined</i>
         </label>
-        <masked-input :value="config.azureAuthOptions.tenantId" @input="val => config.azureAuthOptions.tenantId = val" :disabled="disabled" />
+        <masked-input :value="config.azureAuthOptions.tenantId" @input="val => config.azureAuthOptions.tenantId = val" :disabled="credDisabled('shareCloudTokens')" />
       </div>
       <div class="form-group" v-show="isServicePrincipal">
         <label for="clientId">Client ID</label>
@@ -114,8 +114,8 @@
       </div>
       <div class="row gutter">
         <div class="col s12 form-group" v-show="isServicePrincipal">
-          <label for="clientSecret">Client Secret</label>
-          <password-input v-model="config.azureAuthOptions.clientSecret" :disabled="disabled" />
+          <label for="clientSecret">Client Secret <personal-credential-icon category="shareCloudTokens" /></label>
+          <password-input v-model="config.azureAuthOptions.clientSecret" :disabled="credDisabled('shareCloudTokens')" />
         </div>
       </div>
       <div class="form-group" v-show="showMsiEndpoint">
@@ -126,6 +126,7 @@
   </div>
 </template>
 <script>
+import CredentialFieldMixin from './CredentialFieldMixin'
 import { AzureAuthType } from "@/lib/db/types";
 import { AppEvent } from "@/common/AppEvent";
 import _ from "lodash";
@@ -137,6 +138,7 @@ import { mapState, mapGetters } from 'vuex'
 import CliPathPicker from '@/components/common/form/CliPathPicker.vue'
 
 export default {
+  mixins: [CredentialFieldMixin],
   props: {
     config: Object,
     authType: [String, Number],

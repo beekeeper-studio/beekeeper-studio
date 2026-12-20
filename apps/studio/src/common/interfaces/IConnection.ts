@@ -86,7 +86,12 @@ export interface IConnection extends ISimpleConnection {
 }
 
 export interface ICloudSavedConnection extends IConnection, IShareable {
-  userSpecificCredentials: boolean
-  userSpecificPaths: boolean
+  // Credential sharing toggles. false means each member supplies their own
+  // value; missing means shared.
+  shareUser?: boolean
+  sharePassword?: boolean
+  shareSshCreds?: boolean
+  shareSslConfig?: boolean
+  shareCloudTokens?: boolean
   accessGrants?: IAccessGrant[]
 }

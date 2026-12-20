@@ -81,16 +81,16 @@
 
     <div v-if="!hideCredentials" class="row gutter">
       <div class="col form-group" :class="[showPasswordForm ? 's6' : 's12']">
-        <label for="user">User</label>
+        <label for="user">User <personal-credential-icon category="shareUser" /></label>
         <masked-input
           :value="config.username"
           @input="val => config.username = val"
-          :disabled="disabled"
+          :disabled="credDisabled('shareUser')"
         />
       </div>
       <div class="col s6 form-group" v-show="showPasswordForm">
-        <label for="password">{{ passwordLabel }}</label>
-        <password-input v-model="config.password" :disabled="disabled" />
+        <label for="password">{{ passwordLabel }} <personal-credential-icon category="sharePassword" /></label>
+        <password-input v-model="config.password" :disabled="credDisabled('sharePassword')" />
       </div>
     </div>
     <slot />
@@ -114,6 +114,7 @@
 </template>
 
 <script>
+import CredentialFieldMixin from './CredentialFieldMixin'
 import { findClient } from '@/lib/db/clients'
 import MaskedInput from '@/components/MaskedInput.vue'
 import { handleSqlServerHostPaste } from './sqlServerHostPaste'
@@ -121,6 +122,7 @@ import PasswordInput from '@/components/common/form/PasswordInput.vue'
 import CommonSsl from './CommonSsl.vue'
 
 export default {
+  mixins: [CredentialFieldMixin],
   props: {
     config: Object,
     sslHelp: String,
