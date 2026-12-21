@@ -86,6 +86,7 @@ import {
   deepFilterObjectProps,
   eachPath,
   binaryBufferOf,
+  restoreFilteredProps,
 } from "@/lib/data/jsonViewer";
 import { mapGetters } from "vuex";
 import { EditorMarker, LineGutter } from "@beekeeperstudio/ui-kit";
@@ -223,16 +224,6 @@ export default Vue.extend({
         return _.cloneDeep(this.value);
       }
 
-      const truncated = new Set(this.truncatedPaths)
-
-      if (truncated.size > 0) {
-        eachPath(processed, (path, value) => {
-          if (truncated.has(path) && typeof value === "string") {
-            _.set(processed, path, value.slice(0, globals.maxDetailViewTextLength))
-          }
-        })
-      }
-
       // `replacer` only produced a bounded preview for binary values. Paths the
       // user restored via "Show more" need the full conversion back. There are
       // only ever a handful of these, so resolving them individually is cheap.
@@ -285,9 +276,17 @@ export default Vue.extend({
         if (this.expandablePaths.includes(path)) {
           return
         }
+        const position = this.sourceMap.pointers[JsonPointer.compile(path.split("."))]
+        if (!position) {
+          return
+        }
         try {
-          const line = findKeyPosition(this.text, path.split("."));
-          const { from, to, value } = findValueInfo(this.lines[line]);
+          const { line, column: from } = position.value;
+          const to = position.valueEnd.column;
+          const value = JSON.stringify(
+            JSON.parse(this.lines[line].slice(from, to))
+              .slice(0, globals.maxDetailViewTextLength)
+          );
           const onClick = async () => {
             this.restoredTruncatedPaths.push(path)
           }
@@ -449,7 +448,14 @@ export default Vue.extend({
     handleEditableRangeChange: _.debounce(function (range, value) {
       this.editableRangeErrors = []
       try {
-        const parsed = JSON.parse(value)
+        let parsed = JSON.parse(value)
+        if (this.filter) {
+          parsed = restoreFilteredProps(
+            parsed,
+            _.get(this.value, range.id),
+            _.get(this.filteredValue, range.id)
+          )
+        }
         this.$emit("bks-json-value-change", {key: range.id, value: parsed});
       } catch (error) {
         this.editableRangeErrors.push({ id: range.id, error, from: range.from, to: range.to })

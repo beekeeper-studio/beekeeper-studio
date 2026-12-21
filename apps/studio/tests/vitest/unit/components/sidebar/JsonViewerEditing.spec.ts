@@ -1,0 +1,123 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+/**
+ * Editing a value in the JSON viewer emits the whole column, parsed from the
+ * editor's text. Anything the viewer hides (long strings, filtered out keys)
+ * must survive that round trip, otherwise saving destroys data.
+ */
+import { createLocalVue, shallowMount } from "@vue/test-utils";
+import Vuex from "vuex";
+import JsonViewer from "@/components/sidebar/JsonViewer.vue";
+import { restoreFilteredProps } from "@/lib/data/jsonViewer";
+
+vi.mock("@beekeeperstudio/ui-kit/vue/text-editor", () => ({
+  default: { name: "TextEditor", render: (h: any) => h("div") },
+}));
+
+const LONG = "0123456789".repeat(10);
+
+function mountViewer(propsData: Record<string, unknown>) {
+  const localVue = createLocalVue();
+  localVue.use(Vuex);
+  const store = new Vuex.Store({
+    getters: { isCommunity: () => false, expandFKDetailsByDefault: () => false },
+  });
+  return shallowMount(JsonViewer as any, {
+    localVue,
+    store,
+    propsData: { dataId: 1, binaryEncoding: "hex", ...propsData },
+    stubs: ["x-button", "x-menu", "x-menuitem", "x-label"],
+  });
+}
+
+/** Edit the column's text the way the editor does and return what is emitted. */
+function edit(wrapper: any, id: string, from: string, to: string) {
+  const range = wrapper.vm.editableRanges.find((r: any) => r.id === id);
+  const lines = wrapper.vm.text.split("\n").slice(range.from.line, range.to.line + 1);
+  lines[lines.length - 1] = lines[lines.length - 1].slice(0, range.to.ch);
+  lines[0] = lines[0].slice(range.from.ch);
+  const text = lines.join("\n");
+  expect(text).toContain(from);
+
+  wrapper.vm.handleEditableRangeChange(range, text.replace(from, to));
+  vi.advanceTimersByTime(300);
+  return wrapper.emitted("bks-json-value-change")[0][0];
+}
+
+describe("JsonViewer editing", () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it.each([
+    ["string", '"abc"', '"xyz"', { s: "xyz" }],
+    ["number", '"n": 5', '"n": 6', { n: 6 }],
+    ["boolean", "true", "false", { flag: false }],
+    ["whitespace only", '"n": 5', '"n":  5', {}],
+  ])("keeps untouched long strings intact when editing another value (%s)", (_name, from, to, changed) => {
+    const data = { bigtext: LONG, nested: { big: LONG }, s: "abc", n: 5, flag: true };
+    const wrapper = mountViewer({ value: { id: 1, data }, editablePaths: ["data"] });
+    expect(edit(wrapper, "data", from as string, to as string)).toEqual({
+      key: "data",
+      value: { ...data, ...(changed as object) },
+    });
+  });
+
+  it("keeps long strings intact when their key is renamed", () => {
+    const wrapper = mountViewer({
+      value: { data: { bigtext: LONG } },
+      editablePaths: ["data"],
+    });
+    expect(edit(wrapper, "data", "bigtext", "renamed").value).toEqual({ renamed: LONG });
+  });
+
+  it("doesn't invent keys when a long string's key contains a dot", () => {
+    const value = { data: { "a.b": LONG, short: "abc" } };
+    const wrapper = mountViewer({ value, editablePaths: ["data"] });
+    expect(edit(wrapper, "data", '"abc"', '"xyz"').value).toEqual({ "a.b": LONG, short: "xyz" });
+    expect(JSON.parse((mountViewer({ value }) as any).vm.text)).toEqual(value);
+  });
+
+  it("keeps keys hidden by the filter", () => {
+    const wrapper = mountViewer({
+      value: { data: { hidden: 1, short: "abc", nested: { short: 2, other: LONG } } },
+      editablePaths: ["data"],
+      filter: "short",
+    });
+    expect((wrapper.vm as any).text).not.toContain("hidden");
+    expect(edit(wrapper, "data", '"abc"', '"xyz"').value).toEqual({
+      hidden: 1, short: "xyz", nested: { short: 2, other: LONG },
+    });
+  });
+
+  it("doesn't confuse a hidden dotted key with a visible nested one", () => {
+    const original = { "a.b": 1, a: { b: 2 } };
+    expect(restoreFilteredProps({ a: { b: 3 } }, original, { a: { b: 2 } }))
+      .toEqual({ "a.b": 1, a: { b: 3 } });
+  });
+
+  it("still deletes a visible key while a filter is active", () => {
+    const wrapper = mountViewer({
+      value: { data: { hidden: 1, short: "abc", short2: 2 } },
+      editablePaths: ["data"],
+      filter: "short",
+    });
+    expect(edit(wrapper, "data", /"short": "abc",\s*/.exec((wrapper.vm as any).text)![0], "").value)
+      .toEqual({ hidden: 1, short2: 2 });
+  });
+
+  it("still collapses long strings in editable columns behind Show more", () => {
+    const wrapper = mountViewer({
+      value: { data: { bigtext: LONG, short: "abc" } },
+      editablePaths: ["data"],
+    });
+    const vm = wrapper.vm as any;
+    expect(vm.markers).toHaveLength(1);
+
+    const el = vm.markers[0].decoration.spec.widget.toDOM();
+    // jsdom has no innerText, so this reads back what the widget assigned
+    expect(el.querySelector(".more").innerText).toBe("Show more");
+    expect(el.innerText).not.toContain(LONG);
+    el.click();
+    expect(vm.markers).toHaveLength(0);
+    expect(vm.text).toContain(LONG);
+  });
+});

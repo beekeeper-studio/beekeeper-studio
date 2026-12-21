@@ -118,6 +118,31 @@ export function deepFilterObjectProps(
   return _.pick(obj, filteredPaths);
 }
 
+export function restoreFilteredProps(
+  edited: unknown,
+  original: unknown,
+  filtered: unknown
+): unknown {
+  if (!_.isPlainObject(edited) || !_.isPlainObject(original) || !_.isPlainObject(filtered)) {
+    return edited;
+  }
+
+  const result: Record<string, unknown> = {};
+
+  for (const key of Object.keys(original)) {
+    if (_.has(edited, [key])) {
+      result[key] = restoreFilteredProps(edited[key], original[key], filtered[key]);
+    } else if (!_.has(filtered, [key])) {
+      result[key] = original[key];
+    }
+  }
+  for (const key of Object.keys(edited)) {
+    if (!_.has(original, [key])) result[key] = edited[key];
+  }
+
+  return result;
+}
+
 /**
  * Get all possible paths of an object excluding arrays.
  *
