@@ -149,6 +149,43 @@ describe("TableTable.vue — buildPendingInserts", () => {
 // Regression coverage for #4567.
 // `refreshTable()` used to re-fetch table KEYS but not column metadata, so a
 // column rename was invisible after Refresh until the connection was reopened.
+// The JSON viewer parses a column for display and emits the edited value
+// parsed. What goes back into the cell has to be what the column stores.
+describe("TableTable.vue — handleJsonValueChange", () => {
+  const handleJsonValueChange = (TableTable as any).options.methods.handleJsonValueChange;
+
+  /** What ends up in the cell when the viewer emits `value` for a column. */
+  function saved(dataType: string, stored: unknown, value: unknown) {
+    const setValue = vi.fn();
+    handleJsonValueChange.call(
+      {
+        editable: true,
+        table: { columns: [{ columnName: "doc", dataType }] },
+        selectedRow: {
+          getData: () => ({ doc: stored }),
+          getCell: () => ({ getValue: () => stored, setValue }),
+        },
+      },
+      { key: "doc", value }
+    );
+    return setValue.mock.calls[0][0];
+  }
+
+  it("writes JSON text to a jsonb column", () => {
+    expect(saved("jsonb", { state: "open" }, { state: "closed" })).toBe('{"state":"closed"}');
+  });
+
+  it("writes JSON text to a text column that holds JSON", () => {
+    // parseRowDataForJsonViewer shows any string that looks like JSON as an
+    // object, so the viewer emits an object for it as well
+    expect(saved("text", '{"state": "open"}', { state: "closed" })).toBe('{"state":"closed"}');
+  });
+
+  it("leaves a plain string for a text column alone", () => {
+    expect(saved("text", "open", "closed")).toBe("closed");
+  });
+});
+
 describe("TableTable.vue — refreshTable re-fetches columns (#4567)", () => {
   const refreshTable = (TableTable as any).options.methods.refreshTable;
 
