@@ -2,6 +2,7 @@ import { describe, vi, beforeAll, afterAll } from "vitest"
 import { DockerComposeEnvironment, Wait } from 'testcontainers'
 import { DBTestUtil } from '@tests/lib/db'
 import { runCommonTests } from '../all'
+import { createServer } from '@commercial/backend/lib/db/server'
 
 const greengageTimeout = 600_000
 
@@ -20,6 +21,8 @@ const pgHbaCmd = [
   "done; " +
   "su - gpadmin -c 'source /usr/local/greengage-db-devel/greengage_path.sh 2>/dev/null; cd /gpdb_src/gpAux/gpdemo 2>/dev/null && source gpdemo-env.sh 2>/dev/null && gpstop -u'",
 ]
+
+const testDatabase = 'bks_test'
 
 // Each version has its own spec file (greengage6.spec.ts, greengage7.spec.ts)
 // so CI runs them as separate, parallel jobs: every version has to pull a ~1GB
@@ -68,7 +71,12 @@ export function runGreengageTests(version: GreengageVersion) {
         readOnlyMode: false,
       }
 
-      util = new DBTestUtil(config, 'postgres', {
+      const tempConn = createServer(config).createConnection('postgres')
+      await tempConn.connect()
+      await tempConn.createDatabase(testDatabase, 'UTF8', null)
+      await tempConn.disconnect()
+
+      util = new DBTestUtil(config, testDatabase, {
         dialect: 'greengage',
         defaultSchema: 'public',
         knexConnectionOptions: { host, port: mappedPort },
