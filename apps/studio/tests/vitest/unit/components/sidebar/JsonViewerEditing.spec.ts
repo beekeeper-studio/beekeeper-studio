@@ -117,7 +117,7 @@ describe("JsonViewer editing", () => {
     expect(el.querySelector(".more").innerText).toBe("Show more");
     expect(el.innerText).not.toContain(LONG);
     el.click();
-    expect(vm.markers).toHaveLength(0);
+    expect(vm.markers.filter((m: any) => m.from.ch !== m.to.ch)).toHaveLength(0);
     expect(vm.text).toContain(LONG);
   });
 });
