@@ -140,4 +140,21 @@ describe("JsonViewer editing", () => {
     expect(vm.markers.filter((m: any) => m.from.ch !== m.to.ch)).toHaveLength(0);
     expect(vm.text).toContain(LONG);
   });
+
+  it("doesn't recreate Show more markers when an edit is invalid", async () => {
+    const wrapper = mountViewer({
+      value: { data: { bigtext: LONG, n: 5 } },
+      editablePaths: ["data"],
+    });
+    const vm = wrapper.vm as any;
+    const [marker] = vm.markers;
+
+    vm.handleEditableRangeChange(vm.editableRanges[0], '{ "n": }');
+    vi.advanceTimersByTime(300);
+    await vm.$nextTick();
+
+    expect(vm.markers).toHaveLength(2);
+    expect(vm.markers[0]).toBe(marker);
+    expect(vm.markers[1].type).toBe("error");
+  });
 });

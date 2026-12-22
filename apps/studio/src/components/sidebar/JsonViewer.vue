@@ -251,7 +251,7 @@ export default Vue.extend({
     truncatedPaths() {
       return _.difference(this.truncatablePaths, this.restoredTruncatedPaths)
     },
-    markers() {
+    valueMarkers() {
       const markers: EditorMarker[] = [];
       _.forEach(this.expandablePaths, (expandablePath: ExpandablePath) => {
         try {
@@ -301,15 +301,16 @@ export default Vue.extend({
           log.warn(e);
         }
       })
-      _.forEach(this.editableRangeErrors, ({ error, from, to }) => {
-        markers.push({
-          type: "error",
-          from,
-          to,
-          message: error.message,
-        });
-      })
       return markers;
+    },
+    markers() {
+      const errorMarkers: EditorMarker[] = this.editableRangeErrors.map(({ error, from, to }) => ({
+        type: "error",
+        from,
+        to,
+        message: error.message,
+      }))
+      return [...this.valueMarkers, ...errorMarkers];
     },
     lines() {
       return this.text?.split("\n") || [];

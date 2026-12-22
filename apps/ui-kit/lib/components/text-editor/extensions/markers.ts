@@ -13,7 +13,7 @@
  * 1. Add to extensions: markers({ markers: markerArray })
  * 2. Update markers: applyMarkers(view, newMarkers)
  */
-import { StateField, StateEffect, Extension, Text } from "@codemirror/state";
+import { EditorState, StateField, StateEffect, Extension, Range, Text } from "@codemirror/state";
 import { EditorView, Decoration, DecorationSet, WidgetType } from "@codemirror/view";
 import { EditorMarker } from "../types";
 
@@ -68,6 +68,54 @@ const markersField = StateField.define<EditorMarker[]>({
   },
 });
 
+function buildDecorations(
+  doc: Text,
+  markers: EditorMarker[],
+  existing = new Map<Decoration, Range<Decoration>>()
+): DecorationSet {
+  const decorations: Range<Decoration>[] = [];
+
+  for (const marker of markers) {
+    try {
+      if (marker.type === "custom" && marker.decoration && existing.has(marker.decoration)) {
+        const range = existing.get(marker.decoration);
+        if (range) decorations.push(range);
+        continue;
+      }
+
+      const from = posFromLineCol(doc, marker.from.line, marker.from.ch);
+      const to = posFromLineCol(doc, marker.to.line, marker.to.ch);
+
+      if (marker.type === "error") {
+        decorations.push(
+          Decoration.mark({
+            class: "cm-error",
+            attributes: marker.message ? { title: marker.message } : undefined,
+          }).range(from, to)
+        );
+      } else if (marker.type === "highlight") {
+        decorations.push(
+          Decoration.mark({
+            class: "cm-highlight",
+          }).range(from, to)
+        );
+      } else if (marker.type === "custom" && marker.decoration) {
+        decorations.push(marker.decoration.range(from, to))
+      } else if (marker.type === "custom" && marker.element) {
+        decorations.push(
+          Decoration.replace({
+            widget: new MarkerWidget(marker.element, marker.onClick),
+          }).range(from, to)
+        );
+      }
+    } catch (e) {
+      console.warn("Failed to create marker decoration:", e);
+    }
+  }
+
+  return Decoration.set(decorations, true);
+}
+
 // State field to manage decorations
 const markersDecorationField = StateField.define<DecorationSet>({
   create: () => Decoration.none,
@@ -77,42 +125,14 @@ const markersDecorationField = StateField.define<DecorationSet>({
 
     for (let effect of transaction.effects) {
       if (effect.is(setMarkersEffect)) {
-        const markers = effect.value;
-        const newDecorations: any[] = [];
-
-        for (const marker of markers) {
-          try {
-            const from = posFromLineCol(transaction.state.doc, marker.from.line, marker.from.ch);
-            const to = posFromLineCol(transaction.state.doc, marker.to.line, marker.to.ch);
-
-            if (marker.type === "error") {
-              newDecorations.push(
-                Decoration.mark({
-                  class: "cm-error",
-                  attributes: marker.message ? { title: marker.message } : undefined,
-                }).range(from, to)
-              );
-            } else if (marker.type === "highlight") {
-              newDecorations.push(
-                Decoration.mark({
-                  class: "cm-highlight",
-                }).range(from, to)
-              );
-            } else if (marker.type === "custom" && marker.decoration) {
-              newDecorations.push(marker.decoration.range(from, to))
-            } else if (marker.type === "custom" && marker.element) {
-              newDecorations.push(
-                Decoration.replace({
-                  widget: new MarkerWidget(marker.element, marker.onClick),
-                }).range(from, to)
-              );
-            }
-          } catch (e) {
-            console.warn("Failed to create marker decoration:", e);
-          }
+        const existing = new Map<Decoration, Range<Decoration>>();
+        for (const marker of transaction.startState.field(markersField)) {
+          if (marker.decoration) existing.set(marker.decoration, null);
         }
-
-        return Decoration.set(newDecorations, true);
+        decorations.between(0, transaction.newDoc.length, (from, to, value) => {
+          if (existing.has(value)) existing.set(value, value.range(from, to));
+        });
+        return buildDecorations(transaction.newDoc, effect.value, existing);
       }
     }
 
@@ -121,20 +141,33 @@ const markersDecorationField = StateField.define<DecorationSet>({
   provide: f => EditorView.decorations.from(f),
 });
 
-export function markers(config: { markers?: EditorMarker[] } = {}): Extension {
-  return [
-    markersField,
-    markersDecorationField,
-    // Initialize with provided markers if any
-    ...(config.markers && config.markers.length > 0 ? [
-      EditorView.updateListener.of((update) => {
-        if (update.view.state.field(markersField).length === 0) {
-          update.view.dispatch({
-            effects: setMarkersEffect.of(config.markers),
-          });
+const protectWidgets: Extension = [
+  EditorView.atomicRanges.of((view) =>
+    view.state.field(markersDecorationField).update({
+      filter: (_from, _to, value) => !!value.spec.widget,
+    })
+  ),
+  EditorState.changeFilter.of((tr) => {
+    if (!tr.isUserEvent("input") && !tr.isUserEvent("delete")) return true;
+
+    const locked: number[] = [];
+    tr.startState
+      .field(markersDecorationField)
+      .between(0, tr.startState.doc.length, (from, to, value) => {
+        if (value.spec.widget && tr.changes.touchesRange(from, to) !== "cover") {
+          locked.push(from, to);
         }
-      })
-    ] : [])
+      });
+    return locked;
+  }),
+];
+
+export function markers(config: { markers?: EditorMarker[] } = {}): Extension {
+  const initialMarkers = config.markers ?? [];
+  return [
+    markersField.init(() => initialMarkers),
+    markersDecorationField.init((state) => buildDecorations(state.doc, initialMarkers)),
+    protectWidgets,
   ];
 }
 
