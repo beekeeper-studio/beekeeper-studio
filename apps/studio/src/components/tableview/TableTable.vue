@@ -2418,7 +2418,7 @@ export default Vue.extend({
       if (column) {
         const isJsonColumn = String(column.dataType).toUpperCase() === 'JSON' || String(column.dataType).toUpperCase() === 'JSONB'
 
-        if (_.isObject(value) && (isJsonColumn || _.isString(cell?.getValue()))) {
+        if (isJsonColumn ? value !== null : _.isObject(value) && _.isString(cell?.getValue())) {
           value = JSON.stringify(value)
         }
       }

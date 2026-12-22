@@ -208,6 +208,18 @@ describe("TableTable.vue — handleJsonValueChange", () => {
   });
 
   it.each([
+    ["a string", "hello world", '"hello world"'],
+    ["a string that looks like a number", "123", '"123"'],
+    ["a number", 5, "5"],
+    ["a boolean", false, "false"],
+    ["null", null, null],
+  ])("writes %s in a jsonb column as valid JSON or NULL", (_name, value, expected) => {
+    const { change, rows } = setup([1], 0, { cellValue: "hello" });
+    change("1", 1, value);
+    expect(rows[0].setValue).toHaveBeenCalledWith(expected);
+  });
+
+  it.each([
     ["an object", '{"a":1}', { a: 2 }, '{"a":2}'],
     ["an array", "[1,2]", [1, 3], "[1,3]"],
   ])("writes %s in a text column as a string", (_name, cellValue, value, expected) => {
