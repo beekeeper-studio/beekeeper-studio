@@ -196,7 +196,9 @@ export class ClaudeCodeAdapter implements AgentAdapter {
     const session = new ClaudeCodeSession({
       id: options.id,
       executable,
-      directory: path.join(this.options.sessionsDirectory, options.id),
+      // Absolute, because Claude Code runs inside this folder and is told
+      // where its files are.
+      directory: path.resolve(this.options.sessionsDirectory, options.id),
       start: options.start,
       mcpServer: this.options.mcpServer,
       onUpdate: options.onUpdate,
@@ -248,9 +250,13 @@ export class ClaudeCodeAdapter implements AgentAdapter {
   }
 }
 
-/** Only a sign-in page of Anthropic is passed on, never an arbitrary link. */
+/**
+ * Only a sign-in page of Anthropic is passed on, never an arbitrary link.
+ * The link has to be followed by the end of its line: output arrives in
+ * pieces, and a piece can end in the middle of the link.
+ */
 export function findSignInUrl(output: string): string | undefined {
-  for (const match of output.matchAll(/https:\/\/[^\s"'<>]+/g)) {
+  for (const match of output.matchAll(/https:\/\/[^\s"'<>]+(?=\s)/g)) {
     try {
       const url = new URL(match[0]);
       const host = url.hostname.toLowerCase();

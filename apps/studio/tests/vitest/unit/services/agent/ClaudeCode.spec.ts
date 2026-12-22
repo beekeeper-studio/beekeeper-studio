@@ -171,9 +171,14 @@ describe("Claude Code adapter", () => {
       expect(findSignInUrl("visit:\nhttps://claude.ai/oauth/authorize?x=1\nPaste code")).toBe(
         "https://claude.ai/oauth/authorize?x=1"
       );
-      expect(findSignInUrl("https://platform.claude.com/oauth")).toBe("https://platform.claude.com/oauth");
-      expect(findSignInUrl("see https://example.com/claude.ai and https://notclaude.ai/x")).toBeUndefined();
+      expect(findSignInUrl("https://platform.claude.com/oauth\n")).toBe("https://platform.claude.com/oauth");
+      expect(findSignInUrl("see https://example.com/claude.ai and https://notclaude.ai/x\n")).toBeUndefined();
       expect(findSignInUrl("no link")).toBeUndefined();
+      // Output arrives in pieces. A link is only taken once its line is complete.
+      expect(findSignInUrl("visit:\nhttps://claude.ai/oauth/authorize?z-abc")).toBeUndefined();
+      expect(findSignInUrl("visit:\nhttps://claude.ai/oauth/authorize?z-abcdef\nPaste")).toBe(
+        "https://claude.ai/oauth/authorize?z-abcdef"
+      );
     });
   });
 
@@ -204,6 +209,25 @@ describe("Claude Code adapter", () => {
       // Would make Claude Code ignore a subscription sign-in.
       expect(args).not.toContain("--bare");
       expect(fs.realpathSync(cwd)).toBe(fs.realpathSync(directory));
+      expect(systemPrompt).toBe("You are a SQL helper.");
+    });
+
+    it("gives Claude Code full paths even when the sessions folder is a relative one", async () => {
+      const updates: AgentUpdate[] = [];
+      const relative = path.relative(process.cwd(), path.join(tmp, "sessions"));
+      const session = await createAdapter({ sessionsDirectory: relative }).startSession({
+        id: "session-1",
+        start: { agent: "claude-code", tools, systemPrompt: "You are a SQL helper." },
+        onUpdate: (update) => updates.push(update),
+      });
+      sessions.push(session);
+      session.prompt("hello");
+      await vi.waitFor(() => expect(updates.some((u) => u.kind === "turn_end")).toBe(true), { timeout: 10_000 });
+
+      const { args, systemPrompt } = JSON.parse(fs.readFileSync(env.FAKE_CLAUDE_ARGS_FILE, "utf8"));
+      const directory = path.join(tmp, "sessions", "session-1");
+      expect(args[args.indexOf("--system-prompt-file") + 1]).toBe(path.join(directory, "system-prompt.txt"));
+      expect(args[args.indexOf("--mcp-config") + 1]).toBe(path.join(directory, "mcp.json"));
       expect(systemPrompt).toBe("You are a SQL helper.");
     });
 

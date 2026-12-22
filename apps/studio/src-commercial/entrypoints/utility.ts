@@ -217,7 +217,7 @@ async function initState(sId: string, port: MessagePortMain) {
 }
 
 function createAgentBridge(): AgentBridge {
-  const sessionsDirectory = path.join(platformInfo.userDirectory, 'agent-sessions');
+  const sessionsDirectory = path.resolve(platformInfo.userDirectory, 'agent-sessions');
   // A sandboxed package cannot start a program the person installed, and
   // would not see the account that program is signed in to.
   const sandbox = platformInfo.isSnap ? 'Snap' : platformInfo.isFlatpak ? 'Flatpak' : null;
