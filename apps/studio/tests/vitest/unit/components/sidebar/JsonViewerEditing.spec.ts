@@ -88,6 +88,26 @@ describe("JsonViewer editing", () => {
     });
   });
 
+  it("keeps numeric keys and hidden siblings when editing while filtered", () => {
+    const doc = {
+      1: { total: 5, note: "first" },
+      2: { total: 7, note: "second" },
+      label: "totals by id",
+    };
+    const wrapper = mountViewer({
+      value: { id: 1, doc },
+      editablePaths: ["doc"],
+      filter: "total",
+    });
+    expect(JSON.parse((wrapper.vm as any).text)).toEqual({
+      doc: { 1: { total: 5 }, 2: { total: 7 } },
+    });
+    expect(edit(wrapper, "doc", '"total": 5', '"total": 6')).toEqual({
+      key: "doc",
+      value: { ...doc, 1: { total: 6, note: "first" } },
+    });
+  });
+
   it("doesn't confuse a hidden dotted key with a visible nested one", () => {
     const original = { "a.b": 1, a: { b: 2 } };
     expect(restoreFilteredProps({ a: { b: 3 } }, original, { a: { b: 2 } }))

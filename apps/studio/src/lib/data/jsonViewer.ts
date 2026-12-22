@@ -106,16 +106,30 @@ export function findValueInfo(line: string) {
 /** Remove all properties that don't contain the given filter */
 export function deepFilterObjectProps(
   obj: Record<string, any>,
-  filter: string,
-  paths?: string[]
-) {
+  filter: string
+): Record<string, any> {
   const regex = toRegexSafe(filter);
+  const lowerCaseFilter = filter.toLowerCase();
+  const matches = (path: string) =>
+    regex ? regex.test(path) : path.toLowerCase().includes(lowerCaseFilter);
 
-  if (!paths) paths = getPaths(obj);
-  const filteredPaths = paths.filter((path) =>
-    regex ? regex.test(path) : path.toLowerCase().includes(filter.toLowerCase())
-  );
-  return _.pick(obj, filteredPaths);
+  const filterProps = (current: Record<string, any>, parentPath: string) => {
+    const entries: [string, any][] = [];
+    for (const key of Object.keys(current)) {
+      const path = parentPath ? `${parentPath}.${key}` : key;
+      const value = current[key];
+
+      if (_.isObject(value) && !_.isArray(value) && !binaryBufferOf(value)) {
+        const filtered = filterProps(value, path);
+        if (!_.isEmpty(filtered)) entries.push([key, filtered]);
+      } else if (matches(path)) {
+        entries.push([key, value]);
+      }
+    }
+    return Object.fromEntries(entries);
+  };
+
+  return filterProps(obj, "");
 }
 
 export function restoreFilteredProps(
