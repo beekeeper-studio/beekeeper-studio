@@ -103,6 +103,7 @@ describe("LoopbackMcpServer", () => {
     const { rpc } = await setup();
     const response = JSON.parse((await rpc("server/discover")).body);
     expect(response.error.code).toBe(-32601);
+    expect(response.error.message).toBe("Method not found: server/discover");
   });
 
   it("runs a tool call and returns its result over an event stream", async () => {
@@ -131,7 +132,7 @@ describe("LoopbackMcpServer", () => {
   });
 
   it("makes up an id for a tool call that comes without one", async () => {
-    const onToolCall = vi.fn(async () => ({ content: "ok" }));
+    const onToolCall = vi.fn(async (_call: McpToolCall) => ({ content: "ok" }));
     const { rpc } = await setup(onToolCall);
     await rpc("tools/call", { name: "run_query", arguments: {} });
     expect(onToolCall.mock.calls[0][0].toolCallId).toMatch(/^call_/);

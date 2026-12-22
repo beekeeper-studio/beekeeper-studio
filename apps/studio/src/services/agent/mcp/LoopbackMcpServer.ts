@@ -192,12 +192,16 @@ export class LoopbackMcpServer {
       const result = this.dispatch(endpoint, message);
       this.json(res, 200, { jsonrpc: "2.0", id: message.id, result });
     } catch (e) {
+      // The agent is told only what this server wrote for it. Anything
+      // unexpected is logged here and reported as an internal error.
+      const known = e instanceof JsonRpcError ? e : undefined;
+      if (!known) log.error("Request failed", e);
       this.json(res, 200, {
         jsonrpc: "2.0",
         id: message.id,
         error: {
-          code: e instanceof JsonRpcError ? e.code : -32603,
-          message: e instanceof Error ? e.message : String(e),
+          code: known ? known.code : -32603,
+          message: known ? known.message : "Internal error",
         },
       });
     }
@@ -300,7 +304,7 @@ export class LoopbackMcpServer {
       });
     } catch (e) {
       result = {
-        content: e instanceof Error ? e.message : String(e),
+        content: e instanceof Error ? e.message : "The tool call failed.",
         isError: true,
       };
     }

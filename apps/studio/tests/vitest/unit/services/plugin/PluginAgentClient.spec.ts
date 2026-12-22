@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 import { PluginAgentClient } from "@/services/plugin/web/PluginAgentClient";
 import type { UtilityConnection } from "@/lib/utility/UtilityConnection";
 
@@ -32,7 +32,7 @@ const tools = [{ name: "run_query", description: "Run a query", inputSchema: { t
 
 describe("PluginAgentClient", () => {
   let utility: ReturnType<typeof createUtility>;
-  let notify: ReturnType<typeof vi.fn>;
+  let notify: Mock<(iframe: HTMLIFrameElement, name: string, args: unknown) => void>;
   let client: PluginAgentClient;
   let viewA: HTMLIFrameElement;
   let viewB: HTMLIFrameElement;

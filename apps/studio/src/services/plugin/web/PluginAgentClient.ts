@@ -1,5 +1,4 @@
 import type { UtilityConnection } from "@/lib/utility/UtilityConnection";
-import { uuidv4 } from "@/lib/uuid";
 import type {
   AgentLoginUpdate,
   AgentStartOptions,
@@ -141,7 +140,7 @@ export class PluginAgentClient {
   }
 
   private async login(agent: string, source: HTMLIFrameElement) {
-    const loginId = uuidv4();
+    const loginId = crypto.randomUUID();
     const listenerId = this.utility.addListener(
       `agentLogin/${loginId}`,
       (update: AgentLoginUpdate) => {
@@ -168,7 +167,7 @@ export class PluginAgentClient {
 
     // The id is made here, and the listener added before the session starts,
     // so that no update can arrive before something is listening for it.
-    const sessionId = uuidv4();
+    const sessionId = crypto.randomUUID();
     const listenerId = this.utility.addListener(
       `agentUpdate/${sessionId}`,
       (update: AgentUpdate) => {
