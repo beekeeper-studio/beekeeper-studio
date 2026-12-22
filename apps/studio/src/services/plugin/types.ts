@@ -273,6 +273,8 @@ export type WebPluginContext = {
   log: ReturnType<typeof rawLog.scope>;
   appVersion: string;
   pluginOrigin: ExtensionOrigin;
+  /** See `PluginSnapshot.verified`. */
+  pluginVerified: boolean;
   fileHelpers: FileHelpers;
   noty: {
     success(text: string, options?: any): Noty;
@@ -290,6 +292,12 @@ export type PluginSnapshot = {
   loadable: boolean;
   origin: ExtensionOrigin;
   disableState: PluginDisableState;
+  /**
+   * True when the installed files are exactly the copy that ships with this
+   * build of the app. Only ever set for bundled plugins. `origin` is decided
+   * by the plugin's id, which anyone can put in a manifest; this is not.
+   */
+  verified?: boolean;
 };
 
 export type ThemeSnapshot = {

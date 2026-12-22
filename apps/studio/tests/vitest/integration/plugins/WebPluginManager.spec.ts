@@ -38,6 +38,58 @@ describe("WebPluginManager", () => {
     });
   });
 
+  describe("Agent requests", () => {
+    afterEach(() => {
+      plugin.clearResponses();
+      host.unload(plugin);
+    });
+
+    const agentRequests = () =>
+      host.utilityRequests.filter(([name]) => name.startsWith("agent/"));
+
+    it("refuses a plugin that does not ship with the app", async () => {
+      await host.load(plugin, { origin: "community" });
+
+      const response = await plugin.request("agent.list");
+
+      expect(response.error.message).toMatch(/^Permission denied/);
+      expect(response.result).toBeUndefined();
+      expect(agentRequests()).toEqual([]);
+    });
+
+    it("refuses a plugin that has the id of a bundled plugin but not its files", async () => {
+      await host.load(plugin, { origin: "bundled", verified: false });
+
+      for (const name of ["agent.list", "agent.status", "agent.login", "agent.start", "agent.prompt"]) {
+        const response = await plugin.request(name, { agent: "claude-code", tools: [] });
+        expect(response.error.message).toMatch(/^Permission denied/);
+      }
+      expect(agentRequests()).toEqual([]);
+    });
+
+    it("serves the bundled plugin when its files are the ones that shipped", async () => {
+      await host.load(plugin, { origin: "bundled", verified: true });
+
+      const response = await plugin.request("agent.list");
+
+      expect(response.error).toBeUndefined();
+      expect(response.result).toEqual([{ id: "claude-code", name: "Claude Code", models: [] }]);
+    });
+
+    it("stops a view's agent sessions when the view goes away", async () => {
+      await host.load(plugin, { origin: "bundled", verified: true });
+      const { result } = await plugin.request("agent.start", { agent: "claude-code", tools: [] });
+
+      host.unload(plugin);
+      await host.load(plugin, { origin: "bundled", verified: true });
+
+      expect(agentRequests().map(([name, args]) => [name, args.sessionId])).toEqual([
+        ["agent/start", result.sessionId],
+        ["agent/stop", result.sessionId],
+      ]);
+    });
+  });
+
   describe("Plugin APIs", () => {
     beforeEach(async () => {
       await host.load(plugin);
