@@ -72,6 +72,8 @@ For details, see [the instructions repository](https://github.com/beekeeper-stud
 
 The AI shell is 100% optional. Even when in-use, no data is ever sent from the AI Shell to the Beekeeper Studio servers. The AI Shell communicates directly with your AI Agent of choice -- no middlemen.
 
+The only request the AI Shell makes to Beekeeper Studio is to [download its list of models](#model-list-updates). That request contains none of your data.
+
 To start using the AI Shell you must choose your agent and enter an API key. By doing so, you are permitting the Beekeeper Studio AI shell to communicate with your chosen AI agent.
 
 ### Information Shared With The Agent
@@ -86,6 +88,20 @@ The AI shell will send the following information to your agent when you use the 
 - The results of SQL queries approved for execution (by you) within the AI Shell
 - Any query execution errors that occur
 
+
+### Model list updates { #model-list-updates }
+
+The AI Shell downloads its list of available models from `app.beekeeperstudio.io`, at most once an hour. This is how new models appear without updating the app.
+
+The request contains no information about you, your database or your conversations. If it fails, the AI Shell uses the list that came with your version of Beekeeper Studio.
+
+To turn the download off:
+
+1. Open the Settings menu (⚙️ in the AI Shell).
+2. Go to the General tab.
+3. Toggle **Update the model list automatically** off.
+
+You can still update the list yourself: go to the Models tab and click **Check for new models**.
 
 ### AI Shell asks permission to run SQL
 
