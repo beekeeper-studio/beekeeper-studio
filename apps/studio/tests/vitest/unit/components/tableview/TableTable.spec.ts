@@ -152,15 +152,15 @@ describe("TableTable.vue — handleJsonValueChange", () => {
   const { handleJsonValueChange, idForRow } = (TableTable as any).options.methods;
 
   /** `ids` are the primary keys of the loaded rows, in order. */
-  function setup(ids: unknown[], selectedIndex: number) {
+  function setup(ids: unknown[], selectedIndex: number, { dataType = "jsonb", cellValue = {} as unknown } = {}) {
     const rows = ids.map((id, index) => {
       const setValue = vi.fn();
-      return { data: { id }, position: index + 1, setValue, getCell: () => ({ setValue }) };
+      return { data: { id }, position: index + 1, setValue, getCell: () => ({ setValue, getValue: () => cellValue }) };
     });
     const ctx = {
       editable: true,
       primaryKeys: ["id"],
-      table: { columns: [{ columnName: "doc", dataType: "jsonb" }] },
+      table: { columns: [{ columnName: "doc", dataType }] },
       idForRow,
       positionRowOf: (row: any) => row.position,
       tabulator: { searchRows: (matches: any) => rows.filter((row) => matches(row.data)) },
@@ -171,8 +171,8 @@ describe("TableTable.vue — handleJsonValueChange", () => {
     ctx.selectedRowId = idForRow.call(ctx, rows[selectedIndex].data);
 
     return {
-      change: (rowId: string, rowPos: number) =>
-        handleJsonValueChange.call(ctx, { key: "doc", value: { a: 1 }, rowId, rowPos }),
+      change: (rowId: string, rowPos: number, value: unknown = { a: 1 }) =>
+        handleJsonValueChange.call(ctx, { key: "doc", value, rowId, rowPos }),
       /** Indexes of the rows that have been written to */
       written: () => rows.flatMap((row, index) => row.setValue.mock.calls.map(() => index)),
       rows,
@@ -205,6 +205,30 @@ describe("TableTable.vue — handleJsonValueChange", () => {
     const { change, written } = setup([1, 2], 1);
     change(rowId, rowPos);
     expect(written()).toEqual([]);
+  });
+
+  it.each([
+    ["an object", '{"a":1}', { a: 2 }, '{"a":2}'],
+    ["an array", "[1,2]", [1, 3], "[1,3]"],
+  ])("writes %s in a text column as a string", (_name, cellValue, value, expected) => {
+    const { change, rows } = setup([1], 0, { dataType: "text", cellValue });
+    change("1", 1, value);
+    expect(rows[0].setValue).toHaveBeenCalledWith(expected);
+  });
+
+  it.each([
+    ["array", "_text", ["x"], ["y"]],
+    ["document", "object", { a: 1 }, { a: 2 }],
+  ])("leaves a native %s as it is", (_name, dataType, cellValue, value) => {
+    const { change, rows } = setup([1], 0, { dataType, cellValue });
+    change("1", 1, value);
+    expect(rows[0].setValue).toHaveBeenCalledWith(value);
+  });
+
+  it("leaves plain text in a text column as it is", () => {
+    const { change, rows } = setup([1], 0, { dataType: "text", cellValue: "hello" });
+    change("1", 1, "world");
+    expect(rows[0].setValue).toHaveBeenCalledWith("world");
   });
 });
 

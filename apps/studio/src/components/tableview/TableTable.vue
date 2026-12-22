@@ -2413,15 +2413,16 @@ export default Vue.extend({
         row = rows[0];
       }
 
+      const cell = row?.getCell(key);
       const column = this.table.columns.find((c) => c.columnName === key);
       if (column) {
         const isJsonColumn = String(column.dataType).toUpperCase() === 'JSON' || String(column.dataType).toUpperCase() === 'JSONB'
 
-        if (isJsonColumn && _.isObject(value)) {
+        if (_.isObject(value) && (isJsonColumn || _.isString(cell?.getValue()))) {
           value = JSON.stringify(value)
         }
       }
-      row?.getCell(key).setValue(value)
+      cell?.setValue(value)
     },
     debouncedSaveTab: _.debounce(function(tab) {
       this.$store.dispatch('tabs/save', tab)
