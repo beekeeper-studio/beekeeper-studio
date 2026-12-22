@@ -470,7 +470,7 @@ export default Vue.extend({
     },
     emitRangeChange: _.debounce(function () {
       this.editableRangeErrors = []
-      this.pendingChanges.map(({ range, value, rowId, rowPos, original, filtered}) => {
+      this.pendingChanges.forEach(({ range, value, rowId, rowPos, original, filtered}) => {
         try {
           let parsed = JSON.parse(value)
           if (filtered) {
