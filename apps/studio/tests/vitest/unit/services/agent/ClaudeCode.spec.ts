@@ -6,7 +6,6 @@ import path from "path";
 import { spawn, type SpawnOptions } from "child_process";
 import { ClaudeCodeAdapter, findSignInUrl } from "@/services/agent/claude/ClaudeCodeAdapter";
 import { ClaudeCodeSession } from "@/services/agent/claude/ClaudeCodeSession";
-import { LoopbackMcpServer } from "@/services/agent/mcp/LoopbackMcpServer";
 import type { AgentSession, AgentUpdate } from "@/services/agent/types";
 
 const fakeClaude = path.join(__dirname, "fixtures", "fakeClaude.mjs");
@@ -21,14 +20,12 @@ const tools = [
 
 describe("Claude Code adapter", () => {
   let tmp: string;
-  let mcpServer: LoopbackMcpServer;
   let env: NodeJS.ProcessEnv;
   let sessions: AgentSession[];
   let spawned: { command: string; args: string[]; options: SpawnOptions }[];
 
   function createAdapter(options: Partial<ConstructorParameters<typeof ClaudeCodeAdapter>[0]> = {}) {
     return new ClaudeCodeAdapter({
-      mcpServer,
       sessionsDirectory: path.join(tmp, "sessions"),
       env,
       findBinary: async () => "/opt/claude/bin/claude",
@@ -63,7 +60,6 @@ describe("Claude Code adapter", () => {
 
   beforeEach(() => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bks-agent-"));
-    mcpServer = new LoopbackMcpServer();
     sessions = [];
     spawned = [];
     env = {
@@ -75,7 +71,6 @@ describe("Claude Code adapter", () => {
 
   afterEach(async () => {
     await Promise.all(sessions.map((session) => session.stop()));
-    mcpServer.close();
     fs.rmSync(tmp, { recursive: true, force: true });
   });
 
@@ -198,7 +193,6 @@ describe("Claude Code adapter", () => {
         "--include-partial-messages",
         "--system-prompt-file", path.join(directory, "system-prompt.txt"),
         "--tools", "",
-        "--mcp-config", path.join(directory, "mcp.json"),
         "--strict-mcp-config",
         "--allowedTools", "mcp__beekeeper__*",
         "--setting-sources", "user",
@@ -227,26 +221,53 @@ describe("Claude Code adapter", () => {
       const { args, systemPrompt } = JSON.parse(fs.readFileSync(env.FAKE_CLAUDE_ARGS_FILE, "utf8"));
       const directory = path.join(tmp, "sessions", "session-1");
       expect(args[args.indexOf("--system-prompt-file") + 1]).toBe(path.join(directory, "system-prompt.txt"));
-      expect(args[args.indexOf("--mcp-config") + 1]).toBe(path.join(directory, "mcp.json"));
       expect(systemPrompt).toBe("You are a SQL helper.");
     });
 
     it("leaves the model to Claude Code when none is chosen", () => {
-      const files = { systemPrompt: "/s", mcpConfig: "/m" };
+      const files = { systemPrompt: "/s" };
       expect(ClaudeCodeSession.buildArgs(files)).not.toContain("--model");
       expect(ClaudeCodeSession.buildArgs(files, "default")).not.toContain("--model");
       expect(() => ClaudeCodeSession.buildArgs(files, "sonnet; rm -rf /")).toThrow("Invalid model name");
     });
 
-    it("keeps the tool server's token in a file only its owner can read", async () => {
+    it("offers its tools over Claude Code's own pipe", async () => {
+      const { session, waitFor } = await startSession();
+      session.prompt("hello");
+      await waitFor("turn_end");
+
+      const { args, initialize, toolList } = JSON.parse(fs.readFileSync(env.FAKE_CLAUDE_ARGS_FILE, "utf8"));
+      // No tool server is named on the command line: there is none.
+      expect(args).not.toContain("--mcp-config");
+      expect(initialize).toEqual({
+        subtype: "initialize",
+        sdkMcpServers: ["beekeeper"],
+        sdkMcpServerConfigs: { beekeeper: { timeout: 24 * 60 * 60_000 } },
+      });
+      expect(toolList).toEqual({
+        tools: [{ ...tools[0], _meta: { "anthropic/alwaysLoad": true } }],
+      });
+    });
+
+    it("writes only the prompt to disk, readable by its owner alone", async () => {
       await startSession();
-      const file = path.join(tmp, "sessions", "session-1", "mcp.json");
-      const config = JSON.parse(fs.readFileSync(file, "utf8"));
-      expect(config.mcpServers.beekeeper.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/mcp\/session-1$/);
-      expect(config.mcpServers.beekeeper.headers.Authorization).toMatch(/^Bearer .{40,}$/);
+      const directory = path.join(tmp, "sessions", "session-1");
+      expect(fs.readdirSync(directory)).toEqual(["system-prompt.txt"]);
       if (process.platform !== "win32") {
-        expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+        expect(fs.statSync(path.join(directory, "system-prompt.txt")).mode & 0o777).toBe(0o600);
       }
+    });
+
+    it("ends the session when Claude Code does not take the tools", async () => {
+      env.FAKE_CLAUDE_NO_HOST_TOOLS = "1";
+      const { session, updates, waitFor } = await startSession();
+      session.prompt("hello");
+      await waitFor("session_end");
+      expect(updates).toContainEqual({
+        kind: "turn_end",
+        stopReason: "error",
+        error: "Claude Code could not connect to the database tools.",
+      });
     });
 
     it("streams the answer and ends the turn", async () => {
@@ -307,6 +328,27 @@ describe("Claude Code adapter", () => {
       expect(text()).toContain("Tool said: error The user declined.");
     });
 
+    it("refuses a tool the client did not offer", async () => {
+      const { session, updates, waitFor, text } = await startSession();
+      session.prompt("TOOL drop_everything {}");
+      await waitFor("turn_end");
+      expect(updates.some((u) => u.kind === "tool_call_request")).toBe(false);
+      expect(text()).toContain("Tool said: error Unknown tool: drop_everything");
+    });
+
+    it("makes up an id for a tool call that comes without one", async () => {
+      env.FAKE_CLAUDE_NO_TOOL_USE_ID = "1";
+      const { session, updates, waitFor, text } = await startSession();
+      session.prompt('TOOL run_query {"query":"select 1"}');
+      await waitFor("tool_call_request");
+      const request = updates.find((u) => u.kind === "tool_call_request");
+      const toolCallId = request?.kind === "tool_call_request" ? request.toolCallId : "";
+      expect(toolCallId).toMatch(/^call_/);
+      session.resolveToolCall(toolCallId, { content: "1 row" });
+      await waitFor("turn_end");
+      expect(text()).toContain("Tool said: ok 1 row");
+    });
+
     it("refuses a result for a tool call nobody is waiting on", async () => {
       const { session } = await startSession();
       expect(() => session.resolveToolCall("toolu_nope", { content: "x" })).toThrow("No tool call is waiting");
@@ -333,6 +375,8 @@ describe("Claude Code adapter", () => {
       await waitFor("turn_end");
       expect(updates).toContainEqual({ kind: "tool_call_cancelled", toolCallId: "toolu_1" });
       expect(updates.at(-1)).toMatchObject({ kind: "turn_end", stopReason: "cancelled" });
+      // Its result is no longer wanted.
+      expect(() => session.resolveToolCall("toolu_1", { content: "late" })).toThrow("No tool call is waiting");
     });
 
     it("reports an error Claude Code ends a turn with", async () => {
@@ -363,17 +407,13 @@ describe("Claude Code adapter", () => {
       session.prompt("hello");
       await waitFor("turn_end");
       const directory = path.join(tmp, "sessions", "session-1");
-      const { url, headers } = JSON.parse(fs.readFileSync(path.join(directory, "mcp.json"), "utf8")).mcpServers.beekeeper;
+      expect(fs.existsSync(directory)).toBe(true);
 
       await session.stop();
       await session.stop();
 
       expect(updates.filter((u) => u.kind === "session_end")).toEqual([{ kind: "session_end", error: undefined }]);
       expect(fs.existsSync(directory)).toBe(false);
-      // The tool server is gone with its last session.
-      await expect(
-        fetch(url, { method: "POST", headers, body: '{"jsonrpc":"2.0","id":1,"method":"ping"}' })
-      ).rejects.toThrow();
     });
 
     it("refuses a session id that could leave the sessions directory", async () => {

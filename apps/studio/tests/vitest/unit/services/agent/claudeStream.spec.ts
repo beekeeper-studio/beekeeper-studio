@@ -17,7 +17,7 @@ const init = {
   subtype: "init",
   model: "claude-sonnet-5-6",
   tools: ["mcp__beekeeper__run_query"],
-  mcp_servers: [{ name: "beekeeper", status: "connected", source: "dynamic" }],
+  mcp_servers: [{ name: "beekeeper", status: "connected", source: "sdk" }],
 };
 const messageStart = stream({
   type: "message_start",
@@ -80,7 +80,7 @@ describe("ClaudeStreamParser", () => {
     ]);
   });
 
-  it("notes a tool call when it appears, from the stream and from the full message", () => {
+  it("leaves tool calls to the session, which is asked for them directly", () => {
     const events = run(create(), [
       stream({
         type: "content_block_start",
@@ -95,11 +95,13 @@ describe("ClaudeStreamParser", () => {
           content: [{ type: "tool_use", id: "toolu_1", name: "mcp__beekeeper__run_query", input: { query: "select 1" } }],
         },
       },
+      {
+        type: "control_request",
+        request_id: "r1",
+        request: { subtype: "mcp_message", server_name: "beekeeper", message: { jsonrpc: "2.0", id: 2, method: "tools/call" } },
+      },
     ]);
-    expect(events).toEqual([
-      { kind: "tool_use_seen", toolCallId: "toolu_1" },
-      { kind: "tool_use_seen", toolCallId: "toolu_1" },
-    ]);
+    expect(events).toEqual([]);
   });
 
   it("separates the text of two messages in one turn", () => {
@@ -167,7 +169,6 @@ describe("ClaudeStreamParser", () => {
       { type: "control_response", response: { subtype: "success", request_id: "r" } },
       { type: "result", subtype: "error_during_execution", is_error: true, terminal_reason: "aborted_streaming" },
     ]);
-    expect(first[0]).toEqual({ kind: "interrupt_acknowledged" });
     expect(updates(first)).toEqual([{ kind: "turn_end", stopReason: "cancelled", error: undefined }]);
 
     expect(updates(run(parser, [success]))).toEqual([
@@ -187,11 +188,12 @@ describe("ClaudeStreamParser", () => {
     ).toMatchObject({ stopReason: "max_turn_requests" });
   });
 
-  it("says when the tool server failed to connect", () => {
-    const events = run(create(), [
-      { ...init, mcp_servers: [{ name: "beekeeper", status: "failed" }] },
-    ]);
-    expect(events).toEqual([{ kind: "init", model: "claude-sonnet-5-6", toolsConnected: false }]);
+  it("says when Claude Code did not take the tools", () => {
+    const failed = run(create(), [{ ...init, mcp_servers: [{ name: "beekeeper", status: "failed" }] }]);
+    expect(failed).toEqual([{ kind: "init", model: "claude-sonnet-5-6", toolsConnected: false }]);
+    // A Claude Code too old to be handed tools this way does not list them.
+    const missing = run(create(), [{ ...init, mcp_servers: [] }]);
+    expect(missing).toEqual([{ kind: "init", model: "claude-sonnet-5-6", toolsConnected: false }]);
   });
 
   it("ignores lines it does not know", () => {

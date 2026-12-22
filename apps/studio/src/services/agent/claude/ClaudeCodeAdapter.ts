@@ -9,7 +9,6 @@ import type {
   AgentStatus,
   AgentUpdateListener,
 } from "../types";
-import type { LoopbackMcpServer } from "../mcp/LoopbackMcpServer";
 import {
   ClaudeCodeSession,
   spawnClaude,
@@ -25,7 +24,6 @@ const LOGIN_TIMEOUT_MS = 10 * 60_000;
 const SIGN_IN_HOSTS = ["claude.ai", "claude.com", "anthropic.com"];
 
 export interface ClaudeCodeAdapterOptions {
-  mcpServer: LoopbackMcpServer;
   /** Where session directories are made. */
   sessionsDirectory: string;
   /** A path to `claude` set in the app configuration. */
@@ -200,7 +198,6 @@ export class ClaudeCodeAdapter implements AgentAdapter {
       // where its files are.
       directory: path.resolve(this.options.sessionsDirectory, options.id),
       start: options.start,
-      mcpServer: this.options.mcpServer,
       onUpdate: options.onUpdate,
       env: this.env,
       spawnProcess: this.options.spawnProcess,

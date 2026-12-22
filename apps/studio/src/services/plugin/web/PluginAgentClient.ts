@@ -118,15 +118,20 @@ export class PluginAgentClient {
     }
   }
 
-  /** Stops everything a view started. Called when the view is removed. */
+  /**
+   * Stops everything a view started. Called when the view is removed, so the
+   * view is forgotten first: nothing is left to hear what stopping reports.
+   */
   releaseView(iframe: HTMLIFrameElement) {
     for (const [sessionId, session] of this.sessions) {
-      if (session.iframe === iframe) this.stop(sessionId).catch(() => {});
+      if (session.iframe !== iframe) continue;
+      this.forget(sessionId);
+      this.utility.send("agent/stop", { sessionId }).catch(() => {});
     }
     for (const [loginId, login] of this.logins) {
-      if (login.iframe === iframe) {
-        this.utility.send("agent/cancelLogin", { loginId }).catch(() => {});
-      }
+      if (login.iframe !== iframe) continue;
+      this.logins.delete(loginId);
+      this.utility.send("agent/cancelLogin", { loginId }).catch(() => {});
     }
   }
 
@@ -144,6 +149,7 @@ export class PluginAgentClient {
     const listenerId = this.utility.addListener(
       `agentLogin/${loginId}`,
       (update: AgentLoginUpdate) => {
+        if (!this.logins.has(loginId)) return;
         this.notify(source, "agent.loginUpdate", { agent, url: update.url });
       }
     );

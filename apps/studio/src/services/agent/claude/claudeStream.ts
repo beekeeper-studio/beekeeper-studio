@@ -3,23 +3,22 @@ import type { AgentStopReason, AgentUpdate, AgentUsage } from "../types";
 /** What the parser tells the session, on top of the updates it forwards. */
 export type ClaudeStreamEvent =
   | { kind: "update"; update: AgentUpdate }
-  /** The start of a turn. `toolsConnected` is false when the tool server failed. */
-  | { kind: "init"; model?: string; toolsConnected: boolean }
-  /** A tool call has appeared in the answer. Its request follows over MCP. */
-  | { kind: "tool_use_seen"; toolCallId: string }
-  | { kind: "interrupt_acknowledged" };
+  /** The start of a turn. `toolsConnected` is false when Claude Code did not take the session's tools. */
+  | { kind: "init"; model?: string; toolsConnected: boolean };
 
 interface Options {
-  /** The name the tool server was registered under. */
+  /** The name the session's tools are offered under. */
   mcpServerName: string;
 }
 
 /**
  * Turns the lines Claude Code prints in `--output-format stream-json` mode
  * into bridge updates. It only reads the output, and ignores every line it
- * does not know, so a newer Claude Code can add line types freely.
+ * does not know, so a newer Claude Code can add line types freely. The
+ * requests Claude Code makes of this side (its tool calls) are not for the
+ * parser: the session answers those.
  *
- * Checked against Claude Code 2.1.355.
+ * Checked against Claude Code 2.1.0, 2.1.100 and 2.1.356.
  */
 export class ClaudeStreamParser {
   /** Set by the session when it asks Claude Code to stop the turn. */
@@ -49,8 +48,6 @@ export class ClaudeStreamParser {
         return this.assistant(line);
       case "result":
         return this.result(line);
-      case "control_response":
-        return [{ kind: "interrupt_acknowledged" }];
       default:
         return [];
     }
@@ -65,8 +62,9 @@ export class ClaudeStreamParser {
         {
           kind: "init",
           model: typeof line.model === "string" ? line.model : undefined,
-          // "pending" still connects before the first tool call.
-          toolsConnected: !server || server.status !== "failed",
+          // A Claude Code too old to take tools this way does not list
+          // them. "pending" still connects before the first tool call.
+          toolsConnected: !!server && server.status !== "failed",
         },
       ];
     }
@@ -99,14 +97,6 @@ export class ClaudeStreamParser {
           this.inputTokens = num(usage.input_tokens) + this.cachedInputTokens;
         }
         this.needsBreak = this.wroteText;
-        return [];
-      }
-
-      case "content_block_start": {
-        const block = event.content_block;
-        if (isObject(block) && block.type === "tool_use" && typeof block.id === "string") {
-          return [{ kind: "tool_use_seen", toolCallId: block.id }];
-        }
         return [];
       }
 
@@ -148,13 +138,8 @@ export class ClaudeStreamParser {
     const message = line.message;
     if (!isObject(message)) return [];
 
-    const events: ClaudeStreamEvent[] = [];
     for (const block of asArray(message.content)) {
       if (!isObject(block)) continue;
-      // Also reported by the stream, but this line cannot be missed.
-      if (block.type === "tool_use" && typeof block.id === "string") {
-        events.push({ kind: "tool_use_seen", toolCallId: block.id });
-      }
       // Claude Code's own words (an API error, a notice). They are not part
       // of the stream, and whether they are an error shows on the result.
       if (
@@ -165,7 +150,7 @@ export class ClaudeStreamParser {
         this.syntheticText += block.text;
       }
     }
-    return events;
+    return [];
   }
 
   private result(line: Record<string, any>): ClaudeStreamEvent[] {

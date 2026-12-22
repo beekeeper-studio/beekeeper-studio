@@ -138,6 +138,30 @@ describe("PluginAgentClient", () => {
     expect(utility.utility.send).not.toHaveBeenCalledWith("agent/stop", { sessionId: b.sessionId });
   });
 
+  it("sends nothing more to a view that was removed", async () => {
+    const a = await start(viewA);
+    const b = await start(viewB);
+    const login = client.handle("agent.login", { agent: "claude-code" }, viewA);
+    const loginCall = utility.utility.send.mock.calls.find(([name]) => name === "agent/login");
+    const { loginId } = (loginCall as unknown as [string, { loginId: string }])[1];
+    notify.mockClear();
+
+    client.releaseView(viewA);
+    // What stopping the session reports arrives after the view is gone.
+    utility.push(`agentUpdate/${a.sessionId}`, { kind: "turn_end", reason: "cancelled" });
+    utility.push(`agentUpdate/${a.sessionId}`, { kind: "session_end" });
+    utility.push(`agentLogin/${loginId}`, { url: "https://claude.ai/oauth/authorize" });
+    utility.push(`agentUpdate/${b.sessionId}`, { kind: "text", text: "Hello" });
+    await login;
+
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledWith(viewB, "agent.update", {
+      sessionId: b.sessionId,
+      update: { kind: "text", text: "Hello" },
+    });
+    expect(utility.utility.send).toHaveBeenCalledWith("agent/cancelLogin", { loginId });
+  });
+
   it("reports the sign-in page to the view that asked, and the status when it is over", async () => {
     let finishLogin: (status: unknown) => void;
     utility.utility.send.mockImplementationOnce(

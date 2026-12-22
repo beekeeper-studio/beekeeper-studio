@@ -29,7 +29,7 @@ import { LicenseHandlers } from '@/handlers/licenseHandlers';
 import { LockHandlers } from '@/handlers/lockHandlers';
 import { PluginHandlers } from '@/handlers/pluginHandlers';
 import { AgentHandlers } from '@/handlers/agentHandlers';
-import { AgentBridge, ClaudeCodeAdapter, LoopbackMcpServer } from '@/services/agent';
+import { AgentBridge, ClaudeCodeAdapter } from '@/services/agent';
 import path from 'path';
 import { PluginManager } from '@/services/plugin';
 import ExtensionFileManager from '@/services/extension/ExtensionFileManager';
@@ -226,7 +226,6 @@ function createAgentBridge(): AgentBridge {
     sessionsDirectory,
     adapters: [
       new ClaudeCodeAdapter({
-        mcpServer: new LoopbackMcpServer(),
         sessionsDirectory,
         configuredPath: BksConfig.agents.claudeCode.path || undefined,
         unsupportedReason: sandbox

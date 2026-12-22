@@ -5,7 +5,8 @@
 //   auth status            prints FAKE_CLAUDE_AUTH (JSON), exit 1 when signed out
 //   auth login             prints a sign-in link, then exits
 //   --print ...            reads user messages on stdin, one JSON per line:
-//     "TOOL <name> <json>" calls that tool on the MCP server from --mcp-config
+//     "TOOL <name> <json>" asks for that tool over stdout, the way Claude
+//                          Code asks for a tool its host serves
 //     "SLOW"               answers slowly, so the turn can be interrupted
 //     "FAIL"               ends the turn with an error
 //     "CRASH"              exits with code 3
@@ -55,26 +56,42 @@ if (process.env.FAKE_CLAUDE_ARGS_FILE) {
   );
 }
 
-const mcp = Object.values(JSON.parse(fs.readFileSync(flag("--mcp-config"), "utf8")).mcpServers)[0];
+// Requests this side makes of the host, by id, until their answers arrive.
+const waiting = new Map();
 let rpcId = 0;
-let abortTool = null;
+/** The tool call the host has not answered yet: stops waiting for it. */
+let cancelTool = null;
+/** The tool servers the host said it answers for, from its initialize request. */
+let hostServers = [];
+const record = { initialize: null, toolList: null };
 
-async function rpc(method, params, signal) {
-  const response = await fetch(mcp.url, {
-    method: "POST",
-    headers: { ...mcp.headers, "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: ++rpcId, method, params }),
-    signal,
+/** Sends one tool protocol (MCP) message to the host and waits for its answer. */
+function mcp(method, params, id) {
+  const requestId = `req_${waiting.size}_${Math.random().toString(36).slice(2)}`;
+  const message = { jsonrpc: "2.0", method, ...(params ? { params } : {}), ...(id === undefined ? {} : { id }) };
+  return new Promise((resolve) => {
+    waiting.set(requestId, (response) => resolve(response?.mcp_response));
+    out({ type: "control_request", request_id: requestId, request: { subtype: "mcp_message", server_name: "beekeeper", message } });
   });
-  const body = await response.text();
-  if (response.headers.get("content-type")?.includes("text/event-stream")) {
-    const messages = body
-      .split("\n")
-      .filter((line) => line.startsWith("data: "))
-      .map((line) => JSON.parse(line.slice(6)));
-    return messages.find((message) => message.id === rpcId);
+}
+
+function saveRecord() {
+  if (!process.env.FAKE_CLAUDE_ARGS_FILE) return;
+  const file = process.env.FAKE_CLAUDE_ARGS_FILE;
+  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, "utf8")), ...record }));
+}
+
+async function initialize(message) {
+  record.initialize = message.request;
+  // An old Claude Code does not know about tools served by its host.
+  hostServers = process.env.FAKE_CLAUDE_NO_HOST_TOOLS ? [] : message.request.sdkMcpServers ?? [];
+  out({ type: "control_response", response: { subtype: "success", request_id: message.request_id, response: { commands: [] } } });
+  if (hostServers.includes("beekeeper")) {
+    await mcp("initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "fake-claude", version: "0" } }, ++rpcId);
+    await mcp("notifications/initialized");
+    record.toolList = (await mcp("tools/list", {}, ++rpcId)).result;
   }
-  return JSON.parse(body);
+  saveRecord();
 }
 
 let messageCount = 0;
@@ -96,7 +113,7 @@ let interrupted = false;
 
 async function turn(text) {
   interrupted = false;
-  out({ type: "system", subtype: "init", model: flag("--model") ?? "claude-default", mcp_servers: [{ name: "beekeeper", status: "connected" }] });
+  out({ type: "system", subtype: "init", model: flag("--model") ?? "claude-default", mcp_servers: hostServers.map((name) => ({ name, status: "connected", source: "sdk" })) });
 
   const tool = /^TOOL\s+(\S+)\s*(.*)$/s.exec(text.trim());
   if (tool) {
@@ -107,16 +124,21 @@ async function turn(text) {
     out({ type: "stream_event", event: { type: "content_block_start", index: 1, content_block: { type: "tool_use", id: toolUseId, name: `mcp__beekeeper__${name}`, input: {} } } });
     out({ type: "stream_event", event: { type: "content_block_stop", index: 1 } });
     endMessage("tool_use");
-    const controller = new AbortController();
-    abortTool = () => controller.abort();
-    let reply;
-    try {
-      reply = await rpc("tools/call", { name, arguments: input, _meta: { "claudecode/toolUseId": toolUseId, progressToken: 1 } }, controller.signal);
-    } catch (e) {
-      abortTool = null;
+    out({ type: "assistant", message: { model: "claude", content: [{ type: "tool_use", id: toolUseId, name: `mcp__beekeeper__${name}`, input }] } });
+    const id = ++rpcId;
+    const meta = process.env.FAKE_CLAUDE_NO_TOOL_USE_ID ? {} : { "claudecode/toolUseId": toolUseId, progressToken: 1 };
+    const reply = await Promise.race([
+      mcp("tools/call", { name, arguments: input, _meta: meta }, id),
+      new Promise((resolve) => {
+        cancelTool = () => resolve(null);
+      }),
+    ]);
+    cancelTool = null;
+    if (!reply) {
+      // Given up on: say so, and do not wait for an answer.
+      await mcp("notifications/cancelled", { requestId: id, reason: "AbortError: remote-cancel" });
       return result({ subtype: "error_during_execution", is_error: true });
     }
-    abortTool = null;
     const said = reply.error ? `error ${reply.error.message}` : `${reply.result.isError ? "error" : "ok"} ${reply.result.content[0].text}`;
     streamText(`Tool said: ${said}`);
     endMessage("end_turn");
@@ -147,15 +169,24 @@ async function turn(text) {
   result();
 }
 
-await rpc("initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "fake-claude", version: "0" } });
-
 let queue = Promise.resolve();
 readline.createInterface({ input: process.stdin }).on("line", (line) => {
   if (!line.trim()) return;
   const message = JSON.parse(line);
+  if (message.type === "control_response") {
+    const answer = waiting.get(message.response.request_id);
+    waiting.delete(message.response.request_id);
+    answer?.(message.response.response);
+    return;
+  }
+  if (message.type === "control_request" && message.request.subtype === "initialize") {
+    // Turns wait for the tools, as they do in Claude Code.
+    queue = queue.then(() => initialize(message));
+    return;
+  }
   if (message.type === "control_request") {
     interrupted = true;
-    abortTool?.();
+    cancelTool?.();
     out({ type: "control_response", response: { subtype: "success", request_id: message.request_id } });
     return;
   }
