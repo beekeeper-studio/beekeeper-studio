@@ -128,7 +128,9 @@ export class ClaudeCodeSession implements AgentSession {
     fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
 
     // A file, because a prompt is too long and too free in form for a
-    // command line.
+    // command line. It could go in the initialize request below instead, but
+    // Claude Code 2.1.0 and 2.1.100 ignore a prompt sent there and run with
+    // their own, so the file stays until those releases no longer matter.
     const systemPromptFile = path.join(directory, "system-prompt.txt");
     fs.writeFileSync(systemPromptFile, start.systemPrompt?.trim() || FALLBACK_SYSTEM_PROMPT, {
       mode: 0o600,
