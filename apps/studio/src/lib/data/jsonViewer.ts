@@ -141,20 +141,20 @@ export function restoreFilteredProps(
     return edited;
   }
 
-  const result: Record<string, unknown> = {};
+  const entries: [string, unknown][] = [];
 
   for (const key of Object.keys(original)) {
     if (_.has(edited, [key])) {
-      result[key] = restoreFilteredProps(edited[key], original[key], filtered[key]);
+      entries.push([key, restoreFilteredProps(edited[key], original[key], filtered[key])]);
     } else if (!_.has(filtered, [key])) {
-      result[key] = original[key];
+      entries.push([key, original[key]]);
     }
   }
   for (const key of Object.keys(edited)) {
-    if (!_.has(original, [key])) result[key] = edited[key];
+    if (!_.has(original, [key])) entries.push([key, edited[key]]);
   }
 
-  return result;
+  return Object.fromEntries(entries);
 }
 
 /**

@@ -120,6 +120,29 @@ describe("JsonViewer editing", () => {
       .toEqual({ "a.b": 1, a: { b: 3 } });
   });
 
+  // JSON.parse and strings, because a `__proto__` literal sets the prototype
+  it.each([
+    {
+      name: "hidden",
+      edited: '{"total":6}',
+      original: '{"__proto__":{"x":1},"total":5}',
+      filtered: '{"total":5}',
+      expected: '{"__proto__":{"x":1},"total":6}',
+    },
+    {
+      name: "visible and edited",
+      edited: '{"__proto__":{"total":6}}',
+      original: '{"__proto__":{"total":5,"note":"first"},"b":2}',
+      filtered: '{"__proto__":{"total":5}}',
+      expected: '{"__proto__":{"total":6,"note":"first"},"b":2}',
+    },
+  ])("keeps a __proto__ key that is $name", ({ edited, original, filtered, expected }) => {
+    const restored = restoreFilteredProps(
+      JSON.parse(edited), JSON.parse(original), JSON.parse(filtered)
+    );
+    expect(JSON.stringify(restored)).toBe(expected);
+  });
+
   it("still deletes a visible key while a filter is active", () => {
     const wrapper = mountViewer({
       value: { data: { hidden: 1, short: "abc", short2: 2 } },
