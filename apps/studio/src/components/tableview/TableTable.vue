@@ -2411,7 +2411,7 @@ export default Vue.extend({
         if (rows.length !== 1) return;
 
         row = rows[0];
-      };
+      }
 
       const column = this.table.columns.find((c) => c.columnName === key);
       if (column) {
