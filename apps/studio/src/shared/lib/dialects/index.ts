@@ -1,10 +1,10 @@
 import { RedshiftData } from "@shared/lib/dialects/redshift";
 import { BigQueryData } from "./bigquery";
 import { FirebirdData } from "./firebird";
-import { Dialect, DialectData } from "./models";
+import { Dialect, DialectData, dialectFor } from "./models";
 import { MysqlData } from "./mysql";
 import { OracleData } from "./oracle";
-import { PostgresData } from "./postgresql";
+import { CockroachData, PostgresData } from "./postgresql";
 import { GreengageData } from "./greengage";
 import { SqliteData } from "./sqlite";
 import { SqlServerData } from "./sqlserver";
@@ -65,4 +65,10 @@ export function getDialectData(dialect: Dialect): DialectData  {
     default:
       return SqliteData
   }
+}
+
+export function getDialectDataForConnectionType(connectionType: string): DialectData | null {
+  if (connectionType === "cockroachdb") return CockroachData;
+  const dialect = dialectFor(connectionType);
+  return dialect ? getDialectData(dialect) : null;
 }

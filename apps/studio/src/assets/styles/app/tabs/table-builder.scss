@@ -116,6 +116,9 @@
           padding: 0!important;
           pre, input:not([type="checkbox"]) {
             padding: 0 $cell-padding;
+            // SchemaBuilder.vue sizes its editors for its own, taller rows. An
+            // editor taller than the row makes the row grow while it's open.
+            min-height: $row-height;
           }
         }
         &.no-padding {

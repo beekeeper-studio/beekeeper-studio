@@ -1,5 +1,5 @@
 import { EditorSelection } from "@codemirror/state";
-import { CompletionContext, CompletionSource } from "@codemirror/autocomplete";
+import { CompletionContext, CompletionSource, completionStatus } from "@codemirror/autocomplete";
 import { SqlTextEditor } from "../../../lib/components/sql-text-editor/SqlTextEditor";
 import { TextEditor } from "../../../lib/components/text-editor/TextEditor";
 import { TextEditorConfiguration } from "../../../lib/components/text-editor/types";
@@ -74,6 +74,35 @@ describe("Regressions", () => {
     simulatePaste(editor, "id");
 
     expect(editor.getValue()).toBe(`SELECT id\nSELECT id\nSELECT id\n`);
+  });
+});
+
+describe("Autocomplete trigger", () => {
+  function typeSpace(editor: SqlTextEditor) {
+    const pos = editor.getValue().length;
+    editor.view.dispatch({
+      changes: { from: pos, insert: " " },
+      selection: EditorSelection.cursor(pos + 1),
+    });
+  }
+
+  it.each(["SELECT * FROM", "SELECT * FROM users JOIN", "UPDATE", "SELECT 1;\nUPDATE"])(
+    "opens completion after typing a space after %j",
+    (initialValue) => {
+      const editor = createEditor({ initialValue });
+      typeSpace(editor);
+      expect(completionStatus(editor.view.state)).not.toBeNull();
+    }
+  );
+
+  it.each([
+    "SELECT * FROM users FOR UPDATE",
+    "INSERT INTO users (id) VALUES (1) ON CONFLICT (id) DO UPDATE",
+    "INSERT INTO users (id) VALUES (1) ON DUPLICATE KEY UPDATE",
+  ])("does not open completion after typing a space after %j", (initialValue) => {
+    const editor = createEditor({ initialValue });
+    typeSpace(editor);
+    expect(completionStatus(editor.view.state)).toBeNull();
   });
 });
 

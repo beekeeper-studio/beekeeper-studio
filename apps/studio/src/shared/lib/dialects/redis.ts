@@ -8,6 +8,7 @@ export const RedisData: DialectData = {
   textEditorMode: 'text/x-redis',
   rawFilterPlaceholder: 'Search',
   disabledFeatures: {
+    dropDatabase: true,
     manualCommit: true,
     resultEditing: true,
     readOnlyPrimaryKeys: true,

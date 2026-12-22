@@ -83,6 +83,14 @@ export default {
     type: Boolean,
     default: false
   },
+  /**
+   * Open completions while typing. When false they only open on request
+   * (Ctrl+Space). Read when the editor is created.
+   */
+  activateOnTyping: {
+    type: Boolean,
+    default: true
+  },
   paramTypes: {
     type: Object as PropType<Options["paramTypes"]>,
   },

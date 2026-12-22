@@ -53,4 +53,25 @@ describe("CSV Exporter", () => {
     expect(parsed.length).toBe(3)
     expect(Object.keys(parsed[0])).toStrictEqual(['name'])
   })
+
+  it("keeps every column of a query whose columns share a name", async () => {
+    const filename = tmp.tmpNameSync()
+    const exporter = new JsonExporter(
+      filename,
+      util.connection,
+      null,
+      'SELECT 1 AS num, 2 AS num, 3 AS num UNION ALL SELECT 4, 5, 6',
+      'dupes',
+      [],
+      { deleteOnAbort: true, chunkSize: 1 },
+      { prettyprint: false }
+    )
+    await exporter.exportToFile()
+    const parsed = JSON.parse(fs.readFileSync(filename, { encoding: 'utf-8' }))
+    // JSON needs distinct keys, the same ones every JSON copy and download uses
+    expect(parsed).toEqual([
+      { num: 1, num_2: 2, num_3: 3 },
+      { num: 4, num_2: 5, num_3: 6 },
+    ])
+  })
 })

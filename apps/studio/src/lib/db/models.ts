@@ -165,12 +165,29 @@ export interface TableResult {
   fields: BksField[];
 }
 
+export interface DropDatabaseResult { name: string; error?: string }
+
 export interface BksField {
   name: string;
   bksType: BksFieldType;
 }
 
-export type BksFieldType = 'BINARY' | 'UNKNOWN' | 'OBJECTID' | 'SURREALID';
+export type BksFieldType = 'UNKNOWN' |
+  'BINARY' |
+  'OBJECTID' |
+  'SURREALID' |
+  'STRING' |
+  'NUMBER' |
+  'INTEGER' |
+  'FLOAT' |
+  'DECIMAL' |
+  'BOOLEAN' |
+  'DATETIME' |
+  'DURATION' |
+  'UUID' |
+  'OBJECT' |
+  'ARRAY' |
+  'GEOMETRY';
 
 export interface TableChanges {
   inserts: TableInsert[];

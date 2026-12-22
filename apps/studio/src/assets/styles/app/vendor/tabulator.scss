@@ -71,6 +71,12 @@ $cell-padding:           $gutter-w;
         }
       }
     }
+    &.deleted,
+    &.edit-error {
+      i.fk-link:hover {
+        background: var(--bg-hover-a);
+      }
+    }
     &.row-moved {
       .tabulator-cell {
         background: var(--primary-bg-a) !important;
@@ -111,7 +117,9 @@ $cell-padding:           $gutter-w;
     background-color: transparent;
   }
   &.tabulator-range-highlight .tabulator-cell.tabulator-frozen.tabulator-range-row-header {
-    background: var(--table-header-highlight-bg) !important;
+    // The highlight token is translucent; layer it over the opaque table
+    // background so scrolled cells don't show through the frozen header.
+    background: linear-gradient(var(--table-header-highlight-bg), var(--table-header-highlight-bg)), var(--table-bg) !important;
     color: var(--table-header-highlight-fg);
   }
   &.tabulator-range-selected .tabulator-cell.tabulator-frozen.tabulator-range-row-header {
@@ -218,6 +226,10 @@ $cell-padding:           $gutter-w;
       color: var(--table-cell-fg);
     }
     &.tabulator-editing {
+      // Tabulator's theme puts a 1px border on the cell being edited. The cell
+      // sizes to its editor (height: auto below), so that border made the row
+      // 2px taller for as long as the edit lasted.
+      border: 0;
       box-shadow: inset 0 -1px var(--text)!important;
       background: var(--table-cell-editing-bg);
       padding-left: 0;
@@ -269,10 +281,26 @@ $cell-padding:           $gutter-w;
 
     .cell-link-wrapper {
       display: flex;
-      justify-content: space-between;
-      align-items: center;
-      :not(.fk-link) {
-        flex-grow: 1;
+
+      .cell-link-text {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    }
+
+    &.text-right {
+      .cell-link-wrapper {
+        justify-content: flex-end;
+
+        &:has(i.fk-link)::after {
+          content: '';
+          flex: 0 1000000000 1.4rem;
+        }
+      }
+
+      &.foreign-key .null-value {
+        margin-right: 1.4rem;
       }
     }
   }
@@ -341,16 +369,25 @@ $cell-padding:           $gutter-w;
   i.fk-link {
     display:none;
     position: absolute;
-    right: 5px;
-    background: var(--table-bg);
+    top: 50%;
+    right: 0.4rem;
+    padding: 0.29rem;
+    border-radius: 0.29rem;
+    transform: translateY(-50%);
     cursor: pointer;
     color: var(--text-muted);
-    font-size: 14px;
+    font-size: 1rem;
   }
   &:hover {
+    .tabulator-cell > .cell-link-wrapper:has(i.fk-link)::after {
+      content: '';
+      flex: 0 0 1.4rem;
+    }
+
     i.fk-link {
       display: inline-block;
       &:hover {
+        background: var(--table-cell-bg-hover);
         color: var(--text);
       }
     }
@@ -761,8 +798,8 @@ $cell-padding:           $gutter-w;
   background: var(--menu-bg);
   color: var(--menu-fg);
   box-shadow: var(--panel-shadow);
-  border: none;
-  border-radius: 6px;
+  border: var(--menu-border);
+  border-radius: var(--menu-border-radius);
   min-width: 150px;
   padding: 0.3rem 0;
 

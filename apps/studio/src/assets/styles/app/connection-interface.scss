@@ -8,13 +8,12 @@
 .app-version {
   display: flex;
   justify-content: center;
+  --link-fg: var(--gray-8);
   a {
-    color: var(--gray-8);
     // font-style: italic;
     line-height: 2;
   }
 }
-
 
 // Connection Body
 // --------------------------------
@@ -36,13 +35,16 @@
   .small-wrap {
     @include small-wrap;
   }
+  .connection-form-card {
+    background: var(--connection-form-card-bg);
+  }
   .card-flat {
     margin: $gutter-w 0;
     &[class*="connection-label-color"] {
       position: relative;
       padding-top: 2.5rem;
       &::before {
-        content: '';
+        content: "";
         position: absolute;
         inset: 0 0 auto;
         height: 1rem;
@@ -67,7 +69,6 @@
   .text-connect {
     padding-top: 0.25rem;
   }
-
 
   label {
     .material-icons.has-tooltip {
@@ -148,7 +149,7 @@
 .advanced-connection-settings {
   display: flex;
   flex-direction: column;
-  background: var(--bg-base);
+  background: var(--bg-subtle-a);
   border-radius: 8px;
   margin: $gutter-w 0;
   padding: $gutter-w ($gutter-w * 1.25);
@@ -159,7 +160,6 @@
     margin-bottom: -$gutter-h;
   }
   &.bastion-host {
-
     .advanced-heading {
       font-size: 0.831rem;
       font-weight: 500;
@@ -219,4 +219,10 @@
 }
 .form-group-password {
   position: relative;
+}
+
+.save-add-database {
+  .save-actions {
+    margin-top: 16px;
+  }
 }

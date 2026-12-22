@@ -72,6 +72,7 @@ export const CassandraData: DialectData = {
   requireDataset: false,
   textEditorMode: "text/x-cassandra",
   disabledFeatures: {
+    dropDatabase: true,
     manualCommit: true,
     shell: true,
     defaultValue: true,

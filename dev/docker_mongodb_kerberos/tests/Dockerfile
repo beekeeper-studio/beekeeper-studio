@@ -1,4 +1,4 @@
-# Self-contained Jest runner for the MongoDB Kerberos integration test. Carries the MIT
+# Self-contained Vitest runner for the MongoDB Kerberos integration test. Carries the MIT
 # Kerberos client (kinit/klist/kdestroy the spec shells out to), the GSSAPI SASL plugin the
 # mongodb driver's native `kerberos` module needs, mongosh (for a GSSAPI pre-flight), and
 # Electron's runtime shared libraries (the harness launches `electron` with
@@ -25,8 +25,9 @@ RUN set -eux; \
     apt-get install -y --no-install-recommends mongodb-mongosh; \
     rm -rf /var/lib/apt/lists/*
 
-# yarn 1.x ships with the node image; corepack is a belt-and-suspenders fallback.
-RUN corepack enable
+RUN curl -fsSL https://mise.run | MISE_INSTALL_PATH=/usr/local/bin/mise sh
+ENV MISE_TRUSTED_CONFIG_PATHS=/app \
+    PATH="/root/.local/share/mise/shims:${PATH}"
 
 COPY tests/entrypoint.sh /usr/local/bin/run-kerberos-tests.sh
 RUN chmod +x /usr/local/bin/run-kerberos-tests.sh

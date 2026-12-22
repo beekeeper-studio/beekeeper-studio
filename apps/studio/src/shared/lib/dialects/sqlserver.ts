@@ -30,6 +30,7 @@ const UNWRAPPER = /^"(.*)"$/
 
 export const SqlServerData: DialectData = {
   sqlLabel: "SQL",
+  systemDatabases: ["master", "model", "msdb", "tempdb"],
   defaultSchema: 'dbo',
   columnTypes: types.map((t) => new ColumnType(t, supportsLength.includes(t), defaultLength(t))),
   constraintActions: [...defaultConstraintActions],
@@ -57,6 +58,7 @@ export const SqlServerData: DialectData = {
   textEditorMode: "text/x-mssql",
   disabledFeatures: {
     shell: true,
+    comments: true,
     alter: {
       multiStatement: true,
       renameSchema: true,
