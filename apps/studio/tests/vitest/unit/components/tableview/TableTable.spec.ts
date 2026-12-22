@@ -146,6 +146,68 @@ describe("TableTable.vue — buildPendingInserts", () => {
   });
 });
 
+// The JSON sidebar debounces edits, so another row can be selected by the time
+// one arrives here. It must never be written to that other row.
+describe("TableTable.vue — handleJsonValueChange", () => {
+  const { handleJsonValueChange, idForRow } = (TableTable as any).options.methods;
+
+  /** `ids` are the primary keys of the loaded rows, in order. */
+  function setup(ids: unknown[], selectedIndex: number) {
+    const rows = ids.map((id, index) => {
+      const setValue = vi.fn();
+      return { data: { id }, position: index + 1, setValue, getCell: () => ({ setValue }) };
+    });
+    const ctx = {
+      editable: true,
+      primaryKeys: ["id"],
+      table: { columns: [{ columnName: "doc", dataType: "jsonb" }] },
+      idForRow,
+      positionRowOf: (row: any) => row.position,
+      tabulator: { searchRows: (matches: any) => rows.filter((row) => matches(row.data)) },
+      selectedRow: rows[selectedIndex],
+      selectedRowId: "",
+      selectedRowPosition: selectedIndex + 1,
+    };
+    ctx.selectedRowId = idForRow.call(ctx, rows[selectedIndex].data);
+
+    return {
+      change: (rowId: string, rowPos: number) =>
+        handleJsonValueChange.call(ctx, { key: "doc", value: { a: 1 }, rowId, rowPos }),
+      /** Indexes of the rows that have been written to */
+      written: () => rows.flatMap((row, index) => row.setValue.mock.calls.map(() => index)),
+      rows,
+    };
+  }
+
+  it("writes to the selected row", () => {
+    const { change, written, rows } = setup([1, 2], 0);
+    change("1", 1);
+    expect(written()).toEqual([0]);
+    expect(rows[0].setValue).toHaveBeenCalledWith('{"a":1}');
+  });
+
+  it("writes to the edited row when another row is selected", () => {
+    const { change, written } = setup([1, 2], 1);
+    change("1", 1);
+    expect(written()).toEqual([0]);
+  });
+
+  it("tells new rows without a primary key apart", () => {
+    const { change, written } = setup([1, null, null], 2);
+    change("", 2);
+    expect(written()).toEqual([1]);
+  });
+
+  it.each([
+    ["is no longer loaded", "9", 1],
+    ["has moved", "1", 5],
+  ])("discards the edit when the edited row %s", (_name, rowId, rowPos) => {
+    const { change, written } = setup([1, 2], 1);
+    change(rowId, rowPos);
+    expect(written()).toEqual([]);
+  });
+});
+
 // Regression coverage for #4567.
 // `refreshTable()` used to re-fetch table KEYS but not column metadata, so a
 // column rename was invisible after Refresh until the connection was reopened.

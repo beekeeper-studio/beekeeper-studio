@@ -123,6 +123,7 @@ export default Vue.extend({
       default: () => []
     },
     dataId: [String, Number],
+    dataPos: Number,
     title: String,
     reinitialize: null,
     signs: {
@@ -446,18 +447,19 @@ export default Vue.extend({
         this.partialReadonly.extensions(this.editableRanges),
       ]
     },
-    handleEditableRangeChange: _.debounce(function (range, value) {
+    handleEditableRangeChange(range, value) {
+      const original = this.filter ? _.get(this.value, range.id) : null
+      const filtered = this.filter ? _.get(this.filteredValue, range.id) : null
+      this.emitRangeChange(range, value, this.dataId, this.dataPos, original, filtered)
+    },
+    emitRangeChange: _.debounce(function (range, value, rowId, rowPos, original, filtered) {
       this.editableRangeErrors = []
       try {
         let parsed = JSON.parse(value)
-        if (this.filter) {
-          parsed = restoreFilteredProps(
-            parsed,
-            _.get(this.value, range.id),
-            _.get(this.filteredValue, range.id)
-          )
+        if (filtered) {
+          parsed = restoreFilteredProps(parsed, original, filtered)
         }
-        this.$emit("bks-json-value-change", {key: range.id, value: parsed});
+        this.$emit("bks-json-value-change", {key: range.id, value: parsed, rowId, rowPos });
       } catch (error) {
         this.editableRangeErrors.push({ id: range.id, error, from: range.from, to: range.to })
       }

@@ -24,7 +24,7 @@ function mountViewer(propsData: Record<string, unknown>) {
   return shallowMount(JsonViewer as any, {
     localVue,
     store,
-    propsData: { dataId: 1, binaryEncoding: "hex", ...propsData },
+    propsData: { dataId: "1", dataPos: 1, binaryEncoding: "hex", ...propsData },
     stubs: ["x-button", "x-menu", "x-menuitem", "x-label"],
   });
 }
@@ -56,6 +56,8 @@ describe("JsonViewer editing", () => {
     const data = { bigtext: LONG, nested: { big: LONG }, s: "abc", n: 5, flag: true };
     const wrapper = mountViewer({ value: { id: 1, data }, editablePaths: ["data"] });
     expect(edit(wrapper, "data", from as string, to as string)).toEqual({
+      rowId: "1",
+      rowPos: 1,
       key: "data",
       value: { ...data, ...(changed as object) },
     });
@@ -103,6 +105,8 @@ describe("JsonViewer editing", () => {
       doc: { 1: { total: 5 }, 2: { total: 7 } },
     });
     expect(edit(wrapper, "doc", '"total": 5', '"total": 6')).toEqual({
+      rowId: "1",
+      rowPos: 1,
       key: "doc",
       value: { ...doc, 1: { total: 6, note: "first" } },
     });
@@ -156,5 +160,36 @@ describe("JsonViewer editing", () => {
     expect(vm.markers).toHaveLength(2);
     expect(vm.markers[0]).toBe(marker);
     expect(vm.markers[1].type).toBe("error");
+  });
+
+  describe("when something changes before the debounce fires", () => {
+    const rowOne = { data: { hidden: "one", short: "abc" } };
+    const rowTwo = { data: { hidden: "two", short: "def" } };
+
+    /** Edit `short` in row one, apply the new props, then let the debounce fire. */
+    async function editThenChange(filter: string, props: Record<string, unknown>) {
+      const wrapper = mountViewer({ value: rowOne, editablePaths: ["data"], filter });
+      const vm = wrapper.vm as any;
+      const text = JSON.stringify(JSON.parse(vm.text).data).replace("abc", "xyz");
+      vm.handleEditableRangeChange(vm.editableRanges[0], text);
+      await wrapper.setProps(props);
+      expect(wrapper.emitted("bks-json-value-change")).toBeUndefined();
+      vi.advanceTimersByTime(300);
+      return wrapper.emitted("bks-json-value-change");
+    }
+
+    const expected = [[{ rowId: "1", rowPos: 1, key: "data", value: { hidden: "one", short: "xyz" } }]];
+
+    it.each(["", "short"])("emits the row that was edited (filter: '%s')", async (filter) => {
+      expect(await editThenChange(filter, { dataId: "2", dataPos: 2, value: rowTwo })).toEqual(expected);
+    });
+
+    it.each([
+      ["cleared", "short", ""],
+      ["changed", "short", "hidden"],
+      ["added", "", "short"],
+    ])("keeps hidden keys when the filter is %s", async (_name, before, after) => {
+      expect(await editThenChange(before, { filter: after })).toEqual(expected);
+    });
   });
 });

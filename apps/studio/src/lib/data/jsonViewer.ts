@@ -1,13 +1,13 @@
 import { TableKey } from "@/shared/lib/dialects/models";
 import _ from "lodash";
 import rawLog from "@bksLogger";
-import globals from '@/common/globals'
 import { LineGutter } from "../editor/utils";
 import { toRegexSafe } from "@/common/utils";
-import { Decoration, EditorView, WidgetType } from "@codemirror/view";
+import { Decoration, WidgetType } from "@codemirror/view";
 
 export interface UpdateOptions {
   dataId: number | string;
+  dataPos: number;
   value: Record<string, unknown>;
   expandablePaths: string[];
   signs: Record<string, LineGutter["type"]>;
