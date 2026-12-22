@@ -146,6 +146,7 @@ export default Vue.extend({
       wrapText: false,
       persistJsonFold: persistJsonFold(),
       partialReadonly: partialReadonly(),
+      pendingChanges: []
     };
   },
   watch: {
@@ -450,19 +451,37 @@ export default Vue.extend({
     handleEditableRangeChange(range, value) {
       const original = this.filter ? _.get(this.value, range.id) : null
       const filtered = this.filter ? _.get(this.filteredValue, range.id) : null
-      this.emitRangeChange(range, value, this.dataId, this.dataPos, original, filtered)
+
+      // discard pending changes to the same row
+      this.pendingChanges = this.pendingChanges.filter((c) =>
+        c.range.id !== range.id || c.rowId !== this.dataId || c.rowPos !== this.dataPos
+      )
+
+      this.pendingChanges.push({
+        range,
+        value,
+        rowId: this.dataId,
+        rowPos: this.dataPos,
+        original,
+        filtered
+      });
+
+      this.emitRangeChange()
     },
-    emitRangeChange: _.debounce(function (range, value, rowId, rowPos, original, filtered) {
+    emitRangeChange: _.debounce(function () {
       this.editableRangeErrors = []
-      try {
-        let parsed = JSON.parse(value)
-        if (filtered) {
-          parsed = restoreFilteredProps(parsed, original, filtered)
+      this.pendingChanges.map(({ range, value, rowId, rowPos, original, filtered}) => {
+        try {
+          let parsed = JSON.parse(value)
+          if (filtered) {
+            parsed = restoreFilteredProps(parsed, original, filtered)
+          }
+          this.$emit("bks-json-value-change", {key: range.id, value: parsed, rowId, rowPos });
+        } catch (error) {
+          this.editableRangeErrors.push({ id: range.id, error, from: range.from, to: range.to })
         }
-        this.$emit("bks-json-value-change", {key: range.id, value: parsed, rowId, rowPos });
-      } catch (error) {
-        this.editableRangeErrors.push({ id: range.id, error, from: range.from, to: range.to })
-      }
+      });
+      this.pendingChanges = [];
     }, 250),
   },
   mounted() {

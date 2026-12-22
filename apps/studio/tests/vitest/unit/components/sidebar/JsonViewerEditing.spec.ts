@@ -6,6 +6,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
  */
 import { createLocalVue, shallowMount } from "@vue/test-utils";
 import Vuex from "vuex";
+import { EditorState } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
 import JsonViewer from "@/components/sidebar/JsonViewer.vue";
 import { restoreFilteredProps } from "@/lib/data/jsonViewer";
 
@@ -190,6 +192,91 @@ describe("JsonViewer editing", () => {
       ["added", "", "short"],
     ])("keeps hidden keys when the filter is %s", async (_name, before, after) => {
       expect(await editThenChange(before, { filter: after })).toEqual(expected);
+    });
+  });
+
+  describe("when several edits are made before the debounce fires", () => {
+    const value = { a: { x: "foo" }, b: { x: "foo" } };
+
+    function setup() {
+      const wrapper = mountViewer({ value, editablePaths: ["a", "b"] });
+      const vm = wrapper.vm as any;
+      return {
+        wrapper,
+        vm,
+        type: (id: string, text: string) =>
+          vm.handleEditableRangeChange(vm.editableRanges.find((r: any) => r.id === id), text),
+        /** Let the debounce fire and return only what it emitted. */
+        flush() {
+          const before = (wrapper.emitted("bks-json-value-change") ?? []).length;
+          vi.advanceTimersByTime(300);
+          return (wrapper.emitted("bks-json-value-change") ?? []).slice(before).map(([e]) => e);
+        },
+      };
+    }
+
+    const change = (key: string, x: string, row = 1) =>
+      ({ rowId: String(row), rowPos: row, key, value: { x } });
+
+    it("emits every column changed by Replace All", () => {
+      const { vm, flush } = setup();
+      const view = new EditorView({
+        state: EditorState.create({
+          doc: vm.text,
+          extensions: vm.partialReadonly.extensions(vm.editableRanges),
+        }),
+      });
+      view.dispatch({
+        changes: [...vm.text.matchAll(/foo/g)].map((m: any) => ({
+          from: m.index, to: m.index + 3, insert: "bar",
+        })),
+        userEvent: "input.replace.all",
+      });
+      expect(flush()).toEqual([change("a", "bar"), change("b", "bar")]);
+      view.destroy();
+    });
+
+    it("emits edits to different rows with their own row", async () => {
+      const { wrapper, type, flush } = setup();
+      type("a", '{"x": "one"}');
+      await wrapper.setProps({ dataId: "2", dataPos: 2 });
+      type("a", '{"x": "two"}');
+      expect(flush()).toEqual([change("a", "one", 1), change("a", "two", 2)]);
+    });
+
+    it("emits only the latest edit to a column", () => {
+      const { type, flush } = setup();
+      type("a", '{"x": "b"}');
+      type("a", '{"x": "ba"}');
+      type("a", '{"x": "bar"}');
+      expect(flush()).toEqual([change("a", "bar")]);
+    });
+
+    it("doesn't emit an edit again after it has been emitted", async () => {
+      const { wrapper, type, flush } = setup();
+      type("a", '{"x": "one"}');
+      expect(flush()).toEqual([change("a", "one")]);
+      await wrapper.setProps({ dataId: "2", dataPos: 2 });
+      type("b", '{"x": "two"}');
+      expect(flush()).toEqual([change("b", "two", 2)]);
+    });
+
+    it("shows the error of an invalid column when another column is valid", () => {
+      const { vm, type, flush } = setup();
+      type("a", '{"x": }');
+      type("b", '{"x": "bar"}');
+      expect(flush()).toEqual([change("b", "bar")]);
+      expect(vm.editableRangeErrors.map((e: any) => e.id)).toEqual(["a"]);
+    });
+
+    it("clears the error once the column is valid again", () => {
+      const { vm, type, flush } = setup();
+      type("a", '{"x": }');
+      expect(flush()).toEqual([]);
+      expect(vm.editableRangeErrors).toHaveLength(1);
+      type("a", '{"x": "bar"}');
+      expect(flush()).toEqual([change("a", "bar")]);
+      expect(vm.editableRangeErrors).toEqual([]);
     });
   });
 });
