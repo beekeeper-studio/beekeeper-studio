@@ -89,7 +89,17 @@ describe("TableRelations", () => {
     const fromColumn = vm.tableColumns.find((c: any) => c && c.field === "fromColumn");
     const cell = { getRow: () => ({ getData: () => ({}) }) };
 
-    expect(fromColumn.editorParams.valuesLookup().map(valueOf)).toEqual(["a&b"]);
-    expect(vm.getTables(cell).map(valueOf)).toEqual(["x&y"]);
+    const fromColumnOptions = fromColumn.editorParams.valuesLookup();
+    const tables = vm.getTables(cell);
+
+    expect(fromColumnOptions.map(valueOf)).toEqual(["a&b"]);
+    expect(tables.map(valueOf)).toEqual(["x&y"]);
+    // The editor input takes its text from the label, so the label must be the
+    // raw name while only the dropdown item is HTML-escaped.
+    expect(fromColumnOptions.map((option: any) => option.label)).toEqual(["a&b"]);
+    expect(tables.map((option: any) => option.label)).toEqual(["x&y"]);
+    expect(fromColumn.editorParams.itemFormatter("a&b")).toBe("a&amp;b");
+    expect(vm.tableColumns.find((c: any) => c && c.field === "toSchema")
+      .editorParams.itemFormatter("a<b")).toBe("a&lt;b");
   });
 });

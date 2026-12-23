@@ -114,7 +114,10 @@ import { StructureCopyMixin } from '@/mixins/structureCopy';
 import { StructureFilterMixin } from '@/mixins/structureFilter';
 import { copyCellMenu } from '@/lib/menu/tableMenu';
 
-const listOption = (value: string) => ({ label: escapeHtml(value), value })
+// Tabulator writes an option's label into the editor input while editing, so
+// labels must stay unescaped there. Escape only the dropdown item HTML.
+const listOption = (value: string) => ({ label: value, value })
+const listItemFormatter = (label: string) => escapeHtml(label) ?? ''
 
 export default Vue.extend({
   mixins: [SelectableCellMixin, StructureCopyMixin, StructureFilterMixin],
@@ -201,7 +204,8 @@ export default Vue.extend({
           editor: 'list',
           editorParams: {
             // @ts-expect-error Incorrectly typed
-            valuesLookup: () => this.table.columns.map((c) => listOption(c.columnName))
+            valuesLookup: () => this.table.columns.map((c) => listOption(c.columnName)),
+            itemFormatter: listItemFormatter
           },
           contextMenu: copyCellMenu,
           cellDblClick: (e, cell) => this.handleCellDoubleClick(cell)
@@ -213,7 +217,8 @@ export default Vue.extend({
           editable,
           editor: 'list' as any,
           editorParams: {
-            valuesLookup: () => this.schemas.map((s) => listOption(s))
+            valuesLookup: () => this.schemas.map((s) => listOption(s)),
+            itemFormatter: listItemFormatter
           },
           contextMenu: copyCellMenu,
           cellEdited: (cell) => cell.getRow().getCell('toTable')?.setValue(null)
@@ -225,7 +230,8 @@ export default Vue.extend({
           editor: 'list',
           // @ts-expect-error Incorrectly typed
           editorParams: {
-            valuesLookup: this.getTables
+            valuesLookup: this.getTables,
+            itemFormatter: listItemFormatter
           },
           cellEdited: (cell) => cell.getRow().getCell('toColumn')?.setValue(null),
           contextMenu: copyCellMenu,
@@ -238,7 +244,8 @@ export default Vue.extend({
           editor: 'list',
           // @ts-expect-error Incorrectly typed
           editorParams: {
-            valuesLookup: this.getColumns
+            valuesLookup: this.getColumns,
+            itemFormatter: listItemFormatter
           },
           contextMenu: copyCellMenu,
           cellDblClick: (e, cell) => this.handleCellDoubleClick(cell)
