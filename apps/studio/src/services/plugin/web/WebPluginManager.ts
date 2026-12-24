@@ -279,6 +279,7 @@ export default class WebPluginManager {
       utility: this.utilityConnection,
       log: rawLog.scope(`Plugin:${snapshot.manifest.id}`),
       pluginOrigin: snapshot.origin,
+      pluginVerified: snapshot.verified === true,
       appVersion: this.appVersion,
       fileHelpers: this.fileHelpers,
       noty: this.noty,
