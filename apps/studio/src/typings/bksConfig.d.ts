@@ -77,6 +77,20 @@ declare interface IBksConfig {
                 quoted: any[];
             };
         };
+        db2: {
+            allowSkipToLastPage: boolean;
+            autoRollbackWarningWindow: number;
+            autocompleteQuoteCharacter: number;
+            manualTransactionTimeout: number;
+            maxConnections: number;
+            maxReservedConnections: number;
+            paramTypes: {
+                named: string[];
+                numbered: any[];
+                positional: boolean;
+                quoted: any[];
+            };
+        };
         default: {
             allowSkipToLastPage: boolean;
             autoRollbackWarningWindow: number;

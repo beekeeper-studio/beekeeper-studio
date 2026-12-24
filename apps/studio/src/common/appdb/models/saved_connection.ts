@@ -119,6 +119,9 @@ export class DbConnectionBase extends ApplicationEntity {
       case 'firebird':
         port = 3050
         break
+      case 'db2':
+        port = 50000
+        break
       case 'sqlanywhere':
         port = 2638
         break

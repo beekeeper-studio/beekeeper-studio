@@ -176,6 +176,17 @@ export const CLIENTS: ClientConfig[] = [
     ],
   },
   {
+    key: 'db2',
+    name: 'IBM Db2',
+    defaultPort: 50000,
+    defaultDatabase: 'SAMPLE',
+    disabledFeatures: [
+      'server:socketPath',
+      'server:socketPathWithCustomPort',
+      'server:domain',
+    ],
+  },
+  {
     key: 'firebird',
     name: 'Firebird',
     defaultPort: 3050,
