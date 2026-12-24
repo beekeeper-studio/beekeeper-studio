@@ -943,7 +943,8 @@ export class PostgresClient extends BasicDatabaseClient<QueryResult, PoolClient>
       params: qs.params,
       connector: this.connector,
       chunkSize,
-      dataTypes: this.dataTypes
+      dataTypes: this.dataTypes,
+      buffered: this.needsBufferedCursor()
     }
 
     return {
@@ -959,7 +960,8 @@ export class PostgresClient extends BasicDatabaseClient<QueryResult, PoolClient>
       params: [],
       connector: this.connector,
       chunkSize,
-      dataTypes: this.dataTypes
+      dataTypes: this.dataTypes,
+      buffered: this.needsBufferedCursor()
     }
 
     return {
@@ -1226,6 +1228,13 @@ export class PostgresClient extends BasicDatabaseClient<QueryResult, PoolClient>
       rowCount: rowCount,
       affectedRows: !isSelect && !isNaN(data.rowCount) ? data.rowCount : undefined,
     };
+  }
+
+  // CockroachDB before 22.2 rejects the Flush pg-cursor sends during portal
+  // execution, so streaming table exports there needs a non-portal cursor.
+  needsBufferedCursor(): boolean {
+    const isCockroach = this.version?.version?.toLowerCase().includes('cockroachdb')
+    return Boolean(isCockroach && this.version.number < 220200)
   }
 
   buildSelectTopQueries(options: STQOptions): STQResults {
