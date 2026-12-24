@@ -41,6 +41,10 @@ If you’d rather create a new table, flip the toggle. You can only follow one p
 - Choose the file to import.  
 - Decide whether to trim whitespace from each cell.  
 - Beekeeper auto-detects separators and sets sensible defaults — you can override them.  
+- For CSV files, the **File Encoding** is detected automatically — you can override it.  
+  - UTF-8 files, and UTF-16 files that start with a byte order mark, are recognized. Any other file is assumed to be Windows-1252, and the form says so.  
+  - If the preview shows the wrong characters, choose the encoding the file was saved in.  
+  - An import stops before writing anything if the file is not valid in the selected encoding.  
 - Specify which values in the file should be treated as `NULL`.  
 - Use the preview option to see the first 10 rows with current settings applied.  
 - When ready, click **Map To Table** to continue.

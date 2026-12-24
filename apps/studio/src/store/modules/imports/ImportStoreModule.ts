@@ -13,6 +13,7 @@ interface ImportOptions {
   truncateTable: boolean
   useHeaders: boolean
   fileType: string
+  encoding: string | null
   table: TableOrView | null
   importMap: ImportMap[] | null
   sheet: string | null

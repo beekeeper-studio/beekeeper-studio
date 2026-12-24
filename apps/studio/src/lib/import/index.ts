@@ -2,6 +2,7 @@ import _ from 'lodash'
 import rawLog from '@bksLogger'
 import { BasicDatabaseClient } from '../db/clients/BasicDatabaseClient';
 import { TableOrView } from '../db/models';
+import { DetectedEncoding } from './encodings';
 const log = rawLog.scope('import-file')
 
 export default class Import {
@@ -165,6 +166,10 @@ export default class Import {
 
   async getSheets(): Promise<any> {
     throw new Error("Method 'getSheets()' must be implemented but is Excel only")
+  }
+
+  async detectEncoding(): Promise<DetectedEncoding> {
+    throw new Error("Method 'detectEncoding()' must be implemented but is CSV only")
   }
 
   checkDataType (data) {

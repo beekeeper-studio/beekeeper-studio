@@ -1,5 +1,6 @@
 import { TableColumn } from "@/lib/db/models";
 import ImportClass from '@/lib/import'
+import { DetectedEncoding } from '@/lib/import/encodings'
 import { getImporterClass } from '@commercial/backend/lib/import/utils'
 import { ImportOptions } from '@commercial/backend/lib/import/models'
 import { checkConnection, errorMessages, state } from "@/handlers/handlerState"
@@ -27,6 +28,7 @@ export interface IImportHandlers {
   'import/init': ({ sId, options }: { sId: string, options: ImportOptions }) => Promise<string>,
   'import/allowChangeSettings': ({ sId, id }: { sId: string, id: string }) => Promise<any>,
   'import/excel/getSheets': ({ sId, id }: { sId: string, id: string }) => Promise<any>,
+  'import/detectEncoding': ({ sId, id }: { sId: string, id: string }) => Promise<DetectedEncoding>,
   'import/setOptions': ({ sId, id, options }: { sId: string, id: string, options: ImportOptions }) => Promise<any>,
   'import/getFilePreview': ({ sId, id }: { sId: string, id: string }) => Promise<PreviewData>,
   'import/generateColumnTypesFromFile': ({ sId, id }: { sId: string, id: string }) => Promise<PreviewData>,
@@ -57,6 +59,11 @@ export const ImportHandlers: IImportHandlers = {
   'import/excel/getSheets': async function({ sId, id }: {sId: string, id: string}) {
     const importer = getImporter(id, sId)
     return await importer.getSheets()
+  },
+
+  'import/detectEncoding': async function({ sId, id }: {sId: string, id: string}) {
+    const importer = getImporter(id, sId)
+    return await importer.detectEncoding()
   },
 
   'import/setOptions': async function({ sId, options, id }: { options: ImportOptions, sId: string, id: string}) {

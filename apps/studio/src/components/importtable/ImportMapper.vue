@@ -46,6 +46,15 @@
       </div>
     </form>
     <div
+      class="alert alert-danger"
+      v-if="fileError"
+    >
+      <i class="material-icons">error_outline</i>
+      <div class="alert-body">
+        {{ fileError }}
+      </div>
+    </div>
+    <div
       class="mapper-wrapper"
       :class="{ 'mapper-wrapper--create': createTable }"
       ref="tabulator"
@@ -101,7 +110,8 @@ export default {
       createTable: false,
       importOptions: null,
       newTableName: null,
-      newTableSchema: null
+      newTableSchema: null,
+      fileError: null
     }
   },
   computed: {
@@ -477,7 +487,12 @@ export default {
         this.importerId = importOptions.importProcessId
       }
 
-      this.initTabulator()
+      this.fileError = null
+      try {
+        await this.initTabulator()
+      } catch (err) {
+        this.fileError = `File could not be read: ${err.message}`
+      }
     },
   },
   mounted () {

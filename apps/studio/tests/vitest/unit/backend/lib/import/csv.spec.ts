@@ -3,11 +3,11 @@ import type { Mock } from "vitest";
 import CsvImporter from '@commercial/backend/lib/import/formats/csv'
 import Papa from 'papaparse'
 
-vi.mock('fs', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('fs')>()
-  const createReadStream = vi.fn().mockReturnValue('mock-stream')
-  return { ...actual, default: { ...actual, createReadStream }, createReadStream }
-})
+vi.mock('@commercial/backend/lib/import/fileEncoding', () => ({
+  detectFileEncoding: vi.fn().mockResolvedValue({ encoding: 'utf-8', guessed: false }),
+  validateFileEncoding: vi.fn().mockResolvedValue(undefined),
+  createDecodedStream: vi.fn(() => ({ destroy: vi.fn() })),
+}))
 
 vi.mock('papaparse', () => {
   const parse = vi.fn()

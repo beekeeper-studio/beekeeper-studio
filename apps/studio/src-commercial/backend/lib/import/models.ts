@@ -17,6 +17,8 @@ export interface ImportOptions {
   runAsUpsert: boolean
   useHeaders: boolean
   fileType: string
+  /** A TextDecoder label for text files. Detected from the file when null. */
+  encoding: string | null
   table: TableOrView
   importMap: ImportMap[] | null
   sheet: string | null

@@ -1,6 +1,7 @@
-import fs from 'fs'
 import Papa, { ParseLocalConfig, ParseResult } from 'papaparse'
 import Import from "@/lib/import"
+import { DetectedEncoding } from '@/lib/import/encodings'
+import { createDecodedStream, detectFileEncoding, validateFileEncoding } from '../fileEncoding'
 import rawLog from '@bksLogger'
 const log = rawLog.scope('CSVImporter')
 
@@ -11,7 +12,7 @@ export default class extends Import {
     super(filePath, options, connection, table)
   }
 
-  read(options: any, executeOptions?: any, fileToImport = null): Promise<any> {
+  async read(options: any, executeOptions?: any, fileToImport = null): Promise<any> {
     if (!options.preview) {
        options.chunk = (async ({ data, errors }, parser) => {
         if (!executeOptions.connection && !executeOptions.transaction && !executeOptions.request) {
@@ -71,11 +72,17 @@ export default class extends Import {
       }).bind(this);     
     }
 
-    // complete or error will tell the "importFile" function if it should commit or rollback
     const fileName = fileToImport ?? this.fileName
+    const encoding = this.options.encoding ?? (await detectFileEncoding(fileName)).encoding
+    // Fails before the first row is written if any part of the file is not valid in the encoding
+    if (!options.preview) await validateFileEncoding(fileName, encoding)
 
+    // complete or error will tell the "importFile" function if it should commit or rollback
     return new Promise((resolve, error) => {
+      const textStream = createDecodedStream(fileName, encoding)
       const complete = (result: ParseResult<any>) => {
+        // Papa keeps the stream flowing after an abort or the last preview row
+        textStream.destroy()
         resolve({
           aborted: result?.meta?.aborted,
           error: this.error,
@@ -84,7 +91,7 @@ export default class extends Import {
         })
       }
       try {
-        Papa.parse(fs.createReadStream(fileName), {...options, complete: complete.bind(this), error})
+        Papa.parse(textStream, {...options, complete, error})
       } catch (err) {
         error(err?.message ?? err)
       }
@@ -93,6 +100,10 @@ export default class extends Import {
 
   async getPreview(): Promise<void> {
     return await this.read(this.getImporterOptions({ isPreview: true }))
+  }
+
+  async detectEncoding(): Promise<DetectedEncoding> {
+    return await detectFileEncoding(this.fileName)
   }
 
   getImporterOptions({ isPreview = false }) {

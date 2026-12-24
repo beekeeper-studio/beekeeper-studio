@@ -23,6 +23,36 @@
             > Automatically Trim Whitespace
           </label>
         </div>
+        <div
+          class="form-group"
+          v-if="hasEncoding"
+        >
+          <label for="import-encoding">File Encoding</label>
+          <select
+            id="import-encoding"
+            v-model="encoding"
+          >
+            <option :value="null">
+              {{ autoDetectLabel }}
+            </option>
+            <option
+              v-for="option in encodings"
+              :key="option.value"
+              :value="option.value"
+            >
+              {{ option.script ? `${option.name} (${option.script})` : option.name }}
+            </option>
+          </select>
+          <div
+            class="alert alert-warning"
+            v-if="encodingIsGuessed"
+          >
+            <i class="material-icons">error_outline</i>
+            <div class="alert-body">
+              Not valid UTF-8, so {{ detectedEncodingName }} is assumed. Choose another encoding if the preview shows the wrong characters.
+            </div>
+          </div>
+        </div>
         <toggle-form-area
           title="Auto Detect Separators"
           :hide-toggle="true"
@@ -202,6 +232,7 @@
   import FilePicker from '@/components/common/form/FilePicker.vue'
   import Mutators from '../../mixins/data_mutators'
   import ToggleFormArea from '../common/ToggleFormArea.vue'
+  import { ImportEncodings, encodingName } from '@/lib/import/encodings'
   export default {
     components: {
     FilePicker,
@@ -234,7 +265,10 @@
         isAutodetect: true,
         tabulator: null,
         sheetSelected: null,
-        sheets: []
+        sheets: [],
+        // null means the encoding detected from the file
+        encoding: null,
+        detectedEncoding: null
       }
     },
     computed: {
@@ -252,6 +286,26 @@
         if (this.fileName === null) return null
         const splitFile = this.fileName.split('.')
         return splitFile[splitFile.length - 1]
+      },
+      hasEncoding() {
+        return this.fileType === 'csv'
+      },
+      encodings() {
+        return ImportEncodings
+      },
+      detectedEncodingName() {
+        return this.detectedEncoding ? encodingName(this.detectedEncoding.encoding) : null
+      },
+      autoDetectLabel() {
+        return this.detectedEncodingName ? `Auto Detect (${this.detectedEncodingName})` : 'Auto Detect'
+      },
+      encodingIsGuessed() {
+        return this.encoding === null && Boolean(this.detectedEncoding?.guessed)
+      },
+      // Null leaves the importer to detect the encoding itself
+      importEncoding() {
+        if (!this.hasEncoding) return null
+        return this.encoding ?? this.detectedEncoding?.encoding ?? null
       }
     },
     watch: {
@@ -264,10 +318,15 @@
         this.importerId = await this.$util.send('import/init', { options: importOptions })
         this.tabulator = null
         this.isAutodetect = true
+        this.encoding = null
+        this.detectedEncoding = null
         this.allowChangeSettings = await this.$util.send('import/allowChangeSettings', { id: this.importerId })
         await this.setAutodetectOptions()
         if (importOptions.fileType === 'xlsx') {
           await this.setXLSX()
+        }
+        if (this.hasEncoding) {
+          await this.detectEncoding()
         }
         
         this.$emit('change', Boolean(this.fileName))
@@ -281,6 +340,16 @@
         this.sheets = await this.$util.send('import/excel/getSheets', { id: this.importerId })
         this.sheetSelected = this.sheets[0]
       },
+      async detectEncoding() {
+        const importerId = this.importerId
+        try {
+          const detectedEncoding = await this.$util.send('import/detectEncoding', { id: importerId })
+          // Detection reads the whole file, so another file may have been chosen since
+          if (importerId === this.importerId) this.detectedEncoding = detectedEncoding
+        } catch (err) {
+          this.$noty.error(`File encoding not detected: ${err.message}`)
+        }
+      },
       async previewFile() {
         const importOptions = {
           fileName: this.fileName,
@@ -291,11 +360,19 @@
           newlineCharacter: this.newlineCharacter,
           nullableValues: this.nullableValues,
           trimWhitespaces: this.trimWhitespaces,
-          useHeaders: true
+          useHeaders: true,
+          encoding: this.importEncoding
         }
 
         await this.$util.send('import/setOptions', { id: this.importerId, options: importOptions })
-        const { data, columns } = await this.$util.send('import/getFilePreview', { id: this.importerId })
+        let preview
+        try {
+          preview = await this.$util.send('import/getFilePreview', { id: this.importerId })
+        } catch (err) {
+          this.$noty.error(`File preview failed: ${err.message}`)
+          return
+        }
+        const { data, columns } = preview
         const tableColumns = columns.map(column =>
           ({
             ...column,
@@ -360,6 +437,7 @@
             trimWhitespaces: this.trimWhitespaces,
             useHeaders: true,
             fileType: this.fileType,
+            encoding: this.importEncoding,
             table: storeOptions.table,
             createNewTable: storeOptions.createNewTable
           }
