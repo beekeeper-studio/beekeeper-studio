@@ -187,6 +187,32 @@ describe("JsonViewer editing", () => {
     expect(vm.markers[0]).toMatchObject({ from: collapsed.from, to: collapsed.to });
   });
 
+  it("collapses long strings again when switching between new rows", async () => {
+    // New rows have no primary key, so only their position differs
+    const wrapper = mountViewer({ dataId: "", dataPos: 1, value: { bigtext: LONG } });
+    const vm = wrapper.vm as any;
+    const [collapsed] = vm.markers;
+    collapsed.decoration.spec.widget.toDOM().click();
+    expect(vm.markers[0].from).toEqual(collapsed.to);
+
+    await wrapper.setProps({ dataPos: 2 });
+    expect(vm.markers).toHaveLength(1);
+    expect(vm.markers[0]).toMatchObject({ from: collapsed.from, to: collapsed.to });
+  });
+
+  it("doesn't put Show less on another key when the expanded one is filtered out", async () => {
+    const wrapper = mountViewer({
+      value: { a: { keep: 1, big: LONG }, b: { big: "short" } },
+    });
+    const vm = wrapper.vm as any;
+    vm.markers[0].decoration.spec.widget.toDOM().click();
+    expect(vm.markers).toHaveLength(1);
+
+    await wrapper.setProps({ filter: "/keep|b\\.big/" });
+    expect(JSON.parse(vm.text)).toEqual({ a: { keep: 1 }, b: { big: "short" } });
+    expect(vm.markers).toEqual([]);
+  });
+
   it("doesn't recreate Show more markers when an edit is invalid", async () => {
     const wrapper = mountViewer({
       value: { data: { bigtext: LONG, n: 5 } },

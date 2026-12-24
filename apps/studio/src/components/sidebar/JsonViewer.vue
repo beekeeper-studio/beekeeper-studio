@@ -154,7 +154,7 @@ export default Vue.extend({
     hidden() {
       if (!this.hidden) this.reinitializeTextEditor++;
     },
-    dataId() {
+    rowKey() {
       // A restored path only makes sense for the row it was restored on.
       // Leaving them set means the next row pays for full binary conversion on
       // a path the user never expanded.
@@ -178,6 +178,9 @@ export default Vue.extend({
     },
   },
   computed: {
+    rowKey() {
+      return JSON.stringify([this.dataId, this.dataPos])
+    },
     sidebarTitle() {
       return this.title ?? "JSON Row Viewer"
     },
@@ -308,18 +311,19 @@ export default Vue.extend({
         if (this.expandablePaths.includes(path)) {
           return
         }
+        const position = this.sourceMap.pointers[JsonPointer.compile(path.split("."))]
+        if (!position) {
+          return
+        }
         try {
-          const line = findKeyPosition(this.text, path.split("."));
-          if (line === -1 || !this.lines[line]) return
-          const info = findValueInfo(this.lines[line]);
-          if (!info) return
+          const { line, column: ch } = position.valueEnd;
           const onClick = async () => {
             this.restoredTruncatedPaths = this.restoredTruncatedPaths.filter((p) => p !== path)
           }
           markers.push({
             type: "custom",
-            from: { line, ch: info.to },
-            to: { line, ch: info.to },
+            from: { line, ch },
+            to: { line, ch },
             decoration: createShowLessTextDecoration(onClick),
           });
         } catch (e) {
