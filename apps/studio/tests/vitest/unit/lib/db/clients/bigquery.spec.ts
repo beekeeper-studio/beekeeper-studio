@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { parseRowData } from '@/lib/db/clients/bigquery'
+import { BigQueryClient, parseRowData } from '@/lib/db/clients/bigquery'
+import { foreignKeyColumnsSql } from '@/lib/db/clients/bigquery/scripts'
 
 describe("BigQuery unit tests", () => {
   describe("parseRowData", () => {
@@ -64,6 +65,51 @@ describe("BigQuery unit tests", () => {
 
     it("should return an empty array for empty input", () => {
       expect(parseRowData([])).toEqual([])
+    })
+  })
+
+  describe("composite foreign keys", () => {
+    it("pairs referenced columns by position in the catalog query", () => {
+      const sql = foreignKeyColumnsSql('`dataset`').replace(/\s+/g, ' ')
+
+      expect(sql).toContain('JOIN `dataset`.INFORMATION_SCHEMA.TABLE_CONSTRAINTS AS pk_constraint')
+      expect(sql).toContain('JOIN `dataset`.INFORMATION_SCHEMA.KEY_COLUMN_USAGE AS pk')
+      expect(sql).toContain('pk.ordinal_position = f.position_in_unique_constraint')
+      expect(sql).toContain('t.column_name = pk.column_name')
+    })
+
+    it("groups rows returned for a composite key without cross-pairing columns", () => {
+      const client = new BigQueryClient(null, null)
+      const rows = [
+        {
+          constraint_name: 'order_lines_order_fk',
+          from_table: 'order_lines',
+          from_column: 'order_id',
+          ordinal_position: 1,
+          to_table: 'orders',
+          to_column: 'id',
+        },
+        {
+          constraint_name: 'order_lines_order_fk',
+          from_table: 'order_lines',
+          from_column: 'line_no',
+          ordinal_position: 2,
+          to_table: 'orders',
+          to_column: 'line_no',
+        },
+      ]
+
+      const keys = client['parseForeignKeys'](rows)
+
+      expect(keys).toHaveLength(1)
+      expect(keys[0]).toMatchObject({
+        constraintName: 'order_lines_order_fk',
+        fromTable: 'order_lines',
+        fromColumn: ['order_id', 'line_no'],
+        toTable: 'orders',
+        toColumn: ['id', 'line_no'],
+        isComposite: true,
+      })
     })
   })
 })
