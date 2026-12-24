@@ -89,6 +89,7 @@ describe("ResultTable.vue — editor modal shortcut", () => {
       focusOnFilterInput: vi.fn(),
       saveChanges: vi.fn(),
       copyToSql: vi.fn(),
+      selectAll: vi.fn(),
       pasteSelection: vi.fn(),
       openEditorMenuByShortcut: vi.fn(),
       nullTableSelection: vi.fn(),

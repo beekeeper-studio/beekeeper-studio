@@ -346,7 +346,7 @@ import { TableFilter } from '@/lib/db/models';
 import { LanguageData } from '../../lib/editor/languageData'
 import { escapeHtml, FormatterParams } from '@shared/lib/tabulator';
 import { pasteRange, readClipboardRows, copyActionsMenu, pasteActionsMenu, commonColumnMenu, createMenuItem, resizeAllColumnsToFixedWidth, resizeAllColumnsToFitContent, resizeAllColumnsToFitContentAction } from '@/lib/menu/tableMenu';
-import { selectedCells, tabulatorForTableData } from "@/common/tabulator";
+import { selectAllCells, selectedCells, tabulatorForTableData } from "@/common/tabulator";
 import { TransportTabulatorPersistence } from "@/common/transport/TransportTabulatorPersistence";
 import { getFilters, setFilters } from "@/common/transport/TransportOpenTab"
 import { ExpandablePath, parseRowDataForJsonViewer } from '@/lib/data/jsonViewer'
@@ -494,6 +494,7 @@ export default Vue.extend({
         'general.openInSqlEditor': this.copyToSql.bind(this),
         'general.copySelection': this.copySelection.bind(this),
         'general.pasteSelection': this.pasteSelection.bind(this),
+        'general.selectAll': this.selectAll.bind(this),
         'general.cloneSelection': this.cloneSelection.bind(this),
         'general.deleteSelection': this.deleteTableSelection.bind(this),
         'tableTable.pasteAsNewRows': this.pasteAsNewRowsShortcut.bind(this),
@@ -1130,6 +1131,12 @@ export default Vue.extend({
     copySelection() {
       if (!this.focusingTable()) return
       this.tabulator.copyRanges({ type: 'plain' })
+    },
+    selectAll(event: KeyboardEvent) {
+      if (!this.focusingTable()) return
+      // Keeps the Edit menu's Select All from also selecting the page text
+      event.preventDefault()
+      selectAllCells(this.tabulator)
     },
     async pasteSelection() {
       if (!this.focusingTable() || !this.editable) return
