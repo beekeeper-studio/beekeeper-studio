@@ -109,6 +109,48 @@ describe("Detail View", () => {
     expect(filtered3).toStrictEqual({ UPPER_CASE: "value3" });
   })
 
+  it("should keep objects with numeric keys as objects when filtering", () => {
+    const obj = {
+      doc: {
+        1: { total: 5, note: "first" },
+        2: { total: 7, note: "second" },
+        label: "totals by id",
+      },
+    };
+
+    expect(deepFilterObjectProps(obj, "total")).toStrictEqual({
+      doc: { 1: { total: 5 }, 2: { total: 7 } },
+    });
+    // Numeric and text keys matching together
+    expect(deepFilterObjectProps(obj, "/total|label/")).toStrictEqual({
+      doc: { 1: { total: 5 }, 2: { total: 7 }, label: "totals by id" },
+    });
+  })
+
+  it("should not pad large numeric keys when filtering", () => {
+    const obj = { doc: { 5000000: { total: 1, note: "x" } } };
+    expect(JSON.stringify(deepFilterObjectProps(obj, "total")))
+      .toBe('{"doc":{"5000000":{"total":1}}}');
+  })
+
+  it("should filter nested keys that contain dots", () => {
+    const obj = { doc: { "a.b": { total: 1, note: "x" }, a: { b: { note: "y" } } } };
+    expect(deepFilterObjectProps(obj, "total")).toStrictEqual({
+      doc: { "a.b": { total: 1 } },
+    });
+  })
+
+  it("should keep arrays whole when filtering", () => {
+    const obj = { doc: { totals: [{ a: 1 }, { b: 2 }], other: [1] } };
+    expect(deepFilterObjectProps(obj, "total")).toStrictEqual({
+      doc: { totals: [{ a: 1 }, { b: 2 }] },
+    });
+  })
+
+  it("should return an empty object when nothing matches the filter", () => {
+    expect(deepFilterObjectProps({ doc: { 1: { total: 5 } } }, "nope")).toStrictEqual({});
+  })
+
   it("should recursively iterate through a JSON object", () => {
     const obj = {
       a: 0,

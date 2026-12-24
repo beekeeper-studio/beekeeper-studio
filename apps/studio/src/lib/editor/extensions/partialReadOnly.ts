@@ -187,7 +187,7 @@ function isPositionInEditableRange(
 }
 
 // Transaction filter to prevent edits outside editable ranges
-const partialReadOnlyFilter = (editInRangeListener: EditInRangeListener) =>
+const partialReadOnlyFilter = () =>
   EditorState.transactionFilter.of((tr) => {
     if (!tr.docChanged) return tr;
 
@@ -209,17 +209,15 @@ const partialReadOnlyFilter = (editInRangeListener: EditInRangeListener) =>
 
     // Check each change in the transaction
     let hasInvalidEdit = false;
-    const validChanges: any[] = [];
 
-    tr.changes.iterChanges((fromA, toA, fromB, toB, inserted) => {
+    tr.changes.iterChanges((fromA, toA) => {
       const changeStart = fromA;
       const changeEnd = toA;
 
       // Check if the entire change is within an editable range
-      let editableRangeId: string | null = null;
       let isValidEdit = false;
 
-      for (const [rangeId, range] of state.ranges) {
+      for (const range of state.ranges.values()) {
         try {
           const from =
             tr.startState.doc.line(range.from.line + 1).from + range.from.ch;
@@ -228,7 +226,6 @@ const partialReadOnlyFilter = (editInRangeListener: EditInRangeListener) =>
 
           // Check if the entire change is within this editable range
           if (changeStart >= from && changeEnd <= to) {
-            editableRangeId = rangeId;
             isValidEdit = true;
             break;
           }
@@ -238,14 +235,7 @@ const partialReadOnlyFilter = (editInRangeListener: EditInRangeListener) =>
         }
       }
 
-      if (isValidEdit && editableRangeId) {
-        validChanges.push({
-          rangeId: editableRangeId,
-          from: changeStart,
-          to: changeEnd,
-          inserted,
-        });
-      } else {
+      if (!isValidEdit) {
         hasInvalidEdit = true;
       }
     });
@@ -253,40 +243,6 @@ const partialReadOnlyFilter = (editInRangeListener: EditInRangeListener) =>
     // If any change is invalid, reject the entire transaction
     if (hasInvalidEdit) {
       return [];
-    }
-
-    // Call the listener for valid edits
-    if (editInRangeListener && validChanges.length > 0) {
-      validChanges.forEach(({ rangeId, from, to, inserted }) => {
-        const range = state.ranges.get(rangeId);
-        if (range) {
-          // Calculate the range boundaries in the original document (before the change)
-          try {
-            const rangeFrom = tr.startState.doc.line(range.from.line + 1).from + range.from.ch;
-            const oldRangeTo = tr.startState.doc.line(range.to.line + 1).from + range.to.ch;
-
-            // Calculate the length change for this specific change
-            const lengthDiff = inserted.length - (to - from);
-            const newRangeTo = oldRangeTo + lengthDiff;
-
-            // Get the new value from the final document state
-            const newValue = tr.state.doc.sliceString(rangeFrom, newRangeTo);
-            editInRangeListener(range, newValue);
-          } catch (e) {
-            // Fallback: try to get the current range value from the final state
-            try {
-              const rangeFrom = tr.state.doc.line(range.from.line + 1).from + range.from.ch;
-              const rangeTo = tr.state.doc.line(range.to.line + 1).from + range.to.ch;
-              const newValue = tr.state.doc.sliceString(rangeFrom, rangeTo);
-              editInRangeListener(range, newValue);
-            } catch (e2) {
-              // Final fallback to inserted text
-              const newValue = inserted.toString();
-              editInRangeListener(range, newValue);
-            }
-          }
-        }
-      });
     }
 
     return tr;
@@ -357,7 +313,7 @@ const hoverPlugin = ViewPlugin.fromClass(class implements PluginValue {
 });
 
 // Update listener to handle selection changes and range updates
-const updateExtension = EditorView.updateListener.of((update) => {
+const updateExtension = (editInRangeListener: EditInRangeListener) => EditorView.updateListener.of((update) => {
   // Handle selection changes for highlighting (only if not hovering)
   if (update.selectionSet) {
     const state = update.state.field(partialReadonlyState);
@@ -389,7 +345,9 @@ const updateExtension = EditorView.updateListener.of((update) => {
         event.startsWith("input") ||
         event.startsWith("delete") ||
         event.startsWith("move") ||
-        event === "paste"
+        event === "paste" ||
+        event === "undo" ||
+        event === "redo"
       );
     });
 
@@ -398,16 +356,14 @@ const updateExtension = EditorView.updateListener.of((update) => {
       const initialState = update.startState.field(partialReadonlyState);
       const effects = [];
 
-      // For each range, calculate the total length change and update the end position
+      // For each range update the end position
       for (const [rangeId, initialRange] of initialState.ranges) {
-        let totalLengthChange = 0;
         let rangeWasAffected = false;
 
-        // Calculate total length change within this range across all transactions
         for (const tr of update.transactions) {
           if (!tr.docChanged) continue;
 
-          tr.changes.iterChanges((fromA, toA, fromB, toB, inserted) => {
+          tr.changes.iterChanges((fromA) => {
             try {
               // Calculate range positions in the original document
               const rangeFromPos = update.startState.doc.line(initialRange.from.line + 1).from + initialRange.from.ch;
@@ -415,8 +371,6 @@ const updateExtension = EditorView.updateListener.of((update) => {
 
               // Check if this change is within the range
               if (fromA >= rangeFromPos && fromA <= rangeToPos) {
-                const lengthDiff = inserted.length - (toA - fromA);
-                totalLengthChange += lengthDiff;
                 rangeWasAffected = true;
               }
             } catch (e) {
@@ -426,12 +380,20 @@ const updateExtension = EditorView.updateListener.of((update) => {
           });
         }
 
+        if (rangeWasAffected) {
+          const from = update.startState.doc.line(initialRange.from.line + 1).from + initialRange.from.ch;
+          const to = update.startState.doc.line(initialRange.to.line + 1).from + initialRange.to.ch;
+          editInRangeListener(initialRange, update.state.sliceDoc(
+            update.changes.mapPos(from, -1), update.changes.mapPos(to, 1)
+          ));
+        }
+
         // If the range was affected, update its end position
-        if (rangeWasAffected && totalLengthChange !== 0) {
+        if (rangeWasAffected) {
           try {
             // Calculate the new end position
             const originalEndPos = update.startState.doc.line(initialRange.to.line + 1).from + initialRange.to.ch;
-            const newEndPos = originalEndPos + totalLengthChange;
+            const newEndPos = update.changes.mapPos(originalEndPos, 1);
 
             // Convert back to line/ch coordinates using the final document
             const newEndLine = update.state.doc.lineAt(newEndPos);
@@ -478,11 +440,11 @@ export function partialReadonly() {
       ),
       EditorView.editorAttributes.of({ class: PARTIAL_READ_ONLY_CLASSNAME }),
       editableRangeDecorations,
-      updateExtension,
-      hoverPlugin,
-      partialReadOnlyFilter((range, value) => {
+      updateExtension((range, value) => {
         changeListener.forEach((listener) => listener(range, value));
       }),
+      hoverPlugin,
+      partialReadOnlyFilter(),
     ];
   }
 

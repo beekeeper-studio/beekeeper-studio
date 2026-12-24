@@ -146,6 +146,111 @@ describe("TableTable.vue — buildPendingInserts", () => {
   });
 });
 
+// The JSON sidebar debounces edits, so another row can be selected by the time
+// one arrives here. It must never be written to that other row.
+describe("TableTable.vue — handleJsonValueChange", () => {
+  const { handleJsonValueChange, idForRow } = (TableTable as any).options.methods;
+
+  /** `ids` are the primary keys of the loaded rows, in order. */
+  function setup(ids: unknown[], selectedIndex: number, { dataType = "jsonb", cellValue = {} as unknown } = {}) {
+    const rows = ids.map((id, index) => {
+      const setValue = vi.fn();
+      return { data: { id }, position: index + 1, setValue, getCell: () => ({ setValue, getValue: () => cellValue }) };
+    });
+    const ctx = {
+      editable: true,
+      primaryKeys: ["id"],
+      table: { columns: [{ columnName: "doc", dataType }] },
+      idForRow,
+      positionRowOf: (row: any) => row.position,
+      tabulator: { searchRows: (matches: any) => rows.filter((row) => matches(row.data)) },
+      selectedRow: rows[selectedIndex],
+      selectedRowId: "",
+      selectedRowPosition: selectedIndex + 1,
+    };
+    ctx.selectedRowId = idForRow.call(ctx, rows[selectedIndex].data);
+
+    return {
+      change: (rowId: string, rowPos: number, value: unknown = { a: 1 }) =>
+        handleJsonValueChange.call(ctx, { key: "doc", value, rowId, rowPos }),
+      /** Indexes of the rows that have been written to */
+      written: () => rows.flatMap((row, index) => row.setValue.mock.calls.map(() => index)),
+      rows,
+    };
+  }
+
+  it("writes to the selected row", () => {
+    const { change, written, rows } = setup([1, 2], 0);
+    change("1", 1);
+    expect(written()).toEqual([0]);
+    expect(rows[0].setValue).toHaveBeenCalledWith('{"a":1}');
+  });
+
+  it("writes to the edited row when another row is selected", () => {
+    const { change, written } = setup([1, 2], 1);
+    change("1", 1);
+    expect(written()).toEqual([0]);
+  });
+
+  it("tells new rows without a primary key apart", () => {
+    const { change, written } = setup([1, null, null], 2);
+    change("", 2);
+    expect(written()).toEqual([1]);
+  });
+
+  it("identifies a new row to the sidebar the way edits look it up", () => {
+    const { updateJsonViewerSidebar } = (TableTable as any).options.methods;
+    const trigger = vi.fn();
+    updateJsonViewerSidebar.call({ selectedRowId: "", selectedRowPosition: 2, trigger });
+    expect(trigger.mock.calls[0][1]).toMatchObject({ dataId: "", dataPos: 2 });
+  });
+
+  it.each([
+    ["is no longer loaded", "9", 1],
+    ["has moved", "1", 5],
+  ])("discards the edit when the edited row %s", (_name, rowId, rowPos) => {
+    const { change, written } = setup([1, 2], 1);
+    change(rowId, rowPos);
+    expect(written()).toEqual([]);
+  });
+
+  it.each([
+    ["a string", "hello world", '"hello world"'],
+    ["a string that looks like a number", "123", '"123"'],
+    ["a number", 5, "5"],
+    ["a boolean", false, "false"],
+    ["null", null, null],
+  ])("writes %s in a jsonb column as valid JSON or NULL", (_name, value, expected) => {
+    const { change, rows } = setup([1], 0, { cellValue: "hello" });
+    change("1", 1, value);
+    expect(rows[0].setValue).toHaveBeenCalledWith(expected);
+  });
+
+  it.each([
+    ["an object", '{"a":1}', { a: 2 }, '{"a":2}'],
+    ["an array", "[1,2]", [1, 3], "[1,3]"],
+  ])("writes %s in a text column as a string", (_name, cellValue, value, expected) => {
+    const { change, rows } = setup([1], 0, { dataType: "text", cellValue });
+    change("1", 1, value);
+    expect(rows[0].setValue).toHaveBeenCalledWith(expected);
+  });
+
+  it.each([
+    ["array", "_text", ["x"], ["y"]],
+    ["document", "object", { a: 1 }, { a: 2 }],
+  ])("leaves a native %s as it is", (_name, dataType, cellValue, value) => {
+    const { change, rows } = setup([1], 0, { dataType, cellValue });
+    change("1", 1, value);
+    expect(rows[0].setValue).toHaveBeenCalledWith(value);
+  });
+
+  it("leaves plain text in a text column as it is", () => {
+    const { change, rows } = setup([1], 0, { dataType: "text", cellValue: "hello" });
+    change("1", 1, "world");
+    expect(rows[0].setValue).toHaveBeenCalledWith("world");
+  });
+});
+
 // Regression coverage for #4567.
 // `refreshTable()` used to re-fetch table KEYS but not column metadata, so a
 // column rename was invisible after Refresh until the connection was reopened.
@@ -316,7 +421,7 @@ describe("TableTable.vue — column alignment and new row JSON viewer (#4843)", 
       isPrimaryKey: (col: string) => col === "id",
       selectedRow: mockRow,
       selectedRowPosition: 0,
-      selectedRowIndex: "1",
+      selectedRowId: "1",
       positionRowOf: () => 0,
       updateJsonViewer: vi.fn(),
       pendingChanges: { inserts: [], updates: [] },
@@ -382,7 +487,7 @@ describe("TableTable.vue — issue #4843 UX fixes", () => {
     vm.primaryKeys = ["id"];
     vm.selectedRow = fakeRow;
     vm.selectedRowData = { id: 1, name: "Alice" };
-    vm.selectedRowIndex = "1";
+    vm.selectedRowId = "1";
     vm.tabulator = { modules: { history: { action: vi.fn() } } };
 
     const updateSidebarSpy = vi.spyOn(vm, "updateJsonViewerSidebar");
@@ -391,7 +496,7 @@ describe("TableTable.vue — issue #4843 UX fixes", () => {
 
     expect(vm.selectedRow).toBeNull();
     expect(vm.selectedRowData).toEqual({});
-    expect(vm.selectedRowIndex).toBeNull();
+    expect(vm.selectedRowId).toBeNull();
     expect(updateSidebarSpy).toHaveBeenCalled();
   });
 

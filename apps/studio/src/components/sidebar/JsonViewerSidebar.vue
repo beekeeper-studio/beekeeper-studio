@@ -4,6 +4,7 @@
       :value="value"
       :filter="filter"
       :data-id="dataId"
+      :data-pos="dataPos"
       :hidden="hidden"
       :expandable-paths="expandablePaths"
       :reinitialize="reinitializeJsonViewer"
@@ -41,6 +42,7 @@ export default Vue.extend({
       editablePaths: [],
       signs: {},
       dataId: -1,
+      dataPos: -1,
       filter: "",
     };
   },
@@ -85,7 +87,7 @@ export default Vue.extend({
     handleExpandPath(expandablePaths: string[]) {
       this.trigger(AppEvent.jsonViewerSidebarExpandPath, expandablePaths)
     },
-    handleJsonValueChange(detail: { key: string; value: unknown }) {
+    handleJsonValueChange(detail: { key: string; value: unknown; rowId: string | number, rowPos: number }) {
       this.trigger(AppEvent.jsonViewerSidebarValueChange, detail)
     },
     handleFilterChange(detail: { filter: string }) {
@@ -103,6 +105,7 @@ export default Vue.extend({
 
     update(options: UpdateOptions) {
       this.dataId = options.dataId
+      this.dataPos = options.dataPos
       this.value = options.value ?? ''
       this.expandablePaths = options.expandablePaths
       this.editablePaths = options.editablePaths
@@ -110,6 +113,7 @@ export default Vue.extend({
     },
     reset() {
       this.dataId = -1
+      this.dataPos = -1
       this.value = {}
       this.expandablePaths = []
       this.editablePaths = []
