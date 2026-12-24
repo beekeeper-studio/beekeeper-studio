@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { testOnly } from '@/lib/db/clients/mysql'
 import { parseIndexColumn } from '@/common/utils'
 import { MySqlChangeBuilder } from "@shared/lib/sql/change_builder/MysqlChangeBuilder"
+import { castJsonNull } from "@/lib/db/clients/mysql/MySqlConnector"
 
 
 describe("MySQL UNIT tests (no connection required)", () => {
@@ -193,3 +194,44 @@ describe("MysqlChangeBuilder", () => {
   })
 })
 
+describe("castJsonNull", () => {
+  const field = (type, text, extendedFormat) => ({ type, extendedFormat, string: () => text })
+  const next = () => 'from next'
+
+  it("keeps JSON null distinct from SQL NULL", () => {
+    expect(castJsonNull(field('JSON', null), next)).toBeNull()
+    expect(castJsonNull(field('JSON', 'null'), next)).toBe('null')
+  })
+
+  it("parses other JSON values", () => {
+    expect(castJsonNull(field('JSON', '{"a": 1}'), next)).toEqual({ a: 1 })
+    expect(castJsonNull(field('JSON', '[1, null]'), next)).toEqual([1, null])
+    expect(castJsonNull(field('JSON', '"text"'), next)).toBe('text')
+    expect(castJsonNull(field('JSON', '5'), next)).toBe(5)
+  })
+
+  it("keeps integers too big for a JS number exact, like mysql2 does", () => {
+    expect(castJsonNull(field('JSON', '{"id": 12345678901234567890, "n": 1.5}'), next))
+      .toEqual({ id: '12345678901234567890', n: 1.5 })
+    expect(castJsonNull(field('JSON', '-12345678901234567890'), next)).toBe('-12345678901234567890')
+    expect(castJsonNull(field('JSON', '{"s": "12345678901234567890", "safe": 9007199254740991}'), next))
+      .toEqual({ s: '12345678901234567890', safe: 9007199254740991 })
+  })
+
+  it("reads MySQL JSON as utf8 and MariaDB JSON with the field's own encoding", () => {
+    const encodings = []
+    const spy = (type, extendedFormat) => ({
+      type,
+      extendedFormat,
+      string: (encoding) => { encodings.push(encoding); return 'null' },
+    })
+    expect(castJsonNull(spy('JSON'), next)).toBe('null')
+    expect(castJsonNull(spy('BLOB', 'json'), next)).toBe('null')
+    expect(encodings).toEqual(['utf8', undefined])
+  })
+
+  it("leaves other column types to mysql2", () => {
+    expect(castJsonNull(field('VAR_STRING', 'null'), next)).toBe('from next')
+    expect(castJsonNull(field('BLOB', 'null'), next)).toBe('from next')
+  })
+})
