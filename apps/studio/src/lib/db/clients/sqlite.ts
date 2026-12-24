@@ -7,7 +7,7 @@ import Database from "better-sqlite3";
 import { SupportedFeatures, FilterOptions, TableOrView, Routine, TableColumn, ExtendedTableColumn, TableTrigger, TableIndex, SchemaFilterOptions, CancelableQuery, NgQueryResult, DatabaseFilterOptions, TableChanges, TableProperties, PrimaryKeyColumn, OrderBy, TableFilter, TableResult, StreamResults, QueryResult, TableInsert, TableUpdate, TableDelete, ImportFuncOptions, BksField, BksFieldType } from "../models";
 import { DatabaseElement, IDbConnectionDatabase } from "../types";
 import { ClientError } from "./utils";
-import { BasicDatabaseClient, ExecutionContext, QueryLogOptions } from "./BasicDatabaseClient"; import { buildInsertQueries, buildDeleteQueries, buildSelectTopQuery } from './utils';
+import { BasicDatabaseClient, ExecutionContext, QueryLogOptions } from "./BasicDatabaseClient"; import { buildInsertQueries, buildDeleteQueries, buildSelectTopQuery, executeRowUpdates } from './utils';
 import { identify } from "sql-query-identifier";
 import { IdentifyResult, Statement } from "sql-query-identifier/lib/defines";
 import * as path from 'path';
@@ -736,54 +736,14 @@ export class SqliteClient extends BasicDatabaseClient<SqliteResult> {
   }
 
   private async updateValues(cli: any, updates: TableUpdate[]) {
-    const commands = updates.map(update => {
-      const params = [_.isBoolean(update.value) ? _.toInteger(update.value) : update.value];
-      const whereList = []
-      update.primaryKeys.forEach(({ column, value }) => {
-        whereList.push(`${this.wrapIdentifier(column)} = ?`);
-        params.push(value);
-      })
-
-      const where = whereList.join(" AND ");
-
-      return {
-        query: `UPDATE ${update.table} SET ${update.column} = ? WHERE ${where}`,
-        params: params
-      }
+    return executeRowUpdates(updates, {
+      wrapIdentifier: (identifier) => this.wrapIdentifier(identifier),
+      normalizeValue: (value) => _.isBoolean(value) ? _.toInteger(value) : value,
+      execute: async (query, params) => {
+        const result = await this.driverExecuteSingle(query, { ...cli, params })
+        return { rows: result.rows }
+      },
     })
-
-    const results = []
-    // TODO: this should probably return the updated values
-    for (let index = 0; index < commands.length; index++) {
-      const blob = commands[index];
-      await this.driverExecuteSingle(blob.query, { ...cli, params: blob.params });
-    }
-
-    const returnQueries = updates.map(update => {
-
-      const params = [];
-      const whereList = []
-      update.primaryKeys.forEach(({ column, value }) => {
-        log.log('updateValues, column, value', column, value)
-        whereList.push(`${this.wrapIdentifier(column)} = ?`);
-        params.push(value);
-      })
-
-      const where = whereList.join(" AND ");
-
-      return {
-        query: `select * from "${update.table}" where ${where}`,
-        params: params
-      }
-    })
-
-    for (let index = 0; index < returnQueries.length; index++) {
-      const blob = returnQueries[index];
-      const r = await this.driverExecuteSingle(blob.query, { ...cli, params: blob.params });
-      if (r.rows[0]) results.push(r.rows[0])
-    }
-
-    return results
   }
 
   private async deleteRows(cli: any, deletes: TableDelete[]) {
