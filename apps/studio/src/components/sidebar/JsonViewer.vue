@@ -86,6 +86,7 @@ import {
   deepFilterObjectProps,
   eachPath,
   binaryBufferOf,
+  restoreFilteredProps,
 } from "@/lib/data/jsonViewer";
 import { mapGetters } from "vuex";
 import { EditorMarker, LineGutter } from "@beekeeperstudio/ui-kit";
@@ -122,6 +123,7 @@ export default Vue.extend({
       default: () => []
     },
     dataId: [String, Number],
+    dataPos: Number,
     title: String,
     reinitialize: null,
     signs: {
@@ -144,6 +146,7 @@ export default Vue.extend({
       wrapText: false,
       persistJsonFold: persistJsonFold(),
       partialReadonly: partialReadonly(),
+      pendingChanges: []
     };
   },
   watch: {
@@ -223,16 +226,6 @@ export default Vue.extend({
         return _.cloneDeep(this.value);
       }
 
-      const truncated = new Set(this.truncatedPaths)
-
-      if (truncated.size > 0) {
-        eachPath(processed, (path, value) => {
-          if (truncated.has(path) && typeof value === "string") {
-            _.set(processed, path, value.slice(0, globals.maxDetailViewTextLength))
-          }
-        })
-      }
-
       // `replacer` only produced a bounded preview for binary values. Paths the
       // user restored via "Show more" need the full conversion back. There are
       // only ever a handful of these, so resolving them individually is cheap.
@@ -260,7 +253,7 @@ export default Vue.extend({
     truncatedPaths() {
       return _.difference(this.truncatablePaths, this.restoredTruncatedPaths)
     },
-    markers() {
+    valueMarkers() {
       const markers: EditorMarker[] = [];
       _.forEach(this.expandablePaths, (expandablePath: ExpandablePath) => {
         try {
@@ -285,9 +278,17 @@ export default Vue.extend({
         if (this.expandablePaths.includes(path)) {
           return
         }
+        const position = this.sourceMap.pointers[JsonPointer.compile(path.split("."))]
+        if (!position) {
+          return
+        }
         try {
-          const line = findKeyPosition(this.text, path.split("."));
-          const { from, to, value } = findValueInfo(this.lines[line]);
+          const { line, column: from } = position.value;
+          const to = position.valueEnd.column;
+          const value = JSON.stringify(
+            JSON.parse(this.lines[line].slice(from, to))
+              .slice(0, globals.maxDetailViewTextLength)
+          );
           const onClick = async () => {
             this.restoredTruncatedPaths.push(path)
           }
@@ -302,15 +303,16 @@ export default Vue.extend({
           log.warn(e);
         }
       })
-      _.forEach(this.editableRangeErrors, ({ error, from, to }) => {
-        markers.push({
-          type: "error",
-          from,
-          to,
-          message: error.message,
-        });
-      })
       return markers;
+    },
+    markers() {
+      const errorMarkers: EditorMarker[] = this.editableRangeErrors.map(({ error, from, to }) => ({
+        type: "error",
+        from,
+        to,
+        message: error.message,
+      }))
+      return [...this.valueMarkers, ...errorMarkers];
     },
     lines() {
       return this.text?.split("\n") || [];
@@ -446,14 +448,40 @@ export default Vue.extend({
         this.partialReadonly.extensions(this.editableRanges),
       ]
     },
-    handleEditableRangeChange: _.debounce(function (range, value) {
+    handleEditableRangeChange(range, value) {
+      const original = this.filter ? _.get(this.value, range.id) : null
+      const filtered = this.filter ? _.get(this.filteredValue, range.id) : null
+
+      // discard pending changes to the same row
+      this.pendingChanges = this.pendingChanges.filter((c) =>
+        c.range.id !== range.id || c.rowId !== this.dataId || c.rowPos !== this.dataPos
+      )
+
+      this.pendingChanges.push({
+        range,
+        value,
+        rowId: this.dataId,
+        rowPos: this.dataPos,
+        original,
+        filtered
+      });
+
+      this.emitRangeChange()
+    },
+    emitRangeChange: _.debounce(function () {
       this.editableRangeErrors = []
-      try {
-        const parsed = JSON.parse(value)
-        this.$emit("bks-json-value-change", {key: range.id, value: parsed});
-      } catch (error) {
-        this.editableRangeErrors.push({ id: range.id, error, from: range.from, to: range.to })
-      }
+      this.pendingChanges.forEach(({ range, value, rowId, rowPos, original, filtered}) => {
+        try {
+          let parsed = JSON.parse(value)
+          if (filtered) {
+            parsed = restoreFilteredProps(parsed, original, filtered)
+          }
+          this.$emit("bks-json-value-change", {key: range.id, value: parsed, rowId, rowPos });
+        } catch (error) {
+          this.editableRangeErrors.push({ id: range.id, error, from: range.from, to: range.to })
+        }
+      });
+      this.pendingChanges = [];
     }, 250),
   },
   mounted() {

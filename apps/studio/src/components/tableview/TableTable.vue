@@ -407,7 +407,7 @@ export default Vue.extend({
       initialized: false,
       internalColumnPrefix: "__beekeeper_internal_",
       internalIndexColumn: "__beekeeper_internal_index",
-      selectedRowIndex: null,
+      selectedRowId: null,
 
       /** This is true when we switch to minimal mode while TableTable is not active */
       enabledMinimalModeWhileInactive: false,
@@ -1583,7 +1583,7 @@ export default Vue.extend({
       }
 
       // reflect changes in the detail view
-      if (this.positionRowOf(cell.getRow()) === this.selectedRowIndex) {
+      if (this.positionRowOf(cell.getRow()) === this.selectedRowPosition) {
         cell.getRow().invalidateForeignCache(cell.getField())
         this.updateJsonViewer()
       }
@@ -2224,7 +2224,7 @@ export default Vue.extend({
       let cleanedData = this.$bks.cleanData(data, this.tableColumns)
 
       this.selectedRowPosition = position
-      this.selectedRowIndex = this.primaryKeys?.map((key: string) => data[key]).join(',');
+      this.selectedRowId = this.idForRow(data);
       this.selectedRowData = parseRowDataForJsonViewer(cleanedData, this.tableColumns)
       this.expandablePaths = this.rawTableKeys
         .filter((key) => !row.hasForeignData([key.fromColumn]))
@@ -2235,9 +2235,13 @@ export default Vue.extend({
       this.expandablePaths.push(...cachedExpandablePaths)
       this.updateJsonViewerSidebar()
     },
+    idForRow(row: any) {
+      return this.primaryKeys?.map((key: string) => row[key]).join(',');
+    },
     updateJsonViewerSidebar() {
       const updatedData: UpdateOptions = {
-        dataId: this.selectedRowIndex,
+        dataId: this.selectedRowId,
+        dataPos: this.selectedRowPosition,
         value: this.selectedRowData,
         expandablePaths: this.expandablePaths,
         signs: this.selectedRowDataSigns,
@@ -2393,19 +2397,32 @@ export default Vue.extend({
     handleTabInactive() {
       this.unregisterHandlers(this.tabActiveBindings())
     },
-    handleJsonValueChange({key, value}) {
+    handleJsonValueChange({key, value, rowId, rowPos}) {
       // this is just a safeguard, we shouldn't hit it but if we do it can save us from catastrophe
       if (!this.editable) return;
 
+      let row = this.selectedRow;
+
+      // User clicked something really fast, our state is wrong, try to save the edit
+      if (this.selectedRowId !== rowId || this.selectedRowPosition !== rowPos) {
+        const rows = this.tabulator.searchRows((data) => this.idForRow(data) === rowId).filter((row) => this.positionRowOf(row) === rowPos)
+
+        // We somehow found multiple rows, or we've switched pages or something, so discard the edit
+        if (rows.length !== 1) return;
+
+        row = rows[0];
+      }
+
+      const cell = row?.getCell(key);
       const column = this.table.columns.find((c) => c.columnName === key);
       if (column) {
         const isJsonColumn = String(column.dataType).toUpperCase() === 'JSON' || String(column.dataType).toUpperCase() === 'JSONB'
 
-        if (isJsonColumn && _.isObject(value)) {
+        if (isJsonColumn ? value !== null : _.isObject(value) && _.isString(cell?.getValue())) {
           value = JSON.stringify(value)
         }
       }
-      this.selectedRow?.getCell(key).setValue(value)
+      cell?.setValue(value)
     },
     debouncedSaveTab: _.debounce(function(tab) {
       this.$store.dispatch('tabs/save', tab)
