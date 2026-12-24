@@ -18,6 +18,14 @@ import Vue from "vue";
 import { TextEditorMenuContext } from "../text-editor";
 import { SqlTextEditorMenuContext } from "./types";
 
+// Pass the schema-qualified name when schema is known, so consumers
+// can disambiguate between e.g. "public.users" and "other.users".
+function qualifiedName(entity: Entity): string {
+  return "schema" in entity && entity.schema
+    ? `${entity.schema}.${entity.name}`
+    : entity.name;
+}
+
 export default Vue.extend({
   data() {
     return {
@@ -63,13 +71,11 @@ export default Vue.extend({
           this.$emit("bks-query-selection-change", params)
         },
         columnsGetter: (entity: Entity) => {
-          // Pass the schema-qualified name when schema is known, so consumers
-          // can disambiguate between e.g. "public.users" and "other.users".
-          const tableName = "schema" in entity && entity.schema
-            ? `${entity.schema}.${entity.name}`
-            : entity.name;
-          return this.columnsGetter?.(tableName) || [];
+          return this.columnsGetter?.(qualifiedName(entity)) || [];
         },
+        relationsGetter: this.relationsGetter
+          ? (entity: Entity) => this.relationsGetter(qualifiedName(entity)) || []
+          : undefined,
       });
     },
     initialized() {

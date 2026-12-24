@@ -18,6 +18,11 @@ export default {
     default: "public",
   },
   columnsGetter: Function,
+  /**
+   * Returns the foreign keys of a table (both directions) for JOIN
+   * suggestions. Called with the table name, schema-qualified when known.
+   */
+  relationsGetter: Function,
   formatterDialect: {
     type: String as PropType<FormatOptionsWithLanguage["language"]>,
     default: "sql",
