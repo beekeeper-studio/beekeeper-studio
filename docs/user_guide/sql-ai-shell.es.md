@@ -70,6 +70,8 @@ Para detalles, consulta [el repositorio de instrucciones](https://github.com/bee
 
 El AI shell es 100% opcional. Incluso cuando esta en uso, ningun dato se envia desde el AI Shell a los servidores de Beekeeper Studio. El AI Shell se comunica directamente con tu agente de IA elegido -- sin intermediarios.
 
+La unica solicitud que el AI Shell hace a Beekeeper Studio es para [descargar su lista de modelos](#model-list-updates). Esa solicitud no contiene ninguno de tus datos.
+
 Para comenzar a usar el AI Shell debes elegir tu agente e ingresar una clave API. Al hacerlo, estas permitiendo que el AI Shell de Beekeeper Studio se comunique con tu agente de IA elegido.
 
 ### Informacion compartida con el agente
@@ -84,6 +86,20 @@ El AI shell enviara la siguiente informacion a tu agente cuando uses el shell:
 - Los resultados de consultas SQL aprobadas para ejecucion (por ti) dentro del AI Shell
 - Cualquier error de ejecucion de consulta que ocurra
 
+
+### Actualizaciones de la lista de modelos { #model-list-updates }
+
+El AI Shell descarga su lista de modelos disponibles desde `app.beekeeperstudio.io`, como maximo una vez por hora. Asi aparecen los modelos nuevos sin actualizar la aplicacion.
+
+La solicitud no contiene informacion sobre ti, tu base de datos ni tus conversaciones. Si falla, el AI Shell usa la lista incluida en tu version de Beekeeper Studio.
+
+Para desactivar la descarga:
+
+1. Abre el menu de Configuracion (engranaje en el AI Shell).
+2. Ve a la pestana General.
+3. Desactiva **Update the model list automatically**.
+
+Aun puedes actualizar la lista manualmente: ve a la pestana Models y haz clic en **Check for new models**.
 
 ### El AI Shell pide permiso para ejecutar SQL
 
