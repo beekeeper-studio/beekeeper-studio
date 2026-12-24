@@ -1,10 +1,10 @@
 import { EditorView, ViewPlugin } from "@codemirror/view";
 import { Extension, Compartment } from "@codemirror/state";
-import { emacs } from "@replit/codemirror-emacs";
 import { vim, getCM } from "@replit/codemirror-vim";
 import * as VimLib from "@replit/codemirror-vim";
 import { Keymap } from "../types";
 import { applyVimLineNumbers } from "./lineNumbers";
+import { emacs } from "./emacs";
 import { Clipboard, Config, extendVimOnCodeMirror, VimDirective } from "./vim";
 
 const Vim = VimLib.Vim;
