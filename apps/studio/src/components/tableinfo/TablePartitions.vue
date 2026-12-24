@@ -3,13 +3,20 @@
     class="table-info-table"
     v-hotkey="hotkeys"
   >
-    <div class="table-info-table-wrap">
+    <div
+      v-if="error"
+      class="table-info-error"
+    >
       <div class="center-wrap">
         <error-alert
           :error="error"
-          v-if="error"
+          :closable="true"
+          @close="error = null"
         />
-
+      </div>
+    </div>
+    <div class="table-info-table-wrap">
+      <div class="center-wrap">
         <div class="table-subheader">
           <table-info-toolbar
             :search-suffix="structureFilterSuffix"
@@ -96,6 +103,7 @@ import { format } from 'sql-formatter';
 import { mapState } from 'vuex';
 import { StructureCopyMixin } from '@/mixins/structureCopy';
 import { StructureFilterMixin } from '@/mixins/structureFilter';
+import { formatErrorMessage } from '@/lib/tableinfo/error';
 
 export default Vue.extend({
 	components: {
@@ -280,6 +288,7 @@ export default Vue.extend({
         this.$noty.success(`${this.table.name} Partitions Updated`);
       } catch(ex) {
         this.error = ex;
+        this.$noty.error(formatErrorMessage(ex));
       }
     },
     async submitSql(): Promise<void> {
@@ -293,6 +302,7 @@ export default Vue.extend({
         this.$root.$emit(AppEvent.newTab, formatted);
       } catch(ex) {
         this.error = ex;
+        this.$noty.error(formatErrorMessage(ex));
       }
     },
     submitUndo(): void {
@@ -301,6 +311,7 @@ export default Vue.extend({
       });
       this.newRows.forEach((r) => r.delete());
       this.clearChanges();
+      this.error = null;
     },
     clearChanges() {
       this.newRows = [];

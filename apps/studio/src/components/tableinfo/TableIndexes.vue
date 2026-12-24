@@ -3,12 +3,20 @@
     class="table-info-table view-only"
     v-hotkey="hotkeys"
   >
-    <div class="table-info-table-wrap">
+    <div
+      v-if="error"
+      class="table-info-error"
+    >
       <div class="center-wrap">
         <error-alert
           :error="error"
-          v-if="error"
+          :closable="true"
+          @close="error = null"
         />
+      </div>
+    </div>
+    <div class="table-info-table-wrap">
+      <div class="center-wrap">
         <div
           class="notices"
           v-if="notice"
@@ -125,6 +133,7 @@ import { SelectableCellMixin } from '@/mixins/selectableCell';
 import { StructureCopyMixin } from '@/mixins/structureCopy';
 import { StructureFilterMixin } from '@/mixins/structureFilter';
 import { copyCellMenu } from '@/lib/menu/tableMenu';
+import { formatErrorMessage } from '@/lib/tableinfo/error';
 
 interface State {
   mysqlTypes: string[]
@@ -318,6 +327,7 @@ export default Vue.extend({
     submitUndo() {
       this.newRows.forEach((r) => r.delete())
       this.clearChanges()
+      this.error = null
     },
     validateNewRows() {
       this.newRows.forEach((row: RowComponent) => {
@@ -381,6 +391,7 @@ export default Vue.extend({
       } catch (ex) {
         log.error('submitting index error', ex)
         this.error = ex
+        this.$noty.error(formatErrorMessage(ex))
       } finally {
         this.loading = false
       }
@@ -396,6 +407,7 @@ export default Vue.extend({
         this.$root.$emit(AppEvent.newTab, formatted)
       } catch (e) {
         this.error = e
+        this.$noty.error(formatErrorMessage(e))
       }
     },
 

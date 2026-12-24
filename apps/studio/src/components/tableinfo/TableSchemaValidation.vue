@@ -3,13 +3,20 @@
     class="table-info-table table-schema-validation"
     v-hotkey="hotkeys"
   >
-    <div class="table-info-table-wrap">
+    <div
+      v-if="error"
+      class="table-info-error"
+    >
       <div class="center-wrap">
         <error-alert
           :error="error"
-          v-if="error"
+          :closable="true"
+          @close="error = null"
         />
-
+      </div>
+    </div>
+    <div class="table-info-table-wrap">
+      <div class="center-wrap">
         <div class="table-subheader">
           <div class="table-title">
             <h2>Schema Validation</h2>
@@ -116,6 +123,7 @@ import TextEditor from '@beekeeperstudio/ui-kit/vue/text-editor'
 import ErrorAlert from '@/components/common/ErrorAlert.vue'
 import StatusBar from '@/components/common/StatusBar.vue'
 import rawLog from '@bksLogger'
+import { formatErrorMessage } from '@/lib/tableinfo/error'
 
 const log = rawLog.scope('TableSchemaValidation')
 const DEFAULT_SCHEMA = '{\n  "bsonType": "object",\n  "required": [],\n  "properties": {}\n}'
@@ -265,6 +273,7 @@ export default {
       } catch (err) {
         log.error('Failed to set validation', err)
         this.error = err
+        this.$noty.error(formatErrorMessage(err))
       } finally {
         this.loading = false
       }
