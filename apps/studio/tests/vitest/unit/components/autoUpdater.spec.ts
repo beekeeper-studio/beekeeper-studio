@@ -8,10 +8,18 @@ vi.mock("noty", () => {
     static button = (text: string, _classes: string, cb: () => void) => ({ text, cb });
     static closeAll = () => notys.forEach((n) => n.close());
     options: Record<string, any>;
+    barDom: HTMLElement;
     shown = false;
     closed = false;
     constructor(options: Record<string, any>) {
       this.options = { ...options };
+      // Real Noty renders the constructor text as HTML, then setText() writes
+      // innerText and leaves options.text unchanged.
+      this.barDom = document.createElement("div");
+      const body = document.createElement("div");
+      body.className = "noty_body";
+      body.innerHTML = String(options.text ?? "");
+      this.barDom.appendChild(body);
       notys.push(this);
     }
     // Like the real Noty: close() leaves `shown` set, so a closed instance
@@ -19,10 +27,17 @@ vi.mock("noty", () => {
     show() {
       if (this.shown) return this;
       this.shown = true;
+      this.options.callbacks?.onShow?.();
       return this;
     }
     close() {
       this.closed = true;
+      this.options.callbacks?.onClose?.();
+      return this;
+    }
+    setText(text: string) {
+      const body = this.barDom.querySelector(".noty_body");
+      if (body) body.textContent = text;
       return this;
     }
     get visible() {
@@ -34,7 +49,8 @@ vi.mock("noty", () => {
 
 import AutoUpdater from "@/components/AutoUpdater.vue";
 
-const noticesWith = (text: string) => notys.filter((n) => n.options.text.includes(text));
+const bodyText = (notice: any) => notice.barDom.querySelector(".noty_body").textContent;
+const noticesWith = (text: string) => notys.filter((n) => String(n.options.text).includes(text) || bodyText(n).includes(text));
 const noticeWith = (text: string) => noticesWith(text).at(-1);
 const click = (notice: any, label: string) =>
   notice.options.buttons.find((b) => b.text === label).cb();
@@ -65,6 +81,12 @@ describe("AutoUpdater", () => {
   });
 
   describe("regular installs", () => {
+    function startDownload() {
+      handlers["update-available"]();
+      click(noticeWith("Download now?"), "Download");
+      return noticeWith("Downloading update");
+    }
+
     it("downloads the update from the notice", () => {
       handlers["update-available"]();
       const notice = noticeWith("Download now?");
@@ -72,9 +94,112 @@ describe("AutoUpdater", () => {
 
       click(notice, "Download");
 
+      const progress = noticeWith("Downloading update");
+      const fill = progress.barDom.querySelector("[data-download-progress-fill]");
       expect(main.triggerDownload).toHaveBeenCalledTimes(1);
       expect(notice.visible).toBe(false);
-      expect($noty.info).toHaveBeenCalled();
+      expect($noty.info).not.toHaveBeenCalled();
+      expect(progress.visible).toBe(true);
+      expect(progress.options.timeout).toBe(false);
+      expect(progress.options.layout).toBe("bottomRight");
+      expect(progress.options.queue).toBe("download");
+      expect(progress.options.progressBar).toBe(false);
+      expect(bodyText(progress)).toBe("Downloading update... 0%");
+      expect(bodyText(progress)).not.toMatch(/[<>]/);
+      expect(fill.style.width).toBe("0%");
+      expect(fill.parentElement.getAttribute("role")).toBe("progressbar");
+    });
+
+    it("updates the same progress notification without rendering markup", () => {
+      const progress = startDownload();
+
+      handlers["download-progress"]({}, { percent: 41.6, transferred: 10, total: 100 });
+      handlers["download-progress"]({}, { percent: 80 });
+
+      const body = progress.barDom.querySelector(".noty_body");
+      const fill = progress.barDom.querySelector("[data-download-progress-fill]");
+      expect(noticesWith("Downloading update")).toHaveLength(1);
+      expect(noticeWith("Downloading update")).toBe(progress);
+      expect(progress.visible).toBe(true);
+      expect(bodyText(progress)).toBe("Downloading update... 80%");
+      expect(body.innerHTML).toBe("Downloading update... 80%");
+      expect(body.children).toHaveLength(0);
+      expect(fill.style.width).toBe("80%");
+      expect(fill.parentElement.getAttribute("aria-valuenow")).toBe("80");
+      expect(progress.barDom.querySelectorAll("[data-download-progress]")).toHaveLength(1);
+    });
+
+    it("keeps the displayed percentage between 0 and 100", () => {
+      const progress = startDownload();
+      const fill = () => progress.barDom.querySelector("[data-download-progress-fill]");
+
+      handlers["download-progress"]({}, { percent: -20 });
+      expect(bodyText(progress)).toBe("Downloading update... 0%");
+      expect(fill().style.width).toBe("0%");
+
+      handlers["download-progress"]({}, { percent: 140.2 });
+      expect(bodyText(progress)).toBe("Downloading update... 100%");
+      expect(fill().style.width).toBe("100%");
+
+      handlers["download-progress"]({}, { percent: Number.NaN });
+      expect(bodyText(progress)).toBe("Downloading update... 0%");
+
+      handlers["download-progress"]({}, undefined);
+      expect(bodyText(progress)).toBe("Downloading update... 0%");
+      expect(noticesWith("Downloading update")).toHaveLength(1);
+    });
+
+    it("keeps the download notification when another update is announced", () => {
+      const progress = startDownload();
+
+      handlers["update-available"]();
+
+      expect(progress.visible).toBe(true);
+      expect(main.triggerDownload).toHaveBeenCalledTimes(1);
+      expect(notys.filter((n) => n.visible).map((n) => bodyText(n))).toEqual([
+        "Downloading update... 0%",
+      ]);
+    });
+
+    it("can offer the update again after the progress notification is dismissed", () => {
+      const progress = startDownload();
+
+      progress.close();
+      handlers["update-available"]();
+
+      expect(progress.visible).toBe(false);
+      expect(main.triggerDownload).toHaveBeenCalledTimes(1);
+      expect(noticeWith("Download now?").visible).toBe(true);
+    });
+
+    it("closes the progress notification when the download completes", () => {
+      const progress = startDownload();
+      handlers["download-progress"]({}, { percent: 50 });
+
+      handlers["update-downloaded"]();
+
+      expect(progress.visible).toBe(false);
+      expect(noticeWith("Restart Beekeeper Studio to install").visible).toBe(true);
+      expect(notys.filter((n) => n.visible)).toHaveLength(1);
+
+      handlers["download-progress"]({}, { percent: 90 });
+      expect(progress.visible).toBe(false);
+      expect(noticesWith("Downloading update")).toHaveLength(1);
+    });
+
+    it("replaces the progress notification when the download fails", () => {
+      const progress = startDownload();
+      handlers["download-progress"]({}, { percent: 15 });
+
+      handlers["update-error"]({}, '<img src=x onerror="alert(1)">');
+
+      expect(progress.visible).toBe(false);
+      const failed = noticeWith("Update download failed.");
+      expect(failed.visible).toBe(true);
+      expect(failed.options.text).toBe("Update download failed.");
+      expect(failed.options.buttons.map((b) => b.text)).toEqual(["OK"]);
+      expect(notys.some((n) => String(n.options.text).includes("<img"))).toBe(false);
+      expect(notys.filter((n) => n.visible)).toHaveLength(1);
     });
 
     it("shows the notice again after Not now", () => {
