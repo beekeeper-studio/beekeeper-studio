@@ -226,7 +226,7 @@
     "lodash": "^4.18.1",
     "markdown-table": "^3.0.2",
     "material-icons": "^1.13.12",
-    "papaparse": "^5.3.0",
+    "papaparse": "^5.7.1",
     "postgres-interval": "^4.0.0",
     "redis-splitargs": "^1.0.2",
     "rimraf": "^6.0.1",

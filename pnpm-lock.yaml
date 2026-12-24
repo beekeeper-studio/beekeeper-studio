@@ -477,8 +477,8 @@ importers:
         specifier: ~6.7.2
         version: 6.7.2
       papaparse:
-        specifier: ^5.3.0
-        version: 5.5.3
+        specifier: ^5.7.1
+        version: 5.7.1
       pg:
         specifier: ^8.11.3
         version: 8.18.0
@@ -903,8 +903,8 @@ importers:
         specifier: ^1.13.12
         version: 1.13.14
       papaparse:
-        specifier: ^5.3.0
-        version: 5.5.3
+        specifier: ^5.7.1
+        version: 5.7.1
       postgres-interval:
         specifier: ^4.0.0
         version: 4.0.2
@@ -5900,8 +5900,8 @@ packages:
   pako@1.0.11:
     resolution: {integrity: sha512-4hLB8Py4zZce5s4yd9XzopqwVv/yGNhV1Bl8NTmCq1763HeK2+EwVTv+leGeL13Dnh2wfbqowVPXCIO0z4taYw==}
 
-  papaparse@5.5.3:
-    resolution: {integrity: sha512-5QvjGxYVjxO59MGU2lHVYpRWBBtKHnlIAcSe1uNFCkkptUh63NFRj0FJQm7nR67puEruUci/ZkjmEFrjCAyP4A==}
+  papaparse@5.7.1:
+    resolution: {integrity: sha512-qOR+UDWv6D3hMxnWWOk0ZpBdCkd+kw5Yh7aXOaNSQU8A+73EA2bhW7EiUix/hY0yulUi5FRvt7PpYSI2VDvY0g==}
 
   parent-module@1.0.1:
     resolution: {integrity: sha512-GQ2EWRpQV8/o+Aw8YqtfZZPfNRWZYkbidE9k5rpl/hC3vtHHBfGm2Ifi6qWV+coDGkrUKZAxE3Lot5kcsRlh+g==}
@@ -13686,7 +13686,7 @@ snapshots:
 
   pako@1.0.11: {}
 
-  papaparse@5.5.3: {}
+  papaparse@5.7.1: {}
 
   parent-module@1.0.1:
     dependencies:

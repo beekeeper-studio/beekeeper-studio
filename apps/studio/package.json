@@ -129,7 +129,7 @@
     "nodejs-file-downloader": "^4.13.0",
     "noty": "git+https://github.com/beekeeper-studio/noty.git#dc27550d340dd53480cf861d5ad4e7e292107ad6",
     "oracledb": "~6.7.2",
-    "papaparse": "^5.3.0",
+    "papaparse": "^5.7.1",
     "pg": "^8.11.3",
     "pg-cursor": "^2.5.2",
     "pg-hstore": "^2.3.3",
