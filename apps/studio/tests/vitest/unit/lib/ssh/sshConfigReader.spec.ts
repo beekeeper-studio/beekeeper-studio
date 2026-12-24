@@ -55,6 +55,23 @@ Host production
     });
   });
 
+  it("expands %h in HostName to the host name as given", () => {
+    const configPath = writeConfig(`
+Host db1 db2
+  HostName %h.corp.example.com`);
+
+    expect(readSshConfig("db1", configPath)).toEqual({ host: "db1.corp.example.com" });
+    expect(readSshConfig("db2", configPath)).toEqual({ host: "db2.corp.example.com" });
+  });
+
+  it("expands %% in HostName to a literal percent sign", () => {
+    const configPath = writeConfig(`
+Host odd
+  HostName odd%%h.example.com`);
+
+    expect(readSshConfig("odd", configPath)).toEqual({ host: "odd%h.example.com" });
+  });
+
   it("should return just the host when config file does not exist", () => {
     const tmpFile = tmp.fileSync();
     const missing = tmpFile.name + "_nonexistent";
