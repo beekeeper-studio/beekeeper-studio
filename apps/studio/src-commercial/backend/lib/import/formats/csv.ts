@@ -12,6 +12,22 @@ export default class extends Import {
     super(filePath, options, connection, table)
   }
 
+  async importFile(createTableSql = null) {
+    // The whole file is checked before the client begins, because not every
+    // database can roll back the table it creates or empties first
+    const options = this.options
+    const encoding = await this.resolveEncoding(this.fileName)
+    if (!options.replaceInvalidCharacters) await validateFileEncoding(this.fileName, encoding)
+
+    // The file is read in the encoding it was checked in
+    this.options = { ...options, encoding }
+    try {
+      await super.importFile(createTableSql)
+    } finally {
+      this.options = options
+    }
+  }
+
   async read(options: any, executeOptions?: any, fileToImport = null): Promise<any> {
     if (!options.preview) {
        options.chunk = (async ({ data, errors }, parser) => {
@@ -73,13 +89,12 @@ export default class extends Import {
     }
 
     const fileName = fileToImport ?? this.fileName
-    const encoding = this.options.encoding ?? (await detectFileEncoding(fileName)).encoding
-    // Fails before the first row is written if any part of the file is not valid in the encoding
-    if (!options.preview) await validateFileEncoding(fileName, encoding)
+    const encoding = await this.resolveEncoding(fileName)
+    const replaceInvalid = Boolean(this.options.replaceInvalidCharacters)
 
     // complete or error will tell the "importFile" function if it should commit or rollback
     return new Promise((resolve, error) => {
-      const textStream = createDecodedStream(fileName, encoding)
+      const textStream = createDecodedStream(fileName, encoding, { replaceInvalid })
       const complete = (result: ParseResult<any>) => {
         // Papa keeps the stream flowing after an abort or the last preview row
         textStream.destroy()
@@ -104,6 +119,11 @@ export default class extends Import {
 
   async detectEncoding(): Promise<DetectedEncoding> {
     return await detectFileEncoding(this.fileName)
+  }
+
+  /** The encoding chosen in the import options, or failing that the one detected from the file */
+  private async resolveEncoding(fileName: string): Promise<string> {
+    return this.options.encoding ?? (await detectFileEncoding(fileName)).encoding
   }
 
   getImporterOptions({ isPreview = false }) {

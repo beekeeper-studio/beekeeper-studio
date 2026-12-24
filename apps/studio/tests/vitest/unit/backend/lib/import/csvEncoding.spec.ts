@@ -44,7 +44,7 @@ describe('CsvImporter file encoding', () => {
     return file
   }
 
-  function makeImporter(file: string, encoding: string | null = null) {
+  function makeImporter(file: string, options: { encoding?: string, replaceInvalidCharacters?: boolean } = {}) {
     const imported: Record<string, any>[] = []
     const connection = {
       connectionType: 'sqlite',
@@ -53,8 +53,12 @@ describe('CsvImporter file encoding', () => {
         return 'sql'
       },
       importLineReadCommand: async () => null,
+      // What a database client does once it has begun, and created or emptied the table
+      importFile: vi.fn(async (_table, { importerOptions, storeValues }, readStream) => {
+        await readStream(importerOptions, { connection: {} }, storeValues.fileName)
+      }),
     } as any
-    const options = {
+    const importer = new CsvImporter(file, {
       fileName: file,
       fileType: 'csv',
       columnDelimeter: ',',
@@ -68,20 +72,25 @@ describe('CsvImporter file encoding', () => {
         { fileColumn: 'id', tableColumn: 'id' },
         { fileColumn: 'city', tableColumn: 'city' },
       ],
-      encoding,
-    }
-    const importer = new CsvImporter(file, options, connection, { name: 'cities', schema: null } as any)
+      encoding: null,
+      replaceInvalidCharacters: false,
+      ...options,
+    }, connection, { name: 'cities', schema: null } as any)
     importer.importScriptOptions = {
       storeValues: { runAsUpsert: false },
       executeOptions: { multiple: true },
     }
-    return { importer, imported }
+    return { importer, imported, connection }
   }
 
-  async function runImport(file: string, encoding: string | null = null) {
-    const { importer, imported } = makeImporter(file, encoding)
-    const result = await importer.read(importer.getImporterOptions({ isPreview: false }), { connection: {} })
-    return { result, imported }
+  async function runImport(file: string, options: { encoding?: string, replaceInvalidCharacters?: boolean } = {}) {
+    const { importer, imported } = makeImporter(file, options)
+    await importer.importFile()
+    return { imported }
+  }
+
+  async function detect(file: string) {
+    return await makeImporter(file).importer.detectEncoding()
   }
 
   describe('auto detection', () => {
@@ -113,6 +122,16 @@ describe('CsvImporter file encoding', () => {
       expect(imported).toEqual(EXPECTED_ROWS)
     })
 
+    it('imports UTF-16 files that have no byte order mark', async () => {
+      const le = writeFile('utf16le-no-bom.csv', Buffer.from(CSV, 'utf16le'))
+      expect(await detect(le)).toEqual({ encoding: 'utf-16le', guessed: true })
+      expect((await runImport(le)).imported).toEqual(EXPECTED_ROWS)
+
+      const be = writeFile('utf16be-no-bom.csv', utf16be(CSV))
+      expect(await detect(be)).toEqual({ encoding: 'utf-16be', guessed: true })
+      expect((await runImport(be)).imported).toEqual(EXPECTED_ROWS)
+    })
+
     it('imports a Windows-1252 file without replacement characters', async () => {
       const file = writeFile('cp1252.csv', Buffer.from(CSV, 'latin1'))
       const { imported } = await runImport(file)
@@ -120,34 +139,52 @@ describe('CsvImporter file encoding', () => {
     })
 
     it('reports UTF-8 for plain ASCII and valid UTF-8 files', async () => {
-      const ascii = makeImporter(writeFile('ascii.csv', Buffer.from('id,city\n1,Malaga\n', 'ascii')))
-      expect(await ascii.importer.detectEncoding()).toEqual({ encoding: 'utf-8', guessed: false })
+      const ascii = writeFile('ascii.csv', Buffer.from('id,city\n1,Malaga\n', 'ascii'))
+      expect(await detect(ascii)).toEqual({ encoding: 'utf-8', guessed: false })
 
-      const utf8 = makeImporter(writeFile('utf8.csv', Buffer.from(CSV, 'utf8')))
-      expect(await utf8.importer.detectEncoding()).toEqual({ encoding: 'utf-8', guessed: false })
+      const utf8 = writeFile('utf8.csv', Buffer.from(CSV, 'utf8'))
+      expect(await detect(utf8)).toEqual({ encoding: 'utf-8', guessed: false })
     })
 
     it('reports the encoding named by a byte order mark', async () => {
-      const utf8 = makeImporter(writeFile('utf8-bom.csv', UTF8_BOM, Buffer.from(CSV, 'utf8')))
-      expect(await utf8.importer.detectEncoding()).toEqual({ encoding: 'utf-8', guessed: false })
+      const utf8 = writeFile('utf8-bom.csv', UTF8_BOM, Buffer.from(CSV, 'utf8'))
+      expect(await detect(utf8)).toEqual({ encoding: 'utf-8', guessed: false })
 
-      const le = makeImporter(writeFile('utf16le.csv', UTF16LE_BOM, Buffer.from(CSV, 'utf16le')))
-      expect(await le.importer.detectEncoding()).toEqual({ encoding: 'utf-16le', guessed: false })
+      const le = writeFile('utf16le.csv', UTF16LE_BOM, Buffer.from(CSV, 'utf16le'))
+      expect(await detect(le)).toEqual({ encoding: 'utf-16le', guessed: false })
 
-      const be = makeImporter(writeFile('utf16be.csv', UTF16BE_BOM, utf16be(CSV)))
-      expect(await be.importer.detectEncoding()).toEqual({ encoding: 'utf-16be', guessed: false })
+      const be = writeFile('utf16be.csv', UTF16BE_BOM, utf16be(CSV))
+      expect(await detect(be)).toEqual({ encoding: 'utf-16be', guessed: false })
     })
 
     it('flags Windows-1252 as a guess when the file is not valid UTF-8', async () => {
-      const { importer } = makeImporter(writeFile('cp1252.csv', Buffer.from(CSV, 'latin1')))
-      expect(await importer.detectEncoding()).toEqual({ encoding: 'windows-1252', guessed: true })
+      const file = writeFile('cp1252.csv', Buffer.from(CSV, 'latin1'))
+      expect(await detect(file)).toEqual({ encoding: 'windows-1252', guessed: true })
+    })
+
+    it('keeps UTF-8, as a guess, for a UTF-8 file with a few bytes that are not', async () => {
+      const file = writeFile('damaged.csv', Buffer.from(CSV, 'utf8'), Buffer.from('3,Besan\xe7on\n', 'latin1'))
+      expect(await detect(file)).toEqual({ encoding: 'utf-8', guessed: true })
+    })
+
+    it('does not take stray or padding zero bytes for UTF-16, but is not certain of UTF-8 either', async () => {
+      const stray = writeFile('stray.csv', Buffer.from('id,city\n1,Mal\0aga\n2,Zürich\n', 'utf8'))
+      expect(await detect(stray)).toEqual({ encoding: 'utf-8', guessed: true })
+
+      const padded = writeFile('padded.csv', Buffer.from('id,city\n1,Málaga\n', 'utf8'), Buffer.alloc(64))
+      expect(await detect(padded)).toEqual({ encoding: 'utf-8', guessed: true })
+    })
+
+    it('guesses UTF-16 for text that is mostly outside ASCII', async () => {
+      const csv = 'id,city\n1,Москва и Санкт-Петербург\n2,Ελλάδα και Κύπρος\n'
+      const file = writeFile('utf16le-cyrillic.csv', Buffer.from(csv, 'utf16le'))
+      expect(await detect(file)).toEqual({ encoding: 'utf-16le', guessed: true })
     })
 
     it('finds invalid UTF-8 that only appears late in a large file', async () => {
       const filler = Buffer.from('1,Malaga\n'.repeat(50_000), 'ascii')
       const file = writeFile('late.csv', Buffer.from('id,city\n', 'ascii'), filler, Buffer.from('2,Zürich\n', 'latin1'))
-      const { importer } = makeImporter(file)
-      expect(await importer.detectEncoding()).toEqual({ encoding: 'windows-1252', guessed: true })
+      expect(await detect(file)).toEqual({ encoding: 'windows-1252', guessed: true })
 
       const { imported } = await runImport(file)
       expect(imported).toHaveLength(50_001)
@@ -155,23 +192,35 @@ describe('CsvImporter file encoding', () => {
     })
 
     it('detects an empty file as UTF-8', async () => {
-      const { importer } = makeImporter(writeFile('empty.csv'))
-      expect(await importer.detectEncoding()).toEqual({ encoding: 'utf-8', guessed: false })
+      expect(await detect(writeFile('empty.csv'))).toEqual({ encoding: 'utf-8', guessed: false })
+    })
+
+    it('detects again when the file is saved in another encoding before the import', async () => {
+      const file = writeFile('cities.csv', Buffer.from(CSV, 'latin1'))
+      const { importer, imported } = makeImporter(file)
+      expect(((await importer.getPreview()) as any).data).toEqual(EXPECTED_ROWS)
+
+      fs.writeFileSync(file, Buffer.from(CSV, 'utf8'))
+      await importer.importFile()
+
+      expect(imported).toEqual(EXPECTED_ROWS)
     })
   })
 
   describe('multi-byte characters across read chunks', () => {
-    // fs read streams hand out 64 KiB chunks. With an 8 byte header and 6 byte
-    // rows, the 3 byte "€" of one row is split by the chunk boundary at 196608.
+    // Rows of 7 bytes drift against the power of two sized chunks a read
+    // stream hands out, so over 8 chunks a boundary falls at every offset of
+    // a row, the two inside its 3 byte "€" included.
     it('keeps characters that straddle a chunk boundary intact', async () => {
-      const rowCount = 40_000
-      const rows = Array.from({ length: rowCount }, () => '1,€\n').join('')
-      const file = writeFile('boundaries.csv', Buffer.from('id,city\n' + rows, 'utf8'))
+      const row = '12,€\n'
+      const chunkSize = fs.createReadStream(__filename).readableHighWaterMark
+      const rowCount = Math.ceil((8 * chunkSize) / Buffer.byteLength(row))
+      const file = writeFile('boundaries.csv', Buffer.from('id,city\n' + row.repeat(rowCount), 'utf8'))
 
       const { imported } = await runImport(file)
 
       expect(imported).toHaveLength(rowCount)
-      expect(imported.filter((row) => row.city !== '€')).toEqual([])
+      expect(imported.filter(({ city }) => city !== '€')).toEqual([])
     })
   })
 
@@ -182,32 +231,57 @@ describe('CsvImporter file encoding', () => {
       const privet = Buffer.from([0xcf, 0xf0, 0xe8, 0xe2, 0xe5, 0xf2])
       const file = writeFile('cp1251.csv', Buffer.from('id,city\n1,', 'ascii'), privet, Buffer.from('\n', 'ascii'))
 
-      const { imported } = await runImport(file, 'windows-1251')
+      const { imported } = await runImport(file, { encoding: 'windows-1251' })
 
       expect(imported).toEqual([{ id: '1', city: 'Привет' }])
     })
 
-    it('decodes UTF-16 without a byte order mark when selected', async () => {
-      const file = writeFile('utf16le-no-bom.csv', Buffer.from(CSV, 'utf16le'))
-      const { imported } = await runImport(file, 'utf-16le')
-      expect(imported).toEqual(EXPECTED_ROWS)
+    it('fails the preview when its rows are not valid in the selected encoding', async () => {
+      const file = writeFile('cp1252.csv', Buffer.from(CSV, 'latin1'))
+      const { importer } = makeImporter(file, { encoding: 'utf-8' })
+      await expect(importer.getPreview()).rejects.toThrow(/not valid UTF-8/)
+    })
+  })
+
+  describe('a file that is not valid in its encoding', () => {
+    // One byte of Windows-1252, after more than a read chunk of valid rows
+    function writeDamagedFile(): string {
+      const filler = Buffer.from('1,Malaga\n'.repeat(50_000), 'ascii')
+      return writeFile('damaged.csv', Buffer.from(CSV, 'utf8'), filler, Buffer.from('3,Besan\xe7on\n', 'latin1'))
+    }
+
+    it('is refused before the database client begins', async () => {
+      const { importer, imported, connection } = makeImporter(writeDamagedFile(), { encoding: 'utf-8' })
+
+      await expect(importer.importFile()).rejects.toThrow(/not valid UTF-8/)
+
+      expect(connection.importFile).not.toHaveBeenCalled()
+      expect(imported).toEqual([])
     })
 
-    it('writes nothing when the file is not valid in the selected encoding', async () => {
-      const filler = Buffer.from('1,Malaga\n'.repeat(50_000), 'ascii')
-      const file = writeFile('late.csv', Buffer.from('id,city\n', 'ascii'), filler, Buffer.from('2,Zürich\n', 'latin1'))
-      const { importer, imported } = makeImporter(file, 'utf-8')
+    it('is refused when UTF-8 is only the guess of auto detection', async () => {
+      const { importer, connection } = makeImporter(writeDamagedFile())
+
+      await expect(importer.importFile()).rejects.toThrow(/not valid UTF-8/)
+
+      expect(connection.importFile).not.toHaveBeenCalled()
+    })
+
+    it('fails the read if the file stops being valid once the import has begun', async () => {
+      const { importer } = makeImporter(writeDamagedFile(), { encoding: 'utf-8' })
 
       await expect(
         importer.read(importer.getImporterOptions({ isPreview: false }), { connection: {} })
       ).rejects.toThrow(/not valid UTF-8/)
-      expect(imported).toEqual([])
     })
 
-    it('fails the preview when its rows are not valid in the selected encoding', async () => {
-      const file = writeFile('cp1252.csv', Buffer.from(CSV, 'latin1'))
-      const { importer } = makeImporter(file, 'utf-8')
-      await expect(importer.getPreview()).rejects.toThrow(/not valid UTF-8/)
+    it('is imported with replacement characters when asked for', async () => {
+      const { imported } = await runImport(writeDamagedFile(), { replaceInvalidCharacters: true })
+
+      expect(imported).toHaveLength(50_003)
+      expect(imported.slice(0, 2)).toEqual(EXPECTED_ROWS)
+      expect(imported[imported.length - 1]).toEqual({ id: '3', city: 'Besan\ufffdon' })
+      expect(imported.filter(({ city }) => city.includes('\ufffd'))).toHaveLength(1)
     })
   })
 
@@ -222,15 +296,15 @@ describe('CsvImporter file encoding', () => {
     it('stops reading the file once the preview rows are parsed', async () => {
       const rows = '1,Malaga\n'.repeat(500_000)
       const file = writeFile('large.csv', Buffer.from('id,city\n' + rows, 'ascii'))
-      const { importer } = makeImporter(file, 'utf-8')
+      // With the encoding given, the file is only opened to be parsed
+      const { importer } = makeImporter(file, { encoding: 'utf-8' })
 
       const createReadStream = vi.spyOn(fs, 'createReadStream')
       try {
         const preview: any = await importer.getPreview()
         expect(preview.data).toHaveLength(10)
 
-        expect(createReadStream).toHaveBeenCalledTimes(1)
-        const stream: fs.ReadStream = createReadStream.mock.results[0].value
+        const stream: fs.ReadStream = createReadStream.mock.results.at(-1).value
         if (!stream.closed) await new Promise<void>((resolve) => stream.once('close', () => resolve()))
         expect(stream.bytesRead).toBeLessThan(fs.statSync(file).size)
       } finally {

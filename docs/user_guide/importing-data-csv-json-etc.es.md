@@ -42,9 +42,9 @@ Si prefieres crear una nueva tabla, cambia el interruptor. Solo puedes seguir un
 - Decide si recortar espacios en blanco de cada celda.
 - Beekeeper auto-detecta separadores y establece valores predeterminados sensatos - puedes anularlos.
 - Para archivos CSV, la **codificacion del archivo** (File Encoding) se detecta automaticamente - puedes anularla.
-  - Se reconocen los archivos UTF-8 y los archivos UTF-16 que comienzan con una marca de orden de bytes (BOM). Cualquier otro archivo se asume como Windows-1252, y el formulario lo indica.
-  - Si la vista previa muestra caracteres incorrectos, elige la codificacion con la que se guardo el archivo.
-  - La importacion se detiene antes de escribir nada si el archivo no es valido en la codificacion seleccionada.
+    - Un archivo que comienza con una marca de orden de bytes (BOM), o que es UTF-8 valido de principio a fin, se reconoce con certeza. Para cualquier otro archivo la codificacion es una suposicion (UTF-16, UTF-8 o Windows-1252), y el formulario lo indica.
+    - Si la vista previa muestra caracteres incorrectos, elige la codificacion con la que se guardo el archivo.
+    - La importacion se detiene antes de modificar la base de datos si el archivo no es valido en la codificacion. Activa **Replace invalid characters** (reemplazar caracteres no validos) para importar el archivo de todos modos, con `�` en lugar de lo que no se puede leer.
 - Especifica que valores en el archivo deben tratarse como `NULL`.
 - Usa la opcion de vista previa para ver las primeras 10 filas con la configuracion actual aplicada.
 - Cuando estes listo, haz clic en **Mapear a tabla** para continuar.

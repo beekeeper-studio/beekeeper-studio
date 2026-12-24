@@ -40,7 +40,7 @@
               :key="option.value"
               :value="option.value"
             >
-              {{ option.script ? `${option.name} (${option.script})` : option.name }}
+              {{ encodingLabel(option) }}
             </option>
           </select>
           <div
@@ -49,9 +49,16 @@
           >
             <i class="material-icons">error_outline</i>
             <div class="alert-body">
-              Not valid UTF-8, so {{ detectedEncodingName }} is assumed. Choose another encoding if the preview shows the wrong characters.
+              Encoding not certain, so {{ detectedEncodingName }} is assumed. Choose another encoding if the preview shows the wrong characters.
             </div>
           </div>
+          <label class="checkbox-group">
+            <input
+              type="checkbox"
+              v-model="replaceInvalidCharacters"
+              class="form-control"
+            > Replace invalid characters with �
+          </label>
         </div>
         <toggle-form-area
           title="Auto Detect Separators"
@@ -232,7 +239,7 @@
   import FilePicker from '@/components/common/form/FilePicker.vue'
   import Mutators from '../../mixins/data_mutators'
   import ToggleFormArea from '../common/ToggleFormArea.vue'
-  import { ImportEncodings, encodingName } from '@/lib/import/encodings'
+  import { ImportEncodings, encodingLabel, encodingName } from '@/lib/import/encodings'
   export default {
     components: {
     FilePicker,
@@ -266,9 +273,12 @@
         tabulator: null,
         sheetSelected: null,
         sheets: [],
-        // null means the encoding detected from the file
+        // Null leaves the importer to detect the encoding each time it reads
+        // the file, which may be saved again while the import is set up
         encoding: null,
-        detectedEncoding: null
+        // What the importer detects, for the form to show
+        detectedEncoding: null,
+        replaceInvalidCharacters: false
       }
     },
     computed: {
@@ -301,11 +311,6 @@
       },
       encodingIsGuessed() {
         return this.encoding === null && Boolean(this.detectedEncoding?.guessed)
-      },
-      // Null leaves the importer to detect the encoding itself
-      importEncoding() {
-        if (!this.hasEncoding) return null
-        return this.encoding ?? this.detectedEncoding?.encoding ?? null
       }
     },
     watch: {
@@ -320,22 +325,24 @@
         this.isAutodetect = true
         this.encoding = null
         this.detectedEncoding = null
+        this.replaceInvalidCharacters = false
         this.allowChangeSettings = await this.$util.send('import/allowChangeSettings', { id: this.importerId })
         await this.setAutodetectOptions()
         if (importOptions.fileType === 'xlsx') {
           await this.setXLSX()
         }
+
+        this.$emit('change', Boolean(this.fileName))
         if (this.hasEncoding) {
           await this.detectEncoding()
         }
-        
-        this.$emit('change', Boolean(this.fileName))
       },
       async isAutodetect() {
         await this.setAutodetectOptions()
       }
     },
     methods: {
+      encodingLabel,
       async setXLSX() {
         this.sheets = await this.$util.send('import/excel/getSheets', { id: this.importerId })
         this.sheetSelected = this.sheets[0]
@@ -361,37 +368,42 @@
           nullableValues: this.nullableValues,
           trimWhitespaces: this.trimWhitespaces,
           useHeaders: true,
-          encoding: this.importEncoding
+          encoding: this.encoding,
+          replaceInvalidCharacters: this.replaceInvalidCharacters
         }
 
-        await this.$util.send('import/setOptions', { id: this.importerId, options: importOptions })
-        let preview
         try {
-          preview = await this.$util.send('import/getFilePreview', { id: this.importerId })
-        } catch (err) {
-          this.$noty.error(`File preview failed: ${err.message}`)
-          return
-        }
-        const { data, columns } = preview
-        const tableColumns = columns.map(column =>
-          ({
-            ...column,
-            formatter: this.cellFormatter
-          })
-        )
+          await this.$util.send('import/setOptions', { id: this.importerId, options: importOptions })
+          const [{ data, columns }] = await Promise.all([
+            this.$util.send('import/getFilePreview', { id: this.importerId }),
+            // The file may have been saved again since it was chosen
+            this.hasEncoding ? this.detectEncoding() : null
+          ])
+          const tableColumns = columns.map(column =>
+            ({
+              ...column,
+              formatter: this.cellFormatter
+            })
+          )
 
-        this.tabulator = new TabulatorFull(this.$refs.tabulator, {
-          data: data,
-          columns: tableColumns,
-          renderHorizontal: 'virtual',
-          placeholder: 'No Data',
-          width: '100%',
-          columnDefaults: {
-            resizable: false,
-            headerSort: false,
-            editable: false
-          }
-        })
+          this.tabulator = new TabulatorFull(this.$refs.tabulator, {
+            data: data,
+            columns: tableColumns,
+            renderHorizontal: 'virtual',
+            placeholder: 'No Data',
+            width: '100%',
+            columnDefaults: {
+              resizable: false,
+              headerSort: false,
+              editable: false
+            }
+          })
+        } catch (err) {
+          // Not left showing what an earlier selection read
+          this.tabulator?.destroy()
+          this.tabulator = null
+          this.$noty.error(`File preview failed: ${err.message}`)
+        }
       },
       async setAutodetectOptions() {
         const isAutodetect = this.isAutodetect
@@ -437,7 +449,8 @@
             trimWhitespaces: this.trimWhitespaces,
             useHeaders: true,
             fileType: this.fileType,
-            encoding: this.importEncoding,
+            encoding: this.encoding,
+            replaceInvalidCharacters: this.replaceInvalidCharacters,
             table: storeOptions.table,
             createNewTable: storeOptions.createNewTable
           }

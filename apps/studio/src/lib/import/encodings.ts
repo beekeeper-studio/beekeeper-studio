@@ -18,7 +18,8 @@ export const ImportEncodings: ImportEncoding[] = [
   { value: 'utf-8', name: 'UTF-8' },
   { value: 'utf-16le', name: 'UTF-16 LE' },
   { value: 'utf-16be', name: 'UTF-16 BE' },
-  { value: 'windows-1252', name: 'Windows-1252 / ISO-8859-1', script: 'Western European' },
+  { value: 'windows-1252', name: 'Windows-1252', script: 'Western European' },
+  { value: 'iso-8859-1', name: 'ISO-8859-1', script: 'Western European' },
   { value: 'iso-8859-15', name: 'ISO-8859-15', script: 'Western European' },
   { value: 'macintosh', name: 'Mac Roman', script: 'Western European' },
   { value: 'windows-1250', name: 'Windows-1250', script: 'Central European' },
@@ -43,4 +44,9 @@ export const ImportEncodings: ImportEncoding[] = [
 /** Display name of an encoding, or the label itself when it is not one of ImportEncodings */
 export function encodingName(encoding: string): string {
   return ImportEncodings.find(({ value }) => value === encoding)?.name ?? encoding
+}
+
+/** The name with what the encoding covers, as a list of encodings shows it */
+export function encodingLabel({ name, script }: ImportEncoding): string {
+  return script ? `${name} (${script})` : name
 }

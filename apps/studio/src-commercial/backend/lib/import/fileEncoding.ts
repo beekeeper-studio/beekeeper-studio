@@ -2,8 +2,9 @@ import fs from 'fs'
 import { Readable } from 'stream'
 import { DetectedEncoding, encodingName } from '@/lib/import/encodings'
 
-// What Excel on Windows writes for a plain "CSV" in most locales, which makes
-// it the likeliest encoding of a file that is not Unicode.
+// What Excel on Windows writes for a plain "CSV" in Western European and
+// American locales, which makes it the likeliest encoding of a file that is
+// not Unicode.
 const FALLBACK_ENCODING = 'windows-1252'
 
 const BYTE_ORDER_MARKS = [
@@ -11,11 +12,16 @@ const BYTE_ORDER_MARKS = [
   { encoding: 'utf-16le', bytes: Buffer.from([0xff, 0xfe]) },
   { encoding: 'utf-16be', bytes: Buffer.from([0xfe, 0xff]) },
 ]
-const LONGEST_BYTE_ORDER_MARK = Math.max(...BYTE_ORDER_MARKS.map(({ bytes }) => bytes.length))
 
-export class InvalidEncodingError extends Error {
+// How much of the start of a file is searched for the zero bytes of UTF-16
+const SAMPLE_BYTES = 64 * 1024
+
+// What a decoder puts in place of bytes that are not valid in its encoding
+const REPLACEMENT_CHARACTER = 0xfffd
+
+class InvalidEncodingError extends Error {
   constructor(encoding: string) {
-    super(`The file is not valid ${encodingName(encoding)}. Choose a different File Encoding in the Choose File step.`)
+    super(`The file is not valid ${encodingName(encoding)}. Choose a different File Encoding, or turn on "Replace invalid characters".`)
     this.name = 'InvalidEncodingError'
   }
 }
@@ -23,10 +29,11 @@ export class InvalidEncodingError extends Error {
 /**
  * Yields the text of a file, decoded chunk by chunk so that a character split
  * across two reads stays whole. A leading byte order mark is dropped.
- * @throws {InvalidEncodingError} at the first bytes that are not valid in `encoding`
+ * @throws {InvalidEncodingError} at the first bytes that are not valid in
+ * `encoding`, unless `replaceInvalid` turns them into replacement characters
  */
-async function* decodeFile(fileName: string, encoding: string): AsyncGenerator<string> {
-  const decoder = new TextDecoder(encoding, { fatal: true })
+async function* decodeFile(fileName: string, encoding: string, replaceInvalid = false): AsyncGenerator<string> {
+  const decoder = new TextDecoder(encoding, { fatal: !replaceInvalid })
   try {
     for await (const chunk of fs.createReadStream(fileName)) {
       const text = decoder.decode(chunk, { stream: true })
@@ -40,43 +47,102 @@ async function* decodeFile(fileName: string, encoding: string): AsyncGenerator<s
   }
 }
 
-/** A stream of the file's text. It fails with an InvalidEncodingError where the file is not valid in `encoding`. */
-export function createDecodedStream(fileName: string, encoding: string): Readable {
-  return Readable.from(decodeFile(fileName, encoding))
+/**
+ * A stream of the file's text. Bytes that are not valid in `encoding` fail it
+ * with an InvalidEncodingError, or with `replaceInvalid` come out as U+FFFD.
+ */
+export function createDecodedStream(fileName: string, encoding: string, { replaceInvalid = false } = {}): Readable {
+  return Readable.from(decodeFile(fileName, encoding, replaceInvalid))
+}
+
+async function isValidIn(fileName: string, encoding: string): Promise<boolean> {
+  try {
+    for await (const _text of decodeFile(fileName, encoding)) {
+      // Decoding the file to its end is the check
+    }
+    return true
+  } catch (err) {
+    if (err instanceof InvalidEncodingError) return false
+    throw err
+  }
 }
 
 /** @throws {InvalidEncodingError} unless the whole file is valid in `encoding` */
 export async function validateFileEncoding(fileName: string, encoding: string): Promise<void> {
-  for await (const _text of decodeFile(fileName, encoding)) {
-    // Decoding the file to its end is the check
-  }
+  if (!(await isValidIn(fileName, encoding))) throw new InvalidEncodingError(encoding)
 }
 
-async function readByteOrderMark(fileName: string): Promise<string | null> {
+async function readStart(fileName: string, length: number): Promise<Buffer> {
   const file = await fs.promises.open(fileName, 'r')
   try {
-    const { buffer, bytesRead } = await file.read(Buffer.alloc(LONGEST_BYTE_ORDER_MARK), 0, LONGEST_BYTE_ORDER_MARK, 0)
-    const start = buffer.subarray(0, bytesRead)
-    const mark = BYTE_ORDER_MARKS.find(({ bytes }) => start.subarray(0, bytes.length).equals(bytes))
-    return mark?.encoding ?? null
+    const { buffer, bytesRead } = await file.read(Buffer.alloc(length), 0, length, 0)
+    return buffer.subarray(0, bytesRead)
   } finally {
     await file.close()
   }
 }
 
 /**
- * A byte order mark names the encoding. Without one, a file that reads as
- * UTF-8 from start to end is UTF-8, and anything else can only be guessed.
+ * UTF-16 stores an ASCII character as its own byte beside a zero byte, and a
+ * CSV has ASCII separators, digits, spaces and line breaks throughout. So the
+ * zero bytes of a UTF-16 file are frequent, at least one for every ten
+ * characters, and nearly all on the same side of their two byte units, which
+ * gives the byte order. Stray zero bytes in another file are few, and padding
+ * falls on both sides.
+ */
+function guessUtf16(start: Buffer): string | null {
+  let even = 0
+  let odd = 0
+  start.forEach((byte, index) => {
+    if (byte !== 0) return
+    if (index % 2 === 0) even++
+    else odd++
+  })
+  const most = Math.max(even, odd)
+  const least = Math.min(even, odd)
+  const frequent = most > 0 && most * 10 >= start.length / 2
+  const oneSided = least * 10 <= most
+  if (!frequent || !oneSided) return null
+  return even > odd ? 'utf-16be' : 'utf-16le'
+}
+
+/**
+ * Tells a UTF-8 file with a few bad bytes from a file in another encoding.
+ * Text in a legacy encoding hardly ever forms a UTF-8 sequence by accident,
+ * so its bytes above ASCII nearly all fail to decode, while in damaged UTF-8
+ * nearly all of them decode.
+ */
+async function isMostlyUtf8(fileName: string): Promise<boolean> {
+  let decoded = 0
+  let failed = 0
+  for await (const text of decodeFile(fileName, 'utf-8', true)) {
+    for (let index = 0; index < text.length; index++) {
+      const code = text.charCodeAt(index)
+      if (code === REPLACEMENT_CHARACTER) failed++
+      else if (code > 0x7f) decoded++
+    }
+  }
+  return decoded > failed
+}
+
+/**
+ * A byte order mark names the encoding, and a file that reads as UTF-8 from
+ * start to end is UTF-8, unless it has zero bytes, which text in UTF-8 does
+ * not. Everything else is a guess: UTF-16 from its zero bytes, UTF-8 for a
+ * file with only a few bytes that are not, and Windows-1252 for the rest.
  */
 export async function detectFileEncoding(fileName: string): Promise<DetectedEncoding> {
-  const marked = await readByteOrderMark(fileName)
-  if (marked) return { encoding: marked, guessed: false }
+  const start = await readStart(fileName, SAMPLE_BYTES)
 
-  try {
-    await validateFileEncoding(fileName, 'utf-8')
-    return { encoding: 'utf-8', guessed: false }
-  } catch (err) {
-    if (!(err instanceof InvalidEncodingError)) throw err
-    return { encoding: FALLBACK_ENCODING, guessed: true }
-  }
+  const mark = BYTE_ORDER_MARKS.find(({ bytes }) => start.subarray(0, bytes.length).equals(bytes))
+  if (mark) return { encoding: mark.encoding, guessed: false }
+
+  // Before the UTF-8 check, which the zero bytes of UTF-16 pass
+  const utf16 = guessUtf16(start)
+  if (utf16) return { encoding: utf16, guessed: true }
+
+  if (await isValidIn(fileName, 'utf-8')) return { encoding: 'utf-8', guessed: start.includes(0) }
+
+  const encoding = (await isMostlyUtf8(fileName)) ? 'utf-8' : FALLBACK_ENCODING
+  return { encoding, guessed: true }
 }

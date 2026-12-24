@@ -14,6 +14,7 @@ interface ImportOptions {
   useHeaders: boolean
   fileType: string
   encoding: string | null
+  replaceInvalidCharacters: boolean
   table: TableOrView | null
   importMap: ImportMap[] | null
   sheet: string | null

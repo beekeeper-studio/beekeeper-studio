@@ -491,7 +491,10 @@ export default {
       try {
         await this.initTabulator()
       } catch (err) {
-        this.fileError = `File could not be read: ${err.message}`
+        // Not left mapping the columns of what was read before
+        this.tabulator?.destroy()
+        this.tabulator = null
+        this.fileError = err.message
       }
     },
   },
