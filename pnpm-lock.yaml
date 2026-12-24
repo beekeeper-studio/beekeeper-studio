@@ -401,9 +401,15 @@ importers:
       extract-zip:
         specifier: ^2.0.1
         version: 2.0.1(supports-color@8.1.1)
+      hdb:
+        specifier: ^2.30.1
+        version: 2.30.1
       humanize-duration:
         specifier: ^3.23.1
         version: 3.33.2
+      iconv-lite:
+        specifier: ^0.7.3
+        version: 0.7.3
       indent-string:
         specifier: ^4.0.0
         version: 4.0.0
@@ -4725,6 +4731,10 @@ packages:
     resolution: {integrity: sha512-T2UbfbBEF32wiepXIsMlTW9+dDYC6wMh/t/vYA4tuOMKqWz/n3vr1NFSxQiyP+zk2mXsoMA/i/7qV6LKut1t1A==}
     engines: {node: '>= 0.4'}
 
+  hdb@2.30.1:
+    resolution: {integrity: sha512-2DtLQmPv39HFMtUk315aRaNCJHci/Y62Uitr5/Me8373CYFnoz9BlssMd46mrzHXSK0cA5m/nW6sTrO2KF357w==}
+    engines: {node: '>= 18'}
+
   he@1.2.0:
     resolution: {integrity: sha512-F/1DnUGPopORZi0ni+CvrCgHQ5FyEAHRLSApuYWMmrbSwoN2Mn/7k+Gl38gJnR7yyDZk6WLXwiGod1JOWNDKGw==}
     hasBin: true
@@ -4786,6 +4796,10 @@ packages:
     resolution: {integrity: sha512-+dQSyqPh4x1hlO1swXBiNb2HzTDN1I2IGLQx1GrBuiqFJfoMrnZWwVmatvSiO+Iz8fBUnf+lekwNo4c2LlXItg==}
     engines: {node: '>=14'}
     hasBin: true
+
+  iconv-lite@0.7.0:
+    resolution: {integrity: sha512-cf6L2Ds3h57VVmkZe+Pn+5APsT7FpqJtEhhieDCvrE2MK5Qk9MyffgQyuxQTm6BChfeZNtcOLHp9IcWRVcIcBQ==}
+    engines: {node: '>=0.10.0'}
 
   iconv-lite@0.7.3:
     resolution: {integrity: sha512-IKXpvIzjnC9XTAUbVBcMfGS0EPaIXtW6v+zr+RRp+hqULEpo0owZax6wyRwPOJbWbzjYspQwusTsfVr0ifh4uQ==}
@@ -5397,6 +5411,9 @@ packages:
   lru.min@1.1.5:
     resolution: {integrity: sha512-5J9ysMYUpYIg9RF2vJpy9SinEmSviFSe0GyPpCQ4L5QSkLAgeLXlTAOu2ZwWUU5m+0SBl6gUU1R1ZQB3aKypfA==}
     engines: {bun: '>=1.0.0', deno: '>=1.30.0', node: '>=8.0.0'}
+
+  lz4-wasm-nodejs@0.9.2:
+    resolution: {integrity: sha512-hSwgJPS98q/Oe/89Y1OxzeA/UdnASG8GvldRyKa7aZyoAFCC8VPRtViBSava7wWC66WocjUwBpWau2rEmyFPsw==}
 
   macos-export-certificate-and-key@2.0.1:
     resolution: {integrity: sha512-2Y2lbgJ1s4iglK7WCRApKhn+52x5xm6wgT+WCHn3bznLeVUACl14aHG5f3zb1o4tUzdLQ7scad5T6YxpvM92Tw==}
@@ -12571,6 +12588,12 @@ snapshots:
     dependencies:
       function-bind: 1.1.2
 
+  hdb@2.30.1:
+    dependencies:
+      iconv-lite: 0.7.0
+    optionalDependencies:
+      lz4-wasm-nodejs: 0.9.2
+
   he@1.2.0: {}
 
   heap-js@2.7.1: {}
@@ -12640,6 +12663,10 @@ snapshots:
   humanize-duration@3.33.2: {}
 
   husky@8.0.3: {}
+
+  iconv-lite@0.7.0:
+    dependencies:
+      safer-buffer: 2.1.2
 
   iconv-lite@0.7.3:
     dependencies:
@@ -13211,6 +13238,9 @@ snapshots:
       yallist: 4.0.0
 
   lru.min@1.1.5: {}
+
+  lz4-wasm-nodejs@0.9.2:
+    optional: true
 
   macos-export-certificate-and-key@2.0.1:
     dependencies:

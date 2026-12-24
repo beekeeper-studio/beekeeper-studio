@@ -10,6 +10,7 @@ import { ClickhouseKnexClient } from "@shared/lib/knex-clickhouse";
 import Client_Firebird from '@shared/lib/knex-firebird'
 import Client_Oracledb from '@shared/lib/knex-oracledb'
 import Client_StarRocks from '@shared/lib/knex-starrocks'
+import Client_Hana from '@shared/lib/knex-hana'
 import { SnowflakeDialect } from '@beekeeperstudio/knex-snowflake-dialect'
 import { safelyIdentify } from '@/lib/db/sql_tools'
 
@@ -36,7 +37,7 @@ export class SqlGenerator {
 
   public set dialect(v : Dialect) {
     this._dialect = v;
-    this.isNativeKnex = !['cassandra', 'bigquery', 'firebird', 'clickhouse', 'duckdb', 'snowflake'].includes(v)
+    this.isNativeKnex = !['cassandra', 'bigquery', 'firebird', 'clickhouse', 'duckdb', 'snowflake', 'hana'].includes(v)
     this.createKnexLib()
   }
 
@@ -166,6 +167,8 @@ export class SqlGenerator {
       this.knex = knexlib({ client: ClickhouseKnexClient });
     } else if (this.dialect === 'snowflake') {
       this.knex = knexlib({ client: SnowflakeDialect });
+    } else if (this.dialect === 'hana') {
+      this.knex = knexlib({ client: Client_Hana as any });
     }
   }
 
