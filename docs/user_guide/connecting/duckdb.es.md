@@ -4,6 +4,9 @@ summary: "Conectate a una base de datos DuckDB haciendo doble clic, desde la lin
 icon: simple/duckdb
 ---
 
+!!! info "Requiere una licencia de pago"
+    Las conexiones a DuckDB necesitan una [licencia de pago](../../support/how-to-upgrade.md) o la prueba gratuita de 14 dias. La edicion comunitaria gratuita muestra un panel de actualizacion en lugar del formulario de conexion.
+
 Conectarse a una base de datos DuckDB desde la aplicacion es sencillo. Simplemente selecciona DuckDB del menu desplegable, elige tu archivo DuckDB y haz clic en `conectar`.
 
 ## Haz doble clic en archivos .duckdb
