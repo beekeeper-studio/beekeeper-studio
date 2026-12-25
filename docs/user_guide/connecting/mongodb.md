@@ -7,6 +7,9 @@ description: "Use a MongoDB shell or SQL editor to run queries against MongoDB b
 
 # MongoDB Support
 
+!!! info "Requires a paid license"
+    MongoDB connections need a [paid license](../../support/how-to-upgrade.md) or the 14-day free trial. The free Community Edition shows an upgrade panel in place of the connection form.
+
 ## Supported Features
 
 - Table data view

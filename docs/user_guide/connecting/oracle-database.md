@@ -8,6 +8,9 @@ icon: material/database
 
 # How To Connect to Oracle Database
 
+!!! info "Requires a paid license"
+    Oracle Database connections need a [paid license](../../support/how-to-upgrade.md) or the 14-day free trial. The free Community Edition shows an upgrade panel in place of the connection form.
+
 Beekeeper Studio supports connecting to Oracle databases in two modes:
 
 1. **Thin Mode**: This is the default mode and does not require any additional configuration. Not all connection options are available in this mode. If you get a `thin mode` error, you may need to use `Thick Mode`.

@@ -7,6 +7,9 @@ description: "Connect to a Trino coordinator to run queries by using Beekeeper S
 
 # Trino Support
 
+!!! info "Requires a paid license"
+    Trino connections need a [paid license](../../support/how-to-upgrade.md) or the 14-day free trial. The free Community Edition shows an upgrade panel in place of the connection form.
+
 Check back frequently as we are making continual updates to our Trino support.
 
 Super excited to have Trino support here for you all. Please bear in mind that Trino is only in the early stages of implementation, but we wanted to release it to y'all for testing.

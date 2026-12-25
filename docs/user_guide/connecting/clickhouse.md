@@ -9,6 +9,9 @@ icon: simple/clickhouse
 
 # How To Connect To ClickHouse
 
+!!! info "Requires a paid license"
+    ClickHouse connections need a [paid license](../../support/how-to-upgrade.md) or the 14-day free trial. The free Community Edition shows an upgrade panel in place of the connection form.
+
 Connecting to a ClickHouse database from Beekeeper Studio is straightforward. Simply select ClickHouse from the dropdown, and fill in the host, port, username, and password fields, then click Connect.
 
 ## ClickHouse Connection Details

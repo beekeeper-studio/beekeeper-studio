@@ -6,6 +6,10 @@ icon: simple/snowflake
 ---
 
 # How to Connect to Snowflake
+
+!!! info "Requires a paid license"
+    Snowflake connections need a [paid license](../../support/how-to-upgrade.md) or the 14-day free trial. The free Community Edition shows an upgrade panel in place of the connection form.
+
 Connecting to your Snowflake instance is straightforward. Select `Snowflake` from the connection type dropdown, fill in your connection details, and click `Connect`.
 
 ## Snowflake Connection Details

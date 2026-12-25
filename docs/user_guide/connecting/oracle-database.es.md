@@ -8,6 +8,9 @@ icon: material/database
 
 # Como conectarse a Oracle Database
 
+!!! info "Requiere una licencia de pago"
+    Las conexiones a Oracle Database necesitan una [licencia de pago](../../support/how-to-upgrade.md) o la prueba gratuita de 14 dias. La edicion comunitaria gratuita muestra un panel de actualizacion en lugar del formulario de conexion.
+
 Beekeeper Studio soporta conexion a bases de datos Oracle en dos modos:
 
 1. **Modo Thin**: Este es el modo predeterminado y no requiere ninguna configuracion adicional. No todas las opciones de conexion estan disponibles en este modo. Si obtienes un error de `thin mode`, puede que necesites usar el `Modo Thick`.

@@ -21,6 +21,8 @@ There are multiple ways to initiate the import:
 
 The first two options default to importing into an existing table, while the third creates a new one.
 
+In the free Community Edition, these options open an upgrade prompt instead of the import tab.
+
 ![Get Started](../assets/images/import-data-get-started.gif)
 
 ## Step 1: Select or Create Table
