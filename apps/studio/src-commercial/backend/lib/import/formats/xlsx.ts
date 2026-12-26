@@ -54,6 +54,9 @@ export default class extends Import {
       return dataObj
     } catch(e) {
       this.logger().error('xlsx file read error', e)
+      if (e instanceof RangeError && !file) {
+        throw new Error(`The file is too large to read into memory (${e.message})`)
+      }
       throw new Error(e)
     }
   }
