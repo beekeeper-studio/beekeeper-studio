@@ -24,13 +24,11 @@ const DEFAULT_IDENTITY_FILES = [
   'id_dsa',
 ];
 
-function findDefaultIdentityFile(): string | undefined {
+function defaultIdentityFiles(): string[] {
   const sshDir = path.join(os.homedir(), '.ssh');
-  for (const name of DEFAULT_IDENTITY_FILES) {
-    const candidate = path.join(sshDir, name);
-    if (fs.existsSync(candidate) && isUsablePrivateKey(candidate)) return candidate;
-  }
-  return undefined;
+  return DEFAULT_IDENTITY_FILES
+    .map((name) => path.join(sshDir, name))
+    .filter((candidate) => fs.existsSync(candidate));
 }
 
 // Read a single identity file, returning undefined (rather than throwing) when
@@ -56,37 +54,40 @@ function tryReadKeyFile(candidate: string): Buffer | undefined {
   }
 }
 
-// Resolve the key used for publickey auth.
+function readKeyFiles(candidates: string[]): Buffer[] {
+  return candidates
+    .map(tryReadKeyFile)
+    .filter((key): key is Buffer => key !== undefined);
+}
+
+// Resolve the keys used for publickey auth, in the order to offer them.
 //
-// Automatic mode mirrors ssh(1): the ~/.ssh/config IdentityFile entries are
-// tried in order, skipping any that can't be read (e.g. the file doesn't
-// exist), then falling back to the OpenSSH default identity files. A bad entry
-// must never abort the connection (#4366).
+// Automatic mode mirrors ssh(1): every usable ~/.ssh/config IdentityFile is
+// offered in order until the server accepts one, skipping any that can't be
+// read (e.g. the file doesn't exist). The OpenSSH default identity files are
+// used when the config gives no usable key. A bad entry must never abort the
+// connection (#4366).
 //
 // Key File mode honours the user's explicit choice exactly — if they picked a
 // key that can't be read, that's a real error and is left to surface.
-function resolveKeyForAuth(opts: {
+function resolveKeysForAuth(opts: {
   explicitKey?: string;
   identityFiles?: string[];
   useAgent: boolean;
-}): Buffer | undefined {
+}): Buffer[] {
   const { explicitKey, identityFiles, useAgent } = opts;
 
   if (!useAgent) {
     return explicitKey
-      ? fs.readFileSync(path.resolve(resolveHomePathToAbsolute(explicitKey)))
-      : undefined;
+      ? [fs.readFileSync(path.resolve(resolveHomePathToAbsolute(explicitKey)))]
+      : [];
   }
 
   const ordered = identityFiles && identityFiles.length
     ? identityFiles
     : (explicitKey ? [explicitKey] : []);
-  for (const candidate of ordered) {
-    const buf = tryReadKeyFile(candidate);
-    if (buf) return buf;
-  }
-  const fallback = findDefaultIdentityFile();
-  return fallback ? tryReadKeyFile(fallback) : undefined;
+  const keys = readKeyFiles(ordered);
+  return keys.length ? keys : readKeyFiles(defaultIdentityFiles());
 }
 
 function buildAuthHandler(opts: { useAgent: boolean; hasPrivateKey: boolean; hasPassword: boolean }): AuthenticationType[] {
@@ -159,22 +160,24 @@ export default function connectTunnel(config: IDbConnectionServerConfig): Promis
           bindHost: '127.0.0.1'
         }
 
-        const privateKey = resolveKeyForAuth({
+        const [privateKey, ...additionalPrivateKeys] = resolveKeysForAuth({
           explicitKey: ssh.privateKey || undefined,
           identityFiles: ssh.identityFiles,
           useAgent: ssh.useAgent,
         })
         if (privateKey) {
           sshConfig.privateKey = privateKey
+          sshConfig.additionalPrivateKeys = additionalPrivateKeys
         }
 
-        const bastionPrivateKey = resolveKeyForAuth({
+        const [bastionPrivateKey, ...bastionAdditionalPrivateKeys] = resolveKeysForAuth({
           explicitKey: ssh.bastionPrivateKey || undefined,
           identityFiles: ssh.bastionIdentityFiles,
           useAgent: ssh.bastionMode === 'agent',
         })
         if (bastionPrivateKey) {
           sshConfig.bastionPrivateKey = bastionPrivateKey
+          sshConfig.bastionAdditionalPrivateKeys = bastionAdditionalPrivateKeys
         }
 
         if (haveAgent) {

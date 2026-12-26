@@ -29,12 +29,15 @@ interface Options {
   username?: string
   password?: string
   privateKey?: string | Buffer
+  // More keys to offer, in order, when the server refuses `privateKey`
+  additionalPrivateKeys?: Buffer[]
   agentForward?: boolean
   bastionHost?: string
   bastionPort?: number
   bastionUsername?: string
   bastionPassword?: string
   bastionPrivateKey?: string | Buffer
+  bastionAdditionalPrivateKeys?: Buffer[]
   bastionPassphrase?: string
   bastionAgentForward?: boolean
   passphrase?: string
@@ -54,6 +57,7 @@ type ConnectOptions = ConnectConfig & {
   stream?: NodeJS.ReadableStream
   agent?: string | BaseAgent
   authHandler?: AuthenticationType[]
+  additionalPrivateKeys?: Buffer[]
 }
 
 interface ForwardingOptions {
@@ -214,7 +218,16 @@ class SSHConnection {
         config['agent'] = agent
       }
       if (options.authHandler && options.authHandler.length) {
-        config['authHandler'] = options.authHandler
+        // ssh2 offers only `privateKey` for 'publickey', so every further key
+        // needs its own entry.
+        const additionalKeys = (options.additionalPrivateKeys ?? []).map((key) => ({
+          type: 'publickey' as const,
+          username: options.username,
+          key,
+        }))
+        config['authHandler'] = options.authHandler.flatMap((method) =>
+          method === 'publickey' ? [method, ...additionalKeys] : [method]
+        ) as ConnectConfig['authHandler']
       }
       if (options.stream) {
         config['sock'] = options.stream
@@ -257,6 +270,7 @@ class SSHConnection {
       username: this.options.username,
       password: this.options.password,
       privateKey: this.options.privateKey,
+      additionalPrivateKeys: this.options.additionalPrivateKeys,
       passphrase: this.options.passphrase,
       agentForward: this.options.agentForward,
       agent: this.options.agent,
@@ -271,6 +285,7 @@ class SSHConnection {
       username: this.options.bastionUsername,
       password: this.options.bastionPassword,
       privateKey: this.options.bastionPrivateKey,
+      additionalPrivateKeys: this.options.bastionAdditionalPrivateKeys,
       passphrase: this.options.bastionPassphrase,
       agentForward: this.options.bastionAgentForward,
       agent: this.options.bastionAgent,
