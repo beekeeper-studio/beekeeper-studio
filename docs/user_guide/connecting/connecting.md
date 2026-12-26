@@ -126,7 +126,7 @@ In **Automatic** mode, Beekeeper tries the same things `ssh` does, in this order
 
 1. **SSH agent.** Whatever your `SSH_AUTH_SOCK` (or PuTTY's pageant on Windows) is advertising.
 2. **`IdentityFile` from `~/.ssh/config`.** Used if the matching `Host` entry has one. Honors `IdentitiesOnly yes` — when set, the agent is restricted to keys whose public part matches an `IdentityFile`.
-3. **Default key.** The first of `~/.ssh/id_ed25519`, `~/.ssh/id_ecdsa`, `~/.ssh/id_rsa`, or `~/.ssh/id_dsa` that exists.
+3. **Default keys.** Used if `~/.ssh/config` gives no usable key. `~/.ssh/id_ed25519`, `~/.ssh/id_ecdsa`, `~/.ssh/id_rsa`, and `~/.ssh/id_dsa` are tried in that order.
 
 When you select **Automatic** in the form, a small status row appears under the dropdown: **SSH agent › SSH config › Default key**. Each pill shows a check or x and reveals the discovered path on hover, so you can see at a glance which step will satisfy the connection.
 
@@ -153,7 +153,7 @@ You can type a `Host` alias from your `~/.ssh/config` into the SSH Hostname or B
 | `IdentityFile` | The private key(s) (Automatic mode only — step 2 of the auth chain) |
 | `IdentitiesOnly` | If `yes`, restricts the agent to keys matching `IdentityFile` (Automatic mode only) |
 
-Multiple `IdentityFile` entries are allowed. Beekeeper tries them in order and, like `ssh`, **skips any whose file doesn't exist** instead of failing the connection.
+Multiple `IdentityFile` entries are allowed. Beekeeper tries them in order until the server accepts one and, like `ssh`, **skips any whose file doesn't exist** instead of failing the connection.
 
 For example, given this entry:
 
