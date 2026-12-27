@@ -96,6 +96,18 @@ describe("copyBundledConfig (via loadConfig)", () => {
     expect(config).toMatchObject({ general: { maxResults: 20 } });
   });
 
+  itWithPermissions("keeps the user config editable when the bundled file is read-only", () => {
+    const src = path.join(bundleDir, "user.config.ini");
+    chmodSync(src, 0o444);
+    try {
+      loadConfig("user.config.ini");
+      writeFileSync(path.join(userDir, "user.config.ini"), "[general]\nmaxResults = 30\n");
+      expect(loadConfig("user.config.ini")).toMatchObject({ general: { maxResults: 30 } });
+    } finally {
+      chmodSync(src, 0o644);
+    }
+  });
+
   it("leaves an existing user.config.ini alone", () => {
     const dest = path.join(userDir, "user.config.ini");
     writeFileSync(dest, "[general]\nmaxResults = 30\n");
