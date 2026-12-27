@@ -321,7 +321,7 @@
         }
 
         this.importerId = await this.$util.send('import/init', { options: importOptions })
-        this.tabulator = null
+        this.clearPreview()
         this.isAutodetect = true
         this.encoding = null
         this.detectedEncoding = null
@@ -374,11 +374,7 @@
 
         try {
           await this.$util.send('import/setOptions', { id: this.importerId, options: importOptions })
-          const [{ data, columns }] = await Promise.all([
-            this.$util.send('import/getFilePreview', { id: this.importerId }),
-            // The file may have been saved again since it was chosen
-            this.hasEncoding ? this.detectEncoding() : null
-          ])
+          const { data, columns } = await this.$util.send('import/getFilePreview', { id: this.importerId })
           const tableColumns = columns.map(column =>
             ({
               ...column,
@@ -386,6 +382,7 @@
             })
           )
 
+          this.clearPreview()
           this.tabulator = new TabulatorFull(this.$refs.tabulator, {
             data: data,
             columns: tableColumns,
@@ -399,11 +396,18 @@
             }
           })
         } catch (err) {
-          // Not left showing what an earlier selection read
-          this.tabulator?.destroy()
-          this.tabulator = null
+          this.clearPreview()
           this.$noty.error(`File preview failed: ${err.message}`)
+          return
         }
+
+        // The file may have been saved again since it was chosen
+        if (this.hasEncoding) await this.detectEncoding()
+      },
+      // Leaves nothing on screen of what an earlier file or selection read
+      clearPreview() {
+        this.tabulator?.destroy()
+        this.tabulator = null
       },
       async setAutodetectOptions() {
         const isAutodetect = this.isAutodetect

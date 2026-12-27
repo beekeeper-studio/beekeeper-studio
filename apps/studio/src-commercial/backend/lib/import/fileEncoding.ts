@@ -13,11 +13,11 @@ const BYTE_ORDER_MARKS = [
   { encoding: 'utf-16be', bytes: Buffer.from([0xfe, 0xff]) },
 ]
 
+// UTF-32 has no decoder, and its little endian mark begins with the UTF-16 one
+const UTF32_BYTE_ORDER_MARKS = [Buffer.from([0xff, 0xfe, 0x00, 0x00]), Buffer.from([0x00, 0x00, 0xfe, 0xff])]
+
 // How much of the start of a file is searched for the zero bytes of UTF-16
 const SAMPLE_BYTES = 64 * 1024
-
-// What a decoder puts in place of bytes that are not valid in its encoding
-const REPLACEMENT_CHARACTER = 0xfffd
 
 class InvalidEncodingError extends Error {
   constructor(encoding: string) {
@@ -86,9 +86,10 @@ async function readStart(fileName: string, length: number): Promise<Buffer> {
  * UTF-16 stores an ASCII character as its own byte beside a zero byte, and a
  * CSV has ASCII separators, digits, spaces and line breaks throughout. So the
  * zero bytes of a UTF-16 file are frequent, at least one for every ten
- * characters, and nearly all on the same side of their two byte units, which
- * gives the byte order. Stray zero bytes in another file are few, and padding
- * falls on both sides.
+ * characters, and mostly on the same side of their two byte units, which
+ * gives the byte order. The few on the other side belong to characters such
+ * as 一 (U+4E00). Stray zero bytes in another file are rare, and padding
+ * falls on both sides alike.
  */
 function guessUtf16(start: Buffer): string | null {
   let even = 0
@@ -101,28 +102,29 @@ function guessUtf16(start: Buffer): string | null {
   const most = Math.max(even, odd)
   const least = Math.min(even, odd)
   const frequent = most > 0 && most * 10 >= start.length / 2
-  const oneSided = least * 10 <= most
+  const oneSided = least * 4 <= most
   if (!frequent || !oneSided) return null
   return even > odd ? 'utf-16be' : 'utf-16le'
 }
 
 /**
  * Tells a UTF-8 file with a few bad bytes from a file in another encoding.
- * Text in a legacy encoding hardly ever forms a UTF-8 sequence by accident,
- * so its bytes above ASCII nearly all fail to decode, while in damaged UTF-8
- * nearly all of them decode.
+ * UTF-8 spends at least two bytes on every character above ASCII. Text in a
+ * legacy encoding hardly ever forms a UTF-8 sequence by accident, so nearly
+ * every one of its bytes above ASCII is replaced by a character of its own.
  */
 async function isMostlyUtf8(fileName: string): Promise<boolean> {
-  let decoded = 0
-  let failed = 0
+  let ascii = 0
+  let others = 0
   for await (const text of decodeFile(fileName, 'utf-8', true)) {
     for (let index = 0; index < text.length; index++) {
-      const code = text.charCodeAt(index)
-      if (code === REPLACEMENT_CHARACTER) failed++
-      else if (code > 0x7f) decoded++
+      if (text.charCodeAt(index) > 0x7f) others++
+      else ascii++
     }
   }
-  return decoded > failed
+  // An ASCII byte always decodes to itself, which leaves the bytes above ASCII
+  const { size } = await fs.promises.stat(fileName)
+  return others * 3 <= (size - ascii) * 2
 }
 
 /**
@@ -133,6 +135,10 @@ async function isMostlyUtf8(fileName: string): Promise<boolean> {
  */
 export async function detectFileEncoding(fileName: string): Promise<DetectedEncoding> {
   const start = await readStart(fileName, SAMPLE_BYTES)
+
+  if (UTF32_BYTE_ORDER_MARKS.some((bytes) => start.subarray(0, bytes.length).equals(bytes))) {
+    throw new Error('UTF-32 files are not supported. Save the file as UTF-8 to import it.')
+  }
 
   const mark = BYTE_ORDER_MARKS.find(({ bytes }) => start.subarray(0, bytes.length).equals(bytes))
   if (mark) return { encoding: mark.encoding, guessed: false }

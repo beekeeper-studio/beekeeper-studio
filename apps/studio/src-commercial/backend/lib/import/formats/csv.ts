@@ -29,8 +29,16 @@ export default class extends Import {
   }
 
   async read(options: any, executeOptions?: any, fileToImport = null): Promise<any> {
+    let failed = false
     if (!options.preview) {
        options.chunk = (async ({ data, errors }, parser) => {
+        // Papa goes on to parse what it had read before the file failed, and
+        // by then the import has been rolled back
+        if (failed) {
+          parser.abort()
+          return
+        }
+
         if (!executeOptions.connection && !executeOptions.transaction && !executeOptions.request) {
           this.error = "No connection available";
           parser.abort();
@@ -93,8 +101,12 @@ export default class extends Import {
     const replaceInvalid = Boolean(this.options.replaceInvalidCharacters)
 
     // complete or error will tell the "importFile" function if it should commit or rollback
-    return new Promise((resolve, error) => {
+    return new Promise((resolve, reject) => {
       const textStream = createDecodedStream(fileName, encoding, { replaceInvalid })
+      const error = (err) => {
+        failed = true
+        reject(err)
+      }
       const complete = (result: ParseResult<any>) => {
         // Papa keeps the stream flowing after an abort or the last preview row
         textStream.destroy()
