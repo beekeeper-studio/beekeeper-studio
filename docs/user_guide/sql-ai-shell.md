@@ -21,7 +21,7 @@ The AI Shell embeds your agent right inside Beekeeper Studio. It has deep SQL aw
 
 ## How to use the AI Shell
 
-1. Choose your AI provider of choice (in beta only Anthropic is available)
+1. Choose your AI provider of choice
 2. Enter your API key
 3. Ask questions
 4. The AI explores your data
@@ -30,6 +30,20 @@ The AI Shell embeds your agent right inside Beekeeper Studio. It has deep SQL aw
 
 !!! tip "Default shortcut"
     `Ctrl/Cmd + Shift + L` opens a new AI Shell tab from the keyboard. Rebind it in your config with `[keybindings.plugins.bks-ai-shell]` and `new-tab-dropdown-item = <your-binding>`.
+
+## Supported Providers
+
+The AI Shell supports these AI providers:
+
+- **Anthropic**: Claude models
+- **OpenAI**: GPT models
+- **Google**: Gemini models
+- **Z.AI**: GLM models
+- **DeepSeek**: DeepSeek models
+- **OpenAI-compatible**: any service that speaks the OpenAI API, with your own base URL, API key, and headers
+- **Ollama**: models from a local Ollama server
+
+Open the AI Shell settings (⚙️), add your provider's API key on the **Providers** tab, and enable the models you want on the **Models** tab. Model availability tracks the bundled AI Shell plugin; the [AI Shell releases page](https://github.com/beekeeper-studio/bks-ai-shell/releases) lists the models added in each release.
 
 ## AI Shell Pricing
 
