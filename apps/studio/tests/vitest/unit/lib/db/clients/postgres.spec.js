@@ -229,6 +229,46 @@ describe("Postgres UNIT tests (no connection required)", () => {
     expect(client.getTableOwner).toHaveBeenCalledWith('test_table', 'public');
   })
 
+  describe("table names containing quotes", () => {
+    it("escapes the qualified name in the table size and description query", async () => {
+      const pg = new PostgresClient(null, null)
+      pg.version = { number: 160000 }
+      pg.driverExecuteSingle = vi.fn().mockResolvedValue({
+        rows: [{ index_size: '16384', table_size: '8192', description: "it's a table" }]
+      })
+      pg.listTableIndexes = vi.fn().mockResolvedValue([])
+      pg.getTableKeys = vi.fn().mockResolvedValue([])
+      pg.listTableTriggers = vi.fn().mockResolvedValue([])
+      pg.listTablePartitions = vi.fn().mockResolvedValue([])
+      pg.getTableOwner = vi.fn().mockResolvedValue('postgres')
+
+      const result = await pg.getTableProperties("it's", "o'neil")
+
+      const name = `'"o''neil"."it''s"'`
+      expect(pg.driverExecuteSingle).toHaveBeenCalledWith(
+        `SELECT pg_indexes_size(${name}) as index_size,` +
+        `pg_relation_size(${name}) as table_size,` +
+        `obj_description(${name}::regclass) as description`
+      )
+      expect(result.size).toBe(8192)
+      expect(result.indexSize).toBe(16384)
+      expect(result.description).toBe("it's a table")
+      expect(result.permissionWarnings).toBeUndefined()
+    })
+
+    it("escapes the qualified name in the approximate row count query", () => {
+      const pg = new PostgresClient(null, null)
+      const countQuery = (table, schema) => pg.buildSelectTopQueries({
+        table, schema, filters: undefined, version: { number: 160000 },
+      }).countQuery.replace(/\s+/g, ' ').trim()
+
+      expect(countQuery("it's", "o'neil"))
+        .toBe(`SELECT reltuples as total FROM pg_class where oid = '"o''neil"."it''s"'::regclass`)
+      expect(countQuery('say "hi"', 'public'))
+        .toBe(`SELECT reltuples as total FROM pg_class where oid = '"public"."say ""hi"""'::regclass`)
+    })
+  })
+
   it("Should fetch the create script for the specific routine overload", async () => {
     client.driverExecuteSingle = vi.fn().mockResolvedValue({
       rows: [{ pg_get_functiondef: 'CREATE OR REPLACE FUNCTION public.foo(a integer) ...' }]
