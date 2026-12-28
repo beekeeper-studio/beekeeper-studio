@@ -7,7 +7,8 @@
       <div class="form-group">
         <label for="fileName">Select File To Import (.csv, .xlsx, .json, .jsonl only)</label>
         <file-picker
-          v-model="fileName"
+          :value="fileName"
+          @input="chooseFile"
           :options="filePickerOptions"
           class="file-picker-wrapper"
         />
@@ -245,6 +246,16 @@
   import Mutators from '../../mixins/data_mutators'
   import ToggleFormArea from '../common/ToggleFormArea.vue'
   import { ImportEncodings, encodingLabel, encodingName } from '@/lib/import/encodings'
+
+  // The types of file that can be imported, as the extensions of their names
+  const FILE_TYPES = ['csv', 'xlsx', 'json', 'jsonl']
+
+  // In lower case, because DATA.CSV is a csv file too
+  function fileTypeOf(fileName) {
+    const splitFile = fileName.split('.')
+    return splitFile[splitFile.length - 1].toLowerCase()
+  }
+
   export default {
     components: {
     FilePicker,
@@ -293,14 +304,12 @@
       filePickerOptions() {
         return {
           filters: [
-            { name: 'Import Files', extensions: ['csv', 'json', 'jsonl', 'xlsx']}
+            { name: 'Import Files', extensions: FILE_TYPES }
           ]
         }
       },
       fileType() {
-        if (this.fileName === null) return null
-        const splitFile = this.fileName.split('.')
-        return splitFile[splitFile.length - 1]
+        return this.fileName === null ? null : fileTypeOf(this.fileName)
       },
       hasEncoding() {
         return this.fileType === 'csv'
@@ -348,6 +357,15 @@
     },
     methods: {
       encodingLabel,
+      // A file of a type that nothing imports is not chosen, which leaves the file chosen before it
+      chooseFile(fileName) {
+        if (FILE_TYPES.includes(fileTypeOf(fileName))) {
+          this.fileName = fileName
+        } else {
+          const supported = FILE_TYPES.map((fileType) => `.${fileType}`).join(', ')
+          this.$noty.error(`File type not supported. Supported types: ${supported}`)
+        }
+      },
       async setXLSX() {
         this.sheets = await this.$util.send('import/excel/getSheets', { id: this.importerId })
         this.sheetSelected = this.sheets[0]
