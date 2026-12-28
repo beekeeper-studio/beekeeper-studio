@@ -47,12 +47,34 @@ async function* decodeFile(fileName: string, encoding: string, replaceInvalid = 
   }
 }
 
+// What may stand between a closing quote and the separator or line ending after it
+const AFTER_QUOTE = ' \t\r'
+
 /**
- * A stream of the file's text. Bytes that are not valid in `encoding` fail it
- * with an InvalidEncodingError, or with `replaceInvalid` come out as U+FFFD.
+ * Moves the carriage return, spaces and tabs that a chunk ends with to the
+ * start of the next chunk. The CSV parser reports a malformed quote when a
+ * chunk ends between a closing quote and the whole of what follows it, as it
+ * does between the two characters of a Windows line ending.
+ */
+async function* keepLineEndingsWhole(chunks: AsyncIterable<string>): AsyncGenerator<string> {
+  let held = ''
+  for await (const chunk of chunks) {
+    const text = held + chunk
+    let end = text.length
+    while (end > 0 && AFTER_QUOTE.includes(text[end - 1])) end--
+    held = text.slice(end)
+    if (end > 0) yield text.slice(0, end)
+  }
+  if (held) yield held
+}
+
+/**
+ * A stream of the file's text, in chunks that a CSV parser can take one at a
+ * time. Bytes that are not valid in `encoding` fail it with an
+ * InvalidEncodingError, or with `replaceInvalid` come out as U+FFFD.
  */
 export function createDecodedStream(fileName: string, encoding: string, { replaceInvalid = false } = {}): Readable {
-  return Readable.from(decodeFile(fileName, encoding, replaceInvalid))
+  return Readable.from(keepLineEndingsWhole(decodeFile(fileName, encoding, replaceInvalid)))
 }
 
 async function isValidIn(fileName: string, encoding: string): Promise<boolean> {

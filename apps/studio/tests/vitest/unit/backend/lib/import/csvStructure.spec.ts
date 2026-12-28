@@ -2,7 +2,20 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
+import Papa from 'papaparse'
 import CsvImporter from '@commercial/backend/lib/import/formats/csv'
+
+// How much of a file is read at a time
+const READ_BYTES = 64 * 1024
+
+// The same numbers on every run, so that a failure can be run again
+function randomNumbers(seed: number): () => number {
+  let state = seed
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    return state / 0x100000000
+  }
+}
 
 describe('CsvImporter file structure', () => {
   let dir: string
@@ -158,6 +171,76 @@ describe('CsvImporter file structure', () => {
 
       expect(connection.importFile).not.toHaveBeenCalled()
       expect(imported).toEqual([])
+    })
+  })
+
+  describe('a file read in several chunks', () => {
+    const detected = { columnDelimeter: null, newlineCharacter: null }
+
+    // A file whose first read ends with `firstReadEnds`, in a first row that a quoted value pads out
+    function fileSplitAfter(firstReadEnds: string, rest: string): string {
+      const start = 'id,city\r\n"1","'
+      const padding = 'x'.repeat(READ_BYTES - start.length - firstReadEnds.length)
+      return writeFile('split.csv', `${start}${padding}${firstReadEnds}${rest}`)
+    }
+
+    it.each([
+      ['the two characters of a Windows line ending', '"\r', '\n"2","Oslo"\r\n'],
+      ['a closing quote and the spaces before a line ending', '" ', ' \r\n"2","Oslo"\r\n'],
+      ['a closing quote and the line ending', '"', '\r\n"2","Oslo"\r\n'],
+      ['the two quotes of an escaped quote', 'x"', '"x"\r\n"2","Oslo"\r\n'],
+    ])('is imported when a read ends between %s', async (_name, firstReadEnds, rest) => {
+      const { importer, imported } = makeImporter(fileSplitAfter(firstReadEnds, rest), detected)
+
+      await importer.importFile()
+
+      expect(imported.map(({ id }) => id)).toEqual(['1', '2'])
+      expect(imported[1]).toEqual({ id: '2', city: 'Oslo' })
+    })
+
+    it('is imported when a read ends between a closing quote and the spaces before a separator', async () => {
+      const start = 'id,city\r\n"'
+      const csv = `${start}${'1'.repeat(READ_BYTES - start.length - 2)}" ,"Lima"\r\n"2","Oslo"\r\n`
+      const { importer, imported } = makeImporter(writeFile('split.csv', csv), detected)
+
+      await importer.importFile()
+
+      expect(imported.map(({ city }) => city)).toEqual(['Lima', 'Oslo'])
+    })
+
+    it('keeps a carriage return that the file ends with', async () => {
+      const { importer, imported } = makeImporter(writeFile('ending.csv', 'id,city\n1,Lima\n2,Oslo\r'), { newlineCharacter: '\n' })
+
+      await importer.importFile()
+
+      expect(imported).toEqual([{ id: '1', city: 'Lima' }, { id: '2', city: 'Oslo\r' }])
+    })
+
+    it.each([
+      ['Unix', '\n'],
+      ['Windows', '\r\n'],
+    ])('reads generated files with %s line endings as it reads them in one piece', async (_name, newline) => {
+      const random = randomNumbers(20260521)
+      const values = ['Lima', '', 'Zürich', '"Bern, Switzerland"', '"said ""hello"""', `"two${newline}lines"`, '"quoted"', '"padded" ']
+      const value = () => {
+        const index = Math.floor(random() * (values.length + 1))
+        return index < values.length ? values[index] : 'x'.repeat(Math.floor(random() * 40))
+      }
+
+      for (let fileNumber = 0; fileNumber < 40; fileNumber++) {
+        const rows = Array.from({ length: 6000 + Math.floor(random() * 3000) }, (_, index) => `${index},${value()},${value()}`)
+        const csv = `id,city,note${newline}${rows.join(newline)}${newline}`
+        const { importer, imported } = makeImporter(writeFile(`generated-${fileNumber}.csv`, csv), {
+          ...detected,
+          importMap: ['id', 'city', 'note'].map((column) => ({ fileColumn: column, tableColumn: column })),
+        })
+
+        await importer.importFile()
+
+        const whole = Papa.parse(csv, { header: true, skipEmptyLines: true })
+        expect(whole.errors, `file ${fileNumber}`).toEqual([])
+        expect(imported, `file ${fileNumber}`).toEqual(whole.data)
+      }
     })
   })
 
