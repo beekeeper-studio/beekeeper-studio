@@ -5749,8 +5749,8 @@ packages:
   node-firebird@1.1.9:
     resolution: {integrity: sha512-6Ol+Koide1WbfUp4BJ1dSA4wm091jAgCwwSoihxO/RRdcfR+dMVDE9jd2Z2ixjk7q/vSNJUYORXv7jmRfvwdrw==}
 
-  node-forge@1.4.4:
-    resolution: {integrity: sha512-T6VRRpF3+czIGcXW/LOeoD7Ej28d8CF1UMEAbJyJRUtYMvyXAgxUPW2kbUibumvV9LiUQAznJOFyeYclzSJMMg==}
+  node-forge@1.5.0:
+    resolution: {integrity: sha512-tgu4P1sZf7VLoFb6MYApMTG1R2wEItBN7GFtY180fgwO7ePGH7yIzRK97YsRiRJJZZTwEFOHnz+naCvz8DJgMQ==}
     engines: {node: '>= 6.13.0'}
 
   node-gyp@12.4.0:
@@ -12483,7 +12483,7 @@ snapshots:
 
   google-p12-pem@4.0.1:
     dependencies:
-      node-forge: 1.4.4
+      node-forge: 1.5.0
 
   gopd@1.2.0: {}
 
@@ -13510,7 +13510,7 @@ snapshots:
       big-integer: 1.6.52
       long: 5.3.2
 
-  node-forge@1.4.4: {}
+  node-forge@1.5.0: {}
 
   node-gyp@12.4.0:
     dependencies:
