@@ -152,6 +152,7 @@ export default {
       hasLoaded: false,
       error: null,
       loading: false,
+      refreshQueued: false,
     }
   },
   computed: {
@@ -220,7 +221,7 @@ export default {
         this.error = err
         this.resetForm()
       } finally {
-        this.loading = false
+        this.finishLoading()
       }
     },
     
@@ -233,7 +234,20 @@ export default {
     
     refresh() {
       this.hasLoaded = false
+      if (this.loading) {
+        // Load again once the current request is done, so the result isn't older than the refresh
+        this.refreshQueued = true
+        return
+      }
       this.loadValidation()
+    },
+
+    finishLoading() {
+      this.loading = false
+      if (this.refreshQueued) {
+        this.refreshQueued = false
+        this.loadValidation()
+      }
     },
     
     async submitApply() {
@@ -266,7 +280,7 @@ export default {
         log.error('Failed to set validation', err)
         this.error = err
       } finally {
-        this.loading = false
+        this.finishLoading()
       }
     }
   },
