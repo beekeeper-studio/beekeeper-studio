@@ -5,7 +5,6 @@ import Papa from 'papaparse'
 
 vi.mock('@commercial/backend/lib/import/fileEncoding', () => ({
   detectFileEncoding: vi.fn().mockResolvedValue({ encoding: 'utf-8', guessed: false }),
-  validateFileEncoding: vi.fn().mockResolvedValue(undefined),
   createDecodedStream: vi.fn(() => ({ destroy: vi.fn() })),
 }))
 
@@ -44,7 +43,7 @@ describe('CsvImporter error handling', () => {
   it('sets a human-readable error message when PapaParse reports chunk errors', async () => {
     const importer = makeImporter()
     const parseErrors = [
-      { type: 'Delimiter', code: 'UndetectableDelimiter', message: 'Unable to auto-detect delimiting character; please try another extension.' },
+      { type: 'FieldMismatch', code: 'TooFewFields', message: 'Too few fields: expected 2 fields but parsed 1', row: 1 },
     ]
 
     ;(Papa.parse as Mock).mockImplementationOnce(async (_stream, opts) => {
@@ -58,7 +57,7 @@ describe('CsvImporter error handling', () => {
       { connection: {} },
     )
 
-    expect(result.error).toBe('Unable to auto-detect delimiting character; please try another extension.')
+    expect(result.error).toBe('Too few fields: expected 2 fields but parsed 1')
     expect(result.error).not.toContain('[object Object]')
   })
 

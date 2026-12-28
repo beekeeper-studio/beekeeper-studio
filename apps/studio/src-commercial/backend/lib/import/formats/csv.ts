@@ -1,9 +1,22 @@
-import Papa, { ParseLocalConfig, ParseResult } from 'papaparse'
+import Papa, { ParseError, ParseLocalConfig, ParseResult } from 'papaparse'
 import Import from "@/lib/import"
 import { DetectedEncoding } from '@/lib/import/encodings'
-import { createDecodedStream, detectFileEncoding, validateFileEncoding } from '../fileEncoding'
+import { createDecodedStream, detectFileEncoding } from '../fileEncoding'
 import rawLog from '@bksLogger'
 const log = rawLog.scope('CSVImporter')
+
+/**
+ * The errors Papa reports for a chunk that stop an import, as one message. A
+ * separator that is not detected does not stop it: a file with one column has
+ * none, and Papa then reads the file as separated by commas
+ */
+function parseErrorMessage(errors: ParseError[]): string | null {
+  const messages = new Set<string>()
+  for (const error of errors ?? []) {
+    if (error?.code !== 'UndetectableDelimiter') messages.add(error?.message || String(error))
+  }
+  return messages.size > 0 ? Array.from(messages).join(', ') : null
+}
 
 export default class extends Import {
   error: string;
@@ -17,42 +30,44 @@ export default class extends Import {
     // database can roll back the table it creates or empties first
     const options = this.options
     const encoding = await this.resolveEncoding(this.fileName)
-    if (!options.replaceInvalidCharacters) await validateFileEncoding(this.fileName, encoding)
 
     // The file is read in the encoding it was checked in
     this.options = { ...options, encoding }
     try {
+      await this.checkFile()
       await super.importFile(createTableSql)
     } finally {
       this.options = options
     }
   }
 
+  /** Reads the whole file and imports none of it, to refuse a file that would stop the import part way */
+  private async checkFile(): Promise<void> {
+    let error: string | null = null
+    const chunk = ({ errors }, parser) => {
+      error = parseErrorMessage(errors)
+      if (error) parser.abort()
+    }
+    await this.parse(this.fileName, { ...this.getImporterOptions({ isPreview: false }), chunk })
+    if (error) throw new Error(`Import aborted: ${error}`)
+  }
+
   async read(options: any, executeOptions?: any, fileToImport = null): Promise<any> {
-    let failed = false
     if (!options.preview) {
        options.chunk = (async ({ data, errors }, parser) => {
-        // Papa goes on to parse what it had read before the file failed, and
-        // by then the import has been rolled back
-        if (failed) {
-          parser.abort()
-          return
-        }
-
         if (!executeOptions.connection && !executeOptions.transaction && !executeOptions.request) {
           this.error = "No connection available";
           parser.abort();
           return;
         }
 
-        if (errors && errors.length > 0) {
+        // None of the rows read with a malformed row are written
+        const parseError = parseErrorMessage(errors)
+        if (parseError) {
           this.logger().error('csv file read error', errors)
-          const errorSet = new Set()
-          errors.forEach(e => {
-            errorSet.add(e?.message || String(e))
-          })
-          this.error = Array.from(errorSet).join(', ');
+          this.error = parseError
           parser.abort();
+          return;
         }
 
         if (!data || data?.length == 0) return;
@@ -96,13 +111,24 @@ export default class extends Import {
       }).bind(this);     
     }
 
-    const fileName = fileToImport ?? this.fileName
+    // aborted or a thrown error will tell the "importFile" function if it should commit or rollback
+    const result = await this.parse(fileToImport ?? this.fileName, options)
+    return {
+      aborted: result?.meta?.aborted,
+      error: this.error,
+      data: result?.data,
+      meta: result?.meta
+    }
+  }
+
+  /** Parses the file as text in its encoding, which throws for a file that can't be read as that */
+  private async parse(fileName: string, config: ParseLocalConfig): Promise<ParseResult<any>> {
     const encoding = await this.resolveEncoding(fileName)
     const replaceInvalid = Boolean(this.options.replaceInvalidCharacters)
 
-    // complete or error will tell the "importFile" function if it should commit or rollback
     return new Promise((resolve, reject) => {
       const textStream = createDecodedStream(fileName, encoding, { replaceInvalid })
+      let failed = false
       const error = (err) => {
         failed = true
         reject(err)
@@ -110,15 +136,13 @@ export default class extends Import {
       const complete = (result: ParseResult<any>) => {
         // Papa keeps the stream flowing after an abort or the last preview row
         textStream.destroy()
-        resolve({
-          aborted: result?.meta?.aborted,
-          error: this.error,
-          data: result?.data,
-          meta: result?.meta
-        })
+        resolve(result)
       }
+      // Papa goes on to parse what it had read before the file failed, and by
+      // then the import has been rolled back
+      const chunk = config.chunk && ((results, parser) => failed ? parser.abort() : config.chunk(results, parser))
       try {
-        Papa.parse(textStream, {...options, complete, error})
+        Papa.parse(textStream, {...config, chunk, complete, error})
       } catch (err) {
         error(err?.message ?? err)
       }

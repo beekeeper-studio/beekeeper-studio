@@ -67,11 +67,6 @@ async function isValidIn(fileName: string, encoding: string): Promise<boolean> {
   }
 }
 
-/** @throws {InvalidEncodingError} unless the whole file is valid in `encoding` */
-export async function validateFileEncoding(fileName: string, encoding: string): Promise<void> {
-  if (!(await isValidIn(fileName, encoding))) throw new InvalidEncodingError(encoding)
-}
-
 async function readStart(fileName: string, length: number): Promise<Buffer> {
   const file = await fs.promises.open(fileName, 'r')
   try {
