@@ -126,6 +126,19 @@ export function rangeCellCount(range: RangeComponent): number {
   return range.getRows().length * dataColumns(range.getColumns()).length;
 }
 
+/** Replace the selection with one range over every cell on the current page. */
+export function selectAllCells(tabulator: Tabulator) {
+  const rows = tabulator.getRows("display")
+  const columns = dataColumns(tabulator.getColumns().filter((column) => column.isVisible()))
+  const [range, ...others] = tabulator.getRanges()
+  if (!range || !rows.length || !columns.length) return
+  others.forEach((other) => other.remove())
+  range.setBounds(
+    rows[0].getCell(columns[0]),
+    rows[rows.length - 1].getCell(columns[columns.length - 1])
+  )
+}
+
 /** Tabulator's range modes after a click on a row header, column header or the corner. */
 const HEADER_SELECTING = ["row", "column", "all"];
 

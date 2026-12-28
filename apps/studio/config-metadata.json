@@ -10,6 +10,7 @@
         { "key": "openInSqlEditor", "label": "Open in SQL Editor" },
         { "key": "openQuickSearch", "label": "Open Quick Search" },
         { "key": "jsonViewerSidebar", "label": "Open Json Viewer" },
+        { "key": "selectAll", "label": "Select All" },
         { "key": "copySelection", "label": "Copy Selection" },
         { "key": "pasteSelection", "label": "Paste Selection" },
         { "key": "cloneSelection", "label": "Clone Selection" },
