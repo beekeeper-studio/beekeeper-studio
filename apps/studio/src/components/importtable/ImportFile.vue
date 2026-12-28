@@ -52,6 +52,11 @@
               Encoding not certain, so {{ detectedEncodingName }} is assumed. Choose another encoding if the preview shows the wrong characters.
             </div>
           </div>
+        </div>
+        <div
+          class="form-group"
+          v-if="hasEncoding"
+        >
           <label class="checkbox-group">
             <input
               type="checkbox"
