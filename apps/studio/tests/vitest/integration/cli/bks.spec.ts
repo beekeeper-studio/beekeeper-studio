@@ -18,7 +18,6 @@ import { CliRendererClient } from "@/services/cliServer/CliRendererClient";
 import {
   RendererMethods,
   type OpenTabParams as RendererOpenTabParams,
-  type SelectRangeParams,
 } from "@/lib/utility/RendererMethods";
 import { newState, state } from "@/handlers/handlerState";
 import { createProgram } from "@/cli/program";
@@ -170,9 +169,7 @@ describe("bks", () => {
         updateTab: "deny",
         closeTab: "deny",
         getQueryTabResult: "deny",
-        selectQueryTabResult: "deny",
         getTableTabData: "deny",
-        selectTableTabData: "deny",
         listSavedQueries: "deny",
         getSavedQuery: "deny",
         createSavedQuery: "deny",
@@ -307,9 +304,7 @@ describe("bks", () => {
         updateTab: "allow",
         closeTab: "allow",
         getQueryTabResult: "allow",
-        selectQueryTabResult: "allow",
         getTableTabData: "allow",
-        selectTableTabData: "allow",
         listSavedQueries: "deny",
         getSavedQuery: "deny",
         createSavedQuery: "deny",
@@ -565,7 +560,6 @@ describe("bks", () => {
     /** The tabs the fake app has open. */
     let tabs: TransportOpenTab[];
     let opened: { method: string; params: unknown }[];
-    let selections: SelectRangeParams[];
 
     function open(method: string, tab: Partial<TransportOpenTab>) {
       return async (params: unknown) => {
@@ -582,7 +576,6 @@ describe("bks", () => {
         { id: 2, tabType: "table", title: "users", position: 1, active: false, unsavedChanges: false, tableName: "users" },
       ] as TransportOpenTab[];
       opened = [];
-      selections = [];
       // @ts-expect-error only the tab permissions matter here
       rendererServer.addMethod("cli/requestAccess", async () => ({
         listTabs: "allow",
@@ -593,9 +586,7 @@ describe("bks", () => {
         updateTab: "allow",
         closeTab: "deny",
         getQueryTabResult: "allow",
-        selectQueryTabResult: "allow",
         getTableTabData: "allow",
-        selectTableTabData: "allow",
       }));
       rendererServer.addMethod("tabs/list", async () => tabs);
       rendererServer.addMethod(
@@ -621,28 +612,12 @@ describe("bks", () => {
           { values: { tabId: tab.id } },
         );
         rendererServer.addMethod(
-          "tabQueryEditor/{tabId}/selectRange",
-          async (params) => {
-            selections.push(params);
-            return { resultIndex: 0, ranges: [{ columns: ["id"], rows: [[1]] }] };
-          },
-          { values: { tabId: tab.id } },
-        );
-        rendererServer.addMethod(
           "tableTable/{tabId}/getData",
           async ({ selected }) => ({
             ranges: selected
               ? [{ columns: ["name"], rows: [["Andy"]] }]
               : [{ columns: ["id", "name"], rows: [[1, "Andy"], [2, "Bob"]] }],
           }),
-          { values: { tabId: tab.id } },
-        );
-        rendererServer.addMethod(
-          "tableTable/{tabId}/selectRange",
-          async (params) => {
-            selections.push(params);
-            return { ranges: [{ columns: ["name"], rows: [["Andy"]] }] };
-          },
           { values: { tabId: tab.id } },
         );
       }
@@ -781,18 +756,6 @@ describe("bks", () => {
       expect(notQuery.err).toContain("not a query tab");
     });
 
-    it("selects cells in a query tab's result", async () => {
-      const result = (
-        await shell(`bks query-tab-result select 1 --rows 2:5 --columns id,name -t ${token}`)
-      ).json();
-      expect(selections).toEqual([{ tabId: 1, fromRow: 2, toRow: 5, columns: ["id", "name"] }]);
-      expect(result).toEqual({ tabId: 1, resultIndex: 0, ranges: [{ columns: ["id"], rows: [[1]] }] });
-      const badRows = await shell(`bks query-tab-result select 1 --rows 5:2 -t ${token}`);
-      expect(badRows.error?.code).toBe("commander.invalidArgument");
-      const noRows = await shell(`bks query-tab-result select 1 -t ${token}`);
-      expect(noRows.error?.code).toBe("commander.missingMandatoryOptionValue");
-    });
-
     it("prints the rows a table tab shows", async () => {
       const result = (await shell(`bks table-tab get 2 -t ${token}`)).json();
       expect(result).toEqual({
@@ -803,12 +766,6 @@ describe("bks", () => {
       expect(selected.ranges).toEqual([{ columns: ["name"], rows: [["Andy"]] }]);
       const notTable = await shell(`bks table-tab get 1 -t ${token}`);
       expect(notTable.err).toContain("not a table tab");
-    });
-
-    it("selects cells in a table tab", async () => {
-      const result = (await shell(`bks table-tab select 2 --rows 3 -t ${token}`)).json();
-      expect(selections).toEqual([{ tabId: 2, fromRow: 3, toRow: 3 }]);
-      expect(result.ranges).toEqual([{ columns: ["name"], rows: [["Andy"]] }]);
     });
 
     it("takes the negative ids of tabs on a connection that isn't saved", async () => {

@@ -1,5 +1,6 @@
 import type { SwitchTabParams } from "@beekeeperstudio/client";
 import { z } from "zod";
+import { tabIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 
 export async function switchTab(
@@ -12,7 +13,6 @@ export async function switchTab(
 }
 
 export const switchTabParamsSchema = z.object({
-  tabId: z
-    .number({ error: "A tab id is needed." })
-    .describe("Id of the tab."),
+  token: tokenProp,
+  tabId: tabIdProp,
 });

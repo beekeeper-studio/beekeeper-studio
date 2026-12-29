@@ -8,6 +8,9 @@
     height="46rem"
     @closed="onClosed"
   >
+    <template #title>
+      <span class="title">Settings</span>
+    </template>
     <config ref="config" v-model="activeId">
       <config-page id="themes" title="Themes" icon="palette">
         <themes-config />
@@ -108,6 +111,10 @@ export default Vue.extend({
 </script>
 
 <style lang="scss" scoped>
+.title {
+  padding-left: 0.75rem;
+}
+
 .config ::v-deep {
   .config-content > :first-child {
     margin-top: 0;

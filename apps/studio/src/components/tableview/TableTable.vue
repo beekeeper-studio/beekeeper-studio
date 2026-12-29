@@ -324,7 +324,7 @@
 <script lang="ts">
 import Vue from 'vue'
 import { ColumnComponent, CellComponent, RangeComponent, RowComponent } from 'tabulator-tables'
-import type { GetResultParams, SelectRangeParams } from '@/lib/utility/RendererMethods'
+import type { GetResultParams } from '@/lib/utility/RendererMethods'
 import data_converter from "../../mixins/data_converter";
 import DataMutators from '../../mixins/data_mutators'
 import { FkLinkMixin } from '@/mixins/fk_click'
@@ -594,11 +594,6 @@ export default Vue.extend({
           method: "tableTable/{tabId}/getData",
           values: { tabId: this.tab.id },
           handler: this.getData,
-        },
-        {
-          method: "tableTable/{tabId}/selectRange",
-          values: { tabId: this.tab.id },
-          handler: this.selectRange,
         },
       ]
     },
@@ -926,29 +921,6 @@ export default Vue.extend({
           rows: range.getData().map((row) => fields.map((field) => row[field])),
         }
       }).filter((range) => range.columns.length && range.rows.length)
-    },
-    /** Selects the rows and columns, in place of the current selection. */
-    selectRange({ fromRow, toRow, columns }: SelectRangeParams) {
-      const fields = this.shownFields()
-      for (const column of columns ?? []) {
-        if (!fields.includes(column)) {
-          throw new Error(`No column "${column}" in the table.`)
-        }
-      }
-      const selectedFields = columns ?? fields
-      const rows = this.tabulator.getRows()
-      if (fromRow < 1 || toRow > rows.length || fromRow > toRow) {
-        throw new Error(`Rows ${fromRow}:${toRow} are outside the ${rows.length} rows shown.`)
-      }
-      const ranges = this.tabulator.getRanges()
-      for (const range of ranges.slice(1)) {
-        range.remove()
-      }
-      ranges[0].setBounds(
-        rows[fromRow - 1].getCell(selectedFields[0]),
-        rows[toRow - 1].getCell(_.last(selectedFields)),
-      )
-      return { ranges: this.selectedRanges() }
     },
     createColumnFromProps(column) {
       // 1. add a column for a real column

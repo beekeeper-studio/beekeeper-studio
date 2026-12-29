@@ -15,7 +15,6 @@ import {
   getRawFilter,
   type TransportOpenTab,
 } from "@/common/transport/TransportOpenTab";
-import { z } from "zod";
 import { FavoriteQuery } from "@/common/appdb/models/favorite_query";
 import type { State } from "@/handlers/handlerState";
 import _ from "lodash";
@@ -98,11 +97,11 @@ export async function findEntity(
   return matches[0];
 }
 
-/** Asks the user to allow this one call. Throws when they deny it. */
+/** Asks the user to allow running `sql`. Throws when they deny it. */
 export async function confirm(
   context: CliRequestContext,
   action: string,
-  sql?: string,
+  sql: string,
 ): Promise<ActionAnswer> {
   const request: ActionRequest = {
     clientName: context.client.name,
@@ -149,17 +148,6 @@ export async function findSavedQuery(id: number): Promise<FavoriteQuery> {
 export async function loadSavedQuery(id: number): Promise<SavedQuery> {
   const query = await findSavedQuery(id);
   return { ...query.toSummary(), text: query.text };
-}
-
-/** Lets the window refresh its saved query list. */
-export function notifySavedQueryChanged(
-  connectionState: State,
-  id: number,
-): void {
-  connectionState.port?.postMessage({
-    type: "cli/savedQueryChanged",
-    input: { id },
-  });
 }
 
 export function connectionDisplayName(state: State): string {
@@ -211,7 +199,7 @@ export async function findOpenTab(
     {},
   );
 
-  const tab = tabs.find((t) => t.id === Number(tabId));
+  const tab = tabs.find((t) => t.id === tabId);
   if (!tab) {
     throw new CliError("NOT_FOUND", `No open tab with id ${tabId}.`, {
       hint: LIST_TABS_HINT,
@@ -267,20 +255,3 @@ export async function findTableTab(
   }
   return tab;
 }
-
-export const tabIdSchema = z
-  .unknown()
-  // Negative for tabs of a connection that isn't saved.
-  .refine((id) => id !== null && id !== "" && Number.isInteger(Number(id)) && Number(id) !== 0, {
-    error: (issue) =>
-      issue.input === undefined
-        ? "The id of a tab is needed."
-        : `"${issue.input}" is not a tab id.`,
-    params: { hint: LIST_TABS_HINT },
-  })
-  .describe("Id of the tab, from list_tabs.");
-
-export const tableNameSchema = z
-  .string({ error: "A table or view name is needed." })
-  .min(1, { error: "A table or view name is needed." })
-  .describe("Table or view name.");

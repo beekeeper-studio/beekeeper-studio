@@ -1,7 +1,6 @@
 import {
   CliError,
-  MAX_QUERY_ROWS,
-  type Permission,
+  type QueryPermission,
   type BinaryValue,
   type StatementResult,
   type QueryParams,
@@ -13,6 +12,8 @@ import { errorMessages as clientErrorMessages } from "@/lib/db/clients/utils";
 import type { CancelableQuery, NgQueryResult } from "@/lib/db/models";
 import { uniqueColumnNames } from "@/common/utils";
 import rawLog from "@bksLogger";
+import { tokenProp } from "@/cli/params";
+import globals from "@/common/globals";
 import type { CliRequestContext } from "../types";
 import type { Dialect, ExecutionType } from "sql-query-identifier";
 import type { IdentifyResult } from "sql-query-identifier/lib/defines";
@@ -26,11 +27,11 @@ const READ_ONLY_HINT =
 const log = rawLog.scope("UtilityApi");
 
 interface QueryCheck {
-  permission: Permission;
+  permission: QueryPermission;
   /** Every statement in the SQL, whatever its own permission. */
-  statements: ({ permission: Permission } & IdentifyResult)[];
+  statements: ({ permission: QueryPermission } & IdentifyResult)[];
   /** The statements that led to `permission`. */
-  affected: ({ permission: Permission } & IdentifyResult)[];
+  affected: ({ permission: QueryPermission } & IdentifyResult)[];
   /** The execution types of `affected`, without duplicates. */
   affectedTypes: ExecutionType[];
 }
@@ -39,7 +40,7 @@ interface QueryCheck {
 export function checkQuery(
   sql: string,
   dialect: Dialect,
-  access: Record<ExecutionType, Permission>,
+  access: Record<ExecutionType, QueryPermission>,
 ): QueryCheck {
   const identified = safelyIdentify(sql, { dialect });
   if (identified.queries.length === 0) {
@@ -124,7 +125,7 @@ function formatQueryResult(result: NgQueryResult): StatementResult {
     fields.map((field) => field.name ?? field.id),
   );
 
-  const limited = rows.slice(0, MAX_QUERY_ROWS);
+  const limited = rows.slice(0, globals.cli.maxQueryRows);
   const mapped = limited.map((row) => {
     const out: Record<string, unknown> = {};
     fields.forEach((field, index) => {
@@ -143,8 +144,8 @@ function formatQueryResult(result: NgQueryResult): StatementResult {
     totalRowCount: clientTruncated
       ? (result.totalRowCount ?? rows.length)
       : rows.length,
-    truncated: clientTruncated || rows.length > MAX_QUERY_ROWS,
-    maxRows: MAX_QUERY_ROWS,
+    truncated: clientTruncated || rows.length > globals.cli.maxQueryRows,
+    maxRows: globals.cli.maxQueryRows,
     affectedRows: result.affectedRows ?? null,
   };
 }
@@ -241,6 +242,7 @@ export async function executeQuery(
 }
 
 export const executeQueryParamsSchema = z.object({
+  token: tokenProp,
   sql: z
     .string()
     .trim()

@@ -5,14 +5,14 @@
     :class="[`direction-${direction}`, { highlighted }]"
     :role="fieldset ? null : 'group'"
     :aria-labelledby="titleId"
-    :aria-describedby="description ? descriptionId : null"
+    :aria-describedby="description || $slots.description ? descriptionId : null"
   >
     <div class="control-info">
       <span :id="titleId" class="control-title" v-if="title || $slots.title">
         <slot name="title">{{ title }}</slot>
       </span>
-      <span v-if="description" :id="descriptionId" class="control-description">
-        {{ description }}
+      <span v-if="description || $slots.description" :id="descriptionId" class="control-description">
+        <slot name="description">{{ description }}</slot>
       </span>
     </div>
     <div class="control">

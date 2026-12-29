@@ -11,7 +11,7 @@ import {
   type JSONRPCServerMiddlewareNext,
   type JSONRPCResponse,
 } from "json-rpc-2.0";
-import type { ZodType } from "zod";
+import type { ZodObject, ZodType } from "zod";
 import { RpcErrorCode, expandMethod, isMessage } from "./protocol";
 import type {
   Disposable,
@@ -65,7 +65,7 @@ interface RespondOptions extends ServerParams {
 type Reply = (response: JSONRPCResponse | JSONRPCResponse[] | null) => void;
 
 export interface AddMethodOptions<Params> {
-  paramsSchema?: ZodType<Params>;
+  paramsSchema?: ZodObject & ZodType<Params>;
   /** Fills each `{name}` in the method, such as `{ tabId: 3 }`. */
   values?: Partial<Params>;
 }
@@ -75,7 +75,7 @@ export class RpcServer<
   MethodMap extends Record<keyof MethodMap, Method> = Record<string, Method>,
 > {
   private readonly handlers = new Map<string, MethodMap[keyof MethodMap]>();
-  private readonly paramsSchemas = new Map<string, ZodType | undefined>();
+  private readonly paramsSchemas = new Map<string, ZodObject | undefined>();
   private readonly runningRequests = new Map<JSONRPCID, AbortController>();
   private readonly hooks: {
     [K in keyof RpcServerHooks]: RpcServerHooks[K][];
@@ -128,7 +128,7 @@ export class RpcServer<
   ): Disposable {
     const method = expandMethod(String(name), options.values);
     this.handlers.set(method, handler);
-    this.paramsSchemas.set(method, options.paramsSchema);
+    this.paramsSchemas.set(method, options.paramsSchema?.strict());
     this.server.addMethodAdvanced(method, this.respond);
     return {
       dispose: () => {
@@ -258,7 +258,7 @@ export class RpcServer<
       }
 
       const result = await Promise.race([
-        handler(request.params, options.context),
+        handler(parsed ? parsed.data : request.params, options.context),
         cancelled.promise,
       ]);
 

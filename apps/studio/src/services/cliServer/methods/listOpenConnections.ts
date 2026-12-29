@@ -2,6 +2,7 @@ import type {
   ConnectionsParams,
   ConnectionsResult,
 } from "@beekeeperstudio/client";
+import { z } from "zod";
 import { getConnectedStates } from "@/handlers/handlerState";
 import type { CliRequestContext } from "../types";
 import { connectionDisplayName } from "../helpers";
@@ -31,3 +32,5 @@ export async function listOpenConnections(
     }),
   };
 }
+
+export const listOpenConnectionsParamsSchema = z.object({});

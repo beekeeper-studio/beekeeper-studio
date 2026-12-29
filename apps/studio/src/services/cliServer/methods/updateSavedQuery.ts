@@ -3,11 +3,11 @@ import type {
   UpdateSavedQueryParams,
 } from "@beekeeperstudio/client";
 import { z } from "zod";
+import { savedQueryIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 import {
   findSavedQuery,
   loadSavedQuery,
-  notifySavedQueryChanged,
   EXCERPT_LENGTH,
 } from "../helpers";
 
@@ -15,30 +15,23 @@ export async function updateSavedQuery(
   params: UpdateSavedQueryParams,
   context: CliRequestContext,
 ): Promise<SavedQueryResult> {
-  const id = Number(params.id);
-  const title = params.title?.trim();
-  const query = await findSavedQuery(id);
-  if (title !== undefined) {
-    query.title = title;
+  const query = await findSavedQuery(params.id);
+  if (params.title !== undefined) {
+    query.title = params.title;
   }
   if (params.text !== undefined) {
     query.text = params.text;
     query.excerpt = params.text.slice(0, EXCERPT_LENGTH);
   }
   await query.save();
-  notifySavedQueryChanged(context.state, id);
-  return { savedQuery: await loadSavedQuery(id) };
+  context.state.rendererClient.notify("appdb/query/saved", { obj: query });
+  return { savedQuery: await loadSavedQuery(params.id) };
 }
 
 export const updateSavedQueryParamsSchema = z
   .object({
-    id: z.unknown().refine(
-      (id) => Number.isInteger(Number(id)) && Number(id) > 0,
-      {
-        error: (issue) => `"${issue.input}" is not a saved query id.`,
-        params: { hint: "Run `bks saved-queries list` to see the ids." },
-      },
-    ).describe("Id of the saved query, from list_saved_queries."),
+    token: tokenProp,
+    id: savedQueryIdProp,
     title: z
       .string()
       .trim()

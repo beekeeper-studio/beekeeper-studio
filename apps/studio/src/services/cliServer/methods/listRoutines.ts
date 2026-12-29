@@ -1,4 +1,6 @@
 import type { RoutinesParams, RoutinesResult } from "@beekeeperstudio/client";
+import { z } from "zod";
+import { schemaProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 
 export async function listRoutines(
@@ -18,3 +20,8 @@ export async function listRoutines(
     })),
   };
 }
+
+export const listRoutinesParamsSchema = z.object({
+  token: tokenProp,
+  schema: schemaProp.optional(),
+});

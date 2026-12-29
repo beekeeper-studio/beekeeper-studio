@@ -1,6 +1,7 @@
 import type { TableParams, KeysResult } from "@beekeeperstudio/client";
 import { z } from "zod";
 import _ from "lodash";
+import { schemaProp, tableProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 import { findTable } from "../helpers";
 
@@ -28,8 +29,7 @@ export async function getTableKeys(
 }
 
 export const getTableKeysParamsSchema = z.object({
-  name: z
-    .string()
-    .min(1, { error: "A table or view name is needed." })
-    .describe("Table or view name."),
+  token: tokenProp,
+  name: tableProp,
+  schema: schemaProp.optional(),
 });

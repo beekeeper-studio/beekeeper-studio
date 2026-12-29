@@ -101,29 +101,6 @@ export default Vue.extend({
         "<svg",
         '<svg class="cli-approval-notice-icon"',
       );
-      let buttons: Noty.Button[];
-      if (params.sql) {
-        buttons = [
-          Noty.button(
-            "Review",
-            "btn btn-primary",
-            this.reviewCliAction.bind(this, params, resolvers),
-          ),
-        ];
-      } else {
-        buttons = [
-          Noty.button(
-            "Deny",
-            "btn btn-flat",
-            resolvers.resolve.bind(null, { allowed: false }),
-          ),
-          Noty.button(
-            "Allow",
-            "btn btn-primary",
-            resolvers.resolve.bind(null, { allowed: true }),
-          ),
-        ];
-      }
       const notice = new Noty({
         text:
           iconHtml +
@@ -132,7 +109,13 @@ export default Vue.extend({
         timeout: false,
         closeWith: [],
         queue: "cli-action",
-        buttons,
+        buttons: [
+          Noty.button(
+            "Review",
+            "btn btn-primary",
+            this.reviewCliAction.bind(this, params, resolvers),
+          ),
+        ],
       });
       resolvers.promise.then(
         this.finishCliAction.bind(this, notice, resolvers),

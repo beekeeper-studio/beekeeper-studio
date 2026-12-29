@@ -4,6 +4,7 @@ import {
   type OpenTabResult,
 } from "@beekeeperstudio/client";
 import { z } from "zod";
+import { tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 
 export async function openTab(
@@ -18,11 +19,12 @@ export async function openTab(
 }
 
 export const openTabParamsSchema = z.object({
-  tab: z.unknown().refine(
-    (tab) => (TAB_TYPES as readonly unknown[]).includes(tab),
-    {
-      error: (issue) => `Unknown tab type "${issue.input}".`,
-      params: { hint: `Tab types: ${TAB_TYPES.join(", ")}.` },
-    },
-  ).describe("Type of tab."),
+  token: tokenProp,
+  tab: z
+    .enum(TAB_TYPES, {
+      error: (issue) =>
+        `Unknown tab type "${issue.input}". Tab types: ${TAB_TYPES.join(", ")}.`,
+    })
+    .describe("Type of tab."),
+  sql: z.string().describe("SQL to put in the tab.").optional(),
 });

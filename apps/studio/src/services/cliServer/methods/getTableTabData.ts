@@ -3,8 +3,9 @@ import type {
   TableTabData,
 } from "@beekeeperstudio/client";
 import { z } from "zod";
+import { tabIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
-import { findTableTab, tabIdSchema } from "../helpers";
+import { findTableTab } from "../helpers";
 import { toJsonValue } from "./executeQuery";
 
 /** The rows a table tab shows, or only the cells the user selected. */
@@ -12,7 +13,7 @@ export async function getTableTabData(
   params: QueryTabResultParams,
   context: CliRequestContext,
 ): Promise<TableTabData> {
-  const tab = await findTableTab(context, Number(params.tabId));
+  const tab = await findTableTab(context, params.tabId);
   const data = await context.state.rendererClient.request(
     "tableTable/{tabId}/getData",
     { tabId: tab.id, selected: params.selected ?? false },
@@ -27,6 +28,7 @@ export async function getTableTabData(
 }
 
 export const getTableTabDataParamsSchema = z.object({
-  tabId: tabIdSchema,
+  token: tokenProp,
+  tabId: tabIdProp,
   selected: z.boolean().optional(),
 });

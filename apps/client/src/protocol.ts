@@ -1,9 +1,6 @@
 import { JSONRPCErrorException } from "json-rpc-2.0";
 import type { ExecutionType } from "sql-query-identifier";
 
-/** Hard cap on the number of rows a single `executeQuery` result returns. */
-export const MAX_QUERY_ROWS = 20000;
-
 export type MethodName = keyof Methods;
 
 export type EntityType = "table" | "view" | "materialized-view" | "routine";
@@ -33,7 +30,10 @@ export const WRITE_EXECUTION_TYPES: readonly ExecutionType[] = [
   "UNKNOWN",
 ];
 
-export type Permission = "allow" | "always-ask" | "deny";
+export type Permission = "allow" | "deny";
+
+/** Queries can also wait for the user to confirm each run. */
+export type QueryPermission = "allow" | "always-ask" | "deny";
 
 /** The Access keys that hold one permission per query execution type. */
 export type QueryAccessKey =
@@ -65,11 +65,11 @@ export interface Access {
   getTableKeys: Permission;
   listTableIndexes: Permission;
   listTableTriggers: Permission;
-  executeQueryListing: Permission;
-  executeQueryInformation: Permission;
-  executeQueryModification: Permission;
-  executeQueryAnonBlock: Permission;
-  executeQueryUnknown: Permission;
+  executeQueryListing: QueryPermission;
+  executeQueryInformation: QueryPermission;
+  executeQueryModification: QueryPermission;
+  executeQueryAnonBlock: QueryPermission;
+  executeQueryUnknown: QueryPermission;
   listSavedQueries: Permission;
   getSavedQuery: Permission;
   createSavedQuery: Permission;
@@ -85,19 +85,17 @@ export interface Access {
   updateTab: Permission;
   closeTab: Permission;
   getQueryTabResult: Permission;
-  selectQueryTabResult: Permission;
   getTableTabData: Permission;
-  selectTableTabData: Permission;
 }
 
 /** What the notice for an "always-ask" permission shows. */
 export interface ActionRequest {
   clientName: string;
   connectionName: string;
-  /** Finishes "<client> wants to ...", e.g. "read entities". */
+  /** Finishes "<client> wants to ...", e.g. "run LISTING statements". */
   action: string;
-  /** The SQL about to run, when the request is for a query. */
-  sql?: string;
+  /** The SQL about to run. */
+  sql: string;
 }
 
 /** The user's answer to an ActionRequest. */
@@ -318,15 +316,6 @@ export interface QueryTabResult {
   ranges: ResultRange[];
 }
 
-export interface SelectRangeParams extends TabParams {
-  /** 1-based position of the first row in the table. */
-  fromRow: number;
-  /** 1-based position of the last row, inclusive. */
-  toRow: number;
-  /** Column names. Every column when left out. */
-  columns?: string[];
-}
-
 export interface TableTabData {
   tabId: number;
   /** The rows shown as one range, or each selected range. */
@@ -343,9 +332,11 @@ export interface RequestAccessParams {
   connection?: string;
 }
 
-export interface RequestAccessResult {
+/** The token, and what the user allowed by method. */
+export type RequestAccessResult = Access & {
+  /** Pass it with --token to every later command. */
   token: string;
-}
+};
 
 export interface RevokeTokenParams {
   token: string;
@@ -423,9 +414,7 @@ export interface Methods {
   updateTab: (params: UpdateTabParams) => void;
   closeTab: (params: TabParams) => CloseTabResult;
   getQueryTabResult: (params: QueryTabResultParams) => QueryTabResult;
-  selectQueryTabResult: (params: SelectRangeParams) => QueryTabResult;
   getTableTabData: (params: QueryTabResultParams) => TableTabData;
-  selectTableTabData: (params: SelectRangeParams) => TableTabData;
   listSavedQueries: (params: SavedQueriesParams) => SavedQueriesResult;
   getSavedQuery: (params: SavedQueryParams) => SavedQueryResult;
   createSavedQuery: (params: CreateSavedQueryParams) => SavedQueryResult;

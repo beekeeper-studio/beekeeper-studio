@@ -14,13 +14,33 @@ import {
 import type { JSONRPCResponse } from "json-rpc-2.0";
 import { getConnectedStates, state } from "@/handlers/handlerState";
 import _ from "lodash";
+import { z } from "zod";
+import { tokenProp } from "@/cli/params";
 import type { AccessKey, CliRequestContext } from "./types";
-import { listOpenConnections } from "./methods/listOpenConnections";
-import { listSchemas } from "./methods/listSchemas";
-import { listTables } from "./methods/listTables";
-import { listViews } from "./methods/listViews";
-import { listMaterializedViews } from "./methods/listMaterializedViews";
-import { listRoutines } from "./methods/listRoutines";
+import {
+  listOpenConnections,
+  listOpenConnectionsParamsSchema,
+} from "./methods/listOpenConnections";
+import {
+  listSchemas,
+  listSchemasParamsSchema,
+} from "./methods/listSchemas";
+import {
+  listTables,
+  listTablesParamsSchema,
+} from "./methods/listTables";
+import {
+  listViews,
+  listViewsParamsSchema,
+} from "./methods/listViews";
+import {
+  listMaterializedViews,
+  listMaterializedViewsParamsSchema,
+} from "./methods/listMaterializedViews";
+import {
+  listRoutines,
+  listRoutinesParamsSchema,
+} from "./methods/listRoutines";
 import {
   listTableColumns,
   listTableColumnsParamsSchema,
@@ -37,7 +57,10 @@ import {
 import { executeQuery, executeQueryParamsSchema } from "./methods/executeQuery";
 import { openTab, openTabParamsSchema } from "./methods/openTab";
 import { switchTab, switchTabParamsSchema } from "./methods/switchTab";
-import { listTabs } from "./methods/listTabs";
+import {
+  listTabs,
+  listTabsParamsSchema,
+} from "./methods/listTabs";
 import { getTab, getTabParamsSchema } from "./methods/getTab";
 import {
   openTableTab,
@@ -57,20 +80,15 @@ import {
   getQueryTabResult,
   getQueryTabResultParamsSchema,
 } from "./methods/getQueryTabResult";
-import { listSavedQueries } from "./methods/listSavedQueries";
-import { getSavedQuery, getSavedQueryParamsSchema } from "./methods/getSavedQuery";
 import {
-  selectQueryTabResult,
-  selectQueryTabResultParamsSchema,
-} from "./methods/selectQueryTabResult";
+  listSavedQueries,
+  listSavedQueriesParamsSchema,
+} from "./methods/listSavedQueries";
+import { getSavedQuery, getSavedQueryParamsSchema } from "./methods/getSavedQuery";
 import {
   getTableTabData,
   getTableTabDataParamsSchema,
 } from "./methods/getTableTabData";
-import {
-  selectTableTabData,
-  selectTableTabDataParamsSchema,
-} from "./methods/selectTableTabData";
 import {
   createSavedQuery,
   createSavedQueryParamsSchema,
@@ -83,7 +101,7 @@ import {
   deleteSavedQuery,
   deleteSavedQueryParamsSchema,
 } from "./methods/deleteSavedQuery";
-import { CHANGE_ACCESS_HINT, confirm } from "./helpers";
+import { CHANGE_ACCESS_HINT } from "./helpers";
 import { buildEndedEntry, buildStartedEntry, hashToken } from "./auditLog";
 import { redactMessage } from "@/lib/log/redact";
 import type { LogFunctions } from "@bksLogger";
@@ -109,15 +127,20 @@ const PERMISSION_LABELS: Record<AccessKey, string> = {
   updateTab: "edit query tabs",
   closeTab: "close tabs",
   getQueryTabResult: "read query results",
-  selectQueryTabResult: "select query results",
   getTableTabData: "read table tab rows",
-  selectTableTabData: "select table tab rows",
   listSavedQueries: "list saved queries",
   getSavedQuery: "read saved queries",
   createSavedQuery: "create saved queries",
   updateSavedQuery: "edit saved queries",
   deleteSavedQuery: "delete saved queries",
 };
+
+const requestAccessParamsSchema = z.object({
+  connection: z.string().optional(),
+  clientName: z.string().optional(),
+});
+
+const revokeTokenParamsSchema = z.object({ token: tokenProp });
 
 const TOKENLESS_METHODS: readonly string[] = [
   "listOpenConnections",
@@ -154,12 +177,24 @@ export class CliServer extends RpcServer {
     this.on("beforeInvocation", this.validateRequest);
     this.on("beforeInvocation", this.requirePermission);
 
-    this.addMethod("listOpenConnections", listOpenConnections);
-    this.addMethod("listSchemas", listSchemas);
-    this.addMethod("listTables", listTables);
-    this.addMethod("listViews", listViews);
-    this.addMethod("listMaterializedViews", listMaterializedViews);
-    this.addMethod("listRoutines", listRoutines);
+    this.addMethod("listOpenConnections", listOpenConnections, {
+      paramsSchema: listOpenConnectionsParamsSchema,
+    });
+    this.addMethod("listSchemas", listSchemas, {
+      paramsSchema: listSchemasParamsSchema,
+    });
+    this.addMethod("listTables", listTables, {
+      paramsSchema: listTablesParamsSchema,
+    });
+    this.addMethod("listViews", listViews, {
+      paramsSchema: listViewsParamsSchema,
+    });
+    this.addMethod("listMaterializedViews", listMaterializedViews, {
+      paramsSchema: listMaterializedViewsParamsSchema,
+    });
+    this.addMethod("listRoutines", listRoutines, {
+      paramsSchema: listRoutinesParamsSchema,
+    });
     this.addMethod("listTableColumns", listTableColumns, {
       paramsSchema: listTableColumnsParamsSchema,
     });
@@ -181,7 +216,9 @@ export class CliServer extends RpcServer {
     this.addMethod("switchTab", switchTab, {
       paramsSchema: switchTabParamsSchema,
     });
-    this.addMethod("listTabs", listTabs);
+    this.addMethod("listTabs", listTabs, {
+      paramsSchema: listTabsParamsSchema,
+    });
     this.addMethod("getTab", getTab, { paramsSchema: getTabParamsSchema });
     this.addMethod("openTableTab", openTableTab, {
       paramsSchema: openTableTabParamsSchema,
@@ -201,16 +238,12 @@ export class CliServer extends RpcServer {
     this.addMethod("getQueryTabResult", getQueryTabResult, {
       paramsSchema: getQueryTabResultParamsSchema,
     });
-    this.addMethod("selectQueryTabResult", selectQueryTabResult, {
-      paramsSchema: selectQueryTabResultParamsSchema,
-    });
     this.addMethod("getTableTabData", getTableTabData, {
       paramsSchema: getTableTabDataParamsSchema,
     });
-    this.addMethod("selectTableTabData", selectTableTabData, {
-      paramsSchema: selectTableTabDataParamsSchema,
+    this.addMethod("listSavedQueries", listSavedQueries, {
+      paramsSchema: listSavedQueriesParamsSchema,
     });
-    this.addMethod("listSavedQueries", listSavedQueries);
     this.addMethod("getSavedQuery", getSavedQuery, {
       paramsSchema: getSavedQueryParamsSchema,
     });
@@ -223,8 +256,12 @@ export class CliServer extends RpcServer {
     this.addMethod("deleteSavedQuery", deleteSavedQuery, {
       paramsSchema: deleteSavedQueryParamsSchema,
     });
-    this.addMethod("requestAccess", this.requestAccess);
-    this.addMethod("revokeToken", this.revokeToken);
+    this.addMethod("requestAccess", this.requestAccess, {
+      paramsSchema: requestAccessParamsSchema,
+    });
+    this.addMethod("revokeToken", this.revokeToken, {
+      paramsSchema: revokeTokenParamsSchema,
+    });
   }
 
   private async validateRequest(params: unknown, context: CliRequestContext) {
@@ -235,7 +272,7 @@ export class CliServer extends RpcServer {
         {
           hint:
             "Turn on Enable CLI in Beekeeper Studio: " +
-            "click the CLI icon at the bottom left, or open File > Config > CLI.",
+            "click the CLI icon at the bottom left, or open Settings > MCP / CLI.",
         },
       );
     }
@@ -317,10 +354,6 @@ export class CliServer extends RpcServer {
         `This client is not allowed to ${PERMISSION_LABELS[method]} on this connection.`,
         { hint: CHANGE_ACCESS_HINT },
       );
-    }
-
-    if (permission === "always-ask") {
-      await confirm(context, PERMISSION_LABELS[method]);
     }
   }
 
@@ -458,7 +491,7 @@ export class CliServer extends RpcServer {
       "cli/clientsChanged",
       connectionState.cliClients,
     );
-    return { token };
+    return { token, ...access };
   }
 
   private async revokeToken(

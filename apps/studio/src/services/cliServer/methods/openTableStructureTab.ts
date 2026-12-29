@@ -3,8 +3,9 @@ import type {
   OpenTableStructureTabParams,
 } from "@beekeeperstudio/client";
 import { z } from "zod";
+import { schemaProp, tableProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
-import { findTable, tableNameSchema } from "../helpers";
+import { findTable } from "../helpers";
 
 export async function openTableStructureTab(
   params: OpenTableStructureTabParams,
@@ -19,5 +20,7 @@ export async function openTableStructureTab(
 }
 
 export const openTableStructureTabParamsSchema = z.object({
-  name: tableNameSchema,
+  token: tokenProp,
+  name: tableProp,
+  schema: schemaProp.optional(),
 });

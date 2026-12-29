@@ -418,6 +418,22 @@ input[type="checkbox"] {
     width: 100%;
     color: var(--checkbox-checked-fg);
   }
+  &:indeterminate {
+    background: var(--checkbox-checked-bg);
+    outline: none;
+  }
+  &:indeterminate:after {
+    font-family: 'Material Icons';
+    content: '\e15b';
+    font-size: $checkbox-size;
+    font-weight: bold;
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+    width: 100%;
+    color: var(--checkbox-checked-fg);
+  }
   &:disabled {
     background: var(--checkbox-disabled-bg);
     outline-color: var(--checkbox-disabled-border);

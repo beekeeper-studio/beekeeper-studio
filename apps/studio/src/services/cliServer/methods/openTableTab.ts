@@ -8,8 +8,9 @@ import {
 import { z } from "zod";
 import _ from "lodash";
 import { TableFilterSymbols } from "@/lib/db/types";
+import { schemaProp, tableProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
-import { findTable, tableNameSchema } from "../helpers";
+import { findTable } from "../helpers";
 
 const filterTypes = TableFilterSymbols.map((symbol) => symbol.value);
 
@@ -183,6 +184,8 @@ export const tableFiltersSchema = z
   );
 
 export const openTableTabParamsSchema = z.object({
-  name: tableNameSchema,
+  token: tokenProp,
+  name: tableProp,
+  schema: schemaProp.optional(),
   filters: tableFiltersSchema.optional(),
 });

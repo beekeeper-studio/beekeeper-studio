@@ -2,18 +2,25 @@ import type {
   DeleteSavedQueryResult,
   SavedQueryParams,
 } from "@beekeeperstudio/client";
+import { z } from "zod";
+import { savedQueryIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
-import { findSavedQuery, notifySavedQueryChanged } from "../helpers";
-
-export { getSavedQueryParamsSchema as deleteSavedQueryParamsSchema } from "./getSavedQuery";
+import { findSavedQuery } from "../helpers";
 
 export async function deleteSavedQuery(
   params: SavedQueryParams,
   context: CliRequestContext,
 ): Promise<DeleteSavedQueryResult> {
-  const id = Number(params.id);
-  const query = await findSavedQuery(id);
+  const query = await findSavedQuery(params.id);
   await query.remove();
-  notifySavedQueryChanged(context.state, id);
-  return { deleted: id };
+  // remove() clears the id.
+  context.state.rendererClient.notify("appdb/query/removed", {
+    obj: { ...query, id: params.id },
+  });
+  return { deleted: params.id };
 }
+
+export const deleteSavedQueryParamsSchema = z.object({
+  token: tokenProp,
+  id: savedQueryIdProp,
+});

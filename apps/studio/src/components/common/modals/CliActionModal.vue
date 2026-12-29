@@ -12,7 +12,6 @@
         wants to <strong>{{ reviewingAction.request.action }}</strong>.
       </p>
       <component
-        v-if="reviewingAction.request.sql"
         :is="editorComponent"
         class="sql"
         :value="editing ? editedSql : formattedSql"
@@ -44,7 +43,6 @@
           Deny
         </button>
         <button
-          v-if="reviewingAction?.request.sql"
           type="button"
           class="btn btn-flat"
           @click.prevent="edit"

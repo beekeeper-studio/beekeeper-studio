@@ -4,30 +4,27 @@ import type {
 } from "@beekeeperstudio/client";
 import { z } from "zod";
 import { FavoriteQuery } from "@/common/appdb/models/favorite_query";
+import { tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
-import {
-  loadSavedQuery,
-  notifySavedQueryChanged,
-  EXCERPT_LENGTH,
-} from "../helpers";
+import { loadSavedQuery, EXCERPT_LENGTH } from "../helpers";
 
 export async function createSavedQuery(
   params: CreateSavedQueryParams,
   context: CliRequestContext,
 ): Promise<SavedQueryResult> {
-  const title = params.title.trim();
   const query = new FavoriteQuery().withProps({
-    title,
+    title: params.title,
     text: params.text,
     excerpt: params.text.slice(0, EXCERPT_LENGTH),
     database: context.state.database,
   });
   await query.save();
-  notifySavedQueryChanged(context.state, query.id);
+  context.state.rendererClient.notify("appdb/query/saved", { obj: query });
   return { savedQuery: await loadSavedQuery(query.id) };
 }
 
 export const createSavedQueryParamsSchema = z.object({
+  token: tokenProp,
   title: z
     .string()
     .trim()

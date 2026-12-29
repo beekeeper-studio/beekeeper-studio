@@ -63,9 +63,7 @@ function openConnection(id: string, name: string): State {
       updateTab: "deny",
       closeTab: "deny",
       getQueryTabResult: "deny",
-      selectQueryTabResult: "deny",
       getTableTabData: "deny",
-      selectTableTabData: "deny",
     } as Access;
   });
   renderers.set(id, renderer);
@@ -156,6 +154,22 @@ describe("CliServer", () => {
       await expect(clientB.request("whoami", { token })).resolves.toBe(
         "Foobar",
       );
+    });
+
+    it("returns the approved access with the token", async () => {
+      const result = await clientA.request("requestAccess", {});
+      expect(result).toMatchObject({
+        listTables: "allow",
+        executeQueryListing: "allow",
+        executeQueryModification: "deny",
+      });
+    });
+
+    it("rejects a param the method doesn't know", async () => {
+      const { token } = await clientA.request("requestAccess", {});
+      await expect(
+        clientB.request("listSchemas", { token, bogus: 1 }),
+      ).rejects.toThrow("bogus");
     });
 
     it("rejects a token it didn't make", async () => {

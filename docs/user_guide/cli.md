@@ -4,7 +4,7 @@ summary: "Inspect the database that is open in Beekeeper Studio from a terminal,
 icon: material/console
 ---
 
-`bks` is a command line tool that ships with Beekeeper Studio. It runs commands against a connection that is **already open in the app**. Each client that uses it is approved separately, with granular access control over what it may read and run.
+`bks` is a command line tool that ships with Beekeeper Studio. It runs commands against a connection that is already open in the app. Each client that uses it is approved separately, with granular access control over what it may read and run.
 
 It's a good fit for scripts and AI coding agents: they can inspect a schema or check some data without being given database credentials.
 
@@ -44,8 +44,8 @@ Commands:
                                 the client was approved for
   tab                           List, focus and close the tabs open in the app
   query-tab                     Open, read and change query tabs
-  query-tab-result              Read and select the result shown in a query tab
-  table-tab                     Open, read and select the rows of table tabs
+  query-tab-result              Read the result shown in a query tab
+  table-tab                     Open and read the rows of table tabs
   structure-tab                 Open structure tabs
   saved-query                   Read and write the queries saved in the app
   help [command]                display help for command
@@ -75,15 +75,13 @@ The AppImage doesn't put `bks` on your `PATH`. Pass `bks` to the AppImage instea
 
 #### macOS
 
-![The Help menu with Install 'bks' Command in PATH](../assets/images/cli-install-bks-command.png)
-
-Choose **Help > Install 'bks' Command in PATH** to install `bks`, then open a new terminal and run this to check that it works:
+`bks` isn't added to your `PATH`. Run it by its full path inside the app:
 
 ```bash
-bks -v
+"/Applications/Beekeeper Studio.app/Contents/Resources/bin/bks" -v
 ```
 
-Choose **Help > Uninstall 'bks' Command from PATH** to uninstall it.
+To run it as plain `bks`, add `/Applications/Beekeeper Studio.app/Contents/Resources/bin` to your `PATH`.
 
 #### Windows portable
 
@@ -99,24 +97,26 @@ bks request-access
 bks request-access --connection "Local Postgres"
 ```
 
-Once approved, it prints a token. Pass it with `--token` to every later command:
+Once approved, it prints the token and the access you allowed. Pass the token with `--token` to every later command:
 
 ```bash
 bks tables --token bks_3f9a...
 ```
 
-![The Review Request page in the CLI config, with the Custom preset expanded](../assets/images/cli-review-request.png)
+![The Review Request page on the MCP / CLI page, with its preset and options](../assets/images/cli-review-request.png)
 
 The request shows the client's name and a preset to start from:
 
 - **Read only**: reads the metadata and row data.
+- **Schema only**: reads the metadata, and writes SQL in query tabs for you to run.
 - **Full access**: reads, writes and runs any statement.
 - **Custom**: granular access control over each option.
 
-In **Custom**, each option can be **Allow**, **Always ask** or **Deny**:
+The options below the preset show what it allows. Changing one switches to **Custom**. Each option is a checkbox, or for **Run custom queries**, **Allow**, **Always ask** or **Deny**. Search filters the options, and **Allow?** toggles the ones shown:
 
 | Option | Covers |
 |---|---|
+| **Schema** | |
 | List schemas | Schema names |
 | List tables | Table names |
 | List views | View names |
@@ -126,40 +126,43 @@ In **Custom**, each option can be **Allow**, **Always ask** or **Deny**:
 | Read keys | Primary key and foreign keys |
 | Read indexes | |
 | Read triggers | |
-| Queries: Listing | `SELECT`, `SHOW` |
-| Queries: Information | `EXPLAIN` (not `EXPLAIN ANALYZE`), `DESCRIBE` |
-| Queries: Modification | `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `DROP` |
-| Queries: Anonymous blocks | Procedural code, e.g. `DO` or `BEGIN ... END` |
-| Queries: Unknown | Statements not covered above |
-| List saved queries | Titles and excerpts |
-| Read saved queries | Full SQL of one saved query |
-| Create saved queries | |
-| Edit saved queries | |
-| Delete saved queries | |
-| Open query tabs | `query-tab create` |
-| Switch tabs | `tab focus` |
-| List tabs | Titles and types of the open tabs |
-| Read tabs | `query-tab get`. SQL of a query tab |
-| Open table tabs | `table-tab create` |
-| Open table structure tabs | `structure-tab create` |
-| Open saved query tabs | `query-tab create --saved-query` |
-| Edit query tabs | Replaces the SQL in a query tab's editor |
-| Close tabs | |
-| Read query results | `query-tab-result get`. The result shown in a query tab, or the cells selected in it |
-| Select query results | `query-tab-result select`. Replaces your selection in a query tab's result |
-| Read table tab rows | `table-tab get`. The rows a table tab shows, or the cells selected in them |
-| Select table tab rows | `table-tab select`. Replaces your selection in a table tab |
+| **Run custom queries** | |
+| Listing | `SELECT`, `SHOW` |
+| Explain and describe | `EXPLAIN` (not `EXPLAIN ANALYZE`), `DESCRIBE` |
+| Modification | `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `DROP`, `EXPLAIN ANALYZE` |
+| Anonymous blocks | Procedural code, e.g. `DO` or `BEGIN ... END` |
+| Unknown | Statements not covered above |
+| **Saved queries** | |
+| List | Titles and excerpts |
+| Read | Full SQL of one saved query |
+| Create | |
+| Edit | |
+| Delete | |
+| **Tabs** | |
+| List | Titles and types of the open tabs |
+| Read | `query-tab get`. SQL of a query tab |
+| Open query tab | `query-tab create` |
+| Open table tab | `table-tab create` |
+| Open table structure tab | `structure-tab create` |
+| Open saved query tab | `query-tab create --saved-query` |
+| Edit query tab | `query-tab update` |
+| Focus tab | `tab focus` |
+| Close | |
+| **Query Tab Results** | |
+| Read | `query-tab-result get`. The result shown in a query tab, or the cells selected in it |
+| **Table Tab** | |
+| Read | `table-tab get`. The rows a table tab shows, or the cells selected in them |
 
 !!! tip "Always ask"
-    With **Always ask**, the app prompts you for each command that uses the option.
+    With **Always ask**, the app prompts you each time a client runs a query of that type.
 
     ![The Review request prompt for a query, showing the formatted SQL with Deny, Edit query and Allow](../assets/images/cli-always-ask.png)
 
 Disconnecting or closing the app revokes the client's access, so the client has to ask again next time.
 
-You can **revoke** a client manually in the CLI config UI.
+You can **revoke** a client manually on the **MCP / CLI** page in Settings. Open it with the CLI icon at the bottom of the left sidebar, or with **Settings...** (`Ctrl+,`, or `Cmd+,` on macOS).
 
-![The CLI icon at the bottom of the left sidebar, which opens the CLI config](../assets/images/cli-sidebar-icon.png)
+![The CLI icon at the bottom of the left sidebar, which opens the MCP / CLI page](../assets/images/cli-sidebar-icon.png)
 
 ![CLI with an approved client and its Revoke button](../assets/images/cli-clients-revoke.png)
 
@@ -331,9 +334,9 @@ bks tab close <id> [options]
 
 | Subcommand | What it does | Permission |
 | ---------- | ------------ | ---------- |
-| `list` | Prints each open tab's id, type, title, and whether it is active or unsaved | **List tabs** |
-| `focus` | Switches the app to an open tab | **Switch tabs** |
-| `close` | Closes a tab. With unsaved changes, the app asks first, and `closed` is `false` if the tab is kept | **Close tabs** |
+| `list` | Prints each open tab's id, type, title, and whether it is active or unsaved | **Tabs › List** |
+| `focus` | Switches the app to an open tab | **Tabs › Focus tab** |
+| `close` | Closes a tab. With unsaved changes, the app asks first, and `closed` is `false` if the tab is kept | **Tabs › Close** |
 
 | Option | Description |
 | ------ | ----------- |
@@ -351,9 +354,9 @@ bks query-tab update <id> [sql] [options]
 
 | Subcommand | What it does | Permission |
 | ---------- | ------------ | ---------- |
-| `create` | Opens a query tab, prefilled with the SQL or a saved query. The SQL is not run. Also available as `open` | **Open query tabs**, or **Open saved query tabs** with `--saved-query` |
-| `get` | Prints a query tab, with the SQL in its editor | **Read tabs** |
-| `update` | Replaces the SQL in a query tab's editor. The SQL is not run or saved | **Edit query tabs** |
+| `create` | Opens a query tab, prefilled with the SQL or a saved query. The SQL is not run. Also available as `open` | **Tabs › Open query tab**, or **Tabs › Open saved query tab** with `--saved-query` |
+| `get` | Prints a query tab, with the SQL in its editor | **Tabs › Read** |
+| `update` | Replaces the SQL in a query tab's editor. The SQL is not run or saved | **Tabs › Edit query tab** |
 
 | Option | Description |
 | ------ | ----------- |
@@ -362,17 +365,15 @@ bks query-tab update <id> [sql] [options]
 
 ### `query-tab-result`
 
-Reads and selects the result shown in a query tab.
+Reads the result shown in a query tab.
 
 ```bash
 bks query-tab-result get <id> [--selected | --all] [options]
-bks query-tab-result select <id> --rows <from:to> [--columns <names>] [options]
 ```
 
 | Subcommand | What it does | Permission |
 | ---------- | ------------ | ---------- |
-| `get` | Prints the shown result, or only the selected cells | **Read query results** |
-| `select` | Selects cells in the shown result, in place of the current selection, and prints them | **Select query results** |
+| `get` | Prints the shown result, or only the selected cells | **Query Tab Results › Read** |
 
 `get` prints the shown result as one range with every column and row. With `--selected`, it prints only the cells you selected, so you can point an agent at part of a result. Each selected range (drag, Shift+click, or Ctrl+click for another range) is one entry, with the column titles and one array of values per row:
 
@@ -382,34 +383,28 @@ bks query-tab-result select <id> --rows <from:to> [--columns <names>] [options]
 
 `ranges` is empty when the tab has no results, or with `--selected` when nothing is selected.
 
-`select` lets an agent point you at part of a result. It prints the cells it selected, in the same shape as `get --selected`.
-
 | Option | Description |
 | ------ | ----------- |
-| `--selected` | `get`: only the selected cells |
-| `--all` | `get`: the whole shown result (default) |
-| `--rows <from:to>` | `select`: rows by position, counting from 1, e.g. `1:20`, or one row, e.g. `5` |
-| `--columns <names>` | `select`: comma-separated column names. The selection spans from the first to the last. Every column when left out |
+| `--selected` | Only the selected cells |
+| `--all` | The whole shown result (default) |
 
 ### `table-tab`
 
-Opens table tabs and reads and selects the rows they show.
+Opens table tabs and reads the rows they show.
 
 ```bash
 bks table-tab create <name> [--where <condition> | --filters <json>] [options]
 bks table-tab get <id> [--selected | --all] [options]
-bks table-tab select <id> --rows <from:to> [--columns <names>] [options]
 ```
 
 | Subcommand | What it does | Permission |
 | ---------- | ------------ | ---------- |
-| `create` | Opens the data of a table or view, optionally filtered. Also available as `open` | **Open table tabs** |
-| `get` | Prints the columns and rows the tab shows, or only the selected cells | **Read table tab rows** |
-| `select` | Selects cells in the rows the tab shows, in place of the current selection, and prints them | **Select table tab rows** |
+| `create` | Opens the data of a table or view, optionally filtered. Also available as `open` | **Tabs › Open table tab** |
+| `get` | Prints the columns and rows the tab shows, or only the selected cells | **Table Tab › Read** |
 
 `create` takes the same `<name>` and `--schema` as [`columns`](#columns). If a tab for that table is already open, the app switches to it instead of opening another one.
 
-`get` and `select` print `{ "tabId": 2, "ranges": [...] }`, in the same shape as [`query-tab-result`](#query-tab-result). `get` returns only the rows loaded in the tab, not the whole table.
+`get` prints `{ "tabId": 2, "ranges": [...] }`, in the same shape as [`query-tab-result`](#query-tab-result). It returns only the rows loaded in the tab, not the whole table.
 
 #### Filtering a table tab
 
@@ -430,12 +425,10 @@ bks table-tab create orders --filters '[{"field":"status","type":"in","value":["
 | `--filters <json>` | `create`: filter builder rows as JSON |
 | `--selected` | `get`: only the selected cells |
 | `--all` | `get`: every row shown (default) |
-| `--rows <from:to>` | `select`: rows by position, counting from 1, e.g. `1:20`, or one row, e.g. `5` |
-| `--columns <names>` | `select`: comma-separated column names. The selection spans from the first to the last. Every column when left out |
 
 ### `structure-tab`
 
-Opens the structure of a table or view: columns, indexes, keys and more. Needs **Open table structure tabs**. Takes the same `<name>` and `--schema` as [`columns`](#columns). If a tab for that table is already open, the app switches to it instead. Also available as `open`.
+Opens the structure of a table or view: columns, indexes, keys and more. Needs **Tabs › Open table structure tab**. Takes the same `<name>` and `--schema` as [`columns`](#columns). If a tab for that table is already open, the app switches to it instead. Also available as `open`.
 
 ```bash
 bks structure-tab create <name> [options]
@@ -443,7 +436,18 @@ bks structure-tab create <name> [options]
 
 ### `request-access`
 
-Also available as `bks r`. Asks for access to a connection: shows the request in the app and waits for the answer. Prints `{ "token": "..." }`. Pass that token with `--token` to every later command. See [Approving clients](#approving-clients).
+Also available as `bks r`. Asks for access to a connection: shows the request in the app and waits for the answer. Prints the token and the access you allowed, one key per option with `allow`, `deny` or, under **Run custom queries**, `always-ask`. Pass the token with `--token` to every later command. See [Approving clients](#approving-clients).
+
+```json
+{
+  "token": "bks_3f9a...",
+  "listSchemas": "allow",
+  "listTables": "allow",
+  "executeQueryListing": "allow",
+  "executeQueryModification": "deny",
+  ...
+}
+```
 
 ```bash
 bks request-access [options]
@@ -464,7 +468,7 @@ bks revoke <token>
 
 ### `saved-query`
 
-Reads and writes the queries saved in the app. `list` needs **List saved queries**, `get` needs **Read saved queries**, `create` needs **Create saved queries**, `update` needs **Edit saved queries** and `delete` needs **Delete saved queries**.
+Reads and writes the queries saved in the app. Under **Saved queries**, `list` needs **List**, `get` needs **Read**, `create` needs **Create**, `update` needs **Edit** and `delete` needs **Delete**.
 
 ```bash
 bks saved-query list [options]
@@ -529,7 +533,7 @@ A call refused before it reaches a connection, for example with an invalid token
 
 ## Using it with an AI coding agent
 
-Give your agent the CLI instead of a connection string. In the CLI config, click **Set up…** next to **Link an AI agent**, then copy the prompt and paste it into your agent:
+Give your agent the CLI instead of a connection string. On the **MCP / CLI** page in Settings, click **Set up…** next to **Connect Claude Code**, then copy the prompt and paste it into your agent:
 
 ```text
 Use the `bks` command to work with my database through Beekeeper Studio. Run `bks --help` to see the commands, then run `bks r` and wait for me to approve it. Pass the token it prints with --token to every later command.
@@ -563,7 +567,7 @@ Approval is tied to the token. Every program that passes the same `--token` shar
 An approval lasts until one of these happens:
 
 - The connection is closed or reconnected.
-- You click **Revoke** next to the client in the CLI config, which ends its approval.
+- You click **Revoke** next to the client on the **MCP / CLI** page, which ends its approval.
 - The client runs `bks revoke <token>`, which does the same.
 - The app quits.
 
