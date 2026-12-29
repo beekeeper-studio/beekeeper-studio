@@ -684,7 +684,7 @@ export class PostgresClient extends BasicDatabaseClient<QueryResult, PoolClient>
   }
 
   async getTableProperties(table: string, schema: string = this._defaultSchema): Promise<TableProperties> {
-    const identifier = this.wrapTable(table, schema)
+    const identifier = escapeString(this.wrapTable(table, schema))
     const permissionWarnings: string[] = []
 
     const statements = [
@@ -1305,13 +1305,14 @@ export class PostgresClient extends BasicDatabaseClient<QueryResult, PoolClient>
     // however not using the complex query, just the simple one from the psql docs
     // https://wiki.postgresql.org/wiki/Count_estimate
     // however it doesn't work in redshift or cockroach.
+    const identifier = escapeString(`${wrapIdentifier(options.schema)}.${wrapIdentifier(options.table)}`)
     const tuplesQuery = `
       SELECT
         reltuples as total
       FROM
         pg_class
       where
-        oid = '${wrapIdentifier(options.schema)}.${wrapIdentifier(options.table)}'::regclass
+        oid = '${identifier}'::regclass
     `;
 
     return !options.filters && !options.forceSlow ? tuplesQuery : `SELECT count(*) as total ${baseSQL}`;
