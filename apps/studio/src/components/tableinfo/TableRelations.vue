@@ -114,6 +114,11 @@ import { StructureCopyMixin } from '@/mixins/structureCopy';
 import { StructureFilterMixin } from '@/mixins/structureFilter';
 import { copyCellMenu } from '@/lib/menu/tableMenu';
 
+// Tabulator writes an option's label into the editor input while editing, so
+// labels must stay unescaped there. Escape only the dropdown item HTML.
+const listOption = (value: string) => ({ label: value, value })
+const listItemFormatter = (label: string) => escapeHtml(label) ?? ''
+
 export default Vue.extend({
   mixins: [SelectableCellMixin, StructureCopyMixin, StructureFilterMixin],
   props: ["table", "tabId", "active", "properties", 'tabState'],
@@ -199,7 +204,8 @@ export default Vue.extend({
           editor: 'list',
           editorParams: {
             // @ts-expect-error Incorrectly typed
-            valuesLookup: () => this.table.columns.map((c) => escapeHtml(c.columnName))
+            valuesLookup: () => this.table.columns.map((c) => listOption(c.columnName)),
+            itemFormatter: listItemFormatter
           },
           contextMenu: copyCellMenu,
           cellDblClick: (e, cell) => this.handleCellDoubleClick(cell)
@@ -211,7 +217,8 @@ export default Vue.extend({
           editable,
           editor: 'list' as any,
           editorParams: {
-            valuesLookup: () => this.schemas.map((s) => escapeHtml(s))
+            valuesLookup: () => this.schemas.map((s) => listOption(s)),
+            itemFormatter: listItemFormatter
           },
           contextMenu: copyCellMenu,
           cellEdited: (cell) => cell.getRow().getCell('toTable')?.setValue(null)
@@ -223,7 +230,8 @@ export default Vue.extend({
           editor: 'list',
           // @ts-expect-error Incorrectly typed
           editorParams: {
-            valuesLookup: this.getTables
+            valuesLookup: this.getTables,
+            itemFormatter: listItemFormatter
           },
           cellEdited: (cell) => cell.getRow().getCell('toColumn')?.setValue(null),
           contextMenu: copyCellMenu,
@@ -236,7 +244,8 @@ export default Vue.extend({
           editor: 'list',
           // @ts-expect-error Incorrectly typed
           editorParams: {
-            valuesLookup: this.getColumns
+            valuesLookup: this.getColumns,
+            itemFormatter: listItemFormatter
           },
           contextMenu: copyCellMenu,
           cellDblClick: (e, cell) => this.handleCellDoubleClick(cell)
@@ -288,22 +297,22 @@ export default Vue.extend({
     isCellEditable(cell: CellComponent): boolean {
       return this.newRows.includes(cell.getRow())
     },
-    getTables(cell: CellComponent): string[] {
+    getTables(cell: CellComponent) {
       const schema = cell.getRow().getData()['toSchema']
       return schema ?
-        this.schemaTables.find((st) => escapeHtml(st.schema) === schema)?.tables.map((t) => escapeHtml(t.name)) :
-        this.tables.map((t) => escapeHtml(t.name))
+        this.schemaTables.find((st) => st.schema === schema)?.tables.map((t) => listOption(t.name)) :
+        this.tables.map((t) => listOption(t.name))
     },
     findTable(schema: string | null, table: string): null | TableOrView {
       if (!schema) {
-        return this.tables.find((t: TableOrView) => escapeHtml(t.name) === table)
+        return this.tables.find((t: TableOrView) => t.name === table)
       }
 
       return this.tables.find((t: TableOrView) =>
-        escapeHtml(t.name) === table && escapeHtml(t.schema) === schema
+        t.name === table && t.schema === schema
       )
     },
-    async getColumns(cell: CellComponent): Promise<string[]> {
+    async getColumns(cell: CellComponent) {
       const data = cell.getRow().getData()
       const schema = data['toSchema']
       const table = data['toTable']
@@ -314,7 +323,7 @@ export default Vue.extend({
         tableData = this.findTable(schema, table)
       }
 
-      const result = await tableData.columns.map((c: TableColumn) => escapeHtml(c.columnName)) || []
+      const result = await tableData.columns.map((c: TableColumn) => listOption(c.columnName)) || []
       console.log("getcolumns", result)
       return result
     },
