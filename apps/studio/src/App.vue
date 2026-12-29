@@ -41,6 +41,7 @@
     <connection-type-picker-modal />
     <confirmation-modal-manager />
     <lock-manager />
+    <cli-manager />
     <input-ephemeral-modal name="input-ephemeral-modal" />
     <util-died-modal />
     <share-modal />
@@ -98,6 +99,7 @@ import ThemePlaygroundModal from '@/components/common/modals/ThemePlaygroundModa
 import ConfigModal from '@/components/common/modals/ConfigModal.vue'
 import PluginController from '@/components/plugins/PluginController.vue'
 import LockManager from "@/components/managers/LockManager.vue";
+import CliManager from "@/components/managers/CliManager.vue";
 import InputEphemeralModal from "@/components/common/modals/InputEphemeralModal.vue";
 import ShareModal from "@/components/common/modals/ShareModal.vue";
 import MoveItemModal from "@/components/common/modals/MoveItemModal.vue";
@@ -120,7 +122,7 @@ export default Vue.extend({
     EnterLicenseModal, TrialEndedModal, LicenseExpiredModal,
     LifetimeLicenseExpiredModal, LifetimeVersionNotCoveredModal, CloudWorkspacesBlockedModal,
     WorkspaceCreateModal, WorkspaceRenameModal, WorkspaceDeleteModal,
-    ConfigurationWarningModal, PluginController, LockManager, KeyboardShortcutsModal, ThemePlaygroundModal, ConfigModal,
+    ConfigurationWarningModal, PluginController, LockManager, CliManager, KeyboardShortcutsModal, ThemePlaygroundModal, ConfigModal,
     InputEphemeralModal, ShareModal, MoveItemModal, MoveFolderModal,
     ConnectionFilesImportModal, ConnectionTypePickerModal
   },
