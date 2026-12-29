@@ -74,4 +74,21 @@ describe("CSV Exporter", () => {
       { num: 4, num_2: 5, num_3: 6 },
     ])
   })
+
+  it("keeps every digit of large integers", async () => {
+    const filename = tmp.tmpNameSync()
+    const exporter = new JsonExporter(
+      filename,
+      util.connection,
+      null,
+      'SELECT 1234567890123456789 AS id, 5 AS small',
+      'bigids',
+      [],
+      { deleteOnAbort: true, chunkSize: 1 },
+      { prettyprint: false }
+    )
+    await exporter.exportToFile()
+    const result = fs.readFileSync(filename, { encoding: 'utf-8' })
+    expect(JSON.parse(result)).toEqual([{ id: '1234567890123456789', small: 5 }])
+  })
 })

@@ -1,6 +1,7 @@
 import _ from 'lodash'
 import { Dialect } from '@shared/lib/dialects/models'
 import { friendlyJsonObject, stringifyWithBigInt } from '@/common/utils';
+import { serializeBigInt } from '@/services/plugin/utils';
 import rawLog from '@bksLogger';
 
 const log = rawLog.scope('data/tools')
@@ -56,7 +57,8 @@ export const Mutators = {
     if (ArrayBuffer.isView(value)) {
       return value
     }
-    if (typeof value === 'bigint') return Number(value)
+    // Number(value) would silently change integers past 2^53, e.g. a primary key
+    if (typeof value === 'bigint') return serializeBigInt(value)
     if (_.isDate(value)) return value.toISOString()
     if (_.isArray(value)) return preserveComplex? value.map((v) => mutate(v, preserveComplex)) : stringifyWithBigInt(value)
     if (_.isObject(value)) return preserveComplex? _.mapValues(value, (v) => mutate(v, preserveComplex)) : stringifyWithBigInt(value)
@@ -74,6 +76,7 @@ export const Mutators = {
 
     // No need to convert if it's number
     if (_.isNumber(value)) return value
+    if (typeof value === 'bigint') return Number(value)
 
     return Number(value[0])
   },

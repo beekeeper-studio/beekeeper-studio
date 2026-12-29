@@ -67,4 +67,30 @@ describe("CSV Exporter", () => {
     // a header row shows the real names, like every other copy and download
     expect(result).toEqual('num,num,num\n1,2,3\n4,5,6\n')
   })
+
+  it("keeps every digit of large integers", async () => {
+    await util.knex.schema.raw("CREATE TABLE bigids(id INTEGER PRIMARY KEY, small INTEGER, flag bit(1))")
+    await util.knex.schema.raw("INSERT INTO bigids VALUES (1234567890123456789, 5, 1)")
+
+    const sources = [
+      { table: { name: 'bigids' }, query: '' },
+      { table: null, query: 'SELECT * FROM bigids' },
+    ]
+    for (const { table, query } of sources) {
+      const filename = tmp.tmpNameSync()
+      const exporter = new CsvExporter(
+        filename,
+        util.connection,
+        table,
+        query,
+        'bigids',
+        [],
+        { deleteOnAbort: true, chunkSize: 1 },
+        { header: true, delimiter: ',' }
+      )
+      await exporter.exportToFile()
+      const result = fs.readFileSync(filename, { encoding: 'utf-8' })
+      expect(result).toEqual('id,small,flag\n1234567890123456789,5,1\n')
+    }
+  })
 })
