@@ -2,7 +2,7 @@ import rawLog from "@bksLogger";
 import platformInfo from "@/common/platform_info";
 import * as path from "path";
 import _ from "lodash";
-import { existsSync, readFileSync, copyFileSync, accessSync, constants, mkdirSync, writeFileSync } from "fs";
+import { existsSync, readFileSync, accessSync, constants, mkdirSync, writeFileSync } from "fs";
 import { parseIni, processRawConfig } from "@/config/helpers";
 import {
   BksConfigProvider,
@@ -142,7 +142,8 @@ function copyBundledConfig(file: ConfigFileName, dest: string) {
   }
   try {
     accessSync(path.dirname(dest), constants.W_OK);
-    copyFileSync(src, dest);
+    // Copy the contents without inheriting read-only permissions from the bundle.
+    writeFileSync(dest, readFileSync(src));
   } catch (err) {
     log.warn(`Skipping copy of ${file}. Permission denied or dest not writable:`, err.message);
   }
