@@ -4,80 +4,19 @@ import type { ExecutionType } from "sql-query-identifier";
 /** Hard cap on the number of rows a single `executeQuery` result returns. */
 export const MAX_QUERY_ROWS = 20000;
 
-export const METHODS = [
-  "listOpenConnections",
-  "listSchemas",
-  "listTables",
-  "listViews",
-  "listMaterializedViews",
-  "listRoutines",
-  "listTableColumns",
-  "getTableKeys",
-  "listTableIndexes",
-  "listTableTriggers",
-  "executeQuery",
-  "openTab",
-  "switchTab",
-  "listTabs",
-  "getTab",
-  "openTableTab",
-  "openTableStructureTab",
-  "openSavedQueryTab",
-  "updateTab",
-  "runQueryTab",
-  "closeTab",
-  "getQueryTabResult",
-  "selectQueryTabResult",
-  "getTableTabData",
-  "selectTableTabData",
-  "listSavedQueries",
-  "getSavedQuery",
-  "createSavedQuery",
-  "updateSavedQuery",
-  "deleteSavedQuery",
-  "requestAccess",
-  "revokeToken",
-] as const;
+export type MethodName = keyof Methods;
 
-export type MethodName = (typeof METHODS)[number];
-
-export const ENTITY_TYPES = [
-  "table",
-  "view",
-  "materialized-view",
-  "routine",
-] as const;
-
-export type EntityType = (typeof ENTITY_TYPES)[number];
+export type EntityType = "table" | "view" | "materialized-view" | "routine";
 
 export const TAB_TYPES = ["query"] as const;
 
 export type TabType = (typeof TAB_TYPES)[number];
 
-/** The operators a table tab's filter builder offers. */
-export const TABLE_FILTER_TYPES = [
-  "=",
-  "!=",
-  "like",
-  "not like",
-  "ilike",
-  "not ilike",
-  "<",
-  "<=",
-  ">",
-  ">=",
-  "in",
-  "not in",
-  "is",
-  "is not",
-] as const;
-
-export type TableFilterType = (typeof TABLE_FILTER_TYPES)[number];
-
 /** One row of a table tab's filter builder. */
 export interface TableFilter {
   field: string;
-  type: TableFilterType;
+  /** An operator the filter builder offers, such as "=" or "not in". */
+  type: string;
   /** A list for "in" and "not in". Left out for "is" and "is not" (null checks). */
   value?: string | string[];
   /** How this row joins the one before it. Defaults to AND. */
@@ -86,18 +25,6 @@ export interface TableFilter {
 
 /** Builder rows, or a raw condition such as `name like 'A%'`. */
 export type TableFilterInput = string | TableFilter[];
-
-/**
- * Every execution type the approval form offers. Transaction control (BEGIN,
- * COMMIT, ROLLBACK) needs none, so it is not listed.
- */
-export const EXECUTION_TYPES: readonly ExecutionType[] = [
-  "LISTING",
-  "INFORMATION",
-  "MODIFICATION",
-  "ANON_BLOCK",
-  "UNKNOWN",
-];
 
 /** The execution types that can change data or schema; a read only connection never grants them. */
 export const WRITE_EXECUTION_TYPES: readonly ExecutionType[] = [
@@ -559,6 +486,7 @@ export interface Column {
   dataType: string;
   nullable?: boolean;
   defaultValue?: string | null;
+  primaryKey?: boolean;
   comment?: string;
   ordinalPosition?: number;
   generated?: boolean;

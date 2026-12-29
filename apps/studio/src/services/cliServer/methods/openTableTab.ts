@@ -1,6 +1,5 @@
 import {
   CliError,
-  TABLE_FILTER_TYPES,
   type OpenTabResult,
   type OpenTableTabParams,
   type TableFilter,
@@ -8,13 +7,16 @@ import {
 } from "@beekeeperstudio/client";
 import { z } from "zod";
 import _ from "lodash";
+import { TableFilterSymbols } from "@/lib/db/types";
 import type { CliRequestContext } from "../types";
 import { findTable, tableNameSchema } from "../helpers";
+
+const filterTypes = TableFilterSymbols.map((symbol) => symbol.value);
 
 const FILTER_HINT =
   "Pass a raw condition such as \"name like 'A%'\", or a list of " +
   '{ "field", "type", "value", "op" } rows. ' +
-  `Types: ${TABLE_FILTER_TYPES.join(", ")}.`;
+  `Types: ${filterTypes.join(", ")}.`;
 
 function isListType(type: string): boolean {
   return type === "in" || type === "not in";
@@ -117,7 +119,7 @@ const filterRowSchema = z.object(
       .min(1, { error: "Each filter row needs a field (a column name)." })
       .describe("Column to filter on."),
     type: z
-      .enum(TABLE_FILTER_TYPES, {
+      .enum(filterTypes, {
         error: (issue) => `Unknown filter type "${issue.input}".`,
       })
       .describe("Operator."),
