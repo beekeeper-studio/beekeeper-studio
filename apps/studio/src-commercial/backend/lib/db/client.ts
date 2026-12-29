@@ -27,6 +27,7 @@ import { RedisClient } from '@/lib/db/clients/redis';
 import { BedrockClient } from '@/lib/db/clients/bedrock';
 import { DynamoDBClient } from "./clients/dynamodb";
 import { SnowflakeClient } from "./clients/snowflake";
+import { Db2Client } from "./clients/db2";
 
 const clients = new Map<ConnectionType, any>([
   ['mysql', MysqlClient],
@@ -54,7 +55,8 @@ const clients = new Map<ConnectionType, any>([
   ['redis', RedisClient],
   ['bedrock', BedrockClient],
   ['dynamodb', DynamoDBClient],
-  ['snowflake', SnowflakeClient]
+  ['snowflake', SnowflakeClient],
+  ['db2', Db2Client]
 ], );
 
 

@@ -71,6 +71,7 @@ const icons: Record<ConnectionType, SimpleIcon | DevIcon | null> = {
   oracle,
   sqlserver,
   bedrock: null,
+  db2: null,
   greengage: null,
   libsql: null,
   redshift: null,

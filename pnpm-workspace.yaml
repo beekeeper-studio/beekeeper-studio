@@ -12,6 +12,7 @@ overrides:
 
 allowBuilds:
   core-js: true
+  better-db2@https://codeload.github.com/rathboma/db2-node/tar.gz/7fa63bc474ceb309a7ff257329ce71521e050649: true # git dependency; its prepare script builds dist/
   electron-winstaller: true
   esbuild: true
   kerberos: true

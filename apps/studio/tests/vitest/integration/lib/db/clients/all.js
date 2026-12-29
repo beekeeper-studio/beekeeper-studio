@@ -1393,6 +1393,10 @@ export const itShouldGenerateSQLWithBinary = async function (util) {
       `insert into "public"."test_inserts" ("id", "name") values ('\\xdeadbeef', 'beef');` +
       `update "public"."test_inserts" set "name" = 'beefy' where "id" = '\\xdeadbeef';` +
       `delete from "public"."test_inserts" where "id" = '\\xdeadbeef';`,
+    db2:
+      `insert into "DB2INST1"."test_inserts" ("id", "name") values (BX'DEADBEEF', 'beef');` +
+      `update "DB2INST1"."test_inserts" set "name" = 'beefy' where "id" = BX'DEADBEEF';` +
+      `delete from "DB2INST1"."test_inserts" where "id" = BX'DEADBEEF';`,
   }
 
   expect(util.fmt(sql)).toEqual(util.fmt(expectedQueries[util.dialect]))
@@ -1572,6 +1576,8 @@ function getManualCommitTableName(dbType) {
       return '[dbo].[manual_commit_test]'
     case 'oracle':
       return 'BEEKEEPER."manual_commit_test"'
+    case 'db2':
+      return '"manual_commit_test"'
     default:
       return 'manual_commit_test'
   }
@@ -1584,7 +1590,7 @@ function getManualCommitTableName(dbType) {
  * @returns {string} - The wrapped column name
  */
 function wrapColumn(dbType, columnName) {
-  if (dbType === 'oracle') {
+  if (dbType === 'oracle' || dbType === 'db2') {
     return `"${columnName}"`
   }
   return columnName

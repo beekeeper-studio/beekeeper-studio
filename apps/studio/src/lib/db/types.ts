@@ -28,7 +28,8 @@ export const DatabaseTypes = [
   'trino',
   'bedrock',
   'dynamodb',
-  'snowflake'
+  'snowflake',
+  'db2'
 ] as const
 
 export type ConnectionType = typeof DatabaseTypes[number]
@@ -59,7 +60,8 @@ export const ConnectionTypes = [
   { name: 'Redis', value: 'redis' },
   { name: 'Bedrock', value: 'bedrock' },
   { name: 'DynamoDB', value: 'dynamodb' },
-  { name: 'Snowflake', value: 'snowflake' }
+  { name: 'Snowflake', value: 'snowflake' },
+  { name: 'IBM Db2', value: 'db2' }
 ] as const satisfies { name: string; value: ConnectionType }[]
 
 /** `value` should be recognized by codemirror */

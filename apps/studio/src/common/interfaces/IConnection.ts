@@ -18,7 +18,8 @@ export function isUltimateType(s: ConnectionType) {
     'trino',
     'surrealdb',
     'dynamodb',
-    'snowflake'
+    'snowflake',
+    'db2',
   ]
   return types.includes(s)
 }
