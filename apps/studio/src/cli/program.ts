@@ -416,7 +416,7 @@ export function createProgram(options: {
 
   const queryTab = program
     .command("query-tab")
-    .description("Open, read, change and run query tabs");
+    .description("Open, read and change query tabs");
 
   queryTab
     .command("create")
@@ -491,23 +491,6 @@ export function createProgram(options: {
         client.request(
           "updateTab",
           { token: opts.token, tabId: id, sql: sql as string },
-          requestOptions,
-        ),
-      );
-    });
-
-  queryTab
-    .command("run")
-    .description(
-      "Run the query tab in the app. The results are shown there, not printed; only whether it succeeded is. Runs only the statement types the client was approved for",
-    )
-    .addArgument(new Argument("<id>", "Id of the tab").argParser(tabId))
-    .addOption(tokenOption)
-    .action(async (id, opts, command) => {
-      await send(command, () =>
-        client.request(
-          "runQueryTab",
-          { token: opts.token, tabId: id },
           requestOptions,
         ),
       );

@@ -18,7 +18,6 @@ import { CliRendererClient } from "@/services/cliServer/CliRendererClient";
 import {
   RendererMethods,
   type OpenTabParams as RendererOpenTabParams,
-  type RunQueryTabParams,
   type SelectRangeParams,
 } from "@/lib/utility/RendererMethods";
 import { newState, state } from "@/handlers/handlerState";
@@ -33,7 +32,6 @@ import { SocketServerPort, RpcServer } from "@beekeeperstudio/rpc";
 import {
   CliError,
   ActionAnswer,
-  type ActionRequest,
 } from "@beekeeperstudio/client";
 import type { TransportOpenTab } from "@/common/transport/TransportOpenTab";
 import { getDialectData } from "@shared/lib/dialects";
@@ -170,7 +168,6 @@ describe("bks", () => {
         openTableStructureTab: "deny",
         openSavedQueryTab: "deny",
         updateTab: "deny",
-        runQueryTab: "deny",
         closeTab: "deny",
         getQueryTabResult: "deny",
         selectQueryTabResult: "deny",
@@ -308,7 +305,6 @@ describe("bks", () => {
         openTableStructureTab: "allow",
         openSavedQueryTab: "allow",
         updateTab: "allow",
-        runQueryTab: "allow",
         closeTab: "allow",
         getQueryTabResult: "allow",
         selectQueryTabResult: "allow",
@@ -569,9 +565,7 @@ describe("bks", () => {
     /** The tabs the fake app has open. */
     let tabs: TransportOpenTab[];
     let opened: { method: string; params: unknown }[];
-    let ran: RunQueryTabParams[];
     let selections: SelectRangeParams[];
-    let confirmed: ActionRequest[];
 
     function open(method: string, tab: Partial<TransportOpenTab>) {
       return async (params: unknown) => {
@@ -586,35 +580,23 @@ describe("bks", () => {
       tabs = [
         { id: 1, tabType: "query", title: "Query #1", position: 0, active: true, unsavedChanges: true, unsavedQueryText: "select * from users" },
         { id: 2, tabType: "table", title: "users", position: 1, active: false, unsavedChanges: false, tableName: "users" },
-        { id: 3, tabType: "query", title: "Writes", position: 2, active: false, unsavedChanges: false, unsavedQueryText: "delete from users" },
-        { id: 4, tabType: "query", title: "Explains", position: 3, active: false, unsavedChanges: false, unsavedQueryText: "explain select 1" },
       ] as TransportOpenTab[];
       opened = [];
-      ran = [];
       selections = [];
-      confirmed = [];
-      // @ts-expect-error only the tab permissions and a few query ones matter here
+      // @ts-expect-error only the tab permissions matter here
       rendererServer.addMethod("cli/requestAccess", async () => ({
-        executeQueryListing: "allow",
-        executeQueryInformation: "always-ask",
-        executeQueryModification: "deny",
         listTabs: "allow",
         getTab: "allow",
         openTableTab: "allow",
         openTableStructureTab: "allow",
         openSavedQueryTab: "allow",
         updateTab: "allow",
-        runQueryTab: "allow",
         closeTab: "deny",
         getQueryTabResult: "allow",
         selectQueryTabResult: "allow",
         getTableTabData: "allow",
         selectTableTabData: "allow",
       }));
-      rendererServer.addMethod("cli/confirmAction", async (request) => {
-        confirmed.push(request);
-        return { allowed: true };
-      });
       rendererServer.addMethod("tabs/list", async () => tabs);
       rendererServer.addMethod(
         "coreTabs/openTableTab",
@@ -663,21 +645,13 @@ describe("bks", () => {
           },
           { values: { tabId: tab.id } },
         );
-        rendererServer.addMethod(
-          "tabQueryEditor/{tabId}/runAll",
-          async (params) => {
-            ran.push(params);
-            return { status: "succeeded", resultCount: 1 };
-          },
-          { values: { tabId: tab.id } },
-        );
       }
       token = (await shell("bks r")).json().token;
     });
 
     it("lists the tabs without their sql", async () => {
       const result = (await shell(`bks tab list -t ${token}`)).json();
-      expect(result.tabs).toHaveLength(4);
+      expect(result.tabs).toHaveLength(2);
       expect(result.tabs[0]).toEqual({
         id: 1,
         type: "query",
@@ -703,7 +677,7 @@ describe("bks", () => {
       const result = await shell(
         `bks table-tab create USERS --where name_like_'A%' -t ${token}`,
       );
-      expect(result.json()).toEqual({ tabId: 5 });
+      expect(result.json()).toEqual({ tabId: 3 });
       expect(opened).toEqual([
         {
           method: "openTableTab",
@@ -751,7 +725,7 @@ describe("bks", () => {
 
     it("opens the structure of a table", async () => {
       const result = await shell(`bks structure-tab create orders -t ${token}`);
-      expect(result.json()).toEqual({ tabId: 5 });
+      expect(result.json()).toEqual({ tabId: 3 });
       expect(opened[0]).toEqual({
         method: "openTableStructureTab",
         params: { name: "orders", schema: undefined, entityType: "table" },
@@ -772,23 +746,6 @@ describe("bks", () => {
       expect(tabs[0].unsavedQueryText).toBe("select 2");
       const notQuery = await shell(`bks query-tab update 2 select 2 -t ${token}`);
       expect(notQuery.err).toContain("Tab 2 is a table tab, not a query tab.");
-    });
-
-    it("runs a query tab in the app and prints only how it went", async () => {
-      const result = (await shell(`bks query-tab run 1 -t ${token}`)).json();
-      expect(result).toEqual({ tabId: 1, status: "succeeded", resultCount: 1 });
-      expect(ran).toEqual([{ tabId: 1, sql: "select * from users" }]);
-    });
-
-    it("runs a query tab only with the query permissions", async () => {
-      const denied = await shell(`bks query-tab run 3 -t ${token}`);
-      expect(denied.err).toContain("NOT_PERMITTED");
-
-      await shell(`bks query-tab run 4 -t ${token}`);
-      expect(confirmed).toEqual([
-        expect.objectContaining({ sql: "explain select 1" }),
-      ]);
-      expect(ran).toEqual([{ tabId: 4, sql: "explain select 1" }]);
     });
 
     it("prints the whole result of a query tab by default", async () => {

@@ -83,7 +83,6 @@ export interface Access {
   openTableStructureTab: Permission;
   openSavedQueryTab: Permission;
   updateTab: Permission;
-  runQueryTab: Permission;
   closeTab: Permission;
   getQueryTabResult: Permission;
   selectQueryTabResult: Permission;
@@ -298,28 +297,6 @@ export interface UpdateTabParams {
   sql: string;
 }
 
-export interface RunQueryTabParams {
-  token: string;
-  tabId: number;
-}
-
-/** What happened when a query tab was run. The rows stay in the app. */
-export interface RunQueryTabResult {
-  tabId: number;
-  /**
-   * - `succeeded`: every statement ran; the results are shown in the tab.
-   * - `failed`: a statement failed; the error is shown in the tab.
-   * - `needs-input`: the SQL has parameters, so the app asks the user for them.
-   */
-  status: "succeeded" | "failed" | "needs-input";
-  /** How many result sets the tab shows. */
-  resultCount?: number;
-  /** Set when the run failed. */
-  error?: string;
-  /** Set when the user edited the SQL before allowing it, so this SQL ran instead. */
-  editedSql?: string;
-}
-
 /** One block of cells the user selected in a result table. */
 export interface QueryTabResultParams extends TabParams {
   /** Only the cells the user selected, instead of the whole shown result. */
@@ -444,7 +421,6 @@ export interface Methods {
   openTableStructureTab: (params: OpenTableStructureTabParams) => OpenTabResult;
   openSavedQueryTab: (params: OpenSavedQueryTabParams) => OpenTabResult;
   updateTab: (params: UpdateTabParams) => void;
-  runQueryTab: (params: RunQueryTabParams) => RunQueryTabResult;
   closeTab: (params: TabParams) => CloseTabResult;
   getQueryTabResult: (params: QueryTabResultParams) => QueryTabResult;
   selectQueryTabResult: (params: SelectRangeParams) => QueryTabResult;

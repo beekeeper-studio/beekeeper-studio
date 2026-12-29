@@ -629,7 +629,7 @@
   import { selectedCells, visibleCells } from '@/common/tabulator'
 import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
   import { wait } from '@/shared/lib/wait'
-  import type { GetResultParams, RunQueryTabParams, SelectRangeParams } from '@/lib/utility/RendererMethods'
+  import type { GetResultParams, SelectRangeParams } from '@/lib/utility/RendererMethods'
   import ISavedQuery from '@/common/interfaces/ISavedQuery'
 
   const log = rawlog.scope('query-editor')
@@ -742,11 +742,6 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
       ...mapGetters('popupMenu', ['getExtraPopupMenu']),
       rendererMethods() {
         return [
-          {
-            method: "tabQueryEditor/{tabId}/runAll",
-            values: { tabId: this.tab.id },
-            handler: this.runAll,
-          },
           {
             method: "tabQueryEditor/{tabId}/getResult",
             values: { tabId: this.tab.id },
@@ -1766,22 +1761,6 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
         } else {
           this.error = 'No query to run'
         }
-      },
-      /**
-       * Runs `sql` in this tab, so the user sees the results here. Reports how
-       * it went, never the rows.
-       */
-      async runAll({ sql }: RunQueryTabParams) {
-        this.runningType = 'everything'
-        this.currentlySelectedQuery = null
-        await this.submitQuery(sql)
-        if (this.error) {
-          return { status: 'failed', error: this.error.message ?? String(this.error) }
-        }
-        if (this.results.length === 0 && this.hasParams) {
-          return { status: 'needs-input' }
-        }
-        return { status: 'succeeded', resultCount: this.results.length }
       },
       /** The shown result, or only the cells selected in it. */
       getResult({ selected }: GetResultParams) {

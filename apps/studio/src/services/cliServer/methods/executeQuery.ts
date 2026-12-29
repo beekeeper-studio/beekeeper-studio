@@ -153,7 +153,7 @@ function formatQueryResult(result: NgQueryResult): StatementResult {
  * Checks `sql` against the client's query permissions, asking the user for the
  * statement types set to "always-ask". Throws when it may not run.
  */
-export async function authorizeQuery(
+async function authorizeQuery(
   context: CliRequestContext,
   sql: string,
 ): Promise<{ editedSql?: string }> {

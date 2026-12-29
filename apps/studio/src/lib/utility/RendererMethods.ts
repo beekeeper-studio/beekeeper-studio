@@ -8,7 +8,6 @@ import type {
   Access,
   TabType,
   TableFilterInput,
-  RunQueryTabResult,
   QueryTabResult,
   TableTabData,
 } from "@beekeeperstudio/client";
@@ -69,12 +68,6 @@ export interface SelectRangeParams {
   columns?: string[];
 }
 
-export interface RunQueryTabParams {
-  tabId: number;
-  /** The SQL that was checked against the client's permissions; exactly this runs. */
-  sql: string;
-}
-
 /** Methods a renderer registers on UtilityConnection, for the utility process to call. */
 export interface RendererMethods {
   "coreTabs/openTab": (
@@ -105,10 +98,6 @@ export interface RendererMethods {
     params: UpdateTabParams,
     context: RequestContext,
   ) => Promise<void>;
-  "tabQueryEditor/{tabId}/runAll": (
-    params: RunQueryTabParams,
-    context: RequestContext,
-  ) => Promise<Omit<RunQueryTabResult, "tabId" | "editedSql">>;
   "tabQueryEditor/{tabId}/getResult": (
     params: GetResultParams,
     context: RequestContext,

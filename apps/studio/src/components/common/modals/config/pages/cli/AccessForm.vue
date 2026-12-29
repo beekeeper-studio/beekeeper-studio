@@ -315,18 +315,6 @@
     </control-row>
 
     <control-row
-      v-if="!hideOptions.includes('runQueryTab')"
-      title="Run query tabs"
-      description="Results are shown in the app, not sent to the client. The SQL also needs the Queries permissions."
-    >
-      <permission-select
-        :value="value.runQueryTab"
-        :disabled="disabled"
-        @input="update({ runQueryTab: $event })"
-      />
-    </control-row>
-
-    <control-row
       v-if="!hideOptions.includes('closeTab')"
       title="Close tabs"
     >

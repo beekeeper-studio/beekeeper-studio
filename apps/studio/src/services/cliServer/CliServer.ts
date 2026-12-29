@@ -52,7 +52,6 @@ import {
   openSavedQueryTabParamsSchema,
 } from "./methods/openSavedQueryTab";
 import { updateTab, updateTabParamsSchema } from "./methods/updateTab";
-import { runQueryTab, runQueryTabParamsSchema } from "./methods/runQueryTab";
 import { closeTab, closeTabParamsSchema } from "./methods/closeTab";
 import {
   getQueryTabResult,
@@ -108,7 +107,6 @@ const PERMISSION_LABELS: Record<AccessKey, string> = {
   openTableStructureTab: "open table structure tabs",
   openSavedQueryTab: "open saved query tabs",
   updateTab: "edit query tabs",
-  runQueryTab: "run query tabs",
   closeTab: "close tabs",
   getQueryTabResult: "read query results",
   selectQueryTabResult: "select query results",
@@ -196,9 +194,6 @@ export class CliServer extends RpcServer {
     });
     this.addMethod("updateTab", updateTab, {
       paramsSchema: updateTabParamsSchema,
-    });
-    this.addMethod("runQueryTab", runQueryTab, {
-      paramsSchema: runQueryTabParamsSchema,
     });
     this.addMethod("closeTab", closeTab, {
       paramsSchema: closeTabParamsSchema,

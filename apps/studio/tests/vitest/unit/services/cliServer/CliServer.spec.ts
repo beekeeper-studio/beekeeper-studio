@@ -61,7 +61,6 @@ function openConnection(id: string, name: string): State {
       openTableStructureTab: "deny",
       openSavedQueryTab: "deny",
       updateTab: "deny",
-      runQueryTab: "deny",
       closeTab: "deny",
       getQueryTabResult: "deny",
       selectQueryTabResult: "deny",

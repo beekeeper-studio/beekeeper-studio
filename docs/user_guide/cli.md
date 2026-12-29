@@ -43,7 +43,7 @@ Commands:
                                 rows per result. Runs only the statement types
                                 the client was approved for
   tab                           List, focus and close the tabs open in the app
-  query-tab                     Open, read, change and run query tabs
+  query-tab                     Open, read and change query tabs
   query-tab-result              Read and select the result shown in a query tab
   table-tab                     Open, read and select the rows of table tabs
   structure-tab                 Open structure tabs
@@ -144,7 +144,6 @@ In **Custom**, each option can be **Allow**, **Always ask** or **Deny**:
 | Open table structure tabs | `structure-tab create` |
 | Open saved query tabs | `query-tab create --saved-query` |
 | Edit query tabs | Replaces the SQL in a query tab's editor |
-| Run query tabs | `query-tab run`. The results are shown in the app, not sent to the client. The SQL also needs the **Queries** options |
 | Close tabs | |
 | Read query results | `query-tab-result get`. The result shown in a query tab, or the cells selected in it |
 | Select query results | `query-tab-result select`. Replaces your selection in a query tab's result |
@@ -342,13 +341,12 @@ bks tab close <id> [options]
 
 ### `query-tab`
 
-Opens, reads, changes and runs query tabs.
+Opens, reads and changes query tabs.
 
 ```bash
 bks query-tab create [sql] [--saved-query <id>] [options]
 bks query-tab get <id> [options]
 bks query-tab update <id> [sql] [options]
-bks query-tab run <id> [options]
 ```
 
 | Subcommand | What it does | Permission |
@@ -356,24 +354,11 @@ bks query-tab run <id> [options]
 | `create` | Opens a query tab, prefilled with the SQL or a saved query. The SQL is not run. Also available as `open` | **Open query tabs**, or **Open saved query tabs** with `--saved-query` |
 | `get` | Prints a query tab, with the SQL in its editor | **Read tabs** |
 | `update` | Replaces the SQL in a query tab's editor. The SQL is not run or saved | **Edit query tabs** |
-| `run` | Runs a query tab in the app (see below) | **Run query tabs** |
 
 | Option | Description |
 | ------ | ----------- |
 | `--file <path>` | `create` and `update`: read SQL from a file. Pass `-` as the SQL to read stdin |
 | `--saved-query <id>` | `create`: open this saved query instead of new SQL |
-
-#### Running a query tab
-
-`query-tab run` runs the tab's SQL in the app, so the results show up there for you. The client only gets back how the run went, never the rows:
-
-```json
-{ "tabId": 3, "status": "succeeded", "resultCount": 1 }
-```
-
-The tab doesn't have to be the active one: it runs in the background and the app stays on the tab you are looking at.
-
-`status` is `succeeded`, `failed` (with `error`), or `needs-input` when the SQL has parameters and the app asks you for their values. Besides **Run query tabs**, the SQL has to pass the same **Queries** options as [`query`](#query); with **Always ask**, you review the SQL first.
 
 ### `query-tab-result`
 
@@ -612,9 +597,8 @@ bks query --file ./report.sql --format md -t bks_3f9a...
 # Read SQL from stdin
 echo "select count(*) from orders" | bks query - -t bks_3f9a...
 
-# Open a query tab in the app with this SQL, then run it there
+# Open a query tab in the app with this SQL
 bks query-tab create "select * from orders" -t bks_3f9a...
-bks query-tab run 7 -t bks_3f9a...
 
 # Open the orders table, filtered, and the structure of the users table
 bks table-tab create orders --where "total > 1000" -t bks_3f9a...
