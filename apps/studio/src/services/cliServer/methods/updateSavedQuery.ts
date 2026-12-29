@@ -17,7 +17,6 @@ export async function updateSavedQuery(
 ): Promise<SavedQueryResult> {
   const id = Number(params.id);
   const title = params.title?.trim();
-  const { state } = context;
   const query = await findSavedQuery(id);
   if (title !== undefined) {
     query.title = title;
@@ -27,7 +26,7 @@ export async function updateSavedQuery(
     query.excerpt = params.text.slice(0, EXCERPT_LENGTH);
   }
   await query.save();
-  notifySavedQueryChanged(state, id);
+  notifySavedQueryChanged(context.state, id);
   return { savedQuery: await loadSavedQuery(id) };
 }
 

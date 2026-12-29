@@ -7,12 +7,11 @@ export async function listTableTriggers(
   params: TableParams,
   context: CliRequestContext,
 ): Promise<TriggersResult> {
-  const { state } = context;
   const table = await findTable(params, context);
   if (table.entityType !== "table") {
     return { ...table, triggers: [] };
   }
-  const triggers = await state.connection.listTableTriggers(
+  const triggers = await context.state.connection.listTableTriggers(
     table.name,
     table.schema,
   );

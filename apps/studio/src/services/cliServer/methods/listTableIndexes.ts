@@ -7,12 +7,11 @@ export async function listTableIndexes(
   params: TableParams,
   context: CliRequestContext,
 ): Promise<IndexesResult> {
-  const { state } = context;
   const table = await findTable(params, context);
   if (table.entityType !== "table") {
     return { ...table, indexes: [] };
   }
-  const indexes = await state.connection.listTableIndexes(
+  const indexes = await context.state.connection.listTableIndexes(
     table.name,
     table.schema,
   );

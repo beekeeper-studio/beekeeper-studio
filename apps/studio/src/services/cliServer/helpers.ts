@@ -33,8 +33,11 @@ export async function findTable(
   params: TableParams,
   context: CliRequestContext,
 ): Promise<TableResult> {
-  const { state } = context;
-  const found = await findEntity(state.connection, params.name, params.schema);
+  const found = await findEntity(
+    context.state.connection,
+    params.name,
+    params.schema,
+  );
   return {
     schema: found.schema,
     name: found.name,

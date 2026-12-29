@@ -16,15 +16,14 @@ export async function createSavedQuery(
   context: CliRequestContext,
 ): Promise<SavedQueryResult> {
   const title = params.title.trim();
-  const { state } = context;
   const query = new FavoriteQuery().withProps({
     title,
     text: params.text,
     excerpt: params.text.slice(0, EXCERPT_LENGTH),
-    database: state.database,
+    database: context.state.database,
   });
   await query.save();
-  notifySavedQueryChanged(state, query.id);
+  notifySavedQueryChanged(context.state, query.id);
   return { savedQuery: await loadSavedQuery(query.id) };
 }
 

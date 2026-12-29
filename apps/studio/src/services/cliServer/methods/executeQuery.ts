@@ -1,10 +1,7 @@
 import {
   CliError,
-  QUERY_ACCESS_EXECUTION_TYPES,
   MAX_QUERY_ROWS,
-  type Access,
   type Permission,
-  type QueryAccessKey,
   type BinaryValue,
   type StatementResult,
   type QueryParams,
@@ -17,11 +14,9 @@ import type { CancelableQuery, NgQueryResult } from "@/lib/db/models";
 import { uniqueColumnNames } from "@/common/utils";
 import rawLog from "@bksLogger";
 import type { CliRequestContext } from "../types";
-import type { ExecutionType } from "sql-query-identifier";
-import {
-  QueryPermissionChecker,
-  QueryPermissionError,
-} from "@/lib/db/sql_tools";
+import type { Dialect, ExecutionType } from "sql-query-identifier";
+import type { IdentifyResult } from "sql-query-identifier/lib/defines";
+import { safelyIdentify } from "@/lib/db/sql_tools";
 import { CHANGE_ACCESS_HINT, confirm } from "../helpers";
 
 const READ_ONLY_HINT =
@@ -30,23 +25,70 @@ const READ_ONLY_HINT =
 
 const log = rawLog.scope("UtilityApi");
 
-function logCancelFailure(error: unknown): void {
-  log.warn("Could not cancel a CLI query", error);
+interface QueryCheck {
+  permission: Permission;
+  /** Every statement in the SQL, whatever its own permission. */
+  statements: ({ permission: Permission } & IdentifyResult)[];
+  /** The statements that led to `permission`. */
+  affected: ({ permission: Permission } & IdentifyResult)[];
+  /** The execution types of `affected`, without duplicates. */
+  affectedTypes: ExecutionType[];
+}
+
+/** Decides whether `sql` may run with `access`. */
+export function checkQuery(
+  sql: string,
+  dialect: Dialect,
+  access: Record<ExecutionType, Permission>,
+): QueryCheck {
+  const identified = safelyIdentify(sql, { dialect });
+  if (identified.queries.length === 0) {
+    return {
+      permission: "deny",
+      statements: [],
+      affected: [],
+      affectedTypes: [],
+    };
+  }
+
+  const statements = identified.queries.map((statement) => ({
+    permission: access[statement.executionType] ?? "deny",
+    ...statement,
+  }));
+
+  const denied = statements.filter((s) => s.permission === "deny");
+  if (denied.length > 0) {
+    return {
+      permission: "deny",
+      statements,
+      affected: denied,
+      affectedTypes: _.uniq(denied.map((s) => s.executionType)),
+    };
+  }
+
+  const asked = statements.filter((s) => s.permission === "always-ask");
+  if (asked.length > 0) {
+    return {
+      permission: "always-ask",
+      statements,
+      affected: asked,
+      affectedTypes: _.uniq(asked.map((s) => s.executionType)),
+    };
+  }
+
+  return {
+    permission: "allow",
+    statements,
+    affected: statements,
+    affectedTypes: _.uniq(statements.map((s) => s.executionType)),
+  };
 }
 
 /** Cancelling is best effort: the request is already being abandoned. */
 function cancelQuery(query: CancelableQuery): void {
-  query.cancel().catch(logCancelFailure);
-}
-
-function executionTypesWith(
-  access: Access,
-  permission: Permission,
-): ExecutionType[] {
-  const keys = Object.keys(QUERY_ACCESS_EXECUTION_TYPES) as QueryAccessKey[];
-  return keys
-    .filter((key) => access[key] === permission)
-    .map((key) => QUERY_ACCESS_EXECUTION_TYPES[key]);
+  query
+    .cancel()
+    .catch((error) => log.warn("Could not cancel a CLI query", error));
 }
 
 /** JSON would otherwise write a Buffer as an array of bytes. */
@@ -115,52 +157,40 @@ export async function authorizeQuery(
   context: CliRequestContext,
   sql: string,
 ): Promise<{ editedSql?: string }> {
-  const { state } = context;
-  const access = context.client.access;
-  const allowed = executionTypesWith(access, "allow");
-  const asked = executionTypesWith(access, "always-ask");
-  try {
-    const checker = new QueryPermissionChecker(state.connection.dialect, [
-      ...allowed,
-      ...asked,
-    ]);
-    checker.assert(sql);
-  } catch (error) {
-    if (error instanceof QueryPermissionError) {
-      // A typo makes a statement unrecognisable, which reads like a permission problem otherwise.
-      const unrecognised =
-        error.needs.length === 1 && error.needs[0] === "UNKNOWN";
-      const message = unrecognised
-        ? "The SQL could not be recognised, " +
-          "and this client is not allowed to run unrecognised statements " +
-          "on this connection."
-        : error.message;
-      const hint = unrecognised
-        ? "Check the SQL for typos first. " +
-          'If it is correct, it needs the "Queries: Unknown" permission. ' +
-          CHANGE_ACCESS_HINT
-        : CHANGE_ACCESS_HINT;
-      throw new CliError("NOT_PERMITTED", message, {
-        hint,
-        details: { statements: error.statements },
-      });
-    }
-    throw error;
+  const check = checkQuery(sql, context.state.connection.dialect, {
+    LISTING: context.client.access.executeQueryListing,
+    INFORMATION: context.client.access.executeQueryInformation,
+    MODIFICATION: context.client.access.executeQueryModification,
+    ANON_BLOCK: context.client.access.executeQueryAnonBlock,
+    TRANSACTION: "allow",
+    UNKNOWN: context.client.access.executeQueryUnknown,
+  });
+  if (check.statements.length === 0) {
+    throw new CliError("QUERY_FAILED", "Query cannot be empty.");
   }
-  try {
-    const checker = new QueryPermissionChecker(
-      state.connection.dialect,
-      allowed,
+
+  const types = check.affectedTypes.join(", ");
+
+  if (check.permission === "deny") {
+    throw new CliError(
+      "NOT_PERMITTED",
+      types === "UNKNOWN"
+        ? "The SQL could not be recognised, " +
+            "and this client is not allowed to run unrecognised statements " +
+            "on this connection."
+        : `Not allowed to run ${types} statements on this connection.`,
+      {
+        hint: CHANGE_ACCESS_HINT,
+        details: { statements: check.affected },
+      },
     );
-    checker.assert(sql);
-  } catch (error) {
-    if (!(error instanceof QueryPermissionError)) {
-      throw error;
-    }
-    const needs = error.needs.join(", ");
-    const answer = await confirm(context, `run ${needs} statements`, sql);
+  }
+
+  if (check.permission === "always-ask") {
+    const answer = await confirm(context, `run ${types} statements`, sql);
     return { editedSql: answer.editedSql };
   }
+
   return {};
 }
 
@@ -168,10 +198,9 @@ export async function executeQuery(
   params: QueryParams,
   context: CliRequestContext,
 ): Promise<QueryResult> {
-  const { state } = context;
   // The user's own edit runs without checks, the same as in a query tab.
   const { editedSql } = await authorizeQuery(context, params.sql);
-  const query = await state.connection.query(
+  const query = await context.state.connection.query(
     editedSql ?? params.sql,
     undefined,
   );

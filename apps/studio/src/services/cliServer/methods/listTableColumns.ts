@@ -13,11 +13,13 @@ export async function listTableColumns(
   params: TableParams,
   context: CliRequestContext,
 ): Promise<ColumnsResult> {
-  const { state } = context;
   const table = await findTable(params, context);
   const columns = await (table.entityType === "materialized-view"
-    ? state.connection.listMaterializedViewColumns(table.name, table.schema)
-    : state.connection.listTableColumns(table.name, table.schema));
+    ? context.state.connection.listMaterializedViewColumns(
+        table.name,
+        table.schema,
+      )
+    : context.state.connection.listTableColumns(table.name, table.schema));
   const mapped = columns.map((column) => {
     const extended = column as Partial<ExtendedTableColumn>;
     return _.omitBy(

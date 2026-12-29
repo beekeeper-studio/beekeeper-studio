@@ -32,8 +32,7 @@ async function prepareFilters(
   table: { name: string; schema?: string; entityType: string },
   context: CliRequestContext,
 ): Promise<TableFilterInput> {
-  const { state } = context;
-  const disabled = state.dialectData?.disabledFeatures ?? {};
+  const disabled = context.state.dialectData?.disabledFeatures ?? {};
 
   if (typeof filters === "string") {
     if (disabled.rawFilters) {
@@ -55,8 +54,11 @@ async function prepareFilters(
   }
 
   const columns = await (table.entityType === "materialized-view"
-    ? state.connection.listMaterializedViewColumns(table.name, table.schema)
-    : state.connection.listTableColumns(table.name, table.schema));
+    ? context.state.connection.listMaterializedViewColumns(
+        table.name,
+        table.schema,
+      )
+    : context.state.connection.listTableColumns(table.name, table.schema));
   const names = columns.map((c) => c.columnName);
 
   return filters.map((filter, index): TableFilter => {

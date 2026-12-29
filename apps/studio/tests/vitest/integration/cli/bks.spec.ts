@@ -511,10 +511,9 @@ describe("bks", () => {
       expect(check.results[0].rows).toEqual([{ n: 2 }]);
     });
 
-    it("points to a typo before permissions when the sql can't be recognised", async () => {
+    it("says when the sql can't be recognised", async () => {
       const result = await shell(`bks query selec 1 -t ${token}`);
       expect(result.err).toContain("could not be recognised");
-      expect(result.err).toContain("Check the SQL for typos first.");
     });
 
     it("prints markdown", async () => {
