@@ -228,12 +228,13 @@ import ClipboardRangeModule from '@/plugins/ClipboardRangeModule'
     Vue.prototype.$rendererServer = rendererServer;
     window.onmessage = (event) => {
       if (event.source === window && event.data.type === 'port') {
-        const [port] = event.ports;
+        const [port, cliRendererPort] = event.ports;
         const { sId } = event.data;
         log.log('Received port in renderer with sId: ', sId);
 
         Vue.prototype.$util.setPort(port, sId);
-        rendererServer.attach(port);
+        rendererServer.attach(cliRendererPort);
+        cliRendererPort.start();
         app.$store.dispatch('settings/initializeSettings');
       }
     }

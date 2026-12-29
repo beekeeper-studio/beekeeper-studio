@@ -27,6 +27,7 @@ export class State {
   constructor(readonly id: string) {}
 
   port: MessagePortMain = null
+  cliRendererPort: MessagePortMain = null;
   rendererClient!: CliRendererClient;
   server: IDbConnectionPublicServer = null;
   usedConfig: IConnection = null;

@@ -391,7 +391,6 @@ describe("Basic RPC Tests", () => {
         replies.push(event.data),
       );
 
-      // Other traffic shares the utility process's port, such as its own replies.
       clientPort.postMessage({ id: "123", type: "reply", data: "x" });
       clientPort.postMessage({ id: "124", method: "ping" });
       clientPort.postMessage({ jsonrpc: "2.0", id: "125", result: "x" });

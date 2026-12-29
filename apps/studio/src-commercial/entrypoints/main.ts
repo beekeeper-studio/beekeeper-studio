@@ -313,11 +313,12 @@ function createAndSendPorts(filter: boolean, utilDied = false) {
   getActiveWindows().forEach((w) => {
     if (!filter || newWindows.includes(w.winId)) {
       const { port1, port2 } = new electron.MessageChannelMain();
+      const cliRendererChannel = new electron.MessageChannelMain();
       const sId = uuidv4();
       log.info('SENDING PORT TO RENDERER: ', sId)
       w.sId = sId;
-      utilityProcess.postMessage({ type: 'init', sId }, [port1]);
-      w.webContents.postMessage('port', { sId, utilDied }, [port2]);
+      utilityProcess.postMessage({ type: 'init', sId }, [port1, cliRendererChannel.port1]);
+      w.webContents.postMessage('port', { sId, utilDied }, [port2, cliRendererChannel.port2]);
       w.onClose(() => {
         utilityProcess.postMessage({ type: 'close', sId })
       })

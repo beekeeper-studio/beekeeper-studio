@@ -174,7 +174,7 @@ export class RpcServer<
   }): void {
     const data = event.data;
     const isBatch = Array.isArray(data) && data.every(isMessage);
-    // A shared port also carries responses and other traffic: answering them would loop
+    // Answering a response could loop between two peers
     if (!event.reply && !isMessage(data) && !isBatch) {
       return;
     }

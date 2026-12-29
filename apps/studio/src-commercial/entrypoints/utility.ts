@@ -45,12 +45,7 @@ import {
   LicenseModule,
 } from '@/services/plugin/modules';
 import { ExtensionRegistryErrorCode, ExtensionRepositoryErrorCode, PluginErrorCode, PluginSystemErrorCode, ThemeSystemErrorCode } from '@/lib/errors';
-import {
-  isMessage,
-  isResponse,
-  SocketServerPort,
-  SocketServerPortError,
-} from '@beekeeperstudio/rpc';
+import { SocketServerPort, SocketServerPortError } from '@beekeeperstudio/rpc';
 
 import * as sms from 'source-map-support'
 import { WorkspaceHandlers } from '@/handlers/workspaceHandlers';
@@ -150,7 +145,7 @@ process.parentPort.on('message', async ({ data, ports }) => {
     case 'init':
       if (ports && ports.length > 0) {
         log.info('RECEIVED PORT: ', ports[0]);
-        await initState(sId, ports[0]);
+        await initState(sId, ports[0], ports[1]);
       } else {
         await init();
       }
@@ -158,6 +153,7 @@ process.parentPort.on('message', async ({ data, ports }) => {
     case 'close':
       log.info('REMOVING STATE FOR: ', sId);
       state(sId).port.close();
+      state(sId).cliRendererPort.close();
       await removeState(sId);
       break;
     default:
@@ -211,22 +207,27 @@ async function runHandler(id: string, name: string, args: any) {
   }
 }
 
-async function initState(sId: string, port: MessagePortMain) {
+async function initState(
+  sId: string,
+  port: MessagePortMain,
+  cliRendererPort: MessagePortMain,
+) {
   newState(sId);
 
   state(sId).port = port;
-  state(sId).rendererClient = new CliRendererClient(port, state(sId));
+  state(sId).cliRendererPort = cliRendererPort;
+  state(sId).rendererClient = new CliRendererClient(
+    cliRendererPort,
+    state(sId),
+  );
 
   state(sId).port.on('message', ({ data }: { data: { id: string, name: string, args: any } }) => {
-    // JSON-RPC traffic on this port is the renderer's answers to CliRendererClient, which handles it itself
-    if (isMessage(data) || isResponse(data)) {
-      return;
-    }
     const { id, name, args } = data;
     runHandler(id, name, args);
   })
 
   state(sId).port.start();
+  state(sId).cliRendererPort.start();
 }
 
 async function init() {
