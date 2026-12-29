@@ -1,8 +1,8 @@
 <template>
   <base-modal
     name="cli-action-modal"
-    min-width="40rem"
-    max-width="60rem"
+    min-width="min(60rem, 90vw)"
+    max-width="min(60rem, 90vw)"
     @closed="closed"
   >
     <template #title>Review request</template>
@@ -32,7 +32,7 @@
           :disabled="editedSql === formattedSql"
           @click.prevent="runEdited(close)"
         >
-          Edit query and run
+          Run query
         </button>
       </template>
       <template v-else>

@@ -306,16 +306,6 @@ export default Vue.extend({
   margin: 0 0 0.75rem;
 }
 
-.expandable-control-row ::v-deep {
-  .control-row.form-group {
-    padding-right: 0;
-  }
-
-  .expandable-control-row-append .alert {
-    margin-left: 2.5rem;
-  }
-}
-
 .approval-actions {
   display: flex;
   justify-content: flex-end;

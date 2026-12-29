@@ -337,6 +337,7 @@ export function createProgram(options: {
 
   program
     .command("query")
+    .alias("q")
     .description(
       "Run SQL and print the results, at most 20,000 rows per result. Runs only the statement types the client was approved for",
     )

@@ -84,6 +84,16 @@ export default Vue.extend({
   border: 1px solid var(--border-subtle);
   border-radius: 6px;
   padding-inline: 0.5rem;
+
+  ::v-deep {
+    .control-row.form-group {
+      padding-right: 0;
+    }
+
+    .expandable-control-row-append .alert {
+      margin-left: 2.5rem;
+    }
+  }
 }
 
 .expandable-control-row-main {
