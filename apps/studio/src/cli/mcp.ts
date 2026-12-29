@@ -12,11 +12,11 @@ import {
   serveStdio,
 } from "@modelcontextprotocol/server/stdio";
 import { Client, SdkError, SdkErrorCode } from "@modelcontextprotocol/client";
-import { CliError } from "@beekeeperstudio/client";
-import { describeError } from "@beekeeperstudio/rpc";
+import { CliError } from "@/cli/protocol";
+import { describeError } from "@/lib/rpc";
 import { tools } from "./mcpTools";
 import globals from "@/common/globals";
-// eslint-disable-next-line no-restricted-imports -- an image, which the bundle inlines
+// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- an image, which the bundle inlines
 import icon from "../../public/icons/png/64x64.png?inline";
 
 export interface McpServeOptions {
@@ -66,8 +66,8 @@ export async function serveMcp(options: McpServeOptions): Promise<void> {
       const socket = await connect(options.socketPath).catch(() => {
         throw new CliError(
           "NOT_RUNNING",
-          `Beekeeper Studio is not running (or is still starting up): nothing is listening on ${options.socketPath}.`,
-          { mcpHint: "Ask the user to open Beekeeper Studio, then call the tool again." },
+          `Beekeeper Studio is not running (or is still starting up): nothing is listening on ${options.socketPath}. ` +
+            "Ask the user to open Beekeeper Studio, then retry.",
         );
       });
       // The app names the client after the agent when it asks the user for approval.
@@ -124,8 +124,8 @@ export async function serveMcp(options: McpServeOptions): Promise<void> {
         return failure(
           new CliError(
             "APP_CLOSED",
-            "Beekeeper Studio closed before the call was answered.",
-            { mcpHint: "Call the tool again once Beekeeper Studio is open." },
+            "Beekeeper Studio closed before the call was answered. " +
+              "Retry once it is open.",
           ),
         );
       }

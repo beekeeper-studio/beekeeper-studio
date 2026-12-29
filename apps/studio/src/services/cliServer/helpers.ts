@@ -1,13 +1,14 @@
 import {
   type BinaryValue,
-  type TabSummary,
-} from "@beekeeperstudio/client";
+  type QueryTab,
+  type Tab,
+} from "@/cli/protocol";
 import type { TransportOpenTab } from "@/common/transport/TransportOpenTab";
 import type { State } from "@/handlers/handlerState";
 
-/** An open tab as the CLI describes it in a list. */
-export function toTabSummary(tab: TransportOpenTab): TabSummary {
-  const summary: TabSummary = {
+/** Do not expose some data like SQL, filters, plugin's data, etc.. */
+export function normalizeTab(tab: TransportOpenTab): Tab | QueryTab {
+  const result: Tab = {
     id: tab.id,
     type: tab.tabType,
     title: tab.title,
@@ -16,17 +17,17 @@ export function toTabSummary(tab: TransportOpenTab): TabSummary {
   };
 
   if (tab.tabType === "table" || tab.tabType === "table-properties") {
-    summary.name = tab.tableName;
+    result.name = tab.tableName;
     if (tab.schemaName) {
-      summary.schema = tab.schemaName;
+      result.schema = tab.schemaName;
     }
   }
 
   if (tab.tabType === "query" && tab.queryId) {
-    summary.savedQueryId = tab.queryId;
+    return { ...result, type: "query", savedQueryId: tab.queryId };
   }
 
-  return summary;
+  return result;
 }
 
 /** JSON would otherwise write a Buffer as an array of bytes. */
@@ -66,12 +67,3 @@ export function connectionDisplayName(state: State): string {
     : [config?.host, database].filter(Boolean).join("/");
   return location ? `${type} ${location}` : `${type} ${state.id.slice(0, 8)}`;
 }
-
-const REVOKE_TO_CHANGE_ACCESS =
-  "Access is chosen when the client is approved. To change it, revoke this client " +
-  "in Beekeeper Studio (CLI icon at the bottom left), ";
-
-export const CHANGE_ACCESS_HINTS = {
-  hint: REVOKE_TO_CHANGE_ACCESS + "then run `bks request-access` again.",
-  mcpHint: REVOKE_TO_CHANGE_ACCESS + "then call `request_access` again.",
-};

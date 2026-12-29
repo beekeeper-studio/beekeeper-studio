@@ -2,11 +2,11 @@ import {
   CliError,
   type QueryParams,
   type QueryResult,
-} from "@beekeeperstudio/client";
+} from "@/cli/protocol";
 import _ from "lodash";
 import { errorMessages } from "@/lib/db/errorMessages";
 import type { NgQueryResult } from "@/lib/db/models";
-import type { McpTool } from "@beekeeperstudio/rpc";
+import type { McpTool } from "@/lib/rpc";
 import { z } from "zod";
 import { connectionProp, tokenProp } from "@/cli/params";
 import globals from "@/common/globals";
@@ -54,12 +54,17 @@ export async function executeQuery(
   params: QueryParams,
   context: CliRequestContext,
 ): Promise<QueryResult> {
-  const check = context.queryPermissionChecker.check(params.sql);
+  const check = context.checkQuery(params.sql);
+  if (check.statements.length === 0) {
+    throw new CliError("QUERY_FAILED", "Query cannot be empty.");
+  }
+
+  const types = check.affectedTypes.join(", ");
   if (check.permission === "deny") {
     throw new CliError(
       "NOT_PERMITTED",
-      `Denied because it contains ${check.needs.join(", ")} statements.`,
-      { details: { statements: check.statements } },
+      `Denied because it contains ${types} statements.`,
+      { details: { statements: check.affected } },
     );
   }
 
@@ -67,7 +72,7 @@ export async function executeQuery(
   if (check.permission === "always-ask") {
     const answer = await context.state.rendererClient.confirmQuery(
       context.client.name,
-      `run ${check.needs.join(", ")} statements`,
+      `run ${types} statements`,
       params.sql,
       context.signal,
     );
@@ -95,25 +100,12 @@ export async function executeQuery(
     if (message === errorMessages.readOnly) {
       throw new CliError(
         "READ_ONLY",
-        "This connection is in read only mode, so the statement was rejected.",
-        {
-          hint:
-            "The connection is in read only mode, so only statements that read data run. " +
-            "Turn read only mode off in the connection settings to allow writes.",
-        },
+        "The connection is in read only mode, so only statements that read data run. " +
+          "Turn read only mode off in the connection settings to allow writes.",
       );
     }
 
-    const mcpHint = [
-      error?.detail && `Detail: ${error.detail}`,
-      error?.hint && `Database hint: ${error.hint}`,
-      error?.position && `Position: ${error.position}`,
-    ]
-      .filter(Boolean)
-      .join("\n");
-
     throw new CliError("QUERY_FAILED", message, {
-      mcpHint: mcpHint || undefined,
       details: _.omitBy(
         {
           code: error?.code,

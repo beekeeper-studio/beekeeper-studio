@@ -72,12 +72,6 @@
   import PrivacyBanner from '@/components/PrivacyBanner.vue'
   import { mapGetters, mapActions, mapState } from 'vuex'
   import _ from "lodash"
-  import type { ActionAnswer, ApprovalRequester } from "@beekeeperstudio/client";
-  import type { CliActivityEnded } from "@/services/cliServer/auditLog";
-  import type { ReviewingAction } from "@/store/modules/CliModule";
-  import Noty from "noty";
-  import { escapeHtml } from "@shared/lib/tabulator";
-  import terminalIcon from "@coolicons/svg/line/regular/terminal.svg?raw";
 
   export default Vue.extend({
     components: {
@@ -109,12 +103,6 @@
     },
     computed: {
       ...mapState(['usedConfig']),
-      ...mapState("cli", [
-        "pendingApproval",
-        "pendingActions",
-        "reviewingAction",
-        "lastRejected",
-      ]),
       ...mapGetters(['minimalMode']),
       ...mapState("sidebar", [
         "primarySidebarOpen",
@@ -156,26 +144,6 @@
         async handler() {
           if (!this.usedConfig) return
           await this.$store.dispatch('pins/loadPins');
-        }
-      },
-      pendingApproval: {
-        immediate: true,
-        handler(requester: ApprovalRequester | null) {
-          Noty.closeAll("cli-approval");
-          if (requester) {
-            this.showCliApprovalNotice(requester);
-          }
-        },
-      },
-      pendingActions: {
-        immediate: true,
-        handler(actions: ReviewingAction[], previous: ReviewingAction[] = []) {
-          _.difference(actions, previous).forEach(this.showCliActionNotice);
-        },
-      },
-      lastRejected(entry: CliActivityEnded) {
-        if (this.$bksConfig.cliSystem.notifyRejected) {
-          this.showCliRejectedNotice(entry);
         }
       },
       initializing() {
@@ -261,7 +229,6 @@
       })
     },
     beforeDestroy() {
-      Noty.closeAll("cli-approval");
       this.$store.dispatch('pins/unloadPins')
       this.$store.dispatch('hideEntities/unload')
       this.$store.commit('unloadTables')
@@ -283,7 +250,6 @@
         setGlobalSidebarActiveItem: "sidebar/setGlobalSidebarActiveItem",
         readjustWidths: "sidebar/readjustWidths",
       }),
-      ...mapMutations("cli", ["setReviewingAction", "focusActivity"]),
       showQuickSearch() {
         this.quickSearchShown = true
       },
@@ -401,128 +367,6 @@
 
       getSplitContainerWidth() {
         return this.$refs.splitContainer.offsetWidth
-      },
-      showCliApprovalNotice(params: ApprovalRequester) {
-        const clientName = escapeHtml(params.clientName);
-        const iconHtml = terminalIcon.replace(
-          "<svg",
-          '<svg class="cli-approval-notice-icon"',
-        );
-        const notice = new Noty({
-          text: iconHtml + `${clientName} requests access`,
-          layout: "bottomRight",
-          timeout: false,
-          closeWith: ["button"],
-          queue: "cli-approval",
-          buttons: [
-            Noty.button("Configure...", "btn btn-flat", this.openCliConfig),
-            Noty.button("Review", "btn btn-primary", this.reviewCliApproval),
-          ],
-        });
-        notice.show();
-      },
-      openCliConfig() {
-        Noty.closeAll("cli-approval");
-        this.trigger(AppEvent.openCliConfig);
-      },
-      reviewCliApproval() {
-        Noty.closeAll("cli-approval");
-        this.trigger(AppEvent.openCliApproval);
-      },
-      showCliActionNotice(pendingAction: ReviewingAction) {
-        const { request: params, resolvers } = pendingAction;
-        const clientName = escapeHtml(params.clientName);
-        const action = escapeHtml(params.action);
-        const iconHtml = terminalIcon.replace(
-          "<svg",
-          '<svg class="cli-approval-notice-icon"',
-        );
-        let buttons: Noty.Button[];
-        if (params.sql) {
-          buttons = [
-            Noty.button(
-              "Review",
-              "btn btn-primary",
-              this.reviewCliAction.bind(this, pendingAction),
-            ),
-          ];
-        } else {
-          buttons = [
-            Noty.button(
-              "Deny",
-              "btn btn-flat",
-              resolvers.resolve.bind(null, { allowed: false }),
-            ),
-            Noty.button(
-              "Allow",
-              "btn btn-primary",
-              resolvers.resolve.bind(null, { allowed: true }),
-            ),
-          ];
-        }
-        const notice = new Noty({
-          text:
-            iconHtml +
-            `<strong>${clientName}</strong> wants to <strong>${action}</strong>.`,
-          layout: "bottomRight",
-          timeout: false,
-          closeWith: [],
-          queue: "cli-action",
-          buttons,
-        });
-        resolvers.promise.then(
-          this.finishCliAction.bind(this, notice, resolvers),
-        );
-        notice.show();
-      },
-      showCliRejectedNotice(entry: CliActivityEnded): void {
-        const clientName = escapeHtml(entry.clientName ?? "A CLI client");
-        const message = escapeHtml(entry.error.message);
-        this.$noty.warning(
-          `<strong>${clientName}</strong>: ${message}`,
-          {
-            queue: "cli-rejected",
-            allowRawHtml: true,
-            buttons: [
-              Noty.button(
-                "Don't show again",
-                "btn btn-flat",
-                (noty: Noty) => {
-                  noty.close();
-                  this.$util.send("config/writeUserValue", {
-                    path: "cliSystem.notifyRejected",
-                    value: false,
-                  });
-                },
-              ),
-              Noty.button("Review", "btn btn-primary", (noty: Noty) => {
-                noty.close();
-                this.focusActivity({
-                  clientId: entry.clientId,
-                  requestId: entry.requestId,
-                });
-                this.trigger(AppEvent.openCliActivity, {
-                  clientId: entry.clientId,
-                  clientName: entry.clientName,
-                });
-              }),
-            ],
-          },
-        );
-      },
-      reviewCliAction(pendingAction: ReviewingAction, notice: Noty) {
-        notice.close();
-        this.setReviewingAction(pendingAction);
-        this.$modal.show("cli-action-modal");
-      },
-      finishCliAction(
-        notice: Noty,
-        resolvers: PromiseWithResolvers<ActionAnswer>,
-      ) {
-        notice.close();
-        if (this.reviewingAction?.resolvers === resolvers) {
-          this.$modal.hide("cli-action-modal");
-        }
       },
     }
   })

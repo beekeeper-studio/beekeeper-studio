@@ -7,7 +7,7 @@ import {
   type CallToolResult,
 } from "@modelcontextprotocol/client";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
-import { RpcServer, SocketServerPort } from "@beekeeperstudio/rpc";
+import { RpcServer, SocketServerPort } from "@/lib/rpc";
 import { tools } from "@/cli/mcpTools";
 import { serveMcp } from "@/cli/mcp";
 

@@ -2,10 +2,11 @@ import {
   CliError,
   type SavedQueryResult,
   type UpdateSavedQueryParams,
-} from "@beekeeperstudio/client";
-import type { McpTool } from "@beekeeperstudio/rpc";
+} from "@/cli/protocol";
+import type { McpTool } from "@/lib/rpc";
 import { z } from "zod";
 import { connectionProp, savedQueryIdProp, tokenProp } from "@/cli/params";
+import globals from "@/common/globals";
 import type { CliRequestContext } from "../types";
 
 // Refinements block .omit(), so the tool is built from the fields alone.
@@ -57,10 +58,10 @@ export async function updateSavedQuery(
     .where("q.id = :id", { id: params.id })
     .getOne();
   if (!query) {
-    throw new CliError("NOT_FOUND", `No saved query with id ${params.id}.`, {
-      hint: "Run `bks saved-query list` to see the ids.",
-      mcpHint: "Call `list_saved_queries` to see the ids.",
-    });
+    throw new CliError(
+      "NOT_FOUND",
+      `No saved query with id ${params.id}. List the saved queries to see their ids.`,
+    );
   }
 
   if (params.title !== undefined) {
@@ -68,7 +69,7 @@ export async function updateSavedQuery(
   }
   if (params.text !== undefined) {
     query.text = params.text;
-    query.excerpt = params.text.slice(0, 250);
+    query.excerpt = params.text.slice(0, globals.queryExcerptLength);
   }
   await query.save();
   context.state.rendererClient.notify("appdb/query/saved", { obj: query });

@@ -11,14 +11,14 @@ Beekeeper Studio is a cross-platform SQL editor and database manager built with 
 ### Monorepo Structure
 - **`apps/studio/`** - Main Electron application
 - **`apps/ui-kit/`** - Reusable UI components library (`@beekeeperstudio/ui-kit`), a `workspace:*` dependency of studio
-- **`apps/rpc/`** - JSON-RPC layer for the CLI socket (`@beekeeperstudio/rpc`): the wire protocol, `RpcClient`/`RpcServer`, socket ports and socket path. Ships as TypeScript source and must not import electron or app code.
-- **`apps/client/`** - Client for the CLI socket (`@beekeeperstudio/client`): `Client`, built on `@beekeeperstudio/rpc`. Same rules as rpc.
+- **`apps/studio/src/lib/rpc/`** - JSON-RPC layer for the CLI socket (`@/lib/rpc`): the wire protocol, `RpcClient`/`RpcServer`, socket ports and socket path. Must not import electron or app code.
+- **`apps/studio/src/cli/`** - The `bks` commands (commander) and the CLI protocol (`protocol.ts`), with the entrypoint at `src-commercial/entrypoints/cli.ts`
 
 ### CLI and MCP
-- The `bks` commands (commander) live in studio's `src/cli/`, with the entrypoint at `src-commercial/entrypoints/cli.ts`.
 - `bks mcp` (`src/cli/mcp.ts`) serves the tools in `tools` (`src/cli/tools.ts`) on stdin and stdout, so it works while the app is closed. It forwards each call to the app as an MCP client of the same socket.
 - The app imports `tools` and the param schemas (`src/cli/params.ts`) from `src/cli`, since `src/cli` can't import app code.
 - In the app, `RpcServer` (given an `mcp` option and a `SocketServerPort`) takes that connection over and serves each method registered with an `mcpTool` as a tool.
+- `RpcServer` handles a request in this order: `onRequest`, `beforeValidation`, the params check against `paramsSchema` (or the tool's `inputSchema`), the method, `afterRequest`, the reply.
 - A tool call runs through `handleRequest`, the same permission and audit path as `bks` commands.
 - An MCP approval is tied to the socket (`mcpId`) instead of a token.
 

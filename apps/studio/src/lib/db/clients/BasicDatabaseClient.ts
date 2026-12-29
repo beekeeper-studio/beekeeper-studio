@@ -337,11 +337,6 @@ export abstract class BasicDatabaseClient<RawResultType extends BaseQueryResult 
     ];
     return entities.find((e) => e.name === name) ?? null;
   }
-
-  async tableExists(table: string, schema?: string): Promise<boolean> {
-    const tables = await this.listTables({ schema: schema ?? null });
-    return tables.some((t) => t.name === table);
-  }
   // ****************************************************************************
 
   // Create Structure ***********************************************************

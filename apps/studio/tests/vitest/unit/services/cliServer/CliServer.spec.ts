@@ -14,12 +14,12 @@ import {
   RpcClient,
   RpcServer,
   SocketServerPort,
-} from "@beekeeperstudio/rpc";
+} from "@/lib/rpc";
 import {
   type ApprovalRequester,
   type Methods,
   type RequestAccessResult,
-} from "@beekeeperstudio/client";
+} from "@/cli/protocol";
 import { CliServer } from "@/services/cliServer/CliServer";
 import globals from "@/common/globals";
 import { CliRendererClient } from "@/services/cliServer/CliRendererClient";
@@ -394,7 +394,6 @@ describe("CliServer", () => {
         "open_table_structure_tab",
         "open_saved_query_tab",
         "update_tab",
-        "run_query_tab",
         "close_tab",
         "get_query_tab_result",
         "get_table_tab_data",

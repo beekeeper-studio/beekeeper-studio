@@ -1,5 +1,5 @@
-import type { RoutinesParams, RoutinesResult } from "@beekeeperstudio/client";
-import type { McpTool } from "@beekeeperstudio/rpc";
+import type { RoutinesParams, RoutinesResult } from "@/cli/protocol";
+import type { McpTool } from "@/lib/rpc";
 import { z } from "zod";
 import { connectionProp, tokenProp, schemaProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
@@ -30,13 +30,5 @@ export async function listRoutines(
   const routines = await context.state.connection.listRoutines({
     schema: params.schema ?? null,
   });
-  return {
-    routines: routines.map((r) => ({
-      schema: r.schema || undefined,
-      name: r.name,
-      entityType: "routine" as const,
-      routineType: r.type,
-      returnType: r.returnType,
-    })),
-  };
+  return { routines };
 }

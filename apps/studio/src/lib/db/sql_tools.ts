@@ -1,5 +1,4 @@
 import _ from 'lodash'
-import { QUERY_ACCESS_EXECUTION_TYPES, type Access, type QueryAccessKey, type QueryPermission } from '@beekeeperstudio/client'
 import { identify, Options, Dialect as IdentifierDialect } from 'sql-query-identifier'
 import { IdentifyResult } from 'sql-query-identifier/lib/defines'
 import { EntityFilter } from '@/store/models'
@@ -135,82 +134,5 @@ export function isTextSelected(
     return true;
   }
   return false;
-}
-
-export interface StatementPermissions {
-  /** The statement as written, for error messages. */
-  text: string
-  needs: ExecutionType[]
-}
-
-const EXPLAIN_ANALYZE = /^\s*explain\s+(\([^)]*\banaly[sz]e\b[^)]*\)|(verbose\s+)?analy[sz]e\b)/i
-const EXPLAIN_OPTIONS = /^\s*explain\s+(\([^)]*\)\s*|(analy[sz]e|verbose|buffers|costs|format\s+\w+)\s+)*/i
-
-// A WITH query can carry an INSERT/UPDATE/DELETE in a CTE and still identify as SELECT.
-const CTE_WRITE = /\b(update\s+[\w."`[\]]+\s+set|delete\s+from|insert\s+into|merge\s+into)\b/i
-
-/** Checks queries against the query permissions a client was given. */
-export class QueryPermissionChecker {
-  constructor(
-    private readonly dialect: IdentifierDialect,
-    private readonly access: Access
-  ) {}
-
-  /** Which permission `sql` falls under, with the statements that need more than "allow". */
-  check(sql: string): { permission: QueryPermission, needs: ExecutionType[], statements: StatementPermissions[] } {
-    const allowed = this.executionTypesWith('allow')
-    const asked = this.executionTypesWith('always-ask')
-
-    const denied = this.disallowedStatements(sql, [...allowed, ...asked])
-    if (denied.length > 0) {
-      return { permission: 'deny', needs: _.uniq(denied.flatMap((s) => s.needs)), statements: denied }
-    }
-
-    const toAsk = this.disallowedStatements(sql, allowed)
-    if (toAsk.length > 0) {
-      return { permission: 'always-ask', needs: _.uniq(toAsk.flatMap((s) => s.needs)), statements: toAsk }
-    }
-
-    return { permission: 'allow', needs: [], statements: [] }
-  }
-
-  private executionTypesWith(permission: QueryPermission): ExecutionType[] {
-    const keys = Object.keys(QUERY_ACCESS_EXECUTION_TYPES) as QueryAccessKey[]
-    return keys
-      .filter((key) => this.access[key] === permission)
-      .map((key) => QUERY_ACCESS_EXECUTION_TYPES[key])
-  }
-
-  /** The statements the permissions do not cover, each with the permissions it is missing. */
-  private disallowedStatements(sql: string, permissions: ExecutionType[]): StatementPermissions[] {
-    return this.permissionsFor(sql)
-      .map((s) => ({ text: s.text, needs: s.needs.filter((n) => !permissions.includes(n)) }))
-      .filter((s) => s.needs.length > 0)
-  }
-
-  /** What each statement in `sql` needs to be allowed to run. */
-  private permissionsFor(sql: string): StatementPermissions[] {
-    if (!sql.trim()) {
-      return []
-    }
-    const { queries } = safelyIdentify(sql, { dialect: this.dialect })
-    return queries.map((statement) => ({ text: statement.text, needs: this.statementNeeds(statement) }))
-  }
-
-  private statementNeeds(statement: IdentifyResult): ExecutionType[] {
-    if (statement.executionType === 'TRANSACTION') {
-      return []
-    }
-    if ((statement.type === 'EXPLAIN' || statement.type === 'EXPLAIN_ANALYZE') && EXPLAIN_ANALYZE.test(statement.text)) {
-      const inner = statement.text.replace(EXPLAIN_OPTIONS, '')
-      const innerNeeds = this.permissionsFor(inner).flatMap((s) => s.needs)
-      // EXPLAIN ANALYZE runs the statement, so the statement itself has to be allowed too.
-      return _.uniq<ExecutionType>(['INFORMATION', ...innerNeeds])
-    }
-    if (statement.type === 'SELECT' && /^\s*with\b/i.test(statement.text) && CTE_WRITE.test(statement.text)) {
-      return ['LISTING', 'MODIFICATION']
-    }
-    return [statement.executionType ?? 'UNKNOWN']
-  }
 }
 

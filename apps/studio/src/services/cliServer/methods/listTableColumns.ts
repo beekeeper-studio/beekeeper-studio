@@ -1,12 +1,10 @@
 import {
   CliError,
-  type Column,
   type ColumnsResult,
   type TableParams,
-} from "@beekeeperstudio/client";
-import _ from "lodash";
+} from "@/cli/protocol";
 import type { ExtendedTableColumn } from "@/lib/db/models";
-import type { McpTool } from "@beekeeperstudio/rpc";
+import type { McpTool } from "@/lib/rpc";
 import { z } from "zod";
 import { connectionProp, schemaProp, tableProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
@@ -35,46 +33,24 @@ export async function listTableColumns(
   params: TableParams,
   context: CliRequestContext,
 ): Promise<ColumnsResult> {
-  const entity = await context.state.connection.entityExists(
+  const schema = params.schema ?? context.state.defaultSchema;
+  let columns = await context.state.connection.listTableColumns(
     params.name,
-    params.schema,
+    schema,
   );
-  if (!entity) {
+  if (columns.length === 0) {
+    // Postgres leaves materialized views out of listTableColumns.
+    columns = (await context.state.connection.listMaterializedViewColumns(
+      params.name,
+      schema,
+    )) as ExtendedTableColumn[];
+  }
+  if (columns.length === 0) {
     throw new CliError(
       "NOT_FOUND",
-      `No table or view named "${params.name}"${params.schema ? ` in schema "${params.schema}"` : ""}.`,
-      {
-        hint: "Run `bks tables` or `bks views` to see the available names.",
-        mcpHint:
-          "Call `list_tables` or `list_views` to see the available names.",
-      },
+      `No table or view named "${params.name}"${schema ? ` in schema "${schema}"` : ""}. ` +
+        "List the tables or views to see the available names.",
     );
   }
-
-  const columns = await (entity.entityType === "materialized-view"
-    ? context.state.connection.listMaterializedViewColumns(
-        params.name,
-        params.schema,
-      )
-    : context.state.connection.listTableColumns(params.name, params.schema));
-
-  return {
-    columns: columns.map((column: Partial<ExtendedTableColumn>) => {
-      return _.omitBy(
-        {
-          name: column.columnName,
-          dataType: column.dataType,
-          nullable: column.nullable,
-          defaultValue: column.defaultValue,
-          primaryKey: column.primaryKey,
-          comment: column.comment,
-          ordinalPosition: column.ordinalPosition,
-          generated: column.generated,
-          array: column.array,
-          enumValues: column.enumValues,
-        },
-        _.isUndefined,
-      ) as Column;
-    }),
-  };
+  return { columns };
 }

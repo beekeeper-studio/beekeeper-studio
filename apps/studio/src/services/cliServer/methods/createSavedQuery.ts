@@ -1,10 +1,11 @@
 import type {
   CreateSavedQueryParams,
   SavedQueryResult,
-} from "@beekeeperstudio/client";
-import type { McpTool } from "@beekeeperstudio/rpc";
+} from "@/cli/protocol";
+import type { McpTool } from "@/lib/rpc";
 import { z } from "zod";
 import { connectionProp, tokenProp } from "@/cli/params";
+import globals from "@/common/globals";
 import type { CliRequestContext } from "../types";
 
 export const createSavedQueryParamsSchema = z.object({
@@ -44,7 +45,7 @@ export async function createSavedQuery(
   const query = new context.appdb.FavoriteQuery().withProps({
     title: params.title,
     text: params.text,
-    excerpt: params.text.slice(0, 250),
+    excerpt: params.text.slice(0, globals.queryExcerptLength),
     database: context.state.database,
   });
   await query.save();

@@ -1,5 +1,5 @@
-import { CliError, type UpdateTabParams } from "@beekeeperstudio/client";
-import type { McpTool } from "@beekeeperstudio/rpc";
+import { CliError, type UpdateTabParams } from "@/cli/protocol";
+import type { McpTool } from "@/lib/rpc";
 import { z } from "zod";
 import { connectionProp, tabIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
@@ -36,10 +36,10 @@ export async function updateTab(
   const tabs = await context.state.rendererClient.request("tabs/list", {});
   const tab = tabs.find((t) => t.id === params.tabId);
   if (tab?.tabType !== "query") {
-    throw new CliError("NOT_FOUND", `No open query tab with id ${params.tabId}.`, {
-      hint: "Run `bks tab list` to see the open tabs.",
-      mcpHint: "Call `list_tabs` to see the open tabs.",
-    });
+    throw new CliError(
+      "NOT_FOUND",
+      `No open query tab with id ${params.tabId}. List the open tabs to see their ids.`,
+    );
   }
   await context.state.rendererClient.request("tabs/update", {
     tabId: params.tabId,

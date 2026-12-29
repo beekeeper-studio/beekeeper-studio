@@ -1,9 +1,9 @@
-import type { TabsParams, TabsResult } from "@beekeeperstudio/client";
-import type { McpTool } from "@beekeeperstudio/rpc";
+import type { TabsParams, TabsResult } from "@/cli/protocol";
+import type { McpTool } from "@/lib/rpc";
 import { z } from "zod";
 import { connectionProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
-import { toTabSummary } from "../helpers";
+import { normalizeTab } from "../helpers";
 
 export const listTabsParamsSchema = z.object({ token: tokenProp });
 
@@ -30,5 +30,5 @@ export async function listTabs(
     "tabs/list",
     {},
   );
-  return { tabs: tabs.map(toTabSummary) };
+  return { tabs: tabs.map(normalizeTab) };
 }

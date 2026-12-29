@@ -1,9 +1,9 @@
 import {
-  CliError,
   type KeysResult,
   type TableParams,
-} from "@beekeeperstudio/client";
-import type { McpTool } from "@beekeeperstudio/rpc";
+} from "@/cli/protocol";
+import type { McpTool } from "@/lib/rpc";
+import _ from "lodash";
 import { z } from "zod";
 import { connectionProp, schemaProp, tableProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
@@ -33,25 +33,17 @@ export async function getTableKeys(
   params: TableParams,
   context: CliRequestContext,
 ): Promise<KeysResult> {
-  if (
-    !(await context.state.connection.tableExists(params.name, params.schema))
-  ) {
-    throw new CliError(
-      "NOT_FOUND",
-      `No table named "${params.name}"${params.schema ? ` in schema "${params.schema}"` : ""}.`,
-      {
-        hint: "Run `bks tables` to see the available names.",
-        mcpHint: "Call `list_tables` to see the available names.",
-      },
-    );
-  }
+  const schema = params.schema ?? context.state.defaultSchema;
   const primaryKeys = await context.state.connection.getPrimaryKeys(
     params.name,
-    params.schema,
+    schema,
   );
-  const foreignKeys = await context.state.connection.getTableKeys(
+  const foreignKeys = await context.state.connection.getOutgoingKeys(
     params.name,
-    params.schema,
+    schema,
   );
-  return { primaryKeys, foreignKeys };
+  return {
+    primaryKeys: _.sortBy(primaryKeys, "position"),
+    foreignKeys,
+  };
 }

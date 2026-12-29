@@ -1,15 +1,14 @@
 import {
   CliError,
-  type Tab,
   type TableFilterInput,
   type TabParams,
   type TabResult,
-} from "@beekeeperstudio/client";
-import type { McpTool } from "@beekeeperstudio/rpc";
+} from "@/cli/protocol";
+import type { McpTool } from "@/lib/rpc";
 import { z } from "zod";
 import { connectionProp, tabIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
-import { toTabSummary } from "../helpers";
+import { normalizeTab } from "../helpers";
 
 export const getTabParamsSchema = z.object({
   token: tokenProp,
@@ -38,13 +37,13 @@ export async function getTab(
   const tabs = await context.state.rendererClient.request("tabs/list", {});
   const tab = tabs.find((t) => t.id === params.tabId);
   if (!tab) {
-    throw new CliError("NOT_FOUND", `No open tab with id ${params.tabId}.`, {
-      hint: "Run `bks tab list` to see the open tabs.",
-      mcpHint: "Call `list_tabs` to see the open tabs.",
-    });
+    throw new CliError(
+      "NOT_FOUND",
+      `No open tab with id ${params.tabId}. List the open tabs to see their ids.`,
+    );
   }
 
-  const result: Tab = toTabSummary(tab);
+  const result = normalizeTab(tab);
 
   if (tab.tabType === "table" && tab.filters) {
     // A raw condition is stored as a JSON string, builder rows as one row or a list.
@@ -71,7 +70,7 @@ export async function getTab(
         .getOne();
       sql = query?.text;
     }
-    result.sql = sql ?? "";
+    return { tab: { ...result, type: "query", sql: sql ?? "" } };
   }
 
   return { tab: result };

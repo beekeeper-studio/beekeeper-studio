@@ -410,7 +410,7 @@ export class RpcServer<
         throw new JSONRPCErrorException(
           issue.message,
           JSONRPCErrorCode.InvalidParams,
-          { code: params?.code, hint: params?.hint, mcpHint: params?.mcpHint },
+          { code: params?.code },
         );
       }
 

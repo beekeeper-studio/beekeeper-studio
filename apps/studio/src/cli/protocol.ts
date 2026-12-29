@@ -12,49 +12,7 @@ import type {
 import type { TabType } from "@/common/transport/TransportOpenTab";
 import type { TableKey } from "@shared/lib/dialects/models";
 
-export const METHODS = [
-  "listOpenConnections",
-  "listSchemas",
-  "listTables",
-  "listViews",
-  "listMaterializedViews",
-  "listRoutines",
-  "listTableColumns",
-  "getTableKeys",
-  "listTableIndexes",
-  "listTableTriggers",
-  "executeQuery",
-  "openTab",
-  "switchTab",
-  "listTabs",
-  "getTab",
-  "openTableTab",
-  "openTableStructureTab",
-  "openSavedQueryTab",
-  "updateTab",
-  "runQueryTab",
-  "closeTab",
-  "getQueryTabResult",
-  "getTableTabData",
-  "listSavedQueries",
-  "getSavedQuery",
-  "createSavedQuery",
-  "updateSavedQuery",
-  "deleteSavedQuery",
-  "requestAccess",
-  "revokeToken",
-] as const;
-
-export type MethodName = (typeof METHODS)[number];
-
-export const ENTITY_TYPES = [
-  "table",
-  "view",
-  "materialized-view",
-  "routine",
-] as const;
-
-export type EntityType = (typeof ENTITY_TYPES)[number];
+export type MethodName = keyof Methods;
 
 export const TAB_TYPES = ["query"] as const;
 
@@ -132,10 +90,10 @@ export interface Access {
 export interface ActionRequest {
   clientName: string;
   connectionName: string;
-  /** Finishes "<client> wants to ...", e.g. "run LISTING statements". */
+  /** Finishes "<client> wants to ...", e.g. "read entities". */
   action: string;
-  /** The SQL about to run. */
-  sql: string;
+  /** The SQL about to run, when the request is for a query. */
+  sql?: string;
 }
 
 /** The user's answer to an ActionRequest. */
@@ -214,27 +172,17 @@ export interface ColumnsResult {
   columns: ExtendedTableColumn[];
 }
 
-export interface ColumnsResult {
-  columns: Column[];
-}
-
-/** Empty for views. */
-export interface PrimaryKey {
-  columnName: string;
-  position: number;
-}
-
 export interface KeysResult {
-  primaryKeys: PrimaryKey[];
-  foreignKeys: ForeignKey[];
+  primaryKeys: PrimaryKeyColumn[];
+  foreignKeys: TableKey[];
 }
 
 export interface IndexesResult {
-  indexes: Index[];
+  indexes: TableIndex[];
 }
 
 export interface TriggersResult {
-  triggers: Trigger[];
+  triggers: TableTrigger[];
 }
 
 export interface OpenTabParams {
@@ -516,10 +464,6 @@ export const CLI_ERROR_CODE = -32000;
 /** What a CliError's `data` holds. */
 export interface CliErrorData {
   code: ErrorCode;
-  /** What to do about it. Written for whoever (or whatever) reads the terminal. */
-  hint?: string;
-  /** Shown to MCP clients instead of `hint`, for hints that name `bks` commands or flags. */
-  mcpHint?: string;
   details?: unknown;
 }
 
@@ -529,12 +473,10 @@ export class CliError extends JSONRPCErrorException {
   constructor(
     code: ErrorCode,
     message: string,
-    options: { hint?: string; mcpHint?: string; details?: unknown } = {},
+    options: { details?: unknown } = {},
   ) {
     super(message, CLI_ERROR_CODE, {
       code,
-      hint: options.hint,
-      mcpHint: options.mcpHint,
       details: options.details,
     });
     // json-rpc-2.0 resets the prototype, which breaks instanceof CliError

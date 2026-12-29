@@ -1,9 +1,8 @@
 import {
-  CliError,
   type TableParams,
   type TriggersResult,
-} from "@beekeeperstudio/client";
-import type { McpTool } from "@beekeeperstudio/rpc";
+} from "@/cli/protocol";
+import type { McpTool } from "@/lib/rpc";
 import { z } from "zod";
 import {
   connectionProp,
@@ -37,21 +36,10 @@ export async function listTableTriggers(
   params: TableParams,
   context: CliRequestContext,
 ): Promise<TriggersResult> {
-  if (
-    !(await context.state.connection.tableExists(params.name, params.schema))
-  ) {
-    throw new CliError(
-      "NOT_FOUND",
-      `No table named "${params.name}"${params.schema ? ` in schema "${params.schema}"` : ""}.`,
-      {
-        hint: "Run `bks tables` to see the available names.",
-        mcpHint: "Call `list_tables` to see the available names.",
-      },
-    );
-  }
+  const schema = params.schema ?? context.state.defaultSchema;
   const triggers = await context.state.connection.listTableTriggers(
     params.name,
-    params.schema,
+    schema,
   );
   return { triggers };
 }

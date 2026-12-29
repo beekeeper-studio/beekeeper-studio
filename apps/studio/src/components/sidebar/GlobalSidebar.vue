@@ -51,7 +51,7 @@
 </template>
 
 <script>
-  import { mapGetters, mapState } from "vuex";
+  import { mapGetters, mapMutations, mapState } from "vuex";
   import { AppEvent } from "@/common/AppEvent";
   import CoreAccountButton from './core/CoreAccountButton.vue'
   import CliIcon from "@/components/common/icons/CliIcon.vue";
@@ -61,6 +61,9 @@
     computed: {
       ...mapState("cli", ["pendingApproval", "clients"]),
       ...mapGetters("cli", ["approved", "runningCount"]),
+      rendererMethods() {
+        return [{ method: "cli/setClients", handler: this.setClients }];
+      },
       cliTooltip() {
         const count = this.clients.length;
         let tooltip;
@@ -73,6 +76,7 @@
       },
     },
     methods: {
+      ...mapMutations("cli", ["setClients"]),
       openCliConfig() {
         this.trigger(AppEvent.openCliConfig);
       },

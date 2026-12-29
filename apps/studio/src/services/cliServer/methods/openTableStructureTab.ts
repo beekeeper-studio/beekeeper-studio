@@ -2,8 +2,8 @@ import {
   CliError,
   type OpenTabResult,
   type OpenTableStructureTabParams,
-} from "@beekeeperstudio/client";
-import type { McpTool } from "@beekeeperstudio/rpc";
+} from "@/cli/protocol";
+import type { McpTool } from "@/lib/rpc";
 import { z } from "zod";
 import { connectionProp, schemaProp, tableProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
@@ -41,12 +41,8 @@ export async function openTableStructureTab(
   if (!entity) {
     throw new CliError(
       "NOT_FOUND",
-      `No table or view named "${params.name}"${params.schema ? ` in schema "${params.schema}"` : ""}.`,
-      {
-        hint: "Run `bks tables` or `bks views` to see the available names.",
-        mcpHint:
-          "Call `list_tables` or `list_views` to see the available names.",
-      },
+      `No table or view named "${params.name}"${params.schema ? ` in schema "${params.schema}"` : ""}. ` +
+        "List the tables or views to see the available names.",
     );
   }
   const tabId = await context.state.rendererClient.request(

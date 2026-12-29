@@ -295,12 +295,12 @@ describe("Basic RPC Tests", () => {
           notified.resolve();
         }
       });
-      server.on("onRequest", beforeReceive1);
-      server.on("onRequest", beforeReceive2);
-      server.on("beforeValidation", beforeInvocation1);
-      server.on("beforeValidation", beforeInvocation2);
-      server.on("afterRequest", afterReceive1);
-      server.on("afterRequest", afterReceive2);
+      server.on("onRequest", onRequest1);
+      server.on("onRequest", onRequest2);
+      server.on("beforeValidation", beforeValidation1);
+      server.on("beforeValidation", beforeValidation2);
+      server.on("afterRequest", afterRequest1);
+      server.on("afterRequest", afterRequest2);
       server.addMethod("test", handler);
 
       await client.request("test", { test: "r-test" });

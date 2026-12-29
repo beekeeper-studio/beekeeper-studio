@@ -1,8 +1,8 @@
-import type { RpcServerOptions } from "@beekeeperstudio/rpc";
+import type { RpcServerOptions } from "@/lib/rpc";
 import type { State } from "@/handlers/handlerState";
 import type { FavoriteQuery } from "@/common/appdb/models/favorite_query";
-import type { QueryPermissionChecker } from "@/lib/db/sql_tools";
-import type { Port, RequestContext } from "@beekeeperstudio/rpc";
+import type { QueryCheck } from "./checkQuery";
+import type { Port, RequestContext } from "@/lib/rpc";
 import type { Access, QueryAccessKey } from "@/cli/protocol";
 
 export type AccessKey = Exclude<keyof Access, QueryAccessKey>;
@@ -15,7 +15,8 @@ export interface CliRequestContext extends RequestContext {
   connectedStates?: State[];
   /** Clients waiting for the user's approval, by connection id. */
   pendingClients?: Map<string, PendingClient>;
-  queryPermissionChecker?: QueryPermissionChecker;
+  /** Set with `client`. Decides whether the client may run `sql`. */
+  checkQuery?: (sql: string) => QueryCheck;
 }
 
 export interface CliClientSnapshot {

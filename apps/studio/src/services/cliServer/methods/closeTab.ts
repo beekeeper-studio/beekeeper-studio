@@ -4,9 +4,8 @@ import {
   type TabParams,
 } from "@/cli/protocol";
 import { z } from "zod";
-import { tabIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
-import type { McpTool } from "@beekeeperstudio/rpc";
+import type { McpTool } from "@/lib/rpc";
 import { connectionProp, tabIdProp, tokenProp } from "@/cli/params";
 
 export const closeTabParamsSchema = z.object({
@@ -38,10 +37,10 @@ export async function closeTab(
   });
 
   if (!exists) {
-    throw new CliError("NOT_FOUND", `No open tab with id ${params.tabId}.`, {
-      hint: "Run `bks tab list` to see the open tabs.",
-      mcpHint: "Call `list_tabs` to see the open tabs.",
-    });
+    throw new CliError(
+      "NOT_FOUND",
+      `No open tab with id ${params.tabId}. List the open tabs to see their ids.`,
+    );
   }
 
   const closed = await context.state.rendererClient.request(

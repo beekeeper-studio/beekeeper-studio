@@ -109,17 +109,15 @@ const markdownFormatters = {
 
   columns(result: ColumnsResult): string {
     const columns = result.columns || [];
-    return columns.length === 0
-        ? "No columns."
-        : table(
-            ["Name", "Type", "Nullable", "Default"],
-            columns.map((c) => [
-              c.name,
-              c.dataType,
-              c.nullable === undefined ? "" : yesNo(c.nullable),
-              c.defaultValue ?? "",
-            ]),
-          );
+    return table(
+      ["Name", "Type", "Nullable", "Default"],
+      columns.map((c) => [
+        c.columnName,
+        c.dataType,
+        c.nullable === undefined ? "" : yesNo(c.nullable),
+        c.defaultValue ?? "",
+      ]),
+    );
   },
 
   keys(result: KeysResult): string {
@@ -150,29 +148,31 @@ const markdownFormatters = {
 
   indexes(result: IndexesResult): string {
     const indexes = result.indexes || [];
-    return indexes.length === 0
-        ? "None"
-        : table(
-            ["Name", "Columns", "Unique", "Primary"],
-            indexes.map((i) => [
-              i.name,
-              (i.columns || [])
-                .map((c) => (c.order ? `${c.name} ${c.order}` : c.name))
-                .join(", "),
-              yesNo(i.unique),
-              yesNo(i.primary),
-            ]),
-          );
+    if (indexes.length === 0) {
+      return "No indexes.";
+    }
+    return table(
+      ["Name", "Columns", "Unique", "Primary"],
+      indexes.map((i) => [
+        i.name,
+        (i.columns || [])
+          .map((c) => (c.order ? `${c.name} ${c.order}` : c.name))
+          .join(", "),
+        yesNo(i.unique),
+        yesNo(i.primary),
+      ]),
+    );
   },
 
   triggers(result: TriggersResult): string {
     const triggers = result.triggers || [];
-    return triggers.length === 0
-        ? "None"
-        : table(
-            ["Name", "Timing", "Event", "Action"],
-            triggers.map((t) => [t.name, t.timing, t.manipulation, t.action]),
-          );
+    if (triggers.length === 0) {
+      return "No triggers.";
+    }
+    return table(
+      ["Name", "Timing", "Event", "Action"],
+      triggers.map((t) => [t.name, t.timing, t.manipulation, t.action]),
+    );
   },
 
   query(result: QueryResult): string {

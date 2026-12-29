@@ -2,10 +2,11 @@ import {
   CliError,
   type OpenTabResult,
   type OpenTableTabParams,
-  type TableFilter,
-} from "@beekeeperstudio/client";
+} from "@/cli/protocol";
 import _ from "lodash";
-import type { McpTool } from "@beekeeperstudio/rpc";
+import type { TableFilter } from "@/lib/db/models";
+import { TableFilterSymbols } from "@/lib/db/types";
+import type { McpTool } from "@/lib/rpc";
 import { z } from "zod";
 import {
   connectionProp,
@@ -15,10 +16,12 @@ import {
 } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 
-const FILTER_HINT =
+const filterTypes = TableFilterSymbols.map((symbol) => symbol.value);
+
+const FILTER_FORMAT =
   "Pass a raw condition such as \"name like 'A%'\", or a list of " +
   '{ "field", "type", "value", "op" } rows. ' +
-  `Types: ${TABLE_FILTER_TYPES.join(", ")}.`;
+  `Types: ${filterTypes.join(", ")}.`;
 
 const filterRowsSchema = z
   .array(
@@ -29,7 +32,7 @@ const filterRowsSchema = z
           .min(1, { error: "Each filter row needs a field (a column name)." })
           .describe("Column to filter on."),
         type: z
-          .enum(TABLE_FILTER_TYPES, {
+          .enum(filterTypes, {
             error: (issue) => `Unknown filter type "${issue.input}".`,
           })
           .describe("Operator."),
@@ -144,12 +147,8 @@ export async function openTableTab(
   if (!table) {
     throw new CliError(
       "NOT_FOUND",
-      `No table or view named "${params.name}"${params.schema ? ` in schema "${params.schema}"` : ""}.`,
-      {
-        hint: "Run `bks tables` or `bks views` to see the available names.",
-        mcpHint:
-          "Call `list_tables` or `list_views` to see the available names.",
-      },
+      `No table or view named "${params.name}"${params.schema ? ` in schema "${params.schema}"` : ""}. ` +
+        "List the tables or views to see the available names.",
     );
   }
 
@@ -157,14 +156,16 @@ export async function openTableTab(
   if (typeof params.filters === "string" && disabled.rawFilters) {
     throw new CliError(
       "NOT_PERMITTED",
-      "This database does not support raw filters.",
+      "This database does not support raw filters. " +
+        "Pass the filter as a list of rows instead.",
     );
   }
 
   if (Array.isArray(params.filters) && disabled.builderFilters) {
     throw new CliError(
       "NOT_PERMITTED",
-      "This database does not support the filter builder.",
+      "This database does not support the filter builder. " +
+        "Pass the filter as a raw condition instead.",
     );
   }
 

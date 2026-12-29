@@ -21,10 +21,10 @@ import {
   failRuntime,
   notRunningMessage,
 } from "./helpers";
-import { Client } from "@beekeeperstudio/client";
-import { defaultCliSocketPath } from "@beekeeperstudio/rpc";
+import { defaultCliSocketPath, RpcClient, SocketClientPort } from "@/lib/rpc";
 import { toMarkdown } from "./markdown";
 import { serveMcp } from "./mcp";
+import type { Methods } from "./protocol";
 
 /**
  * The `bks` program. Each command sends its request to the running app and

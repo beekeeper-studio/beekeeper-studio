@@ -2,8 +2,8 @@ import {
   CliError,
   type OpenSavedQueryTabParams,
   type OpenTabResult,
-} from "@beekeeperstudio/client";
-import type { McpTool } from "@beekeeperstudio/rpc";
+} from "@/cli/protocol";
+import type { McpTool } from "@/lib/rpc";
 import { z } from "zod";
 import { connectionProp, savedQueryIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
@@ -35,10 +35,10 @@ export async function openSavedQueryTab(
 ): Promise<OpenTabResult> {
   const query = await context.appdb.FavoriteQuery.findOneBy({ id: params.id });
   if (!query) {
-    throw new CliError("NOT_FOUND", `No saved query with id ${params.id}.`, {
-      hint: "Run `bks saved-query list` to see the ids.",
-      mcpHint: "Call `list_saved_queries` to see the ids.",
-    });
+    throw new CliError(
+      "NOT_FOUND",
+      `No saved query with id ${params.id}. List the saved queries to see their ids.`,
+    );
   }
   const tabId = await context.state.rendererClient.request(
     "coreTabs/openSavedQueryTab",

@@ -1,5 +1,5 @@
-import type { McpTool } from "@beekeeperstudio/rpc";
-import type { MethodName } from "@beekeeperstudio/client";
+import type { McpTool } from "@/lib/rpc";
+import type { MethodName } from "@/cli/protocol";
 import { closeTabTool } from "@/services/cliServer/methods/closeTab";
 import { deleteSavedQueryTool } from "@/services/cliServer/methods/deleteSavedQuery";
 import { getSavedQueryTool } from "@/services/cliServer/methods/getSavedQuery";
@@ -15,7 +15,6 @@ import { openTableTabTool } from "@/services/cliServer/methods/openTableTab";
 import { updateTabTool } from "@/services/cliServer/methods/updateTab";
 import { getQueryTabResultTool } from "@/services/cliServer/methods/getQueryTabResult";
 import { getTableTabDataTool } from "@/services/cliServer/methods/getTableTabData";
-import { runQueryTabTool } from "@/services/cliServer/methods/runQueryTab";
 import { createSavedQueryTool } from "@/services/cliServer/methods/createSavedQuery";
 import { listSavedQueriesTool } from "@/services/cliServer/methods/listSavedQueries";
 import { updateSavedQueryTool } from "@/services/cliServer/methods/updateSavedQuery";
@@ -51,7 +50,6 @@ export const tools = {
   openTableStructureTab: openTableStructureTabTool,
   openSavedQueryTab: openSavedQueryTabTool,
   updateTab: updateTabTool,
-  runQueryTab: runQueryTabTool,
   closeTab: closeTabTool,
   getQueryTabResult: getQueryTabResultTool,
   getTableTabData: getTableTabDataTool,

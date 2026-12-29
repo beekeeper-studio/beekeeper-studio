@@ -12,25 +12,19 @@ export const connectionProp = z
  */
 export const tokenProp = z
   .custom<string>((token) => typeof token === "string", {
-    error: "This command needs a token.",
-    params: {
-      code: "NOT_APPROVED",
-      hint:
-        "Run `bks request-access`, approve it in Beekeeper Studio, " +
-        "then pass the token it prints with --token.",
-    },
+    error:
+      "A token is needed. Request access, approve it in Beekeeper Studio, " +
+      "then pass the token.",
+    params: { code: "NOT_APPROVED" },
   })
   .describe("Token printed by bks request-access.");
 
 export const tabIdProp = z
   .int()
   .refine((id) => id !== 0, {
-    error: (issue) => `"${issue.input}" is not a tab id.`,
-    params: {
-      code: "INVALID_PARAMS",
-      hint: "Run `bks tab list` to see the open tabs.",
-      mcpHint: "Call `list_tabs` to see the open tabs.",
-    },
+    error: (issue) =>
+      `"${issue.input}" is not a tab id. List the open tabs to see their ids.`,
+    params: { code: "INVALID_PARAMS" },
   })
   .describe("Id of the tab, from list_tabs.");
 

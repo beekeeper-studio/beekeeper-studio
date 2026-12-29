@@ -140,7 +140,7 @@ function cliBoundaryPlugin() {
     name: 'cli-boundary-plugin',
     setup(build) {
       build.onResolve({ filter: /^(electron|@\/|@commercial\/|@shared\/|@bksLogger|assets\/)/ }, (args) => {
-        if (args.path.startsWith('@/cli/') || args.path.startsWith('@/services/cliServer/methods/') || args.path === '@/common/globals' || args.path === '@/lib/db/errorMessages') {
+        if (args.path.startsWith('@/cli/') || args.path === '@/lib/rpc' || args.path.startsWith('@/services/cliServer/methods/') || args.path === '@/common/globals' || args.path === '@/lib/db/errorMessages' || args.path === '@/lib/db/types') {
           return null
         }
         return {

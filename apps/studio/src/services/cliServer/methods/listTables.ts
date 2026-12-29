@@ -1,5 +1,5 @@
-import type { TablesParams, TablesResult } from "@beekeeperstudio/client";
-import type { McpTool } from "@beekeeperstudio/rpc";
+import type { TablesParams, TablesResult } from "@/cli/protocol";
+import type { McpTool } from "@/lib/rpc";
 import { z } from "zod";
 import { connectionProp, tokenProp, schemaProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";

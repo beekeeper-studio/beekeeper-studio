@@ -1,4 +1,4 @@
-import type { QueryResult } from "@beekeeperstudio/client";
+import type { QueryResult } from "@/cli/protocol";
 import globals from "@/common/globals";
 
 /** Longest text kept in one value of a query result. A single large value can fill a model's context on its own. */

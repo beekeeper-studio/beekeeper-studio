@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest";
 import {
   type QueryResult,
   type StatementResult,
-} from "@beekeeperstudio/client";
+} from "@/cli/protocol";
 import { limitQuery } from "@/services/cliServer/mcpHelpers";
 
 describe("limitQuery", () => {

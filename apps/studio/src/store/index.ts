@@ -956,11 +956,7 @@ const store = new Vuex.Store<State>({
       await context.dispatch('licenses/init')
       await context.dispatch('userEnums/init')
       await context.dispatch('updateWindowTitle')
-      const rendererMethods = [
-        ...await context.dispatch('tabs/getRendererMethods'),
-        ...await context.dispatch('cli/getRendererMethods'),
-      ]
-      for (const item of rendererMethods) {
+      for (const item of await context.dispatch('tabs/getRendererMethods')) {
         server.addMethod(item.method, item.handler)
       }
     },

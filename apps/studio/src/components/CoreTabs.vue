@@ -550,8 +550,8 @@ export default Vue.extend({
           handler: this.openSavedQueryTab,
         },
         { method: "coreTabs/closeTab", handler: this.closeTab },
-        { method: "appdb/query/saved", handler: this.savedQuerySaved },
-        { method: "appdb/query/removed", handler: this.savedQueryRemoved },
+        { method: "appdb/query/saved", handler: this.savedQueryChanged },
+        { method: "appdb/query/removed", handler: this.savedQueryChanged },
       ];
     },
     rootBindings() {
@@ -1424,10 +1424,7 @@ export default Vue.extend({
       await this.close(tab)
       return !this.tabItems.some((t) => t.id === params.tabId)
     },
-    savedQuerySaved({ obj }: { obj: TransportFavoriteQuery }) {
-      return this.reloadSavedQuery(obj.id)
-    },
-    savedQueryRemoved({ obj }: { obj: TransportFavoriteQuery }) {
+    savedQueryChanged({ obj }: { obj: TransportFavoriteQuery }) {
       return this.reloadSavedQuery(obj.id)
     },
     copyName(item) {

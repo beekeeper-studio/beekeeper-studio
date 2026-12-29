@@ -1,16 +1,11 @@
-import { RpcServer, isErrorResponse } from "@beekeeperstudio/rpc";
+import { RpcServer, isErrorResponse } from "@/lib/rpc";
 import { limitQuery } from "./mcpHelpers";
-import { CliError } from "@beekeeperstudio/client";
+import { CliError } from "@/cli/protocol";
 import { tools } from "@/cli/mcpTools";
 import type { JSONRPCResponse } from "json-rpc-2.0";
 import { getConnectedStates, state } from "@/handlers/handlerState";
 import type { AccessKey, CliRequestContext } from "./types";
 import { requestAccess, requestAccessParamsSchema } from "./methods/requestAccess";
-import { revokeToken, revokeTokenParamsSchema } from "./methods/revokeToken";
-import {
-  requestAccess,
-  requestAccessParamsSchema,
-} from "./methods/requestAccess";
 import { revokeToken, revokeTokenParamsSchema } from "./methods/revokeToken";
 import {
   listOpenConnections,
@@ -66,7 +61,6 @@ import {
   openSavedQueryTabParamsSchema,
 } from "./methods/openSavedQueryTab";
 import { updateTab, updateTabParamsSchema } from "./methods/updateTab";
-import { runQueryTab, runQueryTabParamsSchema } from "./methods/runQueryTab";
 import { closeTab, closeTabParamsSchema } from "./methods/closeTab";
 import {
   getQueryTabResult,
@@ -88,9 +82,8 @@ import {
   deleteSavedQuery,
   deleteSavedQueryParamsSchema,
 } from "./methods/deleteSavedQuery";
-import { CHANGE_ACCESS_HINTS } from "./helpers";
 import { FavoriteQuery } from "@/common/appdb/models/favorite_query";
-import { QueryPermissionChecker } from "@/lib/db/sql_tools";
+import { checkQuery } from "./checkQuery";
 import { buildEndedEntry, buildStartedEntry } from "./auditLog";
 import { redactMessage } from "@/lib/log/redact";
 import type { CliServerOptions, PendingClient } from "./types";
@@ -143,6 +136,7 @@ export class CliServer extends RpcServer {
   initialize(): void {
     this.on("onRequest", this.provideDependencies);
     this.on("onRequest", this.identifyClient);
+    this.on("onRequest", this.provideCheckQuery);
     this.on("onRequest", this.logActivityStarted);
     this.on("beforeValidation", this.authorizeRequest);
     this.on("beforeValidation", this.requirePermission);
@@ -226,10 +220,6 @@ export class CliServer extends RpcServer {
       paramsSchema: updateTabParamsSchema,
       mcpTool: tools.updateTab,
     });
-    this.addMethod("runQueryTab", runQueryTab, {
-      paramsSchema: runQueryTabParamsSchema,
-      mcpTool: tools.runQueryTab,
-    });
     this.addMethod("closeTab", closeTab, {
       paramsSchema: closeTabParamsSchema,
       mcpTool: tools.closeTab,
@@ -288,27 +278,19 @@ export class CliServer extends RpcServer {
     ) {
       throw new CliError(
         "NOT_APPROVED",
-        "This client has no access to the connection.",
-        {
-          hint:
-            "With several connections open, pass `connection` with an id from list_open_connections. " +
-            "Call `request_access` to ask the user for access. " +
-            "If they denied or revoked it, only ask again if they want to.",
-        },
+        "This client has no access to the connection. " +
+          "With several connections open, pass `connection` with an id from list_open_connections. " +
+          "Call `request_access` to ask the user for access. " +
+          "If they denied or revoked it, only ask again if they want to.",
       );
     }
 
     if (params?.["token"] != null && !context.client) {
-      throw new CliError("INVALID_TOKEN", "The token is not valid.", {
-        hint: "Run `bks request-access` to get a new token.",
-      });
+      throw new CliError(
+        "INVALID_TOKEN",
+        "The token is not valid. Request access again to get a new one.",
+      );
     }
-  }
-
-  private provideDependencies(context: CliRequestContext): void {
-    context.appdb = { FavoriteQuery };
-    context.connectedStates = getConnectedStates();
-    context.pendingClients = this.pendingClients;
   }
 
   private provideDependencies(context: CliRequestContext): void {
@@ -329,10 +311,6 @@ export class CliServer extends RpcServer {
       if (approved.length === 1) {
         context.state = approved[0];
         context.client = approved[0].findMcpClient(context.mcp.id);
-        context.queryPermissionChecker = new QueryPermissionChecker(
-          context.state.connection.dialect,
-          context.client.access,
-        );
       }
 
       return;
@@ -354,10 +332,6 @@ export class CliServer extends RpcServer {
 
     context.client = client;
     context.state = state(client.connectionId);
-    context.queryPermissionChecker = new QueryPermissionChecker(
-      context.state.connection.dialect,
-      client.access,
-    );
   }
 
   private provideCheckQuery(context: CliRequestContext): void {
@@ -408,8 +382,10 @@ export class CliServer extends RpcServer {
     if (context.client.access[method] === "deny") {
       throw new CliError(
         "NOT_PERMITTED",
-        `This client is not allowed to ${PERMISSION_LABELS[method]} on this connection.`,
-        CHANGE_ACCESS_HINTS,
+        `This client is not allowed to ${PERMISSION_LABELS[method]} on this connection. ` +
+          "Access is chosen when the client is approved. To change it, revoke this client " +
+          "in Beekeeper Studio (CLI icon at the bottom left), " +
+          "then request access again.",
       );
     }
   }

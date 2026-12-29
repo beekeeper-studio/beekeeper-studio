@@ -1,6 +1,6 @@
-import type { RevokeTokenParams } from "@beekeeperstudio/client";
+import type { RevokeTokenParams } from "@/cli/protocol";
 import { z } from "zod";
-import type { McpTool } from "@beekeeperstudio/rpc";
+import type { McpTool } from "@/lib/rpc";
 import { connectionProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 

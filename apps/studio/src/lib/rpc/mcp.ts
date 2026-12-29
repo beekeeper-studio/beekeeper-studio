@@ -6,6 +6,7 @@ import type {
   ToolAnnotations,
 } from "@modelcontextprotocol/server";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
+import { serializeBigInt } from "./SocketServerPort";
 
 /** The MCP client a tool call came from. */
 export interface McpCaller {
@@ -54,7 +55,7 @@ export class SocketServerTransport extends StdioServerTransport {
   }
 }
 
-/** The code, the message, then what to do about it, preferring the hint written for agents. */
+/** The code and the message, then the details as JSON. */
 export function describeError(error: unknown): string {
   const data = (error as { data?: Record<string, unknown> })?.data ?? {};
   const message = (error as Error)?.message ?? String(error);
@@ -63,9 +64,9 @@ export function describeError(error: unknown): string {
       ? `Error (${data.code}): ${message}`
       : `Error: ${message}`,
   ];
-  const hint = data.mcpHint ?? data.hint;
-  if (typeof hint === "string") {
-    lines.push(hint);
+  if (data.details !== undefined) {
+    const details = JSON.stringify(data.details, serializeBigInt);
+    lines.push(details);
   }
   return lines.join("\n");
 }

@@ -7,10 +7,10 @@ import {
   type OpenConnection,
   type RequestAccessParams,
   type RequestAccessResult,
-} from "@beekeeperstudio/client";
+} from "@/cli/protocol";
 import _ from "lodash";
 import { z } from "zod";
-import type { McpTool } from "@beekeeperstudio/rpc";
+import type { McpTool } from "@/lib/rpc";
 import { connectionProp } from "@/cli/params";
 import { hashToken } from "../auditLog";
 import type { CliClientSnapshot, CliRequestContext } from "../types";
@@ -30,8 +30,8 @@ export const requestAccessTool: McpTool = {
     "",
     "Returns allow or deny for each tool, e.g. listTables for list_tables.",
     "",
-    "The executeQuery keys say which statements execute_query and " +
-      "run_query_tab may run. They can also be always-ask, which waits for " +
+    "The executeQuery keys say which statements execute_query may run. " +
+      "They can also be always-ask, which waits for " +
       "the user to confirm each run:",
     "- executeQueryListing: SELECT, SHOW",
     "- executeQueryInformation: EXPLAIN, DESCRIBE",
@@ -68,27 +68,11 @@ export async function requestAccess(
   const all = result.connections;
   const details = { connections: all };
 
-  const pickOne =
-    "Pass `connection` with the id of one of these open connections:\n" +
-    all
-      .map(
-        (c) =>
-          `  - ${c.name} [${c.connectionType}] id=${c.id}${c.readOnlyMode ? " (read only)" : ""}`,
-      )
-      .join("\n");
-
   if (all.length === 0) {
     throw new CliError(
       "NO_OPEN_CONNECTIONS",
-      "No database connection is open in Beekeeper Studio.",
-      {
-        hint:
-          "Connect to a database in the Beekeeper Studio app, " +
-          "then run the command again.",
-        mcpHint:
-          "Ask the user to connect to a database in Beekeeper Studio, " +
-          "then call the tool again.",
-      },
+      "No database connection is open in Beekeeper Studio. " +
+        "Connect to a database there, then retry.",
     );
   }
 
@@ -104,26 +88,18 @@ export async function requestAccess(
     if (matches.length === 0) {
       throw new CliError(
         "UNKNOWN_CONNECTION",
-        `No open connection is named "${params.connection}".`,
-        {
-          hint:
-            "Pass --connection with the exact name or id " +
-            "of one of the open connections below.",
-          mcpHint: pickOne,
-          details,
-        },
+        `No open connection is named "${params.connection}". ` +
+          "Pass the exact name or id of an open connection.",
+        { details },
       );
     }
 
     if (matches.length > 1) {
       throw new CliError(
         "AMBIGUOUS_CONNECTION",
-        `${matches.length} open connections are named "${params.connection}".`,
-        {
-          hint: "Pass --connection with the id of one of the open connections below.",
-          mcpHint: pickOne,
-          details,
-        },
+        `${matches.length} open connections are named "${params.connection}". ` +
+          "Pass the id of one of them.",
+        { details },
       );
     }
 
@@ -133,14 +109,8 @@ export async function requestAccess(
   } else {
     throw new CliError(
       "AMBIGUOUS_CONNECTION",
-      `${all.length} connections are open.`,
-      {
-        hint:
-          "Pass --connection with the name or id " +
-          "of one of the open connections below.",
-        mcpHint: pickOne,
-        details,
-      },
+      `${all.length} connections are open. Pass the name or id of one of them.`,
+      { details },
     );
   }
 
@@ -160,11 +130,8 @@ export async function requestAccess(
   if (pending) {
     throw new CliError(
       "APPROVAL_PENDING",
-      `${pending.name} is already waiting for approval on "${selected.name}".`,
-      {
-        hint: "Run `bks request-access` again once that request is answered.",
-        mcpHint: "Call the tool again once that request is answered.",
-      },
+      `${pending.name} is already waiting for approval on "${selected.name}". ` +
+        "Request access again once that is answered.",
     );
   }
 
@@ -203,12 +170,8 @@ export async function requestAccess(
   if (!reply) {
     throw new CliError(
       "APPROVAL_DENIED",
-      `Approval for "${selected.name}" was denied for ${clientName}.`,
-      {
-        hint: "Run `bks request-access` again to ask again.",
-        mcpHint:
-          "Don't ask again unless the user wants to. Then call `request_access`.",
-      },
+      `Approval for "${selected.name}" was denied for ${clientName}. ` +
+        "Only request access again if the user wants to.",
     );
   }
 
