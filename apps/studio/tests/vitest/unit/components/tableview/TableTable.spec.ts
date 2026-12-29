@@ -401,6 +401,22 @@ describe("TableTable.vue — column alignment and new row JSON viewer (#4843)", 
     expect(col.cssClass).not.toContain("foreign-key");
   });
 
+  it("escapes enum dropdown items but keeps labels and values raw", () => {
+    const payload = "<img src=x onerror=alert(1)>";
+    const col = createColumnFromProps.call(makeColumnCtx(), {
+      columnName: "status",
+      dataType: "status",
+      enumValues: ["R&D", payload],
+    });
+
+    expect(col.editor).toBe("list");
+    expect(col.editorParams.values).toEqual([
+      { label: "R&D", value: "R&D" },
+      { label: payload, value: payload },
+    ]);
+    expect(col.editorParams.itemFormatter(payload)).toBe("&lt;img src=x onerror=alert(1)&gt;");
+  });
+
   it("cellEdited updates JSON viewer when editing cell on selected row", () => {
     const cellEdited = (TableTable as any).options.methods.cellEdited;
     const mockRow = {

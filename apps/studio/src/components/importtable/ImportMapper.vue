@@ -70,7 +70,7 @@ import Mutators, { emptyResult, buildNullValue } from '../../mixins/data_mutator
 import { trashButton, vueEditor, vueFormatter } from '@shared/lib/tabulator/helpers'
 import CheckboxFormatterVue from '@shared/components/tabulator/CheckboxFormatter.vue'
 import CheckboxEditorVue from '@shared/components/tabulator/CheckboxEditor.vue'
-import { escapeHtml } from '@shared/lib/tabulator'
+import { escapeHtml, listItemFormatter } from '@shared/lib/tabulator'
 import { getDialectData } from '@shared/lib/dialects'
 import NullableInputEditorVue from '@shared/components/tabulator/NullableInputEditor.vue'
 
@@ -200,7 +200,8 @@ export default {
     },
     importColumns () {
       const selectOptions = {
-        values: {[this.ignoreText]: this.ignoreText, ...this.tableColumnNames}
+        values: {[this.ignoreText]: this.ignoreText, ...this.tableColumnNames},
+        itemFormatter: listItemFormatter
       }
 
       return [
@@ -263,7 +264,7 @@ export default {
       const column = this.findByColumnName(cellValue)
       const attributesToShow = this.getColumnAttributes(column).join(" ")
       const attributesSpan = `<span class='attributes'>${escapeHtml(attributesToShow)}</span>`
-      return `${cellValue} ${attributesSpan}`
+      return `${escapeHtml(cellValue)} ${attributesSpan}`
     },
     importKey() {
       return `new-import-${this.stepperProps.tabId}`

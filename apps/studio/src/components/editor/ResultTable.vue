@@ -59,7 +59,7 @@
   import dateFormat from 'dateformat'
   import Converter from '../../mixins/data_converter'
   import Mutators from '../../mixins/data_mutators'
-  import { escapeHtml, FormatterParams } from '@shared/lib/tabulator'
+  import { escapeHtml, listItemFormatter, FormatterParams } from '@shared/lib/tabulator'
   import { dialectFor, formatOptionsFor } from '@shared/lib/dialects/models'
   import { FkLinkMixin } from '@/mixins/fk_click'
   import MagicColumnBuilder from '@/lib/magic/MagicColumnBuilder'
@@ -604,6 +604,7 @@
           result.editorParams['values'] = values;
         } else if (editData?.enumValues?.length) {
           result.editor = 'list';
+          result.editorParams['itemFormatter'] = listItemFormatter;
           const values = editData.enumValues.map((v) => ({ label: v, value: v }));
           if (editData?.nullable) values.push({ label: '(NULL)', value: null });
           result.editorParams['values'] = values;

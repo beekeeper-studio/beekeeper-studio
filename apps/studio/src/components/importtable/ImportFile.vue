@@ -202,6 +202,7 @@
   import FilePicker from '@/components/common/form/FilePicker.vue'
   import Mutators from '../../mixins/data_mutators'
   import ToggleFormArea from '../common/ToggleFormArea.vue'
+  import { escapeHtml } from '@shared/lib/tabulator'
   export default {
     components: {
     FilePicker,
@@ -299,6 +300,7 @@
         const tableColumns = columns.map(column =>
           ({
             ...column,
+            title: escapeHtml(column.title),
             formatter: this.cellFormatter
           })
         )

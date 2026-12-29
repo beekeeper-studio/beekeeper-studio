@@ -344,7 +344,7 @@ import { dialectFor, formatOptionsFor, TableKey } from '@shared/lib/dialects/mod
 import { normalizeFilters, safeSqlFormat, createTableFilter, isNumericDataType, isDateDataType, rowHeaderField, joinFilters } from '@/common/utils'
 import { TableFilter } from '@/lib/db/models';
 import { LanguageData } from '../../lib/editor/languageData'
-import { escapeHtml, FormatterParams } from '@shared/lib/tabulator';
+import { escapeHtml, listItemFormatter, FormatterParams } from '@shared/lib/tabulator';
 import { pasteRange, readClipboardRows, copyActionsMenu, pasteActionsMenu, commonColumnMenu, createMenuItem, resizeAllColumnsToFixedWidth, resizeAllColumnsToFitContent, resizeAllColumnsToFitContentAction } from '@/lib/menu/tableMenu';
 import { selectedCells, tabulatorForTableData } from "@/common/tabulator";
 import { TransportTabulatorPersistence } from "@/common/transport/TransportTabulatorPersistence";
@@ -1088,6 +1088,7 @@ export default Vue.extend({
         result.editorParams['values'] = values
       } else if (column.enumValues?.length) {
         result.editor = 'list'
+        result.editorParams['itemFormatter'] = listItemFormatter
         const values = column.enumValues.map((v) => ({ label: v, value: v }))
         if (column.nullable) values.push({ label: '(NULL)', value: null })
         result.editorParams['values'] = values

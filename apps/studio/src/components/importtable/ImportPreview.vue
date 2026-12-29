@@ -26,6 +26,7 @@ import { Tabulator, TabulatorFull } from 'tabulator-tables'
 import Mutators from '../../mixins/data_mutators'
 import { AppEvent } from '@/common/AppEvent'
 import { FormatterDialect } from '@shared/lib/dialects/models'
+import { escapeHtml } from '@shared/lib/tabulator'
 
 export default {
   components: {
@@ -57,7 +58,7 @@ export default {
     ...mapGetters(['schemaTables', 'dialect']),
     importColumns () {
       return this.importOptions.importMap.map(m => ({
-        title: m.tableColumn,
+        title: escapeHtml(m.tableColumn),
         field: m.tableColumn,
         formatter: this.cellFormatter
       }))

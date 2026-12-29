@@ -1053,3 +1053,32 @@ describe('ResultTable - Cell Editing Methods', () => {
     })
   })
 })
+
+describe('ResultTable - enum list editor', () => {
+  it('escapes dropdown items but keeps labels and values raw', () => {
+    const payload = '<img src=x onerror=alert(1)>'
+    const ctx = {
+      result: { fields: [{}] },
+      editData: new Map([['c0', { dataType: 'status', editable: true, enumValues: ['R&D', payload] }]]),
+      $bksConfig: {
+        ui: {
+          tableTable: {},
+          resultTable: {},
+          general: { binaryEncoding: 'hex' },
+        },
+      },
+      dialectData: {},
+      editorType: () => 'textarea',
+      resolveTabulatorMutator: () => undefined,
+    }
+    const [col] = (ResultTable as any).methods.createColumnFromProps
+      .call(ctx, { id: 'c0', name: 'status', dataType: 'status' }, 0)
+
+    expect(col.editor).toBe('list')
+    expect(col.editorParams.values).toEqual([
+      { label: 'R&D', value: 'R&D' },
+      { label: payload, value: payload },
+    ])
+    expect(col.editorParams.itemFormatter(payload)).toBe('&lt;img src=x onerror=alert(1)&gt;')
+  })
+})
