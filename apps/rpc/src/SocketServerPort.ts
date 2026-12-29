@@ -105,14 +105,6 @@ export class SocketServerPort extends EventEmitter<{
     this.handleError = this.handleError.bind(this);
   }
 
-  get socketPath(): string {
-    return this.options.socketPath;
-  }
-
-  get listening(): boolean {
-    return !!this.server?.listening;
-  }
-
   /**
    * @throws {SocketServerPortError} without a socket path
    * @throws {Error} with code EADDRINUSE when another instance serves the socket

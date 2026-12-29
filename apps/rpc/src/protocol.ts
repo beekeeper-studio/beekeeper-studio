@@ -43,11 +43,6 @@ export function isMessage(message: unknown): message is JSONRPCRequest {
   );
 }
 
-/** Whether `message` is a request, which needs a response, rather than a notification. */
-export function isRequest(message: JSONRPCRequest): boolean {
-  return "id" in message;
-}
-
 /** Whether `message` is a response: it carries `result` or `error`. */
 export function isResponse(message: unknown): message is JSONRPCResponse {
   return (
@@ -63,11 +58,6 @@ export interface CancelParams {
 
 export interface BuiltinMethodMap {
   "$/cancelRequest": (params: CancelParams) => void;
-}
-
-export interface CancelNotification extends JSONRPCRequest {
-  method: "$/cancelRequest";
-  params: CancelParams;
 }
 
 export const RpcErrorCode = {

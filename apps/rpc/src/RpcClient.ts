@@ -29,7 +29,6 @@ export interface RpcClientOptions {
 export class RpcClient<
   MethodMap extends Record<keyof MethodMap, Method> = Record<string, Method>,
 > {
-  private listenerCount = 0;
   private readonly client: JSONRPCClient;
 
   constructor(
@@ -61,7 +60,6 @@ export class RpcClient<
       } else {
         this.port.off("message", onMessage);
       }
-      this.listenerCount--;
       options.signal?.removeEventListener("abort", onAbort);
       this.client.receive(response);
     };
@@ -72,7 +70,6 @@ export class RpcClient<
       this.port.on("message", onMessage);
     }
 
-    this.listenerCount++;
     options.signal?.addEventListener("abort", onAbort, { once: true });
 
     const name = expandMethod(method, params);
@@ -98,9 +95,5 @@ export class RpcClient<
   ): void {
     const name = expandMethod(method, params);
     this.client.notify(name, params);
-  }
-
-  getListenerCount() {
-    return this.listenerCount;
   }
 }
