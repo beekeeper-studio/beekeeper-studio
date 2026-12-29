@@ -5,7 +5,7 @@ import {
   RangeComponent,
   Tabulator,
 } from "tabulator-tables";
-import { markdownTable } from "markdown-table";
+import { formatMarkdownTable } from "@shared/lib/markdownTable";
 import { ElectronPlugin } from "@/lib/NativeWrapper";
 import Papa from "papaparse";
 import { stringifyRangeData, rowHeaderField, isNumericDataType } from "@/common/utils";
@@ -181,7 +181,7 @@ export async function buildCopyText(
       break;
     case "markdown": {
       const headers = Object.keys(stringifiedRangeData[0]).map(headerOf);
-      text = markdownTable([
+      text = formatMarkdownTable([
         headers,
         ...stringifiedRangeData.map((item) => Object.values(item)),
       ]);

@@ -65,7 +65,7 @@
   import MagicColumnBuilder from '@/lib/magic/MagicColumnBuilder'
   import Papa from 'papaparse'
   import { mapState, mapGetters } from 'vuex'
-  import { markdownTable } from 'markdown-table'
+  import { formatMarkdownTable } from '@shared/lib/markdownTable'
   import intervalParse from 'postgres-interval'
   import * as td from 'tinyduration'
   import { copyActionsMenu, commonColumnMenu, resizeAllColumnsToFitContent, resizeAllColumnsToFixedWidth, createMenuItem, pasteRange } from '@/lib/menu/tableMenu';
@@ -1048,7 +1048,7 @@
         if(format === 'md'){
           formatter = (rows, options, setFileContents) => {
             const values = rows.map(row => row.columns.map(col => typeof col.value === 'object' ? JSON.stringify(col.value) : col.value));
-            setFileContents(markdownTable(values), 'text/markdown')
+            setFileContents(formatMarkdownTable(values), 'text/markdown')
           };
         }
 
@@ -1115,7 +1115,7 @@
               row.map(v => (typeof v === 'object') ? JSON.stringify(v) : v)
             )
           ];
-          await this.$native.clipboard.writeText(markdownTable(mdContent))
+          await this.$native.clipboard.writeText(formatMarkdownTable(mdContent))
         } else if (format === 'json') {
           const result = this.dataToJson(allRows, false)
           await this.$native.clipboard.writeText(JSON.stringify(result))
