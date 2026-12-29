@@ -5,35 +5,17 @@
 <script lang="ts">
 import Noty from 'noty'
 import Vue from 'vue'
+import NotyProgress from '@/plugins/NotyProgress'
 
 const MANAGED_UPDATE_TEXT = "A new version of Beekeeper Studio is available. Contact your system administrator to install it."
 const DOWNLOAD_FAILED_TEXT = "Update download failed."
 
 type NoticeButton = [label: string, classes: string, onClick: (notice: Noty) => void]
 
-// setText() writes innerText, so the label stays plain. The bar is a sibling of
-// .noty_body and is updated through the DOM.
-function clampPercent(value: unknown): number {
-  const percent = Math.round(Number(value))
-  if (!Number.isFinite(percent)) return 0
-  return Math.min(100, Math.max(0, percent))
-}
-
-function downloadProgressLabel(percent: number): string {
-  return `Downloading update... ${percent}%`
-}
-
-function noticeRoot(notice: Noty): HTMLElement | null {
-  const root = (notice as Noty & { barDom?: HTMLElement | null }).barDom
-  return root ?? null
-}
-
 export default Vue.extend({
   data() {
     return {
-      downloading: false,
-      downloadNotice: null as Noty | null,
-      progressFill: null as HTMLElement | null,
+      downloadProgress: null as NotyProgress | null,
     }
   },
   mounted() {
@@ -54,8 +36,8 @@ export default Vue.extend({
     // Software Updates.
     showNotice(text: string, buttons: NoticeButton[]) {
       // A download already on screen owns this queue. update-downloaded and
-      // download failure clear `downloading` before they call showNotice.
-      if (this.downloading) return
+      // download failure clear `downloadProgress` before they call showNotice.
+      if (this.downloadProgress) return
       this.closeAll()
       const notice = new Noty({
         text,
@@ -92,7 +74,7 @@ export default Vue.extend({
       ])
     },
     notifyDownloaded() {
-      this.releaseDownload()
+      this.downloadProgress = null
       // closeAll('download') in showNotice dismisses the progress toast.
       this.showNotice("Update downloaded. Restart Beekeeper Studio to install", [
         ['Later', 'btn btn-flat', (notice) => notice.close()],
@@ -100,80 +82,30 @@ export default Vue.extend({
       ])
     },
     notifyProgress(_event, progress?: { percent?: unknown }) {
-      if (!this.downloading || !this.downloadNotice) return
-      this.renderDownloadProgress(clampPercent(progress?.percent))
+      this.downloadProgress?.setProgress(progress?.percent)
     },
     // The updater error text is not rendered. Noty would treat it as HTML.
     notifyDownloadFailed() {
-      this.releaseDownload()
+      this.downloadProgress = null
       this.showNotice(DOWNLOAD_FAILED_TEXT, [
         ['OK', 'btn btn-primary', (notice) => notice.close()],
       ])
     },
-    releaseDownload() {
-      this.downloading = false
-      this.downloadNotice = null
-      this.progressFill = null
-    },
-    // Drop the reference when this toast closes, including the X button, so a
-    // later update-available can be shown. Completion nulls the reference first.
-    forgetDownloadNotice(notice: Noty) {
-      if (this.downloadNotice !== notice) return
-      this.releaseDownload()
-    },
-    ensureProgressFill(notice: Noty): HTMLElement | null {
-      const root = noticeRoot(notice)
-      if (!root) return null
-      if (this.progressFill && root.contains(this.progressFill)) return this.progressFill
-      const track = document.createElement('div')
-      track.setAttribute('data-download-progress', '')
-      track.setAttribute('role', 'progressbar')
-      track.setAttribute('aria-valuemin', '0')
-      track.setAttribute('aria-valuemax', '100')
-      track.style.margin = '0 1rem 0.75rem'
-      track.style.height = '0.45rem'
-      track.style.background = 'rgba(127,127,127,0.35)'
-      track.style.borderRadius = '0.25rem'
-      track.style.overflow = 'hidden'
-      const fill = document.createElement('div')
-      fill.setAttribute('data-download-progress-fill', '')
-      fill.style.height = '100%'
-      fill.style.width = '0%'
-      fill.style.background = 'currentColor'
-      fill.style.borderRadius = '0.25rem'
-      track.appendChild(fill)
-      root.appendChild(track)
-      this.progressFill = fill
-      return fill
-    },
-    renderDownloadProgress(percent: number) {
-      const notice = this.downloadNotice
-      if (!notice) return
-      notice.setText(downloadProgressLabel(percent))
-      const fill = this.ensureProgressFill(notice)
-      if (!fill) return
-      fill.style.width = `${percent}%`
-      fill.parentElement?.setAttribute('aria-valuenow', String(percent))
-    },
     triggerDownload(notice: Noty) {
-      this.downloading = true
       notice.close()
-      const progress = new Noty({
-        text: downloadProgressLabel(0),
+      const progressNotice = new Noty({
         layout: 'bottomRight',
         timeout: false,
-        progressBar: false,
         closeWith: ['button'],
         queue: 'download',
-        callbacks: {
-          onClose: () => {
-            this.forgetDownloadNotice(progress)
-          },
-        },
       })
-      this.downloadNotice = progress
-      progress.show()
-      this.renderDownloadProgress(0)
+      const progress = new NotyProgress(progressNotice, 'Downloading update...')
+      // Closing it with the X button lets a later update-available show again.
+      progressNotice.on('onClose', () => {
+        if (this.downloadProgress === progress) this.downloadProgress = null
+      })
+      this.downloadProgress = progress
+      progressNotice.show()
       window.main.triggerDownload();
     },
     linkToDownload() {

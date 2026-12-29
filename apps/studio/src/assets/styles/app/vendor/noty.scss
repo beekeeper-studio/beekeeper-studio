@@ -27,6 +27,27 @@
 .noty_progressbar {
   display: none!important;
 }
+// Determinate progress driven by plugins/NotyProgress.ts
+.noty_bar.noty_progress .noty_progressbar {
+  display: block!important;
+  position: relative;
+  width: auto;
+  height: 0.4rem;
+  margin: 0 ($gutter-w * 1.25) ($gutter-w * 1.25);
+  border-radius: 0.2rem;
+  overflow: hidden;
+  opacity: 1;
+  background: var(--notif-progress-track-bg);
+
+  &::before {
+    content: '';
+    display: block;
+    height: 100%;
+    width: var(--noty-progress, 0%);
+    background: var(--notif-progress-fill-bg);
+    transition: width 0.2s ease-in;
+  }
+}
 .noty_close_button {
   top: $gutter-h;
   right: $gutter-h;

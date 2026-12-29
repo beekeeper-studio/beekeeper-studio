@@ -98,15 +98,15 @@ describe("manageUpdates", () => {
     expect(JSON.stringify(mocks.sent)).not.toContain("<img");
   });
 
-  it("reports a synchronous downloadUpdate failure once", () => {
+  it("reports a rejected download once", async () => {
     windowsInstall();
     manageUpdates(false);
-    mocks.autoUpdater.downloadUpdate.mockImplementationOnce(() => {
-      throw new Error("sync failure");
-    });
+    mocks.autoUpdater.downloadUpdate.mockRejectedValueOnce(new Error("network down"));
 
     mocks.ipcHandlers["download-update"]();
+    await Promise.resolve();
 
+    expect(mocks.autoUpdater.downloadUpdate).toHaveBeenCalledTimes(1);
     expect(mocks.sent).toEqual([["update-error"]]);
   });
 

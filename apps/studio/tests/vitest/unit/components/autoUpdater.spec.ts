@@ -8,35 +8,44 @@ vi.mock("noty", () => {
     static button = (text: string, _classes: string, cb: () => void) => ({ text, cb });
     static closeAll = () => notys.forEach((n) => n.close());
     options: Record<string, any>;
-    barDom: HTMLElement;
+    listeners: Record<string, (() => void)[]> = {};
+    barDom: HTMLElement | null = null;
     shown = false;
     closed = false;
     constructor(options: Record<string, any>) {
-      this.options = { ...options };
-      // Real Noty renders the constructor text as HTML, then setText() writes
-      // innerText and leaves options.text unchanged.
-      this.barDom = document.createElement("div");
-      const body = document.createElement("div");
-      body.className = "noty_body";
-      body.innerHTML = String(options.text ?? "");
-      this.barDom.appendChild(body);
+      this.options = { progressBar: true, ...options };
+      for (const [event, cb] of Object.entries(options.callbacks ?? {})) this.on(event, cb as () => void);
       notys.push(this);
+    }
+    on(event: string, cb: () => void) {
+      (this.listeners[event] ??= []).push(cb);
+      return this;
+    }
+    fire(event: string) {
+      this.listeners[event]?.forEach((cb) => cb());
     }
     // Like the real Noty: close() leaves `shown` set, so a closed instance
     // can't be shown again
     show() {
       if (this.shown) return this;
+      // Real Noty renders the constructor text as HTML, then setText() writes
+      // innerText and leaves options.text unchanged.
+      this.barDom = document.createElement("div");
+      this.barDom.className = "noty_bar";
+      this.barDom.innerHTML = `<div class="noty_body">${this.options.text ?? ""}</div><div class="noty_progressbar"></div>`;
+      this.fire("onTemplate");
       this.shown = true;
-      this.options.callbacks?.onShow?.();
+      this.fire("onShow");
       return this;
     }
     close() {
+      if (this.closed) return this;
       this.closed = true;
-      this.options.callbacks?.onClose?.();
+      this.fire("onClose");
       return this;
     }
     setText(text: string) {
-      const body = this.barDom.querySelector(".noty_body");
+      const body = this.barDom?.querySelector(".noty_body");
       if (body) body.textContent = text;
       return this;
     }
@@ -49,7 +58,9 @@ vi.mock("noty", () => {
 
 import AutoUpdater from "@/components/AutoUpdater.vue";
 
-const bodyText = (notice: any) => notice.barDom.querySelector(".noty_body").textContent;
+const bodyText = (notice: any) => notice.barDom?.querySelector(".noty_body").textContent ?? "";
+const progressBar = (notice: any): HTMLElement => notice.barDom.querySelector(".noty_progressbar");
+const progressWidth = (notice: any) => progressBar(notice).style.getPropertyValue("--noty-progress");
 const noticesWith = (text: string) => notys.filter((n) => String(n.options.text).includes(text) || bodyText(n).includes(text));
 const noticeWith = (text: string) => noticesWith(text).at(-1);
 const click = (notice: any, label: string) =>
@@ -95,7 +106,6 @@ describe("AutoUpdater", () => {
       click(notice, "Download");
 
       const progress = noticeWith("Downloading update");
-      const fill = progress.barDom.querySelector("[data-download-progress-fill]");
       expect(main.triggerDownload).toHaveBeenCalledTimes(1);
       expect(notice.visible).toBe(false);
       expect($noty.info).not.toHaveBeenCalled();
@@ -106,40 +116,42 @@ describe("AutoUpdater", () => {
       expect(progress.options.progressBar).toBe(false);
       expect(bodyText(progress)).toBe("Downloading update... 0%");
       expect(bodyText(progress)).not.toMatch(/[<>]/);
-      expect(fill.style.width).toBe("0%");
-      expect(fill.parentElement.getAttribute("role")).toBe("progressbar");
+      expect(progress.barDom.classList.contains("noty_progress")).toBe(true);
+      expect(notice.barDom.classList.contains("noty_progress")).toBe(false);
+      expect(progressWidth(progress)).toBe("0%");
+      expect(progressBar(progress).getAttribute("role")).toBe("progressbar");
     });
 
     it("updates the same progress notification without rendering markup", () => {
       const progress = startDownload();
 
       handlers["download-progress"]({}, { percent: 41.6, transferred: 10, total: 100 });
+      expect(bodyText(progress)).toBe("Downloading update... 42%");
+      expect(progressWidth(progress)).toBe("42%");
       handlers["download-progress"]({}, { percent: 80 });
 
       const body = progress.barDom.querySelector(".noty_body");
-      const fill = progress.barDom.querySelector("[data-download-progress-fill]");
       expect(noticesWith("Downloading update")).toHaveLength(1);
       expect(noticeWith("Downloading update")).toBe(progress);
       expect(progress.visible).toBe(true);
       expect(bodyText(progress)).toBe("Downloading update... 80%");
       expect(body.innerHTML).toBe("Downloading update... 80%");
       expect(body.children).toHaveLength(0);
-      expect(fill.style.width).toBe("80%");
-      expect(fill.parentElement.getAttribute("aria-valuenow")).toBe("80");
-      expect(progress.barDom.querySelectorAll("[data-download-progress]")).toHaveLength(1);
+      expect(progressWidth(progress)).toBe("80%");
+      expect(progressBar(progress).getAttribute("aria-valuenow")).toBe("80");
+      expect(progress.barDom.querySelectorAll(".noty_progressbar")).toHaveLength(1);
     });
 
     it("keeps the displayed percentage between 0 and 100", () => {
       const progress = startDownload();
-      const fill = () => progress.barDom.querySelector("[data-download-progress-fill]");
 
       handlers["download-progress"]({}, { percent: -20 });
       expect(bodyText(progress)).toBe("Downloading update... 0%");
-      expect(fill().style.width).toBe("0%");
+      expect(progressWidth(progress)).toBe("0%");
 
       handlers["download-progress"]({}, { percent: 140.2 });
       expect(bodyText(progress)).toBe("Downloading update... 100%");
-      expect(fill().style.width).toBe("100%");
+      expect(progressWidth(progress)).toBe("100%");
 
       handlers["download-progress"]({}, { percent: Number.NaN });
       expect(bodyText(progress)).toBe("Downloading update... 0%");

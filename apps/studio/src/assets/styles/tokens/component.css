@@ -132,6 +132,8 @@
   --notif-error-fg: var(--danger-text);
   --notif-close-fg: var(--text);
   --notif-close-fg-hover: var(--text-contrast);
+  --notif-progress-track-bg: var(--border-subtle-a);
+  --notif-progress-fill-bg: var(--btn-primary-bg);
 
   /* ===== Overlay ===== */
 
