@@ -50,9 +50,9 @@ describe("Client", () => {
 
   it("can cancel a request by id", async () => {
     const { promise: isRunning, resolve } = Promise.withResolvers<void>();
-    app.addMethod("executeQuery", () => {
+    app.addMethod("executeQuery", async () => {
       resolve();
-      delay(60_000);
+      await delay(60_000);
       throw "not cancelled";
     });
     const error = client
