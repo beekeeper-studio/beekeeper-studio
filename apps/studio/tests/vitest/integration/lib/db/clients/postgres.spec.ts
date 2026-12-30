@@ -123,6 +123,7 @@ function testWith(dockerTag: TestVersion, socket = false, readonly = false) {
       })
 
       await util.knex.raw(`
+       CREATE TABLE public.test_no_columns ();
        CREATE TABLE public.test_pk_script (
           first_key character varying(255) NOT NULL,
           second_key character varying(255) NOT NULL,
@@ -195,6 +196,11 @@ function testWith(dockerTag: TestVersion, socket = false, readonly = false) {
       // checking that create table script with a custom type can be retrieved.
       const result = await util.connection.getTableCreateScript("moody_people")
       expect(result).not.toBeNull()
+    })
+
+    it("Should return a create script for a table without columns", async () => {
+      const result = await util.connection.getTableCreateScript("test_no_columns")
+      expect(result).toMatch(/^CREATE TABLE public\.test_no_columns \(\s*\);\s*$/)
     })
 
     it("Should be able to get a table create script with more than a column as primary key", async () => {

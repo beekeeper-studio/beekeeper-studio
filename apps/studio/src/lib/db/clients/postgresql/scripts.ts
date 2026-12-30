@@ -43,8 +43,7 @@ export const postgres10CreateScript = `
     n.nspname as schema_name
   FROM pg_class c
   JOIN pg_namespace n ON (n.oid = c.relnamespace)
-  JOIN pg_attribute a ON (a.attnum > 0 AND a.attrelid = c.oid)
-  JOIN pg_type t ON (a.atttypid = t.oid)
+  LEFT JOIN pg_attribute a ON (a.attnum > 0 AND a.attrelid = c.oid AND NOT a.attisdropped)
   LEFT JOIN pg_attrdef ad ON (a.attrelid = ad.adrelid AND a.attnum = ad.adnum)
   WHERE c.relname = $1
   AND n.nspname = $2
@@ -111,8 +110,7 @@ export const defaultCreateScript = `
     n.nspname as schema_name
   FROM pg_class c
   JOIN pg_namespace n ON (n.oid = c.relnamespace)
-  JOIN pg_attribute a ON (a.attnum > 0 AND a.attrelid = c.oid)
-  JOIN pg_type t ON (a.atttypid = t.oid)
+  LEFT JOIN pg_attribute a ON (a.attnum > 0 AND a.attrelid = c.oid AND NOT a.attisdropped)
   LEFT JOIN pg_attrdef ad ON (a.attrelid = ad.adrelid AND a.attnum = ad.adnum)
   WHERE c.relname = $1
   AND n.nspname = $2
