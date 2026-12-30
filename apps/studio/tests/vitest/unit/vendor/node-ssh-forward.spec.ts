@@ -118,3 +118,50 @@ describe('SSHConnection agent error handling', () => {
     await conn.shutdown()
   })
 })
+
+describe('SSHConnection additional private keys', () => {
+  beforeEach(() => {
+    capturedConfigs.length = 0
+  })
+
+  afterEach(() => {
+    mockOnConnect = mockConnectSuccess
+  })
+
+  it('offers each additional key right after the first one, on both hops (#4366)', async () => {
+    // The mocked client has no transport, so stand in for the bastion channel.
+    mockOnConnect = (client: any) => {
+      client.forwardOut = (_a: any, _b: any, _c: any, _d: any, cb: any) => cb(null, {})
+      return mockConnectSuccess(client)
+    }
+    const [first, second, bastionFirst, bastionSecond] =
+      ['a', 'b', 'c', 'd'].map((name) => Buffer.from(name))
+
+    const conn = new SSHConnection({
+      endHost: 'db.example.com',
+      username: 'admin',
+      privateKey: first,
+      additionalPrivateKeys: [second],
+      authHandler: ['none', 'publickey', 'password'],
+      bastionHost: 'bastion.example.com',
+      bastionUsername: 'jump',
+      bastionPrivateKey: bastionFirst,
+      bastionAdditionalPrivateKeys: [bastionSecond],
+      bastionAuthHandler: ['none', 'publickey'],
+      skipAutoPrivateKey: true,
+      noReadline: true,
+    })
+    await conn.forward({ fromPort: 0, toPort: 22 })
+    await conn.shutdown()
+
+    const [bastion, end] = capturedConfigs
+    expect(bastion.privateKey).toBe(bastionFirst)
+    expect(bastion.authHandler).toEqual([
+      'none', 'publickey', { type: 'publickey', username: 'jump', key: bastionSecond },
+    ])
+    expect(end.privateKey).toBe(first)
+    expect(end.authHandler).toEqual([
+      'none', 'publickey', { type: 'publickey', username: 'admin', key: second }, 'password',
+    ])
+  })
+})

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 // Regression tests for https://github.com/beekeeper-studio/beekeeper-studio/issues/4193
 // SSH agent mode must not attempt to read a private key file from disk.
 
@@ -25,6 +25,19 @@ const VALID_KEY = Buffer.from(
     "HwAAAAtzc2gtZWQyNTUxOQAAACBY86eOOX4ODJ4v/x6h/LiJ/3GyKEJt4DwXoA9o5GDhzQ",
     "AAAEBWkR2A+4+w8egvJcxeXHXcrlpXwq2/zowS4xn4wmItt1jzp445fg4Mni//HqH8uIn/",
     "cbIoQm3gPBegD2jkYOHNAAAAC3R1bm5lbC10ZXN0AQI=",
+    "-----END OPENSSH PRIVATE KEY-----",
+    "",
+  ].join("\n")
+);
+
+const SECOND_VALID_KEY = Buffer.from(
+  [
+    "-----BEGIN OPENSSH PRIVATE KEY-----",
+    "b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW",
+    "QyNTUxOQAAACC2lG8CqrSQ9fwwMqlCJXUPF1f0LhqVGwH6WFirTq/a2gAAAJhTilfNU4pX",
+    "zQAAAAtzc2gtZWQyNTUxOQAAACC2lG8CqrSQ9fwwMqlCJXUPF1f0LhqVGwH6WFirTq/a2g",
+    "AAAEB2Vg3yl/zjO5cnzVAtDwaYOijKRftatbamaYMey2PL/LaUbwKqtJD1/DAyqUIldQ8X",
+    "V/QuGpUbAfpYWKtOr9raAAAAEGJrcy10ZXN0LWZpeHR1cmUBAgMEBQ==",
     "-----END OPENSSH PRIVATE KEY-----",
     "",
   ].join("\n")
@@ -203,5 +216,71 @@ describe("connectTunnel SSH agent handling (#4193)", () => {
     expect(mockReadFileSync.mock.calls.every((c) => !String(c[0]).includes("missing_key"))).toBe(true);
 
     fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  describe("with several usable keys", () => {
+    let home: string;
+
+    beforeEach(() => {
+      home = fs.mkdtempSync(path.join(os.tmpdir(), "bks-tunnel-keys-"));
+      fs.mkdirSync(path.join(home, ".ssh"));
+      vi.spyOn(os, "homedir").mockReturnValue(home);
+      mockReadFileSync.mockImplementation((file) =>
+        String(file).endsWith("id_ed25519") ? VALID_KEY : SECOND_VALID_KEY
+      );
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      fs.rmSync(home, { recursive: true, force: true });
+    });
+
+    function addKey(name: string): string {
+      const file = path.join(home, ".ssh", name);
+      fs.writeFileSync(file, "PRIVATE KEY DATA");
+      return file;
+    }
+
+    it("agent mode offers every IdentityFile in order (#4366)", async () => {
+      const identityFiles = [addKey("work_key"), addKey("id_ed25519")];
+
+      await connectTunnel(buildConfig(buildSsh({ useAgent: true, identityFiles })));
+
+      expect(lastSshConfig.privateKey).toEqual(SECOND_VALID_KEY);
+      expect(lastSshConfig.additionalPrivateKeys).toEqual([VALID_KEY]);
+    });
+
+    it("agent mode offers every default key when the config names none (#4366)", async () => {
+      addKey("id_rsa");
+      addKey("id_ed25519");
+
+      await connectTunnel(buildConfig(buildSsh({ useAgent: true })));
+
+      expect(lastSshConfig.privateKey).toEqual(VALID_KEY);
+      expect(lastSshConfig.additionalPrivateKeys).toEqual([SECOND_VALID_KEY]);
+    });
+
+    it("agent mode offers every bastion IdentityFile in order (#4366)", async () => {
+      const bastionIdentityFiles = [addKey("work_key"), addKey("id_ed25519")];
+
+      await connectTunnel(buildConfig(buildSsh({
+        bastionHost: "bastion.example.com",
+        bastionMode: "agent",
+        bastionIdentityFiles,
+      })));
+
+      expect(lastSshConfig.bastionPrivateKey).toEqual(SECOND_VALID_KEY);
+      expect(lastSshConfig.bastionAdditionalPrivateKeys).toEqual([VALID_KEY]);
+    });
+
+    it("keyfile mode offers only the chosen key", async () => {
+      const privateKey = addKey("work_key");
+      addKey("id_ed25519");
+
+      await connectTunnel(buildConfig(buildSsh({ useAgent: false, privateKey })));
+
+      expect(lastSshConfig.privateKey).toEqual(SECOND_VALID_KEY);
+      expect(lastSshConfig.additionalPrivateKeys).toEqual([]);
+    });
   });
 });
