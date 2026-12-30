@@ -12,6 +12,30 @@ describe("Postgres UNIT tests (no connection required)", () => {
     expect(1).toBe(1)
   })
 
+  it("uses a buffered cursor only for CockroachDB before 22.2", () => {
+    client.version = {
+      version: "CockroachDB CCL v22.1.1 (x86_64-unknown-linux-gnu, built 2022/08/22 00:00:00, go1.19)",
+      number: 220101,
+      hasPartitions: false,
+    }
+    expect(client.needsBufferedCursor()).toBe(true)
+
+    client.version = {
+      version: "CockroachDB CCL v22.2.0 (x86_64-unknown-linux-gnu, built 2022/09/01 00:00:00, go1.19)",
+      number: 220200,
+      hasPartitions: false,
+    }
+    expect(client.needsBufferedCursor()).toBe(false)
+
+    client.version = {
+      version: "PostgreSQL 16.2 (Debian 16.2-1.pgdg120+2) on x86_64-pc-linux-gnu",
+      number: 160002,
+      hasPartitions: true,
+    }
+    expect(client.needsBufferedCursor()).toBe(false)
+  })
+
+
   it("Should parseRowQueryResult when array", () => {
     const data = {
       command: 'SELECT',

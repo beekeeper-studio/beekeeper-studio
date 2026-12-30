@@ -100,6 +100,59 @@ describe("PsqlCursor", () => {
     await expect(psqlCursor.close()).resolves.toBeUndefined();
     expect(client.release).not.toHaveBeenCalled();
   });
+
+  describe("buffered mode (CockroachDB < 22.2)", () => {
+    function bufferedSetup(queryImpl: (config: any) => Promise<any>) {
+      const client = Object.assign(new EventEmitter(), {
+        query: vi.fn(queryImpl),
+        release: vi.fn(),
+      });
+      const connector = { getRawConnection: vi.fn(async () => client) };
+      const psqlCursor = new PsqlCursor({
+        query: "select id, name from customers",
+        params: ["x"],
+        connector: connector as any,
+        chunkSize: 2,
+        dataTypes: { 23: "int4", 25: "text" },
+        buffered: true,
+      });
+      return { client, connector, psqlCursor };
+    }
+
+    it("reads the query once and hands out rows in chunks", async () => {
+      const { client, psqlCursor } = bufferedSetup(async () => ({
+        fields: [{ name: "id", dataTypeID: 23 }, { name: "name", dataTypeID: 25 }],
+        rows: [[1, "a"], [2, "b"], [3, "c"]],
+      }));
+      await psqlCursor.start();
+      expect(client.query).toHaveBeenCalledWith({
+        text: "select id, name from customers",
+        values: ["x"],
+        rowMode: "array",
+      });
+      expect(psqlCursor.columns).toEqual([
+        { columnName: "id", dataType: "int4" },
+        { columnName: "name", dataType: "text" },
+      ]);
+      expect(await psqlCursor.read()).toEqual([[1, "a"], [2, "b"]]);
+      expect(await psqlCursor.read()).toEqual([[3, "c"]]);
+      expect(await psqlCursor.read()).toEqual([]);
+      await psqlCursor.close();
+      expect(client.release).toHaveBeenCalledTimes(1);
+      expect(client.release).toHaveBeenCalledWith(false);
+      expect(client.query).toHaveBeenCalledTimes(1);
+    });
+
+    it("releases the client when the query fails", async () => {
+      const { client, psqlCursor } = bufferedSetup(async () => {
+        throw new Error("boom");
+      });
+      await expect(psqlCursor.start()).rejects.toThrow("boom");
+      expect(client.release).toHaveBeenCalledTimes(1);
+      expect(client.release).toHaveBeenCalledWith(true);
+      expect(client.listenerCount("error")).toBe(0);
+    });
+  });
 });
 
 describe("PostgreSQL table export", () => {
