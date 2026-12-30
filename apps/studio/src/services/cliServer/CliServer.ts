@@ -155,11 +155,11 @@ export class CliServer extends RpcServer {
   }
 
   initialize(): void {
-    this.on("beforeReceive", this.identifyClient);
-    this.on("beforeReceive", this.logActivityStarted);
-    this.on("afterReceive", this.logActivityEnded);
-    this.on("beforeInvocation", this.validateRequest);
-    this.on("beforeInvocation", this.requirePermission);
+    this.on("onRequest", this.identifyClient);
+    this.on("onRequest", this.logActivityStarted);
+    this.on("afterRequest", this.logActivityEnded);
+    this.on("beforeValidation", this.validateRequest);
+    this.on("beforeValidation", this.requirePermission);
 
     this.addMethod("listOpenConnections", listOpenConnections, {
       paramsSchema: listOpenConnectionsParamsSchema,

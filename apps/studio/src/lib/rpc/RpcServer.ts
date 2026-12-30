@@ -41,12 +41,12 @@ export function errorResponse(id: JSONRPCID, e: any): JSONRPCErrorResponse {
 }
 
 export interface RpcServerHooks {
-  beforeInvocation: (
+  onRequest: (context: RequestContext) => Promise<void> | void;
+  beforeValidation: (
     params: unknown,
     context: RequestContext,
   ) => Promise<void> | void;
-  beforeReceive: (context: RequestContext) => Promise<void> | void;
-  afterReceive: (
+  afterRequest: (
     context: RequestContext,
     response: JSONRPCResponse | null,
   ) => Promise<void> | void;
@@ -79,9 +79,9 @@ export class RpcServer<
   private readonly hooks: {
     [K in keyof RpcServerHooks]: RpcServerHooks[K][];
   } = {
-    beforeInvocation: [],
-    beforeReceive: [],
-    afterReceive: [],
+    onRequest: [],
+    beforeValidation: [],
+    afterRequest: [],
   };
 
   private readonly server = new JSONRPCServer<ServerParams>({
@@ -223,7 +223,7 @@ export class RpcServer<
         );
       }
       this.runningRequests.set(request.id, options.controller);
-      for (const hook of this.hooks.beforeInvocation) {
+      for (const hook of this.hooks.beforeValidation) {
         await hook(request.params, options.context);
       }
 
@@ -314,7 +314,7 @@ export class RpcServer<
     try {
       let response: JSONRPCResponse | null;
       try {
-        for (const hook of this.hooks.beforeReceive) {
+        for (const hook of this.hooks.onRequest) {
           await hook(context);
         }
         const options: RespondOptions = { signal, context, controller };
@@ -324,7 +324,7 @@ export class RpcServer<
           request.id === undefined ? null : errorResponse(request.id, e);
       }
 
-      for (const hook of this.hooks.afterReceive) {
+      for (const hook of this.hooks.afterRequest) {
         await hook(context, response);
       }
       return response;

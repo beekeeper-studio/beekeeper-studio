@@ -138,31 +138,31 @@ describe("Basic RPC Tests", () => {
       const data = { hint: "look elsewhere", details: { tried: 1 } };
       const error = new JSONRPCErrorException("nope", -32000, data);
 
-      server.on("beforeReceive", (context) => {
-        if (context.request.method === "beforeReceive") throw error;
+      server.on("onRequest", (context) => {
+        if (context.request.method === "onRequest") throw error;
       });
-      server.on("beforeInvocation", (_params, context) => {
-        if (context.request.method === "beforeInvocation") throw error;
+      server.on("beforeValidation", (_params, context) => {
+        if (context.request.method === "beforeValidation") throw error;
       });
 
-      server.addMethod("beforeReceive", handler);
-      server.addMethod("beforeInvocation", handler);
+      server.addMethod("onRequest", handler);
+      server.addMethod("beforeValidation", handler);
       server.addMethod("method", () => {
         throw error;
       });
 
-      const beforeReceive = client.request("beforeReceive");
-      const beforeInvocation = client.request("beforeInvocation");
+      const onRequest = client.request("onRequest");
+      const beforeValidation = client.request("beforeValidation");
       const method = client.request("method");
 
       const expected = { code: -32000, message: "nope", data };
 
-      await expect(beforeReceive).rejects.toBeInstanceOf(JSONRPCErrorException);
-      await expect(beforeReceive).rejects.toMatchObject(expected);
-      await expect(beforeInvocation).rejects.toBeInstanceOf(
+      await expect(onRequest).rejects.toBeInstanceOf(JSONRPCErrorException);
+      await expect(onRequest).rejects.toMatchObject(expected);
+      await expect(beforeValidation).rejects.toBeInstanceOf(
         JSONRPCErrorException,
       );
-      await expect(beforeInvocation).rejects.toMatchObject(expected);
+      await expect(beforeValidation).rejects.toMatchObject(expected);
       await expect(method).rejects.toBeInstanceOf(JSONRPCErrorException);
       await expect(method).rejects.toMatchObject(expected);
       expect(handler).not.toHaveBeenCalled();
@@ -172,21 +172,21 @@ describe("Basic RPC Tests", () => {
       const handler = vi.fn();
       const error = "something broke";
 
-      server.on("beforeReceive", (context) => {
-        if (context.request.method === "beforeReceive") throw error;
+      server.on("onRequest", (context) => {
+        if (context.request.method === "onRequest") throw error;
       });
-      server.on("beforeInvocation", (_params, context) => {
-        if (context.request.method === "beforeInvocation") throw error;
+      server.on("beforeValidation", (_params, context) => {
+        if (context.request.method === "beforeValidation") throw error;
       });
 
-      server.addMethod("beforeReceive", handler);
-      server.addMethod("beforeInvocation", handler);
+      server.addMethod("onRequest", handler);
+      server.addMethod("beforeValidation", handler);
       server.addMethod("method", () => {
         throw error;
       });
 
-      const beforeReceive = client.request("beforeReceive");
-      const beforeInvocation = client.request("beforeInvocation");
+      const onRequest = client.request("onRequest");
+      const beforeValidation = client.request("beforeValidation");
       const method = client.request("method");
 
       const expected = {
@@ -194,12 +194,12 @@ describe("Basic RPC Tests", () => {
         message: "something broke",
       };
 
-      await expect(beforeReceive).rejects.toBeInstanceOf(JSONRPCErrorException);
-      await expect(beforeReceive).rejects.toMatchObject(expected);
-      await expect(beforeInvocation).rejects.toBeInstanceOf(
+      await expect(onRequest).rejects.toBeInstanceOf(JSONRPCErrorException);
+      await expect(onRequest).rejects.toMatchObject(expected);
+      await expect(beforeValidation).rejects.toBeInstanceOf(
         JSONRPCErrorException,
       );
-      await expect(beforeInvocation).rejects.toMatchObject(expected);
+      await expect(beforeValidation).rejects.toMatchObject(expected);
       await expect(method).rejects.toBeInstanceOf(JSONRPCErrorException);
       await expect(method).rejects.toMatchObject(expected);
       expect(handler).not.toHaveBeenCalled();
@@ -284,23 +284,23 @@ describe("Basic RPC Tests", () => {
   describe("Hooks", () => {
     it("runs the hooks in order for a request and a notification", async () => {
       const notified = Promise.withResolvers<void>();
-      const beforeReceive1 = vi.fn();
-      const beforeReceive2 = vi.fn();
-      const beforeInvocation1 = vi.fn();
-      const beforeInvocation2 = vi.fn();
+      const onRequest1 = vi.fn();
+      const onRequest2 = vi.fn();
+      const beforeValidation1 = vi.fn();
+      const beforeValidation2 = vi.fn();
       const handler = vi.fn((_params: unknown) => "done");
-      const afterReceive1 = vi.fn();
-      const afterReceive2 = vi.fn((_context, response) => {
+      const afterRequest1 = vi.fn();
+      const afterRequest2 = vi.fn((_context, response) => {
         if (response === null) {
           notified.resolve();
         }
       });
-      server.on("beforeReceive", beforeReceive1);
-      server.on("beforeReceive", beforeReceive2);
-      server.on("beforeInvocation", beforeInvocation1);
-      server.on("beforeInvocation", beforeInvocation2);
-      server.on("afterReceive", afterReceive1);
-      server.on("afterReceive", afterReceive2);
+      server.on("onRequest", onRequest1);
+      server.on("onRequest", onRequest2);
+      server.on("beforeValidation", beforeValidation1);
+      server.on("beforeValidation", beforeValidation2);
+      server.on("afterRequest", afterRequest1);
+      server.on("afterRequest", afterRequest2);
       server.addMethod("test", handler);
 
       await client.request("test", { test: "r-test" });
@@ -308,13 +308,13 @@ describe("Basic RPC Tests", () => {
       await notified.promise;
 
       const hooks = [
-        beforeReceive1,
-        beforeReceive2,
-        beforeInvocation1,
-        beforeInvocation2,
+        onRequest1,
+        onRequest2,
+        beforeValidation1,
+        beforeValidation2,
         handler,
-        afterReceive1,
-        afterReceive2,
+        afterRequest1,
+        afterRequest2,
       ];
       const requestOrder = hooks.map(
         (hook) => hook.mock.invocationCallOrder[0],
@@ -328,19 +328,19 @@ describe("Basic RPC Tests", () => {
       );
       expect(handler.mock.calls[0][0]).toEqual({ test: "r-test" });
       expect(handler.mock.calls[1][0]).toEqual({ test: "n-test" });
-      expect(beforeInvocation1).toHaveBeenNthCalledWith(
+      expect(beforeValidation1).toHaveBeenNthCalledWith(
         1,
         { test: "r-test" },
         expect.objectContaining({
           request: expect.objectContaining({ method: "test" }),
         }),
       );
-      expect(afterReceive2.mock.calls[0][1]).toMatchObject({ result: "done" });
-      expect(afterReceive2.mock.calls[1][1]).toBeNull();
+      expect(afterRequest2.mock.calls[0][1]).toMatchObject({ result: "done" });
+      expect(afterRequest2.mock.calls[1][1]).toBeNull();
     });
 
     it("shares the context between hooks and the handler", async () => {
-      server.on("beforeInvocation", (_args, context) => {
+      server.on("beforeValidation", (_args, context) => {
         // @ts-expect-error
         context.who = "agent";
       });
