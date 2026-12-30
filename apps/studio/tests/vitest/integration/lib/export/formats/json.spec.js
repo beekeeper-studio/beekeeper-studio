@@ -91,4 +91,24 @@ describe("CSV Exporter", () => {
     const result = fs.readFileSync(filename, { encoding: 'utf-8' })
     expect(JSON.parse(result)).toEqual([{ id: '1234567890123456789', small: 5 }])
   })
+
+  it("exports bit(1) columns as 1 and 0", async () => {
+    await util.knex.schema.raw("CREATE TABLE bitflags(id INTEGER PRIMARY KEY, flag bit(1))")
+    await util.knex.schema.raw("INSERT INTO bitflags VALUES (1, 1), (2, 0)")
+
+    const filename = tmp.tmpNameSync()
+    const exporter = new JsonExporter(
+      filename,
+      util.connection,
+      { name: 'bitflags' },
+      '',
+      '',
+      [],
+      { deleteOnAbort: true, chunkSize: 1 },
+      { prettyprint: false }
+    )
+    await exporter.exportToFile()
+    const result = fs.readFileSync(filename, { encoding: 'utf-8' })
+    expect(JSON.parse(result)).toEqual([{ id: 1, flag: 1 }, { id: 2, flag: 0 }])
+  })
 })
