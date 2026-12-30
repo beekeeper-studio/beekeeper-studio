@@ -191,5 +191,91 @@ describe("MysqlChangeBuilder", () => {
       expect(result).not.toContain('COLLATE')
     })
   })
-})
 
+  describe("empty string defaults", () => {
+    it.each([
+      ["columnName", "handle", "CHANGE `nickname` `handle` varchar(50) DEFAULT '' NOT NULL"],
+      ["dataType", "varchar(100)", "MODIFY `nickname` varchar(100) DEFAULT '' NOT NULL"],
+      ["nullable", true, "MODIFY `nickname` varchar(50) DEFAULT '' NULL"],
+      ["comment", "Shown in chat", "MODIFY `nickname` varchar(50) DEFAULT '' NOT NULL COMMENT 'Shown in chat'"],
+    ])("keeps DEFAULT '' when %s changes", (changeType, newValue, expected) => {
+      const { builder } = createTestContext()
+
+      const sql = builder.alterTable({
+        table: 'users',
+        alterations: [{ changeType, columnName: 'nickname', newValue }],
+      })
+
+      expect(sql).toBe(`ALTER TABLE \`users\` ${expected};`)
+    })
+
+    it.each([
+      ["enum('','admin')", "enum('','admin','editor')"],
+      ["enum('guest','')", 'enum("guest","","admin")'],
+      ["enum('guest','')", "enum('guest',' ','admin')"],
+      ["set('news','offers')", "set('news','offers','events')"],
+    ])("keeps DEFAULT '' when %s changes to %s", (dataType, newValue) => {
+      const { builder } = createTestContext({ dataType })
+
+      const sql = builder.alterTable({
+        table: 'users',
+        alterations: [{ changeType: 'dataType', columnName: 'nickname', newValue }],
+      })
+
+      expect(sql).toBe(`ALTER TABLE \`users\` MODIFY \`nickname\` ${newValue} DEFAULT '' NOT NULL;`)
+    })
+
+    it.each(["text", "int", "enum('admin','editor')", "enum('a,'',b','guest')", "enum('guest',/*'',*/'admin')"])("drops DEFAULT '' when the new type %s can't have it", (newValue) => {
+      const { builder } = createTestContext()
+
+      const sql = builder.alterTable({
+        table: 'users',
+        alterations: [{ changeType: 'dataType', columnName: 'nickname', newValue }],
+      })
+
+      expect(sql).toBe(`ALTER TABLE \`users\` MODIFY \`nickname\` ${newValue} NOT NULL;`)
+    })
+
+    it("removes DEFAULT '' when the default is set to null", () => {
+      const { builder } = createTestContext()
+
+      const sql = builder.alterTable({
+        table: 'users',
+        alterations: [{ changeType: 'defaultValue', columnName: 'nickname', newValue: null }],
+      })
+
+      expect(sql).toBe("ALTER TABLE `users` MODIFY `nickname` varchar(50) NOT NULL;")
+    })
+
+    it("keeps DEFAULT '' when the column is renamed and moved", () => {
+      const { builder, id, nickname } = createTestContext()
+
+      const sql = builder.alterTable({
+        table: 'users',
+        alterations: [{ changeType: 'columnName', columnName: 'nickname', newValue: 'handle' }],
+        reorder: { oldOrder: [id, nickname], newOrder: [{ ...nickname, columnName: 'handle' }, id] },
+      })
+
+      expect(sql).toContain("MODIFY `handle` varchar(50) NOT NULL DEFAULT '' FIRST")
+    })
+
+    it("removes a cleared default when the column also moves", () => {
+      const { builder, id, nickname } = createTestContext({ defaultValue: 'guest' })
+
+      const sql = builder.alterTable({
+        table: 'users',
+        alterations: [{ changeType: 'defaultValue', columnName: 'nickname', newValue: '' }],
+        reorder: { oldOrder: [id, nickname], newOrder: [{ ...nickname, defaultValue: '' }, id] },
+      })
+
+      expect(sql).not.toContain('DEFAULT')
+    })
+
+    function createTestContext(overrides = {}) {
+      const id = { columnName: 'id', dataType: 'int', nullable: false, defaultValue: null }
+      const nickname = { columnName: 'nickname', dataType: 'varchar(50)', nullable: false, defaultValue: '', ...overrides }
+      const builder = new MySqlChangeBuilder('users', [id, nickname])
+      return { builder, id, nickname }
+    }
+  })
+})
