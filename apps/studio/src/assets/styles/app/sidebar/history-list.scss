@@ -55,12 +55,15 @@
       .btn-icon {
         display: inline-flex;
       }
-      // .delete-checkbox {
-      //   display: block;
-      // }
-      // .item-icon {
-      //   visibility: hidden;
-      // }
+      .delete-checkbox {
+        display: block;
+      }
+      .item-icon {
+        visibility: hidden;
+      }
+    }
+    .delete-checkbox.shown + .item-icon {
+      visibility: hidden;
     }
     .btn-icon {
       display: none;
@@ -83,17 +86,29 @@
   }
 
   .show-all-history-container {
-     display: flex;
-     align-items: center;
-     margin-left: 10px;
-     padding-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-left: 10px;
+    margin-right: 10px;
+    padding-bottom: 4px;
 
-     .show-all-history-text {
+    .show-all-history,
+    .select-all-history {
+      display: flex;
+      align-items: center;
+    }
+
+    .select-all-history {
+      margin-left: auto;
+    }
+
+    .show-all-history-text {
       font-size: 12px;
       color: var(--text-muted);
-     }
-    
-     #show-all-history-checkbox {
+    }
+
+    input[type="checkbox"] {
       transform: scale(0.7);
     }
   }
