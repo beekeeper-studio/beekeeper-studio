@@ -520,7 +520,6 @@ describe("bks", () => {
       const entities = await shell(`bks views -f md -t ${token}`);
       expect(entities.out).toMatch(/\| recent_users +\|/);
       const keys = await shell(`bks keys users -f md -t ${token}`);
-      expect(keys.out).toContain("# users (table)");
       expect(keys.out).toContain("## Primary key\nid");
     });
 

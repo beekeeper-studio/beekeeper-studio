@@ -34,6 +34,7 @@ export class State {
   connection: BasicDatabaseClient<any, any> = null;
   transactionTimeouts: Map<number, NodeJS.Timeout> = new Map();
   database: string = null;
+  defaultSchema: string | null = null;
   username: string = null;
   queries: Map<string, CancelableQuery> = new Map();
   generator: SqlGenerator = null;

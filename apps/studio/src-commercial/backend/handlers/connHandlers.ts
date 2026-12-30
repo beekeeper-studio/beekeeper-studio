@@ -211,6 +211,7 @@ export const ConnHandlers: IConnectionHandlers = {
     const connection = server.createConnection(database);
     try {
       await connection.connect(abortController.signal);
+      state(sId).defaultSchema = await connection.defaultSchema();
     } catch (e) {
       // A failed connect can still have opened sockets, pools or an ssh tunnel.
       // Nothing else holds a reference to `server` yet, so tear it down here or
@@ -296,8 +297,10 @@ export const ConnHandlers: IConnectionHandlers = {
       }
     }
 
+    const defaultSchema = await connection.defaultSchema();
     state(sId).connection = connection;
     state(sId).database = newDatabase;
+    state(sId).defaultSchema = defaultSchema;
   },
 
   'conn/clearConnection': async function({ sId }: { sId: string}) {
@@ -308,6 +311,7 @@ export const ConnHandlers: IConnectionHandlers = {
     s.server = null;
     s.usedConfig = null;
     s.database = null;
+    s.defaultSchema = null;
     s.generator = null;
     s.dialectData = null;
     s.cliClients = [];

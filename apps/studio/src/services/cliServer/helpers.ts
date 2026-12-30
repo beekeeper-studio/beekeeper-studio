@@ -3,7 +3,6 @@ import {
   type ActionAnswer,
   type ActionRequest,
   type SavedQuery,
-  type TableParams,
   type QueryTab,
   type Tab,
   type TableFilterInput,
@@ -19,22 +18,6 @@ import _ from "lodash";
 import type { BasicDatabaseClient } from "@/lib/db/clients/BasicDatabaseClient";
 import type { DatabaseEntity } from "@/lib/db/models";
 import type { CliRequestContext } from "./types";
-
-export async function findTable(
-  params: TableParams,
-  context: CliRequestContext,
-): Promise<DatabaseEntity> {
-  const found = await findEntity(
-    context.state.connection,
-    params.name,
-    params.schema,
-  );
-  return {
-    schema: found.schema,
-    name: found.name,
-    entityType: found.entityType,
-  };
-}
 
 export async function findEntity(
   client: BasicDatabaseClient<any, any>,

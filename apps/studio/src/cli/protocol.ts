@@ -167,23 +167,20 @@ export interface TableParams {
   schema?: string;
 }
 
-export interface ColumnsResult extends DatabaseEntity {
+export interface ColumnsResult {
   columns: ExtendedTableColumn[];
 }
 
-/** Empty for views. */
-export interface KeysResult extends DatabaseEntity {
+export interface KeysResult {
   primaryKeys: string[];
   foreignKeys: TableKey[];
 }
 
-/** Empty for views. */
-export interface IndexesResult extends DatabaseEntity {
+export interface IndexesResult {
   indexes: TableIndex[];
 }
 
-/** Empty for views. */
-export interface TriggersResult extends DatabaseEntity {
+export interface TriggersResult {
   triggers: TableTrigger[];
 }
 

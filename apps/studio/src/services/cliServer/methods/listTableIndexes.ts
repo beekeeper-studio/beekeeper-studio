@@ -2,21 +2,17 @@ import type { TableParams, IndexesResult } from "@/cli/protocol";
 import { z } from "zod";
 import { schemaProp, tableProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
-import { findTable } from "../helpers";
 
 export async function listTableIndexes(
   params: TableParams,
   context: CliRequestContext,
 ): Promise<IndexesResult> {
-  const table = await findTable(params, context);
-  if (table.entityType !== "table") {
-    return { ...table, indexes: [] };
-  }
+  const schema = params.schema ?? context.state.defaultSchema;
   const indexes = await context.state.connection.listTableIndexes(
-    table.name,
-    table.schema,
+    params.name,
+    schema,
   );
-  return { ...table, indexes };
+  return { indexes };
 }
 
 export const listTableIndexesParamsSchema = z.object({

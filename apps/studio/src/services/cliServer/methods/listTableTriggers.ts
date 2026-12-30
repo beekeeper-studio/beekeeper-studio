@@ -2,21 +2,17 @@ import type { TableParams, TriggersResult } from "@/cli/protocol";
 import { z } from "zod";
 import { schemaProp, tableProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
-import { findTable } from "../helpers";
 
 export async function listTableTriggers(
   params: TableParams,
   context: CliRequestContext,
 ): Promise<TriggersResult> {
-  const table = await findTable(params, context);
-  if (table.entityType !== "table") {
-    return { ...table, triggers: [] };
-  }
+  const schema = params.schema ?? context.state.defaultSchema;
   const triggers = await context.state.connection.listTableTriggers(
-    table.name,
-    table.schema,
+    params.name,
+    schema,
   );
-  return { ...table, triggers };
+  return { triggers };
 }
 
 export const listTableTriggersParamsSchema = z.object({

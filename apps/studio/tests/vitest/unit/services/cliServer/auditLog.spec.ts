@@ -108,12 +108,7 @@ describe('summarizeResult', () => {
     expect(summarizeResult('listOpenConnections', { connections: [{}, {}] })).toEqual({ connections: 2 })
     expect(summarizeResult('listSchemas', { schemas: ['a', 'b'] })).toEqual({ schemas: 2 })
     expect(summarizeResult('listTables', { tables: [{}, {}, {}] })).toEqual({ tables: 3 })
-    expect(summarizeResult('listTableColumns', { schema: null, name: 'users', entityType: 'table', columns: [{}, {}] })).toEqual({
-      schema: null,
-      name: 'users',
-      entityType: 'table',
-      columns: 2,
-    })
+    expect(summarizeResult('listTableColumns', { columns: [{}, {}] })).toEqual({ columns: 2 })
     expect(summarizeResult('executeQuery', { results: [] })).toEqual({ statements: 0, commands: [], rows: 0, totalRows: 0, truncated: false, affectedRows: null })
     expect(summarizeResult('nope', { anything: true })).toEqual({})
     expect(summarizeResult('executeQuery', null)).toEqual({})

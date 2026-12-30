@@ -19,6 +19,7 @@ function buildConnection() {
     connectionType: 'postgresql',
     connector: new EventEmitter(),
     connect: vi.fn(async () => undefined),
+    defaultSchema: vi.fn(async () => null),
   }
 }
 

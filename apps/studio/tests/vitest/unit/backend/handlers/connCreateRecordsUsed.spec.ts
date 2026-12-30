@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 const mockConnection = {
   connectionType: 'postgresql',
   connect: vi.fn(async () => undefined),
+  defaultSchema: vi.fn(async () => null),
   connector: { on: vi.fn() },
   server: { config: {} },
   database: { database: 'app' },

@@ -10,7 +10,7 @@ import _ from "lodash";
 import { TableFilterSymbols } from "@/lib/db/types";
 import { schemaProp, tableProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
-import { findTable } from "../helpers";
+import { findEntity } from "../helpers";
 
 const filterTypes = TableFilterSymbols.map((symbol) => symbol.value);
 
@@ -99,7 +99,11 @@ export async function openTableTab(
   params: OpenTableTabParams,
   context: CliRequestContext,
 ): Promise<OpenTabResult> {
-  const table = await findTable(params, context);
+  const table = await findEntity(
+    context.state.connection,
+    params.name,
+    params.schema,
+  );
   const filters =
     params.filters === undefined
       ? undefined

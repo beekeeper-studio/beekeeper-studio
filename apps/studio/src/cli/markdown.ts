@@ -44,17 +44,6 @@ function cell(value: unknown): string {
     .replace(/\r\n|\r|\n/g, "<br>");
 }
 
-function tableSection(result: DatabaseEntity, ...body: string[]): string {
-  const fullName = result.schema
-    ? `${result.schema}.${result.name}`
-    : result.name;
-  return [
-    `# ${fullName} (${result.entityType})`,
-    "",
-    ...body,
-  ].join("\n");
-}
-
 function yesNo(value: unknown): string {
   return value ? "yes" : "no";
 }
@@ -120,27 +109,21 @@ const markdownFormatters = {
 
   columns(result: ColumnsResult): string {
     const columns = result.columns || [];
-    return tableSection(
-      result,
-      columns.length === 0
-        ? "No columns."
-        : table(
-            ["Name", "Type", "Nullable", "Default"],
-            columns.map((c) => [
-              c.columnName,
-              c.dataType,
-              c.nullable === undefined ? "" : yesNo(c.nullable),
-              c.defaultValue ?? "",
-            ]),
-          ),
+    return table(
+      ["Name", "Type", "Nullable", "Default"],
+      columns.map((c) => [
+        c.columnName,
+        c.dataType,
+        c.nullable === undefined ? "" : yesNo(c.nullable),
+        c.defaultValue ?? "",
+      ]),
     );
   },
 
   keys(result: KeysResult): string {
     const primaryKeys = result.primaryKeys || [];
     const foreignKeys = result.foreignKeys || [];
-    return tableSection(
-      result,
+    return [
       "## Primary key",
       primaryKeys.length ? primaryKeys.join(", ") : "None",
       "",
@@ -158,39 +141,35 @@ const markdownFormatters = {
               r.onDelete ?? "",
             ]),
           ),
-    );
+    ].join("\n");
   },
 
   indexes(result: IndexesResult): string {
     const indexes = result.indexes || [];
-    return tableSection(
-      result,
-      indexes.length === 0
-        ? "None"
-        : table(
-            ["Name", "Columns", "Unique", "Primary"],
-            indexes.map((i) => [
-              i.name,
-              (i.columns || [])
-                .map((c) => (c.order ? `${c.name} ${c.order}` : c.name))
-                .join(", "),
-              yesNo(i.unique),
-              yesNo(i.primary),
-            ]),
-          ),
+    if (indexes.length === 0) {
+      return "No indexes.";
+    }
+    return table(
+      ["Name", "Columns", "Unique", "Primary"],
+      indexes.map((i) => [
+        i.name,
+        (i.columns || [])
+          .map((c) => (c.order ? `${c.name} ${c.order}` : c.name))
+          .join(", "),
+        yesNo(i.unique),
+        yesNo(i.primary),
+      ]),
     );
   },
 
   triggers(result: TriggersResult): string {
     const triggers = result.triggers || [];
-    return tableSection(
-      result,
-      triggers.length === 0
-        ? "None"
-        : table(
-            ["Name", "Timing", "Event", "Action"],
-            triggers.map((t) => [t.name, t.timing, t.manipulation, t.action]),
-          ),
+    if (triggers.length === 0) {
+      return "No triggers.";
+    }
+    return table(
+      ["Name", "Timing", "Event", "Action"],
+      triggers.map((t) => [t.name, t.timing, t.manipulation, t.action]),
     );
   },
 

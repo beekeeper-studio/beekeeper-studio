@@ -1,22 +1,33 @@
-import type { TableParams, ColumnsResult } from "@/cli/protocol";
+import { CliError, type ColumnsResult, type TableParams } from "@/cli/protocol";
 import { z } from "zod";
 import type { ExtendedTableColumn } from "@/lib/db/models";
 import { schemaProp, tableProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
-import { findTable } from "../helpers";
 
 export async function listTableColumns(
   params: TableParams,
   context: CliRequestContext,
 ): Promise<ColumnsResult> {
-  const table = await findTable(params, context);
-  const columns = await (table.entityType === "materialized-view"
-    ? context.state.connection.listMaterializedViewColumns(
-        table.name,
-        table.schema,
-      )
-    : context.state.connection.listTableColumns(table.name, table.schema));
-  return { ...table, columns: columns as ExtendedTableColumn[] };
+  const schema = params.schema ?? context.state.defaultSchema;
+  let columns = await context.state.connection.listTableColumns(
+    params.name,
+    schema,
+  );
+  if (columns.length === 0) {
+    // Postgres leaves materialized views out of listTableColumns.
+    columns = (await context.state.connection.listMaterializedViewColumns(
+      params.name,
+      schema,
+    )) as ExtendedTableColumn[];
+  }
+  if (columns.length === 0) {
+    throw new CliError(
+      "NOT_FOUND",
+      `No table or view named "${params.name}"${schema ? ` in schema "${schema}"` : ""}. ` +
+        "List the tables or views to see the available names.",
+    );
+  }
+  return { columns };
 }
 
 export const listTableColumnsParamsSchema = z.object({

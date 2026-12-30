@@ -55,12 +55,7 @@ export function summarizeResult(
     case "listRoutines":
       return { routines: (result.routines || []).length };
     case "listTableColumns":
-      return {
-        schema: result.schema ?? null,
-        name: result.name ?? null,
-        entityType: result.entityType ?? null,
-        columns: (result.columns || []).length,
-      };
+      return { columns: (result.columns || []).length };
     case "executeQuery": {
       const results: any[] = result.results || [];
       return {
