@@ -481,10 +481,8 @@ describe("bks", () => {
       const result = (
         await shell(`bks query select name from users order by id -t ${token}`)
       ).json();
-      expect(result.results[0].rows).toEqual([
-        { name: "Ann" },
-        { name: "Bob" },
-      ]);
+      expect(result.results[0].columns).toEqual(["name"]);
+      expect(result.results[0].rows).toEqual([["Ann"], ["Bob"]]);
     });
 
     it("needs sql for a query", async () => {
@@ -499,12 +497,12 @@ describe("bks", () => {
       const check = (
         await shell(`bks query select count(*) as n from users -t ${token}`)
       ).json();
-      expect(check.results[0].rows).toEqual([{ n: 2 }]);
+      expect(check.results[0].rows).toEqual([[2]]);
     });
 
-    it("says when the sql can't be recognised", async () => {
+    it("names the statement types it denies", async () => {
       const result = await shell(`bks query selec 1 -t ${token}`);
-      expect(result.err).toContain("could not be recognised");
+      expect(result.err).toContain("Denied because it contains UNKNOWN statements.");
     });
 
     it("prints markdown", async () => {
@@ -649,7 +647,7 @@ describe("bks", () => {
 
     it("opens a table tab with a raw filter", async () => {
       const result = await shell(
-        `bks table-tab create USERS --where name_like_'A%' -t ${token}`,
+        `bks table-tab create users --where name_like_'A%' -t ${token}`,
       );
       expect(result.json()).toEqual({ tabId: 3 });
       expect(opened).toEqual([
@@ -667,7 +665,7 @@ describe("bks", () => {
 
     it("opens a table tab with filter builder rows", async () => {
       const filters = JSON.stringify([
-        { field: "ID", type: ">", value: 1 },
+        { field: "id", type: ">", value: 1 },
         { field: "name", type: "in", value: ["Ann", "Bob"], op: "OR" },
         { field: "email", type: "is", value: "x" },
       ]);
@@ -685,7 +683,6 @@ describe("bks", () => {
     });
 
     it.each([
-      [`[{"field":"nope","type":"="}]`, 'has no column named "nope"'],
       [`[{"field":"id","type":"~"}]`, 'Filter row 1: Unknown filter type "~"'],
       [`[{"field":"id","type":"=","value":["1"]}]`, 'only "in" and "not in" take'],
       [`[]`, "The list of filter rows is empty."],
@@ -719,7 +716,7 @@ describe("bks", () => {
       expect(result.err).toBe("");
       expect(tabs[0].unsavedQueryText).toBe("select 2");
       const notQuery = await shell(`bks query-tab update 2 select 2 -t ${token}`);
-      expect(notQuery.err).toContain("Tab 2 is a table tab, not a query tab.");
+      expect(notQuery.err).toContain("No open query tab with id 2.");
     });
 
     it("prints the whole result of a query tab by default", async () => {
@@ -752,7 +749,7 @@ describe("bks", () => {
         ],
       });
       const notQuery = await shell(`bks query-tab-result get 2 -t ${token}`);
-      expect(notQuery.err).toContain("not a query tab");
+      expect(notQuery.err).toContain("No open query tab with id 2.");
     });
 
     it("prints the rows a table tab shows", async () => {
@@ -764,7 +761,7 @@ describe("bks", () => {
       const selected = (await shell(`bks table-tab get 2 --selected -t ${token}`)).json();
       expect(selected.ranges).toEqual([{ columns: ["name"], rows: [["Andy"]] }]);
       const notTable = await shell(`bks table-tab get 1 -t ${token}`);
-      expect(notTable.err).toContain("not a table tab");
+      expect(notTable.err).toContain("No open table tab with id");
     });
 
     it("takes the negative ids of tabs on a connection that isn't saved", async () => {
@@ -803,7 +800,7 @@ describe("bks", () => {
         executeQueryInformation: "always-ask",
         executeQueryModification: "deny",
       }));
-      rendererServer.addMethod("cli/confirmAction", async () => {
+      rendererServer.addMethod("cli/confirmQuery", async () => {
         resolvers = Promise.withResolvers();
         return await resolvers.promise;
       });

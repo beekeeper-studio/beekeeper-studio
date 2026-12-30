@@ -1,12 +1,12 @@
-import type {
-  QueryTabResult,
-  QueryTabResultParams,
+import {
+  CliError,
+  type QueryTabResult,
+  type QueryTabResultParams,
 } from "@/cli/protocol";
 import { z } from "zod";
 import { tabIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
-import { findQueryTab } from "../helpers";
-import { toJsonValue } from "./executeQuery";
+import { toJsonValue } from "../helpers";
 
 export const getQueryTabResultParamsSchema = z.object({
   token: tokenProp,
@@ -19,13 +19,22 @@ export async function getQueryTabResult(
   params: QueryTabResultParams,
   context: CliRequestContext,
 ): Promise<QueryTabResult> {
-  const tab = await findQueryTab(context, params.tabId);
+  const tabs = await context.state.rendererClient.request("tabs/list", {});
+  const tab = tabs.find((t) => t.id === params.tabId);
+  if (tab?.tabType !== "query") {
+    throw new CliError(
+      "NOT_FOUND",
+      `No open query tab with id ${params.tabId}. List the open tabs to see their ids.`,
+    );
+  }
+
   const result = await context.state.rendererClient.request(
     "tabQueryEditor/{tabId}/getResult",
-    { tabId: tab.id, selected: params.selected ?? false },
+    { tabId: params.tabId, selected: params.selected ?? false },
   );
+
   return {
-    tabId: tab.id,
+    tabId: params.tabId,
     ...result,
     ranges: result.ranges.map((range) => ({
       columns: range.columns,

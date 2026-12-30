@@ -1,11 +1,11 @@
-import type {
-  DeleteSavedQueryResult,
-  SavedQueryParams,
+import {
+  CliError,
+  type DeleteSavedQueryResult,
+  type SavedQueryParams,
 } from "@/cli/protocol";
 import { z } from "zod";
 import { savedQueryIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
-import { findSavedQuery } from "../helpers";
 
 export const deleteSavedQueryParamsSchema = z.object({
   token: tokenProp,
@@ -16,9 +16,14 @@ export async function deleteSavedQuery(
   params: SavedQueryParams,
   context: CliRequestContext,
 ): Promise<DeleteSavedQueryResult> {
-  const query = await findSavedQuery(params.id);
+  const query = await context.appdb.FavoriteQuery.findOneBy({ id: params.id });
+  if (!query) {
+    throw new CliError(
+      "NOT_FOUND",
+      `No saved query with id ${params.id}. List the saved queries to see their ids.`,
+    );
+  }
   await query.remove();
-  // remove() clears the id.
   context.state.rendererClient.notify("appdb/query/removed", {
     obj: { ...query, id: params.id },
   });

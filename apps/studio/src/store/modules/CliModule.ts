@@ -1,7 +1,7 @@
 import Vue from "vue";
 import { Module } from "vuex";
 import { State as RootState } from "../index";
-import type { ApprovedClientSnapshot } from "@/services/cliServer/types";
+import type { CliClientSnapshot } from "@/services/cliServer/types";
 import type {
   CliActivityEnded,
   CliActivityStarted,
@@ -30,7 +30,7 @@ interface ReviewingAction {
 }
 
 interface State {
-  clients: ApprovedClientSnapshot[];
+  clients: CliClientSnapshot[];
   pendingApproval: ApprovalRequester | null;
   approvalResolvers: PromiseWithResolvers<Access> | null;
   reviewingAction: ReviewingAction | null;
@@ -58,7 +58,7 @@ export const CliModule: Module<State, RootState> = {
     },
   },
   mutations: {
-    setClients(state, clients: ApprovedClientSnapshot[]) {
+    setClients(state, clients: CliClientSnapshot[]) {
       state.clients = clients;
     },
     setPendingApproval(

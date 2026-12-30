@@ -1,26 +1,16 @@
 import {
   CliError,
-  type QueryPermission,
-  type BinaryValue,
-  type StatementResult,
   type QueryParams,
   type QueryResult,
 } from "@/cli/protocol";
-import { z } from "zod";
 import _ from "lodash";
-import { errorMessages as clientErrorMessages } from "@/lib/db/clients/utils";
-import type { CancelableQuery, NgQueryResult } from "@/lib/db/models";
-import { uniqueColumnNames } from "@/common/utils";
-import rawLog from "@bksLogger";
+import { errorMessages } from "@/lib/db/clients/utils";
+import type { NgQueryResult } from "@/lib/db/models";
+import { z } from "zod";
 import { tokenProp } from "@/cli/params";
 import globals from "@/common/globals";
 import type { CliRequestContext } from "../types";
-import type { Dialect, ExecutionType } from "sql-query-identifier";
-import type { IdentifyResult } from "sql-query-identifier/lib/defines";
-import { safelyIdentify } from "@/lib/db/sql_tools";
-import { confirm } from "../helpers";
-
-const log = rawLog.scope("UtilityApi");
+import { toJsonValue } from "../helpers";
 
 export const executeQueryParamsSchema = z.object({
   token: tokenProp,
@@ -31,196 +21,61 @@ export const executeQueryParamsSchema = z.object({
     .describe("SQL to run. May hold several statements."),
 });
 
-interface QueryCheck {
-  permission: QueryPermission;
-  /** Every statement in the SQL, whatever its own permission. */
-  statements: ({ permission: QueryPermission } & IdentifyResult)[];
-  /** The statements that led to `permission`. */
-  affected: ({ permission: QueryPermission } & IdentifyResult)[];
-  /** The execution types of `affected`, without duplicates. */
-  affectedTypes: ExecutionType[];
-}
-
-/** Decides whether `sql` may run with `access`. */
-export function checkQuery(
-  sql: string,
-  dialect: Dialect,
-  access: Record<ExecutionType, QueryPermission>,
-): QueryCheck {
-  const identified = safelyIdentify(sql, { dialect });
-  if (identified.queries.length === 0) {
-    return {
-      permission: "deny",
-      statements: [],
-      affected: [],
-      affectedTypes: [],
-    };
-  }
-
-  const statements = identified.queries.map((statement) => ({
-    permission: access[statement.executionType] ?? "deny",
-    ...statement,
-  }));
-
-  const denied = statements.filter((s) => s.permission === "deny");
-  if (denied.length > 0) {
-    return {
-      permission: "deny",
-      statements,
-      affected: denied,
-      affectedTypes: _.uniq(denied.map((s) => s.executionType)),
-    };
-  }
-
-  const asked = statements.filter((s) => s.permission === "always-ask");
-  if (asked.length > 0) {
-    return {
-      permission: "always-ask",
-      statements,
-      affected: asked,
-      affectedTypes: _.uniq(asked.map((s) => s.executionType)),
-    };
-  }
-
-  return {
-    permission: "allow",
-    statements,
-    affected: statements,
-    affectedTypes: _.uniq(statements.map((s) => s.executionType)),
-  };
-}
-
-/** Cancelling is best effort: the request is already being abandoned. */
-function cancelQuery(query: CancelableQuery): void {
-  query
-    .cancel()
-    .catch((error) => log.warn("Could not cancel a CLI query", error));
-}
-
-/** JSON would otherwise write a Buffer as an array of bytes. */
-export function toJsonValue(value: unknown): unknown {
-  if (value instanceof ArrayBuffer) {
-    return {
-      type: "binary",
-      encoding: "hex",
-      data: Buffer.from(value).toString("hex"),
-    } satisfies BinaryValue;
-  }
-  if (ArrayBuffer.isView(value)) {
-    return {
-      type: "binary",
-      encoding: "hex",
-      data: Buffer.from(
-        value.buffer,
-        value.byteOffset,
-        value.byteLength,
-      ).toString("hex"),
-    } satisfies BinaryValue;
-  }
-  return value;
-}
-
-function formatQueryResult(result: NgQueryResult): StatementResult {
-  const rows = result.rows || [];
-  let fields = result.fields || [];
-  if (fields.length === 0) {
-    fields = Object.keys(rows[0] || {}).map((name) => ({ id: name, name }));
-  }
-  const columns = uniqueColumnNames(
-    fields.map((field) => field.name ?? field.id),
-  );
-
-  const limited = rows.slice(0, globals.cli.maxQueryRows);
-  const mapped = limited.map((row) => {
-    const out: Record<string, unknown> = {};
-    fields.forEach((field, index) => {
-      const value = Array.isArray(row) ? row[index] : row[field.id];
-      out[columns[index]] = toJsonValue(value);
-    });
-    return out;
-  });
-
-  const clientTruncated = !!result.truncated;
-  return {
-    command: result.command ?? null,
-    columns,
-    rows: mapped,
-    rowCount: mapped.length,
-    totalRowCount: clientTruncated
-      ? (result.totalRowCount ?? rows.length)
-      : rows.length,
-    truncated: clientTruncated || rows.length > globals.cli.maxQueryRows,
-    maxRows: globals.cli.maxQueryRows,
-    affectedRows: result.affectedRows ?? null,
-  };
-}
-
-/**
- * Checks `sql` against the client's query permissions, asking the user for the
- * statement types set to "always-ask". Throws when it may not run.
- */
-async function authorizeQuery(
+export async function executeQuery(
+  params: QueryParams,
   context: CliRequestContext,
-  sql: string,
-): Promise<{ editedSql?: string }> {
-  const check = checkQuery(sql, context.state.connection.dialect, {
-    LISTING: context.client.access.executeQueryListing,
-    INFORMATION: context.client.access.executeQueryInformation,
-    MODIFICATION: context.client.access.executeQueryModification,
-    ANON_BLOCK: context.client.access.executeQueryAnonBlock,
-    TRANSACTION: "allow",
-    UNKNOWN: context.client.access.executeQueryUnknown,
-  });
+): Promise<QueryResult> {
+  const check = context.checkQuery(params.sql);
   if (check.statements.length === 0) {
     throw new CliError("QUERY_FAILED", "Query cannot be empty.");
   }
 
   const types = check.affectedTypes.join(", ");
-
   if (check.permission === "deny") {
     throw new CliError(
       "NOT_PERMITTED",
-      types === "UNKNOWN"
-        ? "The SQL could not be recognised, " +
-            "and this client is not allowed to run unrecognised statements " +
-            "on this connection."
-        : `Not allowed to run ${types} statements on this connection.`,
+      `Denied because it contains ${types} statements.`,
       { details: { statements: check.affected } },
     );
   }
 
+  let editedSql: string | undefined;
   if (check.permission === "always-ask") {
-    const answer = await confirm(context, `run ${types} statements`, sql);
-    return { editedSql: answer.editedSql };
+    const answer = await context.state.rendererClient.confirmQuery(
+      context.client.name,
+      `run ${types} statements`,
+      params.sql,
+      context.signal,
+    );
+    // The user's own edit runs without checks, the same as in a query tab.
+    editedSql = answer.editedSql;
   }
 
-  return {};
-}
+  const query = await context.state.connection.query(editedSql ?? params.sql);
 
-export async function executeQuery(
-  params: QueryParams,
-  context: CliRequestContext,
-): Promise<QueryResult> {
-  // The user's own edit runs without checks, the same as in a query tab.
-  const { editedSql } = await authorizeQuery(context, params.sql);
-  const query = await context.state.connection.query(
-    editedSql ?? params.sql,
-    undefined,
-  );
-  const onAbort = cancelQuery.bind(null, query);
-  context.signal?.addEventListener("abort", onAbort, { once: true });
+  const onAbort = () => {
+    query
+      .cancel()
+      .catch((error) =>
+        context.log.warn("Could not cancel a CLI query", error),
+      );
+  };
+
+  context.signal.addEventListener("abort", onAbort, { once: true });
+
   let results: NgQueryResult[];
   try {
     results = await query.execute();
   } catch (error) {
     const message: string = error?.message ?? String(error);
-    if (message === clientErrorMessages.readOnly) {
+    if (message === errorMessages.readOnly) {
       throw new CliError(
         "READ_ONLY",
         "The connection is in read only mode, so only statements that read data run. " +
           "Turn read only mode off in the connection settings to allow writes.",
       );
     }
+
     throw new CliError("QUERY_FAILED", message, {
       details: _.omitBy(
         {
@@ -233,10 +88,34 @@ export async function executeQuery(
       ),
     });
   } finally {
-    context.signal?.removeEventListener("abort", onAbort);
+    context.signal.removeEventListener("abort", onAbort);
   }
   return {
-    results: (results || []).map(formatQueryResult),
+    results: (results || []).map((result) => {
+      const rows = result.rows || [];
+      const fields = result.fields?.length
+        ? result.fields
+        : Object.keys(rows[0] || {}).map((name) => ({ id: name, name }));
+      const mapped = rows
+        .slice(0, globals.cli.maxQueryRows)
+        .map((row) =>
+          fields.map((field, index) =>
+            toJsonValue(Array.isArray(row) ? row[index] : row[field.id]),
+          ),
+        );
+      return {
+        command: result.command ?? null,
+        columns: fields.map((field) => field.name ?? field.id),
+        rows: mapped,
+        rowCount: mapped.length,
+        totalRowCount: result.truncated
+          ? (result.totalRowCount ?? rows.length)
+          : rows.length,
+        truncated: !!result.truncated || rows.length > globals.cli.maxQueryRows,
+        maxRows: globals.cli.maxQueryRows,
+        affectedRows: result.affectedRows ?? null,
+      };
+    }),
     editedSql,
   };
 }

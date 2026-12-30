@@ -12,6 +12,7 @@ import {
   type JSONRPCResponse,
 } from "json-rpc-2.0";
 import type { ZodObject, ZodType } from "zod";
+import type { Logger } from "./SocketServerPort";
 import { RpcErrorCode, expandMethod, isMessage } from "./protocol";
 import type {
   Disposable,
@@ -63,6 +64,11 @@ interface RespondOptions extends ServerParams {
 
 type Reply = (response: JSONRPCResponse | JSONRPCResponse[] | null) => void;
 
+export interface RpcServerOptions {
+  /** @default the console */
+  logger?: Logger;
+}
+
 export interface AddMethodOptions<Params> {
   paramsSchema?: ZodObject & ZodType<Params>;
   /** Fills each `{name}` in the method, such as `{ tabId: 3 }`. */
@@ -76,6 +82,7 @@ export class RpcServer<
   private readonly handlers = new Map<string, MethodMap[keyof MethodMap]>();
   private readonly paramsSchemas = new Map<string, ZodObject | undefined>();
   private readonly runningRequests = new Map<JSONRPCID, AbortController>();
+  protected readonly log: Logger;
   private readonly hooks: {
     [K in keyof RpcServerHooks]: RpcServerHooks[K][];
   } = {
@@ -92,7 +99,8 @@ export class RpcServer<
 
   private port?: Port;
 
-  constructor(port?: Port) {
+  constructor(port?: Port, options: RpcServerOptions = {}) {
+    this.log = options.logger ?? console;
     this.handleMessage = this.handleMessage.bind(this);
     this.respond = this.respond.bind(this);
     this.receiveRequest = this.receiveRequest.bind(this);
@@ -297,6 +305,7 @@ export class RpcServer<
       request,
       startedAt: Date.now(),
       signal: controller.signal,
+      log: this.log,
     };
     const signal = serverParams.signal;
     const cancelled = new JSONRPCErrorException(

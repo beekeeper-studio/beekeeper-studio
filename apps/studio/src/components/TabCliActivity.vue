@@ -126,7 +126,7 @@ import {
   createMenuItem,
 } from "@/lib/menu/tableMenu";
 import type { CliActivity } from "@/store/modules/CliModule";
-import type { ApprovedClientSnapshot } from "@/services/cliServer/types";
+import type { CliClientSnapshot } from "@/services/cliServer/types";
 
 interface Row {
   requestId: JSONRPCID;
@@ -193,7 +193,7 @@ export default Vue.extend({
     }),
     currentClientApproved(): boolean {
       return this.clients.some(
-        (client: ApprovedClientSnapshot) =>
+        (client: CliClientSnapshot) =>
           client.id === this.tab.context.clientId,
       );
     },
@@ -413,7 +413,7 @@ export default Vue.extend({
     },
     openClientActivity(clientId: string) {
       const client = this.clients.find(
-        (client: ApprovedClientSnapshot) => client.id === clientId,
+        (client: CliClientSnapshot) => client.id === clientId,
       );
       this.tab.context = { clientId: client.id, clientName: client.name };
       this.saveTab(this.tab);

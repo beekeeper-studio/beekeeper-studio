@@ -125,7 +125,9 @@ const markdownFormatters = {
     const foreignKeys = result.foreignKeys || [];
     return [
       "## Primary key",
-      primaryKeys.length ? primaryKeys.join(", ") : "None",
+      primaryKeys.length
+        ? primaryKeys.map((key) => key.columnName).join(", ")
+        : "None",
       "",
       "## Foreign keys",
       foreignKeys.length === 0
@@ -219,7 +221,7 @@ const markdownFormatters = {
         lines.push(
           table(
             r.columns,
-            r.rows.map((row) => r.columns.map((c) => row[c])),
+            r.rows,
           ),
         );
       }

@@ -62,7 +62,7 @@
       ...mapState("cli", ["pendingApproval", "clients"]),
       ...mapGetters("cli", ["approved", "runningCount"]),
       rendererMethods() {
-        return [{ method: "cli/clientsChanged", handler: this.setClients }];
+        return [{ method: "cli/setClients", handler: this.setClients }];
       },
       cliTooltip() {
         const count = this.clients.length;

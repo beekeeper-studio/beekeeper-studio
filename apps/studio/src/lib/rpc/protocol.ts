@@ -7,6 +7,7 @@ import {
   type JSONRPCRequest,
   type JSONRPCResponse,
 } from "json-rpc-2.0";
+import type { Logger } from "./SocketServerPort";
 
 export interface RequestOptions {
   /** Id for this request, so it can be cancelled with cancel(). Generated when left out. */
@@ -25,6 +26,7 @@ export interface RequestContext {
   request: JSONRPCRequest;
   /** When the server received the request, in ms since the epoch. */
   startedAt: number;
+  log: Logger;
 }
 
 export interface NodeMessagePort {

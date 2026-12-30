@@ -1,8 +1,7 @@
-import type { UpdateTabParams } from "@/cli/protocol";
+import { CliError, type UpdateTabParams } from "@/cli/protocol";
 import { z } from "zod";
 import { tabIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
-import { findQueryTab } from "../helpers";
 
 export const updateTabParamsSchema = z.object({
   token: tokenProp,
@@ -16,9 +15,16 @@ export async function updateTab(
   params: UpdateTabParams,
   context: CliRequestContext,
 ): Promise<void> {
-  const tab = await findQueryTab(context, params.tabId);
+  const tabs = await context.state.rendererClient.request("tabs/list", {});
+  const tab = tabs.find((t) => t.id === params.tabId);
+  if (tab?.tabType !== "query") {
+    throw new CliError(
+      "NOT_FOUND",
+      `No open query tab with id ${params.tabId}. List the open tabs to see their ids.`,
+    );
+  }
   await context.state.rendererClient.request("tabs/update", {
-    tabId: tab.id,
+    tabId: params.tabId,
     sql: params.sql,
   });
 }

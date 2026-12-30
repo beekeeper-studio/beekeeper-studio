@@ -1,22 +1,13 @@
 import { RpcServer } from "@/lib/rpc";
-import {
-  CliError,
-  QUERY_ACCESS_EXECUTION_TYPES,
-  WRITE_EXECUTION_TYPES,
-  type Access,
-  type MethodName,
-  type ApprovalRequester,
-  type RequestAccessParams,
-  type RequestAccessResult,
-  type OpenConnection,
-  type RevokeTokenParams,
-} from "@/cli/protocol";
+import { CliError, type MethodName } from "@/cli/protocol";
 import type { JSONRPCResponse } from "json-rpc-2.0";
 import { getConnectedStates, state } from "@/handlers/handlerState";
-import _ from "lodash";
-import { z } from "zod";
-import { tokenProp } from "@/cli/params";
 import type { AccessKey, CliRequestContext } from "./types";
+import {
+  requestAccess,
+  requestAccessParamsSchema,
+} from "./methods/requestAccess";
+import { revokeToken, revokeTokenParamsSchema } from "./methods/revokeToken";
 import {
   listOpenConnections,
   listOpenConnectionsParamsSchema,
@@ -86,9 +77,10 @@ import {
   deleteSavedQuery,
   deleteSavedQueryParamsSchema,
 } from "./methods/deleteSavedQuery";
-import { buildEndedEntry, buildStartedEntry, hashToken } from "./auditLog";
+import { FavoriteQuery } from "@/common/appdb/models/favorite_query";
+import { checkQuery } from "./checkQuery";
+import { buildEndedEntry, buildStartedEntry } from "./auditLog";
 import { redactMessage } from "@/lib/log/redact";
-import type { LogFunctions } from "@bksLogger";
 import type { CliServerOptions, PendingClient } from "./types";
 
 const PERMISSION_LABELS: Record<AccessKey, string> = {
@@ -119,43 +111,30 @@ const PERMISSION_LABELS: Record<AccessKey, string> = {
   deleteSavedQuery: "delete saved queries",
 };
 
-const requestAccessParamsSchema = z.object({
-  connection: z.string().optional(),
-  clientName: z.string().optional(),
-});
-
-const revokeTokenParamsSchema = z.object({ token: tokenProp });
-
 const TOKENLESS_METHODS: readonly string[] = [
   "listOpenConnections",
   "requestAccess",
 ] satisfies MethodName[];
 
-function normalizeClientName(raw: unknown): string {
-  const name = typeof raw === "string" ? raw.trim().slice(0, 100) : "";
-  return name || "Unknown client";
-}
-
 /** The socket server for bks. Refuses every call while the CLI is switched off, so bks can say so instead of finding nothing to talk to. */
 export class CliServer extends RpcServer {
   private readonly bksConfig: CliServerOptions["bksConfig"];
-  private readonly log?: LogFunctions;
   readonly pendingClients = new Map<string, PendingClient>();
 
   constructor(options: CliServerOptions) {
-    super(options.port);
+    super(options.port, options);
 
     this.bksConfig = options.bksConfig;
-    this.log = options.log;
     this.logActivityStarted = this.logActivityStarted.bind(this);
     this.logActivityEnded = this.logActivityEnded.bind(this);
     this.validateRequest = this.validateRequest.bind(this);
-    this.requestAccess = this.requestAccess.bind(this);
-    this.revokeToken = this.revokeToken.bind(this);
+    this.provideDependencies = this.provideDependencies.bind(this);
   }
 
   initialize(): void {
+    this.on("onRequest", this.provideDependencies);
     this.on("onRequest", this.identifyClient);
+    this.on("onRequest", this.provideCheckQuery);
     this.on("onRequest", this.logActivityStarted);
     this.on("afterRequest", this.logActivityEnded);
     this.on("beforeValidation", this.validateRequest);
@@ -240,10 +219,10 @@ export class CliServer extends RpcServer {
     this.addMethod("deleteSavedQuery", deleteSavedQuery, {
       paramsSchema: deleteSavedQueryParamsSchema,
     });
-    this.addMethod("requestAccess", this.requestAccess, {
+    this.addMethod("requestAccess", requestAccess, {
       paramsSchema: requestAccessParamsSchema,
     });
-    this.addMethod("revokeToken", this.revokeToken, {
+    this.addMethod("revokeToken", revokeToken, {
       paramsSchema: revokeTokenParamsSchema,
     });
   }
@@ -280,6 +259,12 @@ export class CliServer extends RpcServer {
     }
   }
 
+  private provideDependencies(context: CliRequestContext): void {
+    context.appdb = { FavoriteQuery };
+    context.connectedStates = getConnectedStates();
+    context.pendingClients = this.pendingClients;
+  }
+
   private identifyClient(context: CliRequestContext): void {
     const token = context.request.params?.["token"];
     if (token == null) {
@@ -298,12 +283,28 @@ export class CliServer extends RpcServer {
     context.state = state(client.connectionId);
   }
 
+  private provideCheckQuery(context: CliRequestContext): void {
+    if (!context.client) {
+      return;
+    }
+
+    context.checkQuery = (sql) =>
+      checkQuery(sql, context.state.connection.dialect, {
+        LISTING: context.client.access.executeQueryListing,
+        INFORMATION: context.client.access.executeQueryInformation,
+        MODIFICATION: context.client.access.executeQueryModification,
+        ANON_BLOCK: context.client.access.executeQueryAnonBlock,
+        TRANSACTION: "allow",
+        UNKNOWN: context.client.access.executeQueryUnknown,
+      });
+  }
+
   private logActivityStarted(context: CliRequestContext): void {
     const [entry] = redactMessage({
       data: [buildStartedEntry(context)],
     } as any).data;
     context.state?.rendererClient.notify("cli/activityStarted", entry);
-    this.log?.info(entry);
+    this.log.info(entry);
   }
 
   private logActivityEnded(
@@ -314,7 +315,7 @@ export class CliServer extends RpcServer {
       data: [buildEndedEntry(context, response)],
     } as any).data;
     context.state?.rendererClient.notify("cli/activityEnded", entry);
-    this.log?.info(entry);
+    this.log.info(entry);
   }
 
   private async requirePermission(
@@ -337,149 +338,6 @@ export class CliServer extends RpcServer {
           "in Beekeeper Studio (CLI icon at the bottom left), " +
           "then request access again.",
       );
-    }
-  }
-
-  /** Makes a token for the client once the user approves it on a connection. */
-  private async requestAccess(
-    params: RequestAccessParams,
-    context: CliRequestContext,
-  ): Promise<RequestAccessResult> {
-    const result = await listOpenConnections({}, context);
-    const all = result.connections;
-    const details = { connections: all };
-
-    if (all.length === 0) {
-      throw new CliError(
-        "NO_OPEN_CONNECTIONS",
-        "No database connection is open in Beekeeper Studio. " +
-          "Connect to a database there, then retry.",
-      );
-    }
-
-    let selected: OpenConnection;
-    if (params.connection) {
-      const needle = params.connection.trim().toLowerCase();
-      const matches = all.filter(
-        (item) =>
-          item.id === params.connection.trim() ||
-          item.name.toLowerCase() === needle,
-      );
-      if (matches.length === 0) {
-        throw new CliError(
-          "UNKNOWN_CONNECTION",
-          `No open connection is named "${params.connection}". ` +
-            "Pass the exact name or id of an open connection.",
-          { details },
-        );
-      }
-      if (matches.length > 1) {
-        throw new CliError(
-          "AMBIGUOUS_CONNECTION",
-          `${matches.length} open connections are named "${params.connection}". ` +
-            "Pass the id of one of them.",
-          { details },
-        );
-      }
-      selected = matches[0];
-    } else if (all.length === 1) {
-      selected = all[0];
-    } else {
-      throw new CliError(
-        "AMBIGUOUS_CONNECTION",
-        `${all.length} connections are open. Pass the name or id of one of them.`,
-        { details },
-      );
-    }
-
-    const pending = this.pendingClients.get(selected.id);
-    if (pending) {
-      throw new CliError(
-        "APPROVAL_PENDING",
-        `${pending.name} is already waiting for approval on "${selected.name}". ` +
-          "Request access again once that is answered.",
-      );
-    }
-
-    const token = `bks_${crypto.randomUUID()}`;
-    const clientName = normalizeClientName(params.clientName);
-    const requester: ApprovalRequester = {
-      token,
-      clientName,
-      connectionName: selected.name,
-      readOnlyMode: selected.readOnlyMode,
-    };
-
-    this.pendingClients.set(selected.id, { name: clientName });
-    let reply: Access | false;
-    try {
-      reply = await state(selected.id).rendererClient.request(
-        "cli/requestAccess",
-        { ...requester },
-        { signal: context.signal },
-      );
-    } catch (error) {
-      const code = error.data?.code;
-      if (code === "CONNECTION_CLOSED" || code === "APP_CLOSED") {
-        throw error;
-      }
-      reply = false;
-    } finally {
-      this.pendingClients.delete(selected.id);
-    }
-
-    if (!reply) {
-      throw new CliError(
-        "APPROVAL_DENIED",
-        `Approval for "${selected.name}" was denied for ${clientName}. ` +
-          "Request access again to ask again.",
-      );
-    }
-
-    const access: Access = { ...reply };
-    _.map(QUERY_ACCESS_EXECUTION_TYPES, (type, key) => {
-      if (selected.readOnlyMode && WRITE_EXECUTION_TYPES.includes(type)) {
-        access[key] = "deny";
-      }
-    });
-    const connectionState = state(selected.id);
-    const client = {
-      id: hashToken(token),
-      token,
-      name: clientName,
-      connectionId: selected.id,
-      access,
-      approvedAt: Date.now(),
-    };
-    connectionState.cliClients.push(client);
-    context.client = client;
-    connectionState.rendererClient?.notify(
-      "cli/clientsChanged",
-      connectionState.cliClients,
-    );
-    return { token, ...access };
-  }
-
-  private async revokeToken(
-    params: RevokeTokenParams,
-    _context: CliRequestContext,
-  ): Promise<void> {
-    this.revokeClient(params.token);
-  }
-
-  /** Removes the client's approval on every connection. */
-  revokeClient(token: string): void {
-    for (const connectionState of getConnectedStates()) {
-      const remaining = connectionState.cliClients.filter(
-        (client) => client.token !== token,
-      );
-      if (remaining.length !== connectionState.cliClients.length) {
-        connectionState.cliClients = remaining;
-        connectionState.rendererClient?.notify(
-          "cli/clientsChanged",
-          connectionState.cliClients,
-        );
-      }
     }
   }
 }

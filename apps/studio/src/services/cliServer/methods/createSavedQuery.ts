@@ -3,11 +3,9 @@ import type {
   SavedQueryResult,
 } from "@/cli/protocol";
 import { z } from "zod";
-import { FavoriteQuery } from "@/common/appdb/models/favorite_query";
-import globals from "@/common/globals";
 import { tokenProp } from "@/cli/params";
+import globals from "@/common/globals";
 import type { CliRequestContext } from "../types";
-import { loadSavedQuery } from "../helpers";
 
 export const createSavedQueryParamsSchema = z.object({
   token: tokenProp,
@@ -27,7 +25,7 @@ export async function createSavedQuery(
   params: CreateSavedQueryParams,
   context: CliRequestContext,
 ): Promise<SavedQueryResult> {
-  const query = new FavoriteQuery().withProps({
+  const query = new context.appdb.FavoriteQuery().withProps({
     title: params.title,
     text: params.text,
     excerpt: params.text.slice(0, globals.queryExcerptLength),
@@ -35,5 +33,5 @@ export async function createSavedQuery(
   });
   await query.save();
   context.state.rendererClient.notify("appdb/query/saved", { obj: query });
-  return { savedQuery: await loadSavedQuery(query.id) };
+  return { savedQuery: { ...query.toSummary(), text: query.text } };
 }

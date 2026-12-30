@@ -6,7 +6,7 @@ import type { CliRequestContext } from '@/services/cliServer/types'
 const now = new Date('2026-10-30T12:00:00.000Z')
 
 function call(method: JSONRPCRequest['method'], params: JSONRPCRequest['params'] = {}, durationMs = 1): CliRequestContext {
-  return { request: { jsonrpc: '2.0', id: '1', method, params }, startedAt: now.getTime() - durationMs, signal: new AbortController().signal }
+  return { request: { jsonrpc: '2.0', id: '1', method, params }, startedAt: now.getTime() - durationMs, signal: new AbortController().signal, log: console }
 }
 
 describe('buildEndedEntry', () => {

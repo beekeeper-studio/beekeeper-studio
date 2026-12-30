@@ -1,12 +1,12 @@
-import type {
-  SavedQueryResult,
-  UpdateSavedQueryParams,
+import {
+  CliError,
+  type SavedQueryResult,
+  type UpdateSavedQueryParams,
 } from "@/cli/protocol";
 import { z } from "zod";
 import { savedQueryIdProp, tokenProp } from "@/cli/params";
 import globals from "@/common/globals";
 import type { CliRequestContext } from "../types";
-import { findSavedQuery, loadSavedQuery } from "../helpers";
 
 export const updateSavedQueryParamsSchema = z
   .object({
@@ -33,7 +33,18 @@ export async function updateSavedQuery(
   params: UpdateSavedQueryParams,
   context: CliRequestContext,
 ): Promise<SavedQueryResult> {
-  const query = await findSavedQuery(params.id);
+  // text is not selected by default.
+  const query = await context.appdb.FavoriteQuery.createQueryBuilder("q")
+    .addSelect("q.text")
+    .where("q.id = :id", { id: params.id })
+    .getOne();
+  if (!query) {
+    throw new CliError(
+      "NOT_FOUND",
+      `No saved query with id ${params.id}. List the saved queries to see their ids.`,
+    );
+  }
+
   if (params.title !== undefined) {
     query.title = params.title;
   }
@@ -43,5 +54,6 @@ export async function updateSavedQuery(
   }
   await query.save();
   context.state.rendererClient.notify("appdb/query/saved", { obj: query });
-  return { savedQuery: await loadSavedQuery(params.id) };
+
+  return { savedQuery: { ...query.toSummary(), text: query.text } };
 }

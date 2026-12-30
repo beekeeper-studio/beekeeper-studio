@@ -3,7 +3,6 @@ import type {
   ConnectionsResult,
 } from "@/cli/protocol";
 import { z } from "zod";
-import { getConnectedStates } from "@/handlers/handlerState";
 import type { CliRequestContext } from "../types";
 import { connectionDisplayName } from "../helpers";
 
@@ -11,11 +10,10 @@ export const listOpenConnectionsParamsSchema = z.object({});
 
 export async function listOpenConnections(
   _params: ConnectionsParams,
-  _context: CliRequestContext,
+  context: CliRequestContext,
 ): Promise<ConnectionsResult> {
-  const connectedStates = getConnectedStates();
   return {
-    connections: connectedStates.map((state) => {
+    connections: context.connectedStates.map((state) => {
       const connectionType =
         state.usedConfig?.connectionType ||
         state.connection?.connectionType ||

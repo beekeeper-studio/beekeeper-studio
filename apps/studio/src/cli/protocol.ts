@@ -3,6 +3,7 @@ import type { ExecutionType } from "sql-query-identifier";
 import type {
   DatabaseEntity,
   ExtendedTableColumn,
+  PrimaryKeyColumn,
   Routine,
   TableFilter,
   TableIndex,
@@ -172,7 +173,7 @@ export interface ColumnsResult {
 }
 
 export interface KeysResult {
-  primaryKeys: string[];
+  primaryKeys: PrimaryKeyColumn[];
   foreignKeys: TableKey[];
 }
 
@@ -427,7 +428,8 @@ export interface BinaryValue {
 export interface StatementResult {
   command: string | null;
   columns: string[];
-  rows: Record<string, unknown>[];
+  /** One array per row, in the order of `columns`. */
+  rows: unknown[][];
   rowCount: number;
   totalRowCount: number;
   truncated: boolean;

@@ -286,14 +286,13 @@ async function init() {
   const cliServer = new CliServer({
     bksConfig: BksConfig,
     port: cliSocket,
-    log: cliLog,
+    logger: cliLog,
   });
   cliServer.initialize();
 
   context.pluginManager = pluginManager;
   context.themeManager = themeManager;
   context.cliSocket = cliSocket;
-  context.cliServer = cliServer;
   context.cliLogFilePath = cliLogFile.getFile().path;
 
   pluginManager.initialize().catch((e) => {

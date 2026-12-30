@@ -1,143 +1,10 @@
 import {
-  CliError,
-  type ActionAnswer,
-  type ActionRequest,
-  type SavedQuery,
+  type BinaryValue,
   type QueryTab,
   type Tab,
-  type TableFilterInput,
 } from "@/cli/protocol";
-import {
-  getFilters,
-  getRawFilter,
-  type TransportOpenTab,
-} from "@/common/transport/TransportOpenTab";
-import { FavoriteQuery } from "@/common/appdb/models/favorite_query";
+import type { TransportOpenTab } from "@/common/transport/TransportOpenTab";
 import type { State } from "@/handlers/handlerState";
-import _ from "lodash";
-import type { BasicDatabaseClient } from "@/lib/db/clients/BasicDatabaseClient";
-import type { DatabaseEntity } from "@/lib/db/models";
-import type { CliRequestContext } from "./types";
-
-export async function findEntity(
-  client: BasicDatabaseClient<any, any>,
-  name: string,
-  schema: string | undefined,
-): Promise<DatabaseEntity> {
-  const filter = { schema: schema ?? null };
-  const tables = await client.listTables(filter);
-  const views = await client.listViews(filter);
-  const materializedViews = await client.listMaterializedViews(filter);
-  const entities = [
-    ...tables.map((t) => ({
-      schema: t.schema || undefined,
-      name: t.name,
-      entityType: "table" as const,
-    })),
-    ...views.map((v) => ({
-      schema: v.schema || undefined,
-      name: v.name,
-      entityType: "view" as const,
-    })),
-    ...materializedViews.map((v) => ({
-      schema: v.schema || undefined,
-      name: v.name,
-      entityType: "materialized-view" as const,
-    })),
-  ];
-  let matches = entities.filter((e) => e.name === name);
-  if (matches.length === 0) {
-    const lowered = name.toLowerCase();
-    matches = entities.filter((e) => e.name.toLowerCase() === lowered);
-  }
-  if (matches.length === 0) {
-    const where = schema ? ` in schema "${schema}"` : "";
-    throw new CliError(
-      "NOT_FOUND",
-      `No table or view named "${name}"${where}. ` +
-        "List the tables or views to see the available names.",
-    );
-  }
-  if (matches.length > 1) {
-    const schemas = _.uniq(matches.map((e) => e.schema || "(none)"));
-    throw new CliError(
-      "AMBIGUOUS_ENTITY",
-      `"${name}" exists in more than one schema: ${schemas.join(", ")}. ` +
-        "Pass a schema to pick one.",
-    );
-  }
-
-  return matches[0];
-}
-
-/** Asks the user to allow running `sql`. Throws when they deny it. */
-export async function confirm(
-  context: CliRequestContext,
-  action: string,
-  sql: string,
-): Promise<ActionAnswer> {
-  const request: ActionRequest = {
-    clientName: context.client.name,
-    connectionName: connectionDisplayName(context.state),
-    action,
-    sql,
-  };
-  let answer: ActionAnswer;
-  try {
-    answer = await context.state.rendererClient.request(
-      "cli/confirmAction",
-      { ...request },
-      { signal: context.signal },
-    );
-  } catch (error) {
-    if (!context.signal?.aborted) {
-      throw error;
-    }
-    answer = { allowed: false };
-  }
-  if (!answer.allowed) {
-    throw new CliError(
-      "ACTION_DENIED",
-      `The request to ${action} was denied in Beekeeper Studio.`,
-    );
-  }
-  return answer;
-}
-
-export async function findSavedQuery(id: number): Promise<FavoriteQuery> {
-  // text is not selected by default.
-  const query = await FavoriteQuery.createQueryBuilder("q")
-    .addSelect("q.text")
-    .where("q.id = :id", { id })
-    .getOne();
-  if (!query) {
-    throw new CliError(
-      "NOT_FOUND",
-      `No saved query with id ${id}. List the saved queries to see their ids.`,
-    );
-  }
-  return query;
-}
-
-export async function loadSavedQuery(id: number): Promise<SavedQuery> {
-  const query = await findSavedQuery(id);
-  return { ...query.toSummary(), text: query.text };
-}
-
-export function connectionDisplayName(state: State): string {
-  const config = state.usedConfig;
-  if (config?.name) {
-    return config.name;
-  }
-  const type =
-    config?.connectionType || state.connection?.connectionType || "database";
-  const database = state.database || config?.defaultDatabase;
-  // The host is a placeholder for file based databases; the path says it all.
-  const location = state.dialectData?.localFile
-    ? database
-    : [config?.host, database].filter(Boolean).join("/");
-  return location ? `${type} ${location}` : `${type} ${state.id.slice(0, 8)}`;
-}
 
 /** Do not expose some data like SQL, filters, plugin's data, etc.. */
 export function normalizeTab(tab: TransportOpenTab): Tab | QueryTab {
@@ -163,67 +30,40 @@ export function normalizeTab(tab: TransportOpenTab): Tab | QueryTab {
   return result;
 }
 
-/** An open tab, by id. Throws NOT_FOUND when it is not open. */
-export async function findOpenTab(
-  context: CliRequestContext,
-  tabId: number,
-): Promise<Tab | QueryTab> {
-  const tabs = await context.state.rendererClient.request("tabs/list", {});
-
-  const tab = tabs.find((t) => t.id === tabId);
-  if (!tab) {
-    throw new CliError(
-      "NOT_FOUND",
-      `No open tab with id ${tabId}. List the open tabs to see their ids.`,
-    );
+/** JSON would otherwise write a Buffer as an array of bytes. */
+export function toJsonValue(value: unknown): unknown {
+  if (value instanceof ArrayBuffer) {
+    return {
+      type: "binary",
+      encoding: "hex",
+      data: Buffer.from(value).toString("hex"),
+    } satisfies BinaryValue;
   }
-
-  const result = normalizeTab(tab);
-
-  if (tab.tabType === "table") {
-    const filters = getRawFilter(tab) ?? getFilters(tab);
-    if (filters) result.filters = filters as TableFilterInput;
+  if (ArrayBuffer.isView(value)) {
+    return {
+      type: "binary",
+      encoding: "hex",
+      data: Buffer.from(
+        value.buffer,
+        value.byteOffset,
+        value.byteLength,
+      ).toString("hex"),
+    } satisfies BinaryValue;
   }
-
-  if (tab.tabType === "query") {
-    // A tab that was never shown has not loaded its saved query's text yet.
-    let sql = tab.unsavedQueryText;
-    if (sql == null && tab.queryId) {
-      sql = (await findSavedQuery(tab.queryId).catch(() => null))?.text;
-    }
-    return { ...result, type: "query", sql: sql ?? "" };
-  }
-
-  return result;
+  return value;
 }
 
-/** An open query tab, by id. Throws when it is not open or is another kind of tab. */
-export async function findQueryTab(
-  context: CliRequestContext,
-  tabId: number,
-): Promise<QueryTab> {
-  const tab = await findOpenTab(context, tabId);
-  if (tab.type !== "query") {
-    throw new CliError(
-      "NOT_FOUND",
-      `Tab ${tabId} is a ${tab.type} tab, not a query tab. ` +
-        "List the open tabs to see their types.",
-    );
+export function connectionDisplayName(state: State): string {
+  const config = state.usedConfig;
+  if (config?.name) {
+    return config.name;
   }
-  return tab as QueryTab;
-}
-
-export async function findTableTab(
-  context: CliRequestContext,
-  tabId: number,
-): Promise<Tab> {
-  const tab = await findOpenTab(context, tabId);
-  if (tab.type !== "table") {
-    throw new CliError(
-      "NOT_FOUND",
-      `Tab ${tabId} is a ${tab.type} tab, not a table tab. ` +
-        "List the open tabs to see their types.",
-    );
-  }
-  return tab;
+  const type =
+    config?.connectionType || state.connection?.connectionType || "database";
+  const database = state.database || config?.defaultDatabase;
+  // The host is a placeholder for file based databases; the path says it all.
+  const location = state.dialectData?.localFile
+    ? database
+    : [config?.host, database].filter(Boolean).join("/");
+  return location ? `${type} ${location}` : `${type} ${state.id.slice(0, 8)}`;
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { checkQuery } from "@/services/cliServer/methods/executeQuery";
+import { checkQuery } from "@/services/cliServer/checkQuery";
 
 const readOnly = {
   LISTING: "allow",

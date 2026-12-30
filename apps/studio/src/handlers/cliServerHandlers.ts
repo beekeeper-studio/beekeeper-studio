@@ -1,4 +1,5 @@
 import { context } from "@/handlers/handlerContext";
+import { state } from "@/handlers/handlerState";
 
 export interface ICliServerHandlers {
   "cliServer/revokeClient": (args: { sId: string; token: string; }) => Promise<void>;
@@ -6,8 +7,8 @@ export interface ICliServerHandlers {
 }
 
 export const CliServerHandlers: ICliServerHandlers = {
-  "cliServer/revokeClient": async function ({ token }) {
-    context.cliServer.revokeClient(token);
+  "cliServer/revokeClient": async function ({ sId, token }) {
+    state(sId).revokeCliClient(token);
   },
   "cliServer/logFilePath": async function () {
     return context.cliLogFilePath;

@@ -2,7 +2,7 @@ import type {
   CliActivityEnded,
   CliActivityStarted,
 } from "@/services/cliServer/auditLog";
-import type { ApprovedClientSnapshot } from "@/services/cliServer/types";
+import type { CliClientSnapshot } from "@/services/cliServer/types";
 import type { RequestContext } from "@/lib/rpc";
 import type {
   Access,
@@ -120,11 +120,11 @@ export interface RendererMethods {
     params: ApprovalRequester,
     context: RequestContext,
   ) => Promise<Access>;
-  "cli/confirmAction": (
+  "cli/confirmQuery": (
     params: ActionRequest,
     context: RequestContext,
   ) => Promise<ActionAnswer>;
   "cli/activityStarted": (entry: CliActivityStarted) => void;
   "cli/activityEnded": (entry: CliActivityEnded) => void;
-  "cli/clientsChanged": (clients: ApprovedClientSnapshot[]) => void;
+  "cli/setClients": (clients: CliClientSnapshot[]) => void;
 }

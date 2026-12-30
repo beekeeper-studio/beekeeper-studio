@@ -1,6 +1,9 @@
-import type { TableParams, KeysResult } from "@/cli/protocol";
-import { z } from "zod";
+import {
+  type KeysResult,
+  type TableParams,
+} from "@/cli/protocol";
 import _ from "lodash";
+import { z } from "zod";
 import { schemaProp, tableProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 
@@ -24,7 +27,7 @@ export async function getTableKeys(
     schema,
   );
   return {
-    primaryKeys: _.sortBy(primaryKeys, "position").map((key) => key.columnName),
+    primaryKeys: _.sortBy(primaryKeys, "position"),
     foreignKeys,
   };
 }
