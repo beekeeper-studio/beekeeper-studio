@@ -20,6 +20,16 @@ You can open the Saved Queries panel by clicking the Saved Queries icon at the s
 
 ![Opening Saved Queries](../../assets/images/saving-queries-2.gif)
 
+## Query edit history
+
+Beekeeper Studio keeps a version history of every saved query. Right-click the query in the Saved Queries panel and choose **View Edit History**.
+
+Versions are listed newest first, grouped by how long ago they were saved. Select one to see its text, and tick **Highlight changes** to diff it against the version saved before it. A version that only renamed the query says *Changed the title to "…"* instead of showing a diff.
+
+**Restore this version** replaces the query with that version, which is recorded as a new entry, so restoring can be undone the same way. Unsaved edits in the open tab are listed as their own entry until you save.
+
+In a cloud workspace each version also shows who saved it, and restoring needs write access to the query. History belongs to the saved query, and is deleted along with it.
+
 ## Import SQL files
 
 To import query files, you can click the import button, and then click `Import .sql files`. Or click `File > Import SQL Files`. It accepts multiple files of `.sql` or any text file format. Be aware that this will make a copy of your file to your Saved Queries. Any changes from the original files will not be reflected in Beekeepe Studio.
