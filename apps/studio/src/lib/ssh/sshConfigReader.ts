@@ -69,6 +69,20 @@ function resolveIncludePattern(pattern: string, includeRoot: string): string {
   return path.isAbsolute(expanded) ? expanded : path.join(includeRoot, expanded);
 }
 
+// Like ssh(1), an Include line takes one or more paths separated by
+// whitespace, a path in double quotes may contain spaces, and an unquoted
+// argument starting with `#` begins a comment. A `#` inside a path is kept.
+function splitIncludeArguments(value: string): string[] {
+  const args: string[] = [];
+  for (const match of value.matchAll(/"([^"]*)"|(\S+)/g)) {
+    const [, quoted, unquoted] = match;
+    if (unquoted?.startsWith("#")) break;
+    const arg = quoted ?? unquoted;
+    if (arg) args.push(arg);
+  }
+  return args;
+}
+
 // Display ~/.ssh/config instead of the absolute path when it's under home.
 function tildify(p: string): string {
   const home = os.homedir();
@@ -122,37 +136,37 @@ export function readSshConfig(
 
   // Expanded in place so ordering holds. Nested Includes are not expanded.
   const includeRegex = /^Include[ \t]+(.+)$/gim;
-  const expandedConfig = rootConfig.content.replace(includeRegex, (_, rawPattern) => {
-    // The leading whitespace keeps a `#` inside a filename intact.
-    const pattern = rawPattern.replace(/\s+#.*$/, "").trim();
+  const expandedConfig = rootConfig.content.replace(includeRegex, (_, rawArguments: string) => {
     let combinedConfig = "";
 
-    // A bad include must not take down the rest of the config.
-    let matchedEntries: fs.Dirent[];
-    try {
-      matchedEntries = fs
-        .globSync(resolveIncludePattern(pattern, includeRoot), {
-          withFileTypes: true,
-        })
-        .filter((entry) => !entry.isDirectory());
-    } catch (err) {
-      log.warn(`Ignoring Include ${pattern}: ${err.message}`);
-      warnings.push({
-        code: "invalid",
-        message: `Include ${pattern} could not be expanded and was ignored.`,
-      });
-      return "";
-    }
-
-    for (const entry of matchedEntries) {
-      const filePath = path.join(entry.parentPath, entry.name);
-      const includedFile = readConfigFile(filePath);
-
-      if (includedFile.warning) {
-        warnings.push(includedFile.warning);
+    for (const pattern of splitIncludeArguments(rawArguments)) {
+      // A bad include must not take down the rest of the config.
+      let matchedEntries: fs.Dirent[];
+      try {
+        matchedEntries = fs
+          .globSync(resolveIncludePattern(pattern, includeRoot), {
+            withFileTypes: true,
+          })
+          .filter((entry) => !entry.isDirectory());
+      } catch (err) {
+        log.warn(`Ignoring Include ${pattern}: ${err.message}`);
+        warnings.push({
+          code: "invalid",
+          message: `Include ${pattern} could not be expanded and was ignored.`,
+        });
+        continue;
       }
 
-      combinedConfig += includedFile.content + "\n";
+      for (const entry of matchedEntries) {
+        const filePath = path.join(entry.parentPath, entry.name);
+        const includedFile = readConfigFile(filePath);
+
+        if (includedFile.warning) {
+          warnings.push(includedFile.warning);
+        }
+
+        combinedConfig += includedFile.content + "\n";
+      }
     }
 
     return combinedConfig;

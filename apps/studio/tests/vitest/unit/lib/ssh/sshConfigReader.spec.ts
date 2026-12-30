@@ -286,6 +286,31 @@ Host myserver
       expect(readSshConfig("work", configPath).host).toBe("work.example.com");
     });
 
+    // ssh_config(5): an Include line may name several files.
+    it("includes every path listed on one Include line", () => {
+      const { write } = configDir();
+      write("conf.d/alpha.conf", `Host alpha\n  HostName alpha.example.com`);
+      write("conf.d/beta.conf", `Host beta\n  HostName beta.example.com`);
+      const configPath = write(
+        "config",
+        `Include conf.d/alpha.conf conf.d/beta.conf # work hosts`
+      );
+
+      expect(readSshConfig("alpha", configPath).host).toBe("alpha.example.com");
+      expect(readSshConfig("beta", configPath).host).toBe("beta.example.com");
+    });
+
+    it("includes a quoted path that contains a space", () => {
+      const { dir, write } = configDir();
+      fs.mkdirSync(path.join(dir, "my hosts"));
+      write("my hosts/work.conf", `Host work\n  HostName work.example.com`);
+      const configPath = write("config", `Include "my hosts/work.conf"`);
+
+      expect(readSshConfig("work", configPath)).toEqual({
+        host: "work.example.com",
+      });
+    });
+
     // An untrusted fragment can inject `Match exec` just as the root config can.
     itPosix("ignores an untrusted included file but keeps the rest", () => {
       const { dir, write } = configDir();
