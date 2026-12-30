@@ -1,10 +1,5 @@
-import type {
-  Column,
-  TableParams,
-  ColumnsResult,
-} from "@/cli/protocol";
+import type { TableParams, ColumnsResult } from "@/cli/protocol";
 import { z } from "zod";
-import _ from "lodash";
 import type { ExtendedTableColumn } from "@/lib/db/models";
 import { schemaProp, tableProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
@@ -21,25 +16,7 @@ export async function listTableColumns(
         table.schema,
       )
     : context.state.connection.listTableColumns(table.name, table.schema));
-  const mapped = columns.map((column) => {
-    const extended = column as Partial<ExtendedTableColumn>;
-    return _.omitBy(
-      {
-        name: column.columnName,
-        dataType: column.dataType,
-        nullable: extended.nullable,
-        defaultValue: extended.defaultValue,
-        primaryKey: extended.primaryKey,
-        comment: extended.comment,
-        ordinalPosition: extended.ordinalPosition,
-        generated: extended.generated,
-        array: extended.array,
-        enumValues: extended.enumValues,
-      },
-      _.isUndefined,
-    ) as Column;
-  });
-  return { ...table, columns: mapped };
+  return { ...table, columns: columns as ExtendedTableColumn[] };
 }
 
 export const listTableColumnsParamsSchema = z.object({

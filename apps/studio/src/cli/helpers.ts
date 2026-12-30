@@ -8,7 +8,8 @@ import {
   Option,
 } from "@commander-js/extra-typings";
 import { isUsageError, isCancelError } from "@beekeeperstudio/rpc";
-import { isCliError, type CliError, type TableFilter } from "./protocol";
+import { isCliError, type CliError } from "./protocol";
+import type { TableFilter } from "@/lib/db/models";
 
 export function savedQueryId(value: string): number {
   const id = Number(value);

@@ -6,7 +6,7 @@ import type { ApprovedClientSnapshot } from "@/services/cliServer/types";
 import type { RequestContext } from "@beekeeperstudio/rpc";
 import type {
   Access,
-  TabType,
+  OpenableTabType,
   TableFilterInput,
   QueryTabResult,
   TableTabData,
@@ -22,7 +22,7 @@ import type { TransportOpenTab } from "@/common/transport/TransportOpenTab";
 
 /** What the renderer is asked to open. */
 export interface OpenTabParams {
-  tab: TabType;
+  tab: OpenableTabType;
   sql?: string;
 }
 

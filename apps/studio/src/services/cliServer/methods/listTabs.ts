@@ -2,7 +2,7 @@ import type { TabsParams, TabsResult } from "@/cli/protocol";
 import { z } from "zod";
 import { tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
-import { toTabSummary } from "../helpers";
+import { normalizeTab } from "../helpers";
 
 export async function listTabs(
   _params: TabsParams,
@@ -13,7 +13,7 @@ export async function listTabs(
     "tabs/list",
     {},
   );
-  return { tabs: tabs.map(toTabSummary) };
+  return { tabs: tabs.map(normalizeTab) };
 }
 
 export const listTabsParamsSchema = z.object({ token: tokenProp });

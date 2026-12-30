@@ -251,6 +251,7 @@ export interface Routine extends DatabaseEntity {
   returnType: string;
   returnTypeLength?: number;
   routineParams?: RoutineParam[];
+  /** Whether the user pinned it in the sidebar. Set by Vuex. (FIXME it might not be used) */
   pinned?: boolean;
   type: RoutineType;
 }

@@ -3,11 +3,9 @@ import {
   type ActionAnswer,
   type ActionRequest,
   type SavedQuery,
-  type Entity,
   type TableParams,
-  type TableResult,
+  type QueryTab,
   type Tab,
-  type TabSummary,
   type TableFilterInput,
 } from "@/cli/protocol";
 import {
@@ -19,6 +17,7 @@ import { FavoriteQuery } from "@/common/appdb/models/favorite_query";
 import type { State } from "@/handlers/handlerState";
 import _ from "lodash";
 import type { BasicDatabaseClient } from "@/lib/db/clients/BasicDatabaseClient";
+import type { DatabaseEntity } from "@/lib/db/models";
 import type { CliRequestContext } from "./types";
 
 export const EXCERPT_LENGTH = 250;
@@ -31,7 +30,7 @@ export const CHANGE_ACCESS_HINT =
 export async function findTable(
   params: TableParams,
   context: CliRequestContext,
-): Promise<TableResult> {
+): Promise<DatabaseEntity> {
   const found = await findEntity(
     context.state.connection,
     params.name,
@@ -48,7 +47,7 @@ export async function findEntity(
   client: BasicDatabaseClient<any, any>,
   name: string,
   schema: string | undefined,
-): Promise<Entity> {
+): Promise<DatabaseEntity> {
   const filter = { schema: schema ?? null };
   const tables = await client.listTables(filter);
   const views = await client.listViews(filter);
@@ -167,9 +166,9 @@ export function connectionDisplayName(state: State): string {
 
 export const LIST_TABS_HINT = "Run `bks tab list` to see the open tabs.";
 
-/** An open tab as the CLI describes it in a list. */
-export function toTabSummary(tab: TransportOpenTab): TabSummary {
-  const summary: TabSummary = {
+/** Do not expose some data like SQL, filters, plugin's data, etc.. */
+export function normalizeTab(tab: TransportOpenTab): Tab | QueryTab {
+  const result: Tab = {
     id: tab.id,
     type: tab.tabType,
     title: tab.title,
@@ -178,22 +177,24 @@ export function toTabSummary(tab: TransportOpenTab): TabSummary {
   };
 
   if (tab.tabType === "table" || tab.tabType === "table-properties") {
-    summary.name = tab.tableName;
-    if (tab.schemaName) summary.schema = tab.schemaName;
+    result.name = tab.tableName;
+    if (tab.schemaName) {
+      result.schema = tab.schemaName;
+    }
   }
 
   if (tab.tabType === "query" && tab.queryId) {
-    summary.savedQueryId = tab.queryId;
+    return { ...result, type: "query", savedQueryId: tab.queryId };
   }
 
-  return summary;
+  return result;
 }
 
 /** An open tab, by id. Throws NOT_FOUND when it is not open. */
 export async function findOpenTab(
   context: CliRequestContext,
   tabId: number,
-): Promise<Tab> {
+): Promise<Tab | QueryTab> {
   const tabs = await context.state.rendererClient.request(
     "tabs/list",
     {},
@@ -206,7 +207,7 @@ export async function findOpenTab(
     });
   }
 
-  const result: Tab = toTabSummary(tab);
+  const result = normalizeTab(tab);
 
   if (tab.tabType === "table") {
     const filters = getRawFilter(tab) ?? getFilters(tab);
@@ -219,7 +220,7 @@ export async function findOpenTab(
     if (sql == null && tab.queryId) {
       sql = (await findSavedQuery(tab.queryId).catch(() => null))?.text;
     }
-    result.sql = sql ?? "";
+    return { ...result, type: "query", sql: sql ?? "" };
   }
 
   return result;
@@ -229,7 +230,7 @@ export async function findOpenTab(
 export async function findQueryTab(
   context: CliRequestContext,
   tabId: number,
-): Promise<Tab> {
+): Promise<QueryTab> {
   const tab = await findOpenTab(context, tabId);
   if (tab.type !== "query") {
     throw new CliError(
@@ -238,7 +239,7 @@ export async function findQueryTab(
       { hint: LIST_TABS_HINT },
     );
   }
-  return tab;
+  return tab as QueryTab;
 }
 
 export async function findTableTab(

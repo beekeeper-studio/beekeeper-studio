@@ -5,7 +5,6 @@ import type {
   ViewsResult,
   MaterializedViewsResult,
   RoutinesResult,
-  Entity,
   QueryResult,
   SavedQueriesResult,
   SchemasResult,
@@ -13,11 +12,11 @@ import type {
   KeysResult,
   IndexesResult,
   TriggersResult,
-  TableResult,
   TabsResult,
 } from "./protocol";
+import type { DatabaseEntity } from "@/lib/db/models";
 
-function entityList(entities: Entity[] = [], empty: string): string {
+function entityList(entities: DatabaseEntity[] = [], empty: string): string {
   if (entities.length === 0) {
     return empty;
   }
@@ -45,7 +44,7 @@ function cell(value: unknown): string {
     .replace(/\r\n|\r|\n/g, "<br>");
 }
 
-function tableSection(result: TableResult, ...body: string[]): string {
+function tableSection(result: DatabaseEntity, ...body: string[]): string {
   const fullName = result.schema
     ? `${result.schema}.${result.name}`
     : result.name;
@@ -112,7 +111,7 @@ const markdownFormatters = {
       routines.map((r) => [
         r.schema ?? "",
         r.name,
-        r.routineType ?? "",
+        r.type ?? "",
         r.returnType ?? "",
       ]),
     );
@@ -128,7 +127,7 @@ const markdownFormatters = {
         : table(
             ["Name", "Type", "Nullable", "Default"],
             columns.map((c) => [
-              c.name,
+              c.columnName,
               c.dataType,
               c.nullable === undefined ? "" : yesNo(c.nullable),
               c.defaultValue ?? "",

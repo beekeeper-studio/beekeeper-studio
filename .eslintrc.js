@@ -144,10 +144,15 @@ module.exports = {
             {
               "group": ["electron", "electron/*", "@electron/*"],
               "message": "src/cli runs outside electron."
-            },
+            }
+          ]
+        }],
+        "@typescript-eslint/no-restricted-imports": ["error", {
+          "patterns": [
             {
               "group": ["@/*", "!@/cli", "!@/cli/*", "@commercial/*", "@shared/*", "@bksLogger", "assets/*", "../*", "!../..", "../../*", "!../../package.json"],
-              "message": "src/cli must not import app code; it talks to the app over its socket."
+              "message": "src/cli must not import app code, except types;",
+              "allowTypeImports": true
             }
           ]
         }]

@@ -2,9 +2,9 @@ import {
   CliError,
   type OpenTabResult,
   type OpenTableTabParams,
-  type TableFilter,
   type TableFilterInput,
 } from "@/cli/protocol";
+import type { TableFilter } from "@/lib/db/models";
 import { z } from "zod";
 import _ from "lodash";
 import { TableFilterSymbols } from "@/lib/db/types";

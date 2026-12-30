@@ -10,15 +10,7 @@ export async function listRoutines(
   const routines = await context.state.connection.listRoutines({
     schema: params.schema ?? null,
   });
-  return {
-    routines: routines.map((r) => ({
-      schema: r.schema || undefined,
-      name: r.name,
-      entityType: "routine" as const,
-      routineType: r.type,
-      returnType: r.returnType,
-    })),
-  };
+  return { routines };
 }
 
 export const listRoutinesParamsSchema = z.object({

@@ -1,24 +1,21 @@
 import { JSONRPCErrorException } from "json-rpc-2.0";
 import type { ExecutionType } from "sql-query-identifier";
+import type {
+  DatabaseEntity,
+  ExtendedTableColumn,
+  Routine,
+  TableFilter,
+  TableIndex,
+  TableTrigger,
+} from "@/lib/db/models";
+import type { TabType } from "@/common/transport/TransportOpenTab";
+import type { TableKey } from "@shared/lib/dialects/models";
 
 export type MethodName = keyof Methods;
 
-export type EntityType = "table" | "view" | "materialized-view" | "routine";
-
 export const TAB_TYPES = ["query"] as const;
 
-export type TabType = (typeof TAB_TYPES)[number];
-
-/** One row of a table tab's filter builder. */
-export interface TableFilter {
-  field: string;
-  /** An operator the filter builder offers, such as "=" or "not in". */
-  type: string;
-  /** A list for "in" and "not in". Left out for "is" and "is not" (null checks). */
-  value?: string | string[];
-  /** How this row joins the one before it. Defaults to AND. */
-  op?: "AND" | "OR";
-}
+export type OpenableTabType = (typeof TAB_TYPES)[number];
 
 /** Builder rows, or a raw condition such as `name like 'A%'`. */
 export type TableFilterInput = string | TableFilter[];
@@ -133,7 +130,7 @@ export interface TablesParams {
 }
 
 export interface TablesResult {
-  tables: Entity[];
+  tables: DatabaseEntity[];
 }
 
 export interface ViewsParams {
@@ -142,7 +139,7 @@ export interface ViewsParams {
 }
 
 export interface ViewsResult {
-  views: Entity[];
+  views: DatabaseEntity[];
 }
 
 export interface MaterializedViewsParams {
@@ -151,7 +148,7 @@ export interface MaterializedViewsParams {
 }
 
 export interface MaterializedViewsResult {
-  materializedViews: Entity[];
+  materializedViews: DatabaseEntity[];
 }
 
 export interface RoutinesParams {
@@ -170,36 +167,29 @@ export interface TableParams {
   schema?: string;
 }
 
-/** The table or view a table method was answered for. */
-export interface TableResult {
-  schema?: string;
-  name: string;
-  entityType: EntityType;
-}
-
-export interface ColumnsResult extends TableResult {
-  columns: Column[];
+export interface ColumnsResult extends DatabaseEntity {
+  columns: ExtendedTableColumn[];
 }
 
 /** Empty for views. */
-export interface KeysResult extends TableResult {
+export interface KeysResult extends DatabaseEntity {
   primaryKeys: string[];
-  foreignKeys: ForeignKey[];
+  foreignKeys: TableKey[];
 }
 
 /** Empty for views. */
-export interface IndexesResult extends TableResult {
-  indexes: Index[];
+export interface IndexesResult extends DatabaseEntity {
+  indexes: TableIndex[];
 }
 
 /** Empty for views. */
-export interface TriggersResult extends TableResult {
-  triggers: Trigger[];
+export interface TriggersResult extends DatabaseEntity {
+  triggers: TableTrigger[];
 }
 
 export interface OpenTabParams {
   token: string;
-  tab: TabType;
+  tab: OpenableTabType;
   /** SQL to prefill a query tab with. */
   sql?: string;
 }
@@ -224,12 +214,9 @@ export interface SwitchTabParams {
   tabId: number;
 }
 
-/** The kind of an open tab, as the app names it, e.g. "query", "table", "table-properties". */
-export type OpenTabType = string;
-
-export interface TabSummary {
+export interface Tab {
   id: number;
-  type: OpenTabType;
+  type: TabType;
   title: string;
   /** Whether it is the tab on screen. */
   active: boolean;
@@ -238,15 +225,14 @@ export interface TabSummary {
   /** Table and table structure tabs. */
   name?: string;
   schema?: string;
-  /** Query tabs opened from a saved query. */
-  savedQueryId?: number;
+  /** The filter of a table tab. Left out by listTabs. */
+  filters?: TableFilterInput;
 }
 
-export interface Tab extends TabSummary {
-  /** The SQL in the editor of a query tab. */
+export interface QueryTab extends Tab {
+  type: "query";
+  savedQueryId?: number;
   sql?: string;
-  /** The filter of a table tab. */
-  filters?: TableFilterInput;
 }
 
 export interface TabsParams {
@@ -254,7 +240,7 @@ export interface TabsParams {
 }
 
 export interface TabsResult {
-  tabs: TabSummary[];
+  tabs: (Tab | QueryTab)[];
 }
 
 export interface TabParams {
@@ -263,7 +249,7 @@ export interface TabParams {
 }
 
 export interface TabResult {
-  tab: Tab;
+  tab: Tab | QueryTab;
 }
 
 export interface OpenTableTabParams {
@@ -434,31 +420,6 @@ export interface OpenConnection {
   readOnlyMode: boolean;
 }
 
-export interface Entity {
-  schema?: string;
-  name: string;
-  entityType: EntityType;
-}
-
-export interface Routine extends Entity {
-  /** function, procedure, ... */
-  routineType?: string;
-  returnType?: string;
-}
-
-export interface Column {
-  name: string;
-  dataType: string;
-  nullable?: boolean;
-  defaultValue?: string | null;
-  primaryKey?: boolean;
-  comment?: string;
-  ordinalPosition?: number;
-  generated?: boolean;
-  array?: boolean;
-  enumValues?: string[];
-}
-
 /** A binary cell value, which JSON has no type for. */
 export interface BinaryValue {
   type: "binary";
@@ -476,46 +437,6 @@ export interface StatementResult {
   /** The row cap that applied, so a truncated result is self-explanatory. */
   maxRows: number;
   affectedRows: number | null;
-}
-
-export interface IndexColumn {
-  name: string;
-  order?: string | number;
-  prefix?: number | null;
-}
-
-export interface Index {
-  id: string;
-  table: string;
-  schema: string;
-  name: string;
-  columns: IndexColumn[];
-  unique: boolean;
-  primary: boolean;
-  nullsNotDistinct?: boolean;
-}
-
-export interface ForeignKey {
-  constraintName?: string;
-  fromSchema: string;
-  fromTable: string;
-  fromColumn: string | string[];
-  toSchema: string;
-  toTable: string;
-  toColumn: string | string[];
-  onUpdate?: string;
-  onDelete?: string;
-  isComposite: boolean;
-}
-
-export interface Trigger {
-  name: string;
-  timing: string;
-  manipulation: string;
-  action: string;
-  condition: string | null;
-  table: string;
-  schema?: string;
 }
 
 export type ErrorCode =
