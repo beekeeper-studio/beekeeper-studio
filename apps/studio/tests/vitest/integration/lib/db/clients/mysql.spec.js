@@ -521,6 +521,31 @@ function testWith(tag, socket = false, readonly = false, image = 'mysql', option
         expect(result[0].score).toBe(0)
       })
 
+      it("Should reorder columns while preserving an empty string DEFAULT", async () => {
+        if (readonly) return;
+
+        await util.knex.schema.raw(`
+          CREATE TABLE column_reorder_test (
+            id INT PRIMARY KEY,
+            email VARCHAR(100),
+            nickname VARCHAR(50) DEFAULT ''
+          )
+        `)
+        const [id, email, nickname] = await util.connection.listTableColumns("column_reorder_test")
+
+        await util.connection.alterTable({
+          table: "column_reorder_test",
+          reorder: {
+            oldOrder: [id, email, nickname],
+            newOrder: [id, nickname, email]
+          }
+        })
+
+        await util.knex("column_reorder_test").insert({ id: 1, email: "sam@example.com" })
+        const [row] = await util.knex("column_reorder_test").select()
+        expect(row.nickname).toBe("")
+      })
+
       it("Should reorder columns while preserving AUTO_INCREMENT", async () => {
         if (readonly) return;
 
@@ -1395,6 +1420,30 @@ function testWith(tag, socket = false, readonly = false, image = 'mysql', option
 
         // Verify character set is preserved
         expect(alteredColumns[1].characterSet).toBe("utf8mb4")
+      })
+
+      it("Should alter column name while preserving an empty string DEFAULT", async () => {
+        if (readonly) return;
+
+        await util.knex.schema.raw(`
+          CREATE TABLE column_alter_test (
+            id INT PRIMARY KEY,
+            nickname VARCHAR(50) DEFAULT ''
+          )
+        `)
+
+        await util.connection.alterTable({
+          table: "column_alter_test",
+          alterations: [{
+            changeType: "columnName",
+            columnName: "nickname",
+            newValue: "handle",
+          }],
+        })
+
+        await util.knex("column_alter_test").insert({ id: 1 })
+        const [row] = await util.knex("column_alter_test").select()
+        expect(row.handle).toBe("")
       })
 
       it("Should alter nullable status while preserving generated column expression", async () => {
