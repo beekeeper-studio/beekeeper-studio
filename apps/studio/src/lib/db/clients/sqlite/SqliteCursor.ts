@@ -22,6 +22,8 @@ export class SqliteCursor extends BeeCursor {
       this.usingExternalConnection = true;
       this.database = database;
     }
+    // Read integers as BigInt, like SqliteClient does, so int64s keep every digit
+    this.database.defaultSafeIntegers(true);
     this._prepareStatement(query);
   }
 

@@ -7,6 +7,7 @@ import tmp from "tmp";
 import { runCommonTests, runReadOnlyTests } from "@tests/vitest/integration/lib/db/clients/all";
 import knex from "knex";
 import Client_BetterSQLite3 from "knex/lib/dialects/better-sqlite3/index.js";
+import { Mutators } from "@/lib/data/tools";
 
 const TEST_VERSIONS = [
   { mode: "memory", readOnly: false },
@@ -209,6 +210,29 @@ function testWith(options) {
         })
         test("value inserted into UNSIGNED BIGINT column should ==== the value selected back out", async () => {
           await Bug1399TestUnsignedBigInt(row)
+        })
+
+        // The table view sends back the primary key it shows, after the mutator
+        test("edits and deletes hit the row that was picked, not one with a similar id", async () => {
+          await util.knex.schema.raw("CREATE TABLE bigpk(id INTEGER PRIMARY KEY, name TEXT)")
+          await util.knex.schema.raw("INSERT INTO bigpk VALUES (9007199254740992, 'a'), (9007199254740993, 'b'), (9007199254740995, 'c')")
+
+          const mutate = Mutators.resolveTabulatorMutator("INTEGER", "sqlite")
+          const { result } = await util.connection.selectTop("bigpk", 0, 10, [], [])
+          const idOf = (name) => mutate(result.find((r) => r.name === name).id)
+          const key = (name) => ({ table: "bigpk", primaryKeys: [{ column: "id", value: idOf(name) }] })
+
+          await util.connection.applyChanges({
+            inserts: [],
+            updates: [{ ...key("b"), column: "name", value: "edited" }],
+            deletes: [key("c")],
+          })
+
+          const rows = await util.knex.select(util.knex.raw("CAST(id AS TEXT) AS id"), "name").from("bigpk").orderBy("bigpk.id")
+          expect(rows).toEqual([
+            { id: "9007199254740992", name: "a" },
+            { id: "9007199254740993", name: "edited" },
+          ])
         })
       })
 
