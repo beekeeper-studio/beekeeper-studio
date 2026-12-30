@@ -80,8 +80,7 @@
   import { FieldDescriptor, FieldEditData, FieldReadOnlyReasonStr, NgQueryResult, TableUpdate } from '@/lib/db/models'
   import { CellComponent, RangeComponent, RowComponent } from 'tabulator-tables'
   import { PropType } from 'vue'
-  import { safeSqlFormat } from '@/common/utils'
-  import { isBksInternalColumn, stringToTypedArray } from '@/common/utils'
+  import { isBksInternalColumn, safeSqlFormat, stringToTypedArray } from '@/common/utils'
 
   const log = rawLog.scope('ResultTable');
 
@@ -1122,7 +1121,12 @@
         } else {
           await this.$native.clipboard.writeText(
             Papa.unparse(
-              { fields: header, data: rows },
+              {
+                fields: header,
+                data: rows.map((row) =>
+                  row.map((v) => (v && typeof v === 'object' ? JSON.stringify(v) : v))
+                )
+              },
               { delimiter: "\t", quotes: true, escapeFormulae: true }
             )
           )
