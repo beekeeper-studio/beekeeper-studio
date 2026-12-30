@@ -21,7 +21,8 @@ export class MySqlChangeBuilder extends ChangeBuilderBase {
 
   defaultValue(defaultValue, isGenerated: boolean = false) {
     // MySQL is a cluster when it comes to default values.
-    if (!defaultValue) return null
+    if (_.isNil(defaultValue)) return null
+    if (defaultValue === '') return "''"
     if (defaultValue === 'CURRENT_TIMESTAMP') return defaultValue
     if (defaultValue.toString().startsWith('(')) return defaultValue
     // string, already quoted
@@ -85,6 +86,22 @@ export class MySqlChangeBuilder extends ChangeBuilderBase {
     return MySqlChangeBuilder.CHARSET_TYPES.has(firstTwoWords)
   }
 
+  // '' is a real default only if the column already has it. Otherwise it's a
+  // cleared field in the editor, which means the column should have no default.
+  // Most other types can't default to '' in MySQL (TEXT, numbers, dates), so a
+  // change to one of those drops it.
+  private keepsEmptyDefault(existing: ExtendedTableColumn | undefined, dataType: string): boolean {
+    if (existing?.defaultValue !== '') return false
+    if (existing.dataType === dataType) return true
+    if (/^\s*enum\b/i.test(dataType)) {
+      // Match comments too, so that quotes inside them don't count as members.
+      const tokens: string[] = dataType.match(/\/\*.*?\*\/|'(?:[^'\\]|''|\\.)*'|"(?:[^"\\]|""|\\.)*"/gs) ?? []
+      // MySQL strips trailing spaces from members, so ' ' is '' too.
+      return tokens.some((token) => /^(['"]) *\1$/.test(token))
+    }
+    return /^\s*((national\s+)?n?(var)?(char|binary)|set\b)/i.test(dataType)
+  }
+
   ddl(existing: ExtendedTableColumn, updated: SchemaItem): string {
     const column = existing.columnName
     const newName = updated.columnName
@@ -110,6 +127,10 @@ export class MySqlChangeBuilder extends ChangeBuilderBase {
     let generationExpression = null;
     let defaultValue = updated.defaultValue;
     let defaultGenerated = false;
+
+    if (defaultValue === '' && !this.keepsEmptyDefault(existing, updated.dataType)) {
+      defaultValue = null;
+    }
 
     if (existing.generated && existing.generationExpression) {
       const isStored = /STORED GENERATED/gi.test(extra);
@@ -147,7 +168,7 @@ export class MySqlChangeBuilder extends ChangeBuilderBase {
       }
     } else {
       // For regular columns: default, null/not null, extra, comment
-      if (defaultValue) {
+      if (!_.isNil(defaultValue)) {
         parts.push(`DEFAULT ${this.defaultValue(defaultValue, defaultGenerated)}`);
       }
       parts.push(updated.nullable ? 'NULL' : 'NOT NULL');
@@ -175,7 +196,7 @@ export class MySqlChangeBuilder extends ChangeBuilderBase {
     specs.forEach((spec) => {
       if (spec.changeType === 'columnName') result = { ...result, columnName: spec.newValue.toString()}
       if (spec.changeType === 'dataType') result = { ...result, dataType: spec.newValue.toString()}
-      if (spec.changeType === 'defaultValue') result = { ...result, defaultValue: spec.newValue.toString()}
+      if (spec.changeType === 'defaultValue') result = { ...result, defaultValue: spec.newValue?.toString()}
       if (spec.changeType === 'nullable') result = { ...result, nullable: !!spec.newValue}
       if (spec.changeType === 'comment') result = { ...result, comment: spec.newValue.toString()}
       if (spec.changeType === 'extra') result = { ...result, extra: spec.newValue.toString()}
@@ -202,7 +223,7 @@ export class MySqlChangeBuilder extends ChangeBuilderBase {
     return []
   }
 
-  reorderColumns(oldColumnOrder: ExtendedTableColumn[], newColumnOrder: ExtendedTableColumn[]): string {
+  reorderColumns(oldColumnOrder: ExtendedTableColumn[], newColumnOrder: ExtendedTableColumn[], alterations: SchemaItemChange[] = []): string {
     log.info("COLUMN ORDER: ", oldColumnOrder, newColumnOrder)
     const newOrder = newColumnOrder.reduce((acc, NCO, index, arr) => {
       if ( oldColumnOrder.length < index + 1) return acc
@@ -223,7 +244,12 @@ export class MySqlChangeBuilder extends ChangeBuilderBase {
           columnDef += ' NOT NULL'
         }
 
-        if (!_.isNil(defaultValue)) {
+        // the new order already uses the new names of renamed columns
+        const rename = alterations.find((a) => a.changeType === 'columnName' && a.newValue === columnName)
+        const existing = this.existingColumns.find((c) => c.columnName === (rename?.columnName ?? columnName))
+        const isCleared = defaultValue === '' && !this.keepsEmptyDefault(existing, dataType)
+
+        if (!_.isNil(defaultValue) && !isCleared) {
           const isGenerated = /DEFAULT_GENERATED/gi.test(extra);
           columnDef += ` DEFAULT ${this.defaultValue(defaultValue, isGenerated)}`;
         }

@@ -177,7 +177,7 @@ export abstract class ChangeBuilderBase {
     const renames = this.renames(spec.alterations || [])
     const fullRenames = renames.map((r) => `${beginning} ${r}`).join(";")
     // need to add the 'alter table' portion at the beginning of each of these
-    const reorderColumns = spec.reorder ? this.reorderColumns(spec.reorder.oldOrder, spec.reorder.newOrder) : null
+    const reorderColumns = spec.reorder ? this.reorderColumns(spec.reorder.oldOrder, spec.reorder.newOrder, spec.alterations || []) : null
     let alterTable = alterations.length ? `${beginning} ${alterations.join(", ")}` : null
 
     // some dbs (SQLITE) don't support multiple operations in a single ALTER
@@ -260,7 +260,7 @@ export abstract class ChangeBuilderBase {
   }
 
   // shouldn't be abstract because not all clients support reordering a column
-  reorderColumns(_oldColumnOrder: ExtendedTableColumn[], _newColumnOrder: ExtendedTableColumn[]): string {
+  reorderColumns(_oldColumnOrder: ExtendedTableColumn[], _newColumnOrder: ExtendedTableColumn[], _alterations?: SchemaItemChange[]): string {
     throw new Error('reorderColumns must be added via a subclass')
   }
 
