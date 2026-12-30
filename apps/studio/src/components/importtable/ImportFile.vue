@@ -13,7 +13,13 @@
         />
       </div>
 
-      <section v-if="fileName != null">
+      <error-alert
+        v-if="fileError"
+        :error="fileError"
+        title="Unable to read file"
+      />
+
+      <section v-if="fileName != null && !fileError">
         <div class="form-group">
           <label class="checkbox-group">
             <input
@@ -200,11 +206,13 @@
   import { mapGetters, mapState } from 'vuex'
   import { Tabulator, TabulatorFull } from 'tabulator-tables'
   import FilePicker from '@/components/common/form/FilePicker.vue'
+  import ErrorAlert from '@/components/common/ErrorAlert.vue'
   import Mutators from '../../mixins/data_mutators'
   import ToggleFormArea from '../common/ToggleFormArea.vue'
   export default {
     components: {
     FilePicker,
+    ErrorAlert,
     ToggleFormArea
 },
     mixins: [Mutators],
@@ -223,6 +231,7 @@
       return {
         table: null,
         fileName: null,
+        fileError: null,
         allowChangeSettings: false,
         columnDelimeter: null,
         quoteCharacter: null,
@@ -263,11 +272,16 @@
 
         this.importerId = await this.$util.send('import/init', { options: importOptions })
         this.tabulator = null
+        this.fileError = null
         this.isAutodetect = true
         this.allowChangeSettings = await this.$util.send('import/allowChangeSettings', { id: this.importerId })
         await this.setAutodetectOptions()
         if (importOptions.fileType === 'xlsx') {
-          await this.setXLSX()
+          try {
+            await this.setXLSX()
+          } catch (err) {
+            this.fileError = err
+          }
         }
         
         this.$emit('change', Boolean(this.fileName))
@@ -339,7 +353,7 @@
         return `new-import-${this.stepperProps.tabId}`
       },
       canContinue() {
-        return Boolean(this.fileName)
+        return Boolean(this.fileName) && !this.fileError
       },
       async onNext() {
         if (!this.importerId) {
