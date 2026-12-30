@@ -7,12 +7,12 @@ import type {
   CliActivityStarted,
 } from "@/services/cliServer/auditLog";
 import type { JSONRPCID } from "json-rpc-2.0";
-import type { Access } from "@beekeeperstudio/client";
+import type { Access } from "@/cli/protocol";
 import type {
   ActionAnswer,
   ActionRequest,
   ApprovalRequester,
-} from "@beekeeperstudio/client";
+} from "@/cli/protocol";
 
 /** One CLI call, as seen through its activity entries. */
 export interface CliActivity {

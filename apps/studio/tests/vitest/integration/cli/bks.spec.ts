@@ -31,7 +31,7 @@ import { SocketServerPort, RpcServer } from "@beekeeperstudio/rpc";
 import {
   CliError,
   ActionAnswer,
-} from "@beekeeperstudio/client";
+} from "@/cli/protocol";
 import type { TransportOpenTab } from "@/common/transport/TransportOpenTab";
 import { getDialectData } from "@shared/lib/dialects";
 

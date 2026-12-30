@@ -15,7 +15,7 @@ import type {
   TriggersResult,
   TableResult,
   TabsResult,
-} from "@beekeeperstudio/client";
+} from "./protocol";
 
 function entityList(entities: Entity[] = [], empty: string): string {
   if (entities.length === 0) {

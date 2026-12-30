@@ -2,7 +2,7 @@ import type {
   Column,
   TableParams,
   ColumnsResult,
-} from "@beekeeperstudio/client";
+} from "@/cli/protocol";
 import { z } from "zod";
 import _ from "lodash";
 import type { ExtendedTableColumn } from "@/lib/db/models";

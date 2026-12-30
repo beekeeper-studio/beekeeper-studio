@@ -1,7 +1,7 @@
 import type {
   ConnectionsParams,
   ConnectionsResult,
-} from "@beekeeperstudio/client";
+} from "@/cli/protocol";
 import { z } from "zod";
 import { getConnectedStates } from "@/handlers/handlerState";
 import type { CliRequestContext } from "../types";

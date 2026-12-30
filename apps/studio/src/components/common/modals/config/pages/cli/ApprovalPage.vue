@@ -74,7 +74,7 @@ import ConfigPage from "@/components/common/modals/config/ConfigPage.vue";
 import type { ConfigPageFooter } from "@/components/common/modals/config/ConfigPage.vue";
 import AccessForm from "@/components/common/modals/config/pages/cli/AccessForm.vue";
 import UpgradeAlert from "@/components/upsell/UpgradeAlert.vue";
-import type { Access } from "@beekeeperstudio/client";
+import type { Access } from "@/cli/protocol";
 import globals from "@/common/globals";
 
 export default Vue.extend({

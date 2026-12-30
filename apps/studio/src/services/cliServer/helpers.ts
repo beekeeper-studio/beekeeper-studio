@@ -9,7 +9,7 @@ import {
   type Tab,
   type TabSummary,
   type TableFilterInput,
-} from "@beekeeperstudio/client";
+} from "@/cli/protocol";
 import {
   getFilters,
   getRawFilter,

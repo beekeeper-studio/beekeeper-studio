@@ -4,7 +4,7 @@ import {
   type OpenTableTabParams,
   type TableFilter,
   type TableFilterInput,
-} from "@beekeeperstudio/client";
+} from "@/cli/protocol";
 import { z } from "zod";
 import _ from "lodash";
 import { TableFilterSymbols } from "@/lib/db/types";

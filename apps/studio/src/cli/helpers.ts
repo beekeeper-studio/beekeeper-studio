@@ -7,13 +7,8 @@ import {
   InvalidArgumentError,
   Option,
 } from "@commander-js/extra-typings";
-import {
-  isCliError,
-  isUsageError,
-  isCancelError,
-  type CliError,
-  type TableFilter,
-} from "@beekeeperstudio/client";
+import { isUsageError, isCancelError } from "@beekeeperstudio/rpc";
+import { isCliError, type CliError, type TableFilter } from "./protocol";
 
 export function savedQueryId(value: string): number {
   const id = Number(value);

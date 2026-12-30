@@ -4,7 +4,7 @@ import { State as RootState } from '../index'
 import rawLog from '@bksLogger'
 import { TransportOpenTab, duplicate, matches, TabTypeConfig, setFilterInput } from '@/common/transport/TransportOpenTab';
 import Vue from 'vue';
-import type { TableFilterInput } from '@beekeeperstudio/client';
+import type { TableFilterInput } from '@/cli/protocol';
 import type { TabIdParams, UpdateTabParams } from '@/lib/utility/RendererMethods';
 
 /** A table or table structure tab to open, by the table it shows. */

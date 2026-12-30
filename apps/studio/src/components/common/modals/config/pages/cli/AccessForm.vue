@@ -55,7 +55,7 @@ import { searchItems } from "@/store/modules/SearchModule";
 import {
   QUERY_ACCESS_EXECUTION_TYPES,
   type Access,
-} from "@beekeeperstudio/client";
+} from "@/cli/protocol";
 import ControlRow from "@/components/common/ControlRow.vue";
 import PermissionSelect from "@/components/common/modals/config/pages/cli/PermissionSelect.vue";
 

@@ -5,7 +5,7 @@ import Vue from 'vue'
 import { Module } from 'vuex'
 import globals from "@/common/globals";
 import config from "@/config";
-import type { Access } from "@beekeeperstudio/client";
+import type { Access } from "@/cli/protocol";
 
 interface State {
   settings: IGroupedUserSettings,

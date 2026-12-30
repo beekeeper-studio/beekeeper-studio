@@ -1,7 +1,7 @@
 import type { LogFunctions } from "@bksLogger";
 import type { State } from "@/handlers/handlerState";
 import type { Port, RequestContext } from "@beekeeperstudio/rpc";
-import type { Access, QueryAccessKey } from "@beekeeperstudio/client";
+import type { Access, QueryAccessKey } from "@/cli/protocol";
 
 export type AccessKey = Exclude<keyof Access, QueryAccessKey>;
 

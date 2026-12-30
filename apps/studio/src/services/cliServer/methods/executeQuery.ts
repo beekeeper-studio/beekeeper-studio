@@ -5,7 +5,7 @@ import {
   type StatementResult,
   type QueryParams,
   type QueryResult,
-} from "@beekeeperstudio/client";
+} from "@/cli/protocol";
 import { z } from "zod";
 import _ from "lodash";
 import { errorMessages as clientErrorMessages } from "@/lib/db/clients/utils";

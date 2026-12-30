@@ -1,7 +1,7 @@
 import type {
   SavedQueryParams,
   SavedQueryResult,
-} from "@beekeeperstudio/client";
+} from "@/cli/protocol";
 import { z } from "zod";
 import { savedQueryIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";

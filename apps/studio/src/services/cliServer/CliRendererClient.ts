@@ -1,4 +1,4 @@
-import { CliError } from "@beekeeperstudio/client";
+import { CliError } from "@/cli/protocol";
 import {
   RpcClient,
   isCancelError,

@@ -2,7 +2,7 @@ import {
   CliError,
   type CloseTabResult,
   type TabParams,
-} from "@beekeeperstudio/client";
+} from "@/cli/protocol";
 import { z } from "zod";
 import { tabIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";

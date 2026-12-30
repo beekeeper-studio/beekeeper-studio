@@ -10,12 +10,12 @@ import type {
   TableFilterInput,
   QueryTabResult,
   TableTabData,
-} from "@beekeeperstudio/client";
+} from "@/cli/protocol";
 import type {
   ActionAnswer,
   ActionRequest,
   ApprovalRequester,
-} from "@beekeeperstudio/client";
+} from "@/cli/protocol";
 
 import type { TransportFavoriteQuery } from "@/common/transport";
 import type { TransportOpenTab } from "@/common/transport/TransportOpenTab";

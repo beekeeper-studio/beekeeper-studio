@@ -11,7 +11,7 @@ import type {
   ActionAnswer,
   ActionRequest,
   ApprovalRequester,
-} from "@beekeeperstudio/client";
+} from "@/cli/protocol";
 import type { RequestContext } from "@beekeeperstudio/rpc";
 import type {
   CliActivityEnded,

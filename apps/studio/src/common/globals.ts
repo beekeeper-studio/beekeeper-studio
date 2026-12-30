@@ -1,4 +1,4 @@
-import type { Access } from "@beekeeperstudio/client";
+import type { Access } from "@/cli/protocol";
 import type { RegistryConfig, ThemeManifest } from "@/services/plugin";
 import defaultTheme from "../../public/themes/default/manifest.json";
 import solarizedTheme from "../../public/themes/solarized/manifest.json";

@@ -6,7 +6,7 @@ import {
   type Access,
   type ApprovalRequester,
   type Methods,
-} from "@beekeeperstudio/client";
+} from "@/cli/protocol";
 import { CliServer } from "@/services/cliServer/CliServer";
 import { CliRendererClient } from "@/services/cliServer/CliRendererClient";
 import { listSchemas } from "@/services/cliServer/methods/listSchemas";

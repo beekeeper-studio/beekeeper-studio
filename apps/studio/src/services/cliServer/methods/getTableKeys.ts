@@ -1,4 +1,4 @@
-import type { TableParams, KeysResult } from "@beekeeperstudio/client";
+import type { TableParams, KeysResult } from "@/cli/protocol";
 import { z } from "zod";
 import _ from "lodash";
 import { schemaProp, tableProp, tokenProp } from "@/cli/params";

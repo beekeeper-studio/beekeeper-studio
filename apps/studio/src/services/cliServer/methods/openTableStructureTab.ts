@@ -1,7 +1,7 @@
 import type {
   OpenTabResult,
   OpenTableStructureTabParams,
-} from "@beekeeperstudio/client";
+} from "@/cli/protocol";
 import { z } from "zod";
 import { schemaProp, tableProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";

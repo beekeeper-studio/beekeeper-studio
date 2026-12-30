@@ -1,4 +1,4 @@
-import type { SchemasParams, SchemasResult } from "@beekeeperstudio/client";
+import type { SchemasParams, SchemasResult } from "@/cli/protocol";
 import { z } from "zod";
 import { tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";

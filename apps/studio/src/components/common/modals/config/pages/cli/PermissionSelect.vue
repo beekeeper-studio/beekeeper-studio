@@ -25,7 +25,7 @@
 
 <script lang="ts">
 import Vue, { PropType } from "vue";
-import type { QueryPermission } from "@beekeeperstudio/client";
+import type { QueryPermission } from "@/cli/protocol";
 
 export default Vue.extend({
   props: {

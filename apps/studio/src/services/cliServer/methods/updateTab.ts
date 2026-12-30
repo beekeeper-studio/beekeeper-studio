@@ -1,4 +1,4 @@
-import type { UpdateTabParams } from "@beekeeperstudio/client";
+import type { UpdateTabParams } from "@/cli/protocol";
 import { z } from "zod";
 import { tabIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";

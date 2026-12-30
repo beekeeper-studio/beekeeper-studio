@@ -13,7 +13,7 @@
 
 ## About
 
-`@beekeeperstudio/rpc` is the JSON-RPC layer behind the Beekeeper Studio CLI socket: the wire protocol and its types, `RpcClient` and `RpcServer`, the socket ports and the socket path. Scripts should use [`@beekeeperstudio/client`](../client/README.md) instead.
+`@beekeeperstudio/rpc` is the JSON-RPC layer behind the Beekeeper Studio CLI socket: the wire protocol and its types, `RpcClient` and `RpcServer`, the socket ports and the socket path.
 
 ## Contributing
 

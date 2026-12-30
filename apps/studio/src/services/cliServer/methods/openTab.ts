@@ -2,7 +2,7 @@ import {
   TAB_TYPES,
   type OpenTabParams,
   type OpenTabResult,
-} from "@beekeeperstudio/client";
+} from "@/cli/protocol";
 import { z } from "zod";
 import { tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";

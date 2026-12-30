@@ -1,4 +1,4 @@
-import type { TableParams, IndexesResult } from "@beekeeperstudio/client";
+import type { TableParams, IndexesResult } from "@/cli/protocol";
 import { z } from "zod";
 import { schemaProp, tableProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";

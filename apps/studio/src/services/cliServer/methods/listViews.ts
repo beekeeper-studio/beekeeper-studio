@@ -1,4 +1,4 @@
-import type { ViewsParams, ViewsResult } from "@beekeeperstudio/client";
+import type { ViewsParams, ViewsResult } from "@/cli/protocol";
 import { z } from "zod";
 import { schemaProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";

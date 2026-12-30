@@ -21,9 +21,9 @@ import {
   failRuntime,
   notRunningMessage,
 } from "./helpers";
-import { Client } from "@beekeeperstudio/client";
-import { defaultCliSocketPath } from "@beekeeperstudio/rpc";
+import { defaultCliSocketPath, RpcClient, SocketClientPort } from "@beekeeperstudio/rpc";
 import { toMarkdown } from "./markdown";
+import type { Methods } from "./protocol";
 
 /**
  * The `bks` program. Each command sends its request to the running app and
@@ -54,12 +54,11 @@ export function createProgram(options: {
     // Read by apps/studio/build/bks script to use in dev environment
     .addOption(new Option("--dev").env("BKS_CLI_DEV").hideHelp());
 
-  let client: Client;
+  let client: RpcClient<Methods>;
   const requestOptions = { signal: options.signal };
 
   program.hook("preAction", () => {
-    client = new Client({
-      socketPath: program.opts().socket,
+    client = new RpcClient<Methods>(new SocketClientPort(program.opts().socket), {
       onConnectError: () => {
         const socketPath = program.opts().socket ?? defaultCliSocketPath();
         failRuntime(program, notRunningMessage(socketPath));

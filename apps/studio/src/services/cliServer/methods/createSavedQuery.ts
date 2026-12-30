@@ -1,7 +1,7 @@
 import type {
   CreateSavedQueryParams,
   SavedQueryResult,
-} from "@beekeeperstudio/client";
+} from "@/cli/protocol";
 import { z } from "zod";
 import { FavoriteQuery } from "@/common/appdb/models/favorite_query";
 import { tokenProp } from "@/cli/params";

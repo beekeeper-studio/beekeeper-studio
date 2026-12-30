@@ -10,7 +10,7 @@ import {
   type RequestAccessResult,
   type OpenConnection,
   type RevokeTokenParams,
-} from "@beekeeperstudio/client";
+} from "@/cli/protocol";
 import type { JSONRPCResponse } from "json-rpc-2.0";
 import { getConnectedStates, state } from "@/handlers/handlerState";
 import _ from "lodash";
