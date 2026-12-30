@@ -11,7 +11,7 @@ Beekeeper Studio is a cross-platform SQL editor and database manager built with 
 ### Monorepo Structure
 - **`apps/studio/`** - Main Electron application
 - **`apps/ui-kit/`** - Reusable UI components library (`@beekeeperstudio/ui-kit`), a `workspace:*` dependency of studio
-- **`apps/rpc/`** - JSON-RPC layer for the CLI socket (`@beekeeperstudio/rpc`): the wire protocol, `RpcClient`/`RpcServer`, socket ports and socket path. Ships as TypeScript source and must not import electron or app code.
+- **`apps/studio/src/lib/rpc/`** - JSON-RPC layer for the CLI socket (`@/lib/rpc`): the wire protocol, `RpcClient`/`RpcServer`, socket ports and socket path. Must not import electron or app code.
 - **`apps/studio/src/cli/`** - The `bks` commands (commander) and the CLI protocol (`protocol.ts`), with the entrypoint at `src-commercial/entrypoints/cli.ts`
 
 ### Technology Stack

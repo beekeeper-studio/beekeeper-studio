@@ -1,8 +1,9 @@
+// @vitest-environment node
 import { JSONRPCErrorCode, JSONRPCErrorException } from "json-rpc-2.0";
-import { RpcClient } from "../src/RpcClient";
-import { RpcErrorCode } from "../src/protocol";
-import type { RequestContext } from "../src/protocol";
-import { RpcServer } from "../src/RpcServer";
+import { RpcClient } from "@/lib/rpc/RpcClient";
+import { RpcErrorCode } from "@/lib/rpc/protocol";
+import type { RequestContext } from "@/lib/rpc/protocol";
+import { RpcServer } from "@/lib/rpc/RpcServer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 describe("Basic RPC Tests", () => {

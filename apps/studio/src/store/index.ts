@@ -1,7 +1,7 @@
 import _ from 'lodash'
 import Vue from 'vue'
 import Vuex from 'vuex'
-import type { Method, RpcServer } from '@beekeeperstudio/rpc'
+import type { Method, RpcServer } from '@/lib/rpc'
 
 import ExportStoreModule from './modules/exports/ExportStoreModule'
 import SettingStoreModule from './modules/settings/SettingStoreModule'

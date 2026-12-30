@@ -3,7 +3,7 @@ import type {
   CliActivityStarted,
 } from "@/services/cliServer/auditLog";
 import type { ApprovedClientSnapshot } from "@/services/cliServer/types";
-import type { RequestContext } from "@beekeeperstudio/rpc";
+import type { RequestContext } from "@/lib/rpc";
 import type {
   Access,
   OpenableTabType,

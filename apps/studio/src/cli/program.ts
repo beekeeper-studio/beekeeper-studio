@@ -21,7 +21,7 @@ import {
   failRuntime,
   notRunningMessage,
 } from "./helpers";
-import { defaultCliSocketPath, RpcClient, SocketClientPort } from "@beekeeperstudio/rpc";
+import { defaultCliSocketPath, RpcClient, SocketClientPort } from "@/lib/rpc";
 import { toMarkdown } from "./markdown";
 import type { Methods } from "./protocol";
 

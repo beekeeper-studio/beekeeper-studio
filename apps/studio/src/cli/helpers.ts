@@ -7,7 +7,7 @@ import {
   InvalidArgumentError,
   Option,
 } from "@commander-js/extra-typings";
-import { isUsageError, isCancelError } from "@beekeeperstudio/rpc";
+import { isUsageError, isCancelError } from "@/lib/rpc";
 import { isCliError, type CliError } from "./protocol";
 import type { TableFilter } from "@/lib/db/models";
 

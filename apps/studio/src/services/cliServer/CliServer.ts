@@ -1,4 +1,4 @@
-import { RpcServer } from "@beekeeperstudio/rpc";
+import { RpcServer } from "@/lib/rpc";
 import {
   CliError,
   QUERY_ACCESS_EXECUTION_TYPES,

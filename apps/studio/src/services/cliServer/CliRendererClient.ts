@@ -4,7 +4,7 @@ import {
   isCancelError,
   type Port,
   type RequestOptions,
-} from "@beekeeperstudio/rpc";
+} from "@/lib/rpc";
 import { JSONRPCErrorException } from "json-rpc-2.0";
 import type { State } from "@/handlers/handlerState";
 import type { RendererMethods } from "@/lib/utility/RendererMethods";

@@ -1,4 +1,4 @@
-import type { Disposable, Method } from "@beekeeperstudio/rpc";
+import type { Disposable, Method } from "@/lib/rpc";
 
 interface RendererMethodItem {
   method: string;

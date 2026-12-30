@@ -45,7 +45,7 @@ import {
   LicenseModule,
 } from '@/services/plugin/modules';
 import { ExtensionRegistryErrorCode, ExtensionRepositoryErrorCode, PluginErrorCode, PluginSystemErrorCode, ThemeSystemErrorCode } from '@/lib/errors';
-import { SocketServerPort, SocketServerPortError } from '@beekeeperstudio/rpc';
+import { SocketServerPort, SocketServerPortError } from '@/lib/rpc';
 
 import * as sms from 'source-map-support'
 import { WorkspaceHandlers } from '@/handlers/workspaceHandlers';

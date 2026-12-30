@@ -27,7 +27,7 @@ vi.mock("../../../../../rpc/src/process", () => ({
   listProcessAncestry: () => [],
   findBksProcess: () => ({ pid: 1000, name: "Test Runner" }),
 }));
-import { SocketServerPort, RpcServer } from "@beekeeperstudio/rpc";
+import { SocketServerPort, RpcServer } from "@/lib/rpc";
 import {
   CliError,
   ActionAnswer,

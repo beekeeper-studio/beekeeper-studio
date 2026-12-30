@@ -46,7 +46,6 @@
     "@beekeeperstudio/bks-er-diagram": "^1.1.2",
     "@beekeeperstudio/knex-snowflake-dialect": "^0.5.1",
     "@beekeeperstudio/plugin": "^1.8.0",
-    "@beekeeperstudio/rpc": "workspace:*",
     "@beekeeperstudio/ui-kit": "workspace:*",
     "@cleverbrush/async": "^1.1.10",
     "@cleverbrush/deep": "^1.1.10",

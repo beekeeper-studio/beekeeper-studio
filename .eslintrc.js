@@ -132,10 +132,11 @@ module.exports = {
     {
       // The bks command line client. It is bundled on its own (dist/cli.js)
       // and runs under plain node, so it may only use node builtins, its own
-      // folder, @beekeeperstudio/rpc and commander. Anything from the app or from
+      // folder, src/lib/rpc and commander. Anything from the app or from
       // electron would drag Chromium or native modules into the CLI.
       "files": [
         "apps/studio/src/cli/**/*.ts",
+        "apps/studio/src/lib/rpc/**/*.ts",
         "apps/studio/src-commercial/entrypoints/cli.ts"
       ],
       "rules": {
@@ -150,7 +151,7 @@ module.exports = {
         "@typescript-eslint/no-restricted-imports": ["error", {
           "patterns": [
             {
-              "group": ["@/*", "!@/cli", "!@/cli/*", "@commercial/*", "@shared/*", "@bksLogger", "assets/*", "../*", "!../..", "../../*", "!../../package.json"],
+              "group": ["@/*", "!@/cli", "!@/cli/*", "!@/lib", "@/lib/*", "!@/lib/rpc", "@commercial/*", "@shared/*", "@bksLogger", "assets/*", "../*", "!../..", "../../*", "!../../package.json"],
               "message": "src/cli must not import app code, except types;",
               "allowTypeImports": true
             }

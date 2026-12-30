@@ -1,10 +1,11 @@
+// @vitest-environment node
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   defaultCliSocketPath,
   isWindowsPipePath,
   resolveCliSocketPath,
   UNIX_SOCKET_PATH_LIMIT,
-} from "../src/socketPath";
+} from "@/lib/rpc/socketPath";
 
 describe("resolveCliSocketPath", () => {
   it("puts the socket in the user directory", () => {

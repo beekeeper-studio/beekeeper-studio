@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { JSONRPCErrorCode } from "json-rpc-2.0";
 import fs from "fs";
@@ -8,10 +9,10 @@ import {
   SocketServerPort,
   SocketServerPortError,
   SocketServerPortOptions,
-} from "../src/SocketServerPort";
-import { RpcServer } from "../src/RpcServer";
-import { RpcErrorCode } from "../src/protocol";
-import type { RequestContext } from "../src/protocol";
+} from "@/lib/rpc/SocketServerPort";
+import { RpcServer } from "@/lib/rpc/RpcServer";
+import { RpcErrorCode } from "@/lib/rpc/protocol";
+import type { RequestContext } from "@/lib/rpc/protocol";
 
 const quiet = { info() {}, warn() {}, error() {} };
 

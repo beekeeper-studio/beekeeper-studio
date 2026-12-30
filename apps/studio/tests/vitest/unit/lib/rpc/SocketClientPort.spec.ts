@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect, afterEach, vi } from "vitest";
 import {
   JSONRPCErrorCode,
@@ -8,9 +9,9 @@ import fs from "fs";
 import net from "net";
 import os from "os";
 import path from "path";
-import { RpcClient } from "../src/RpcClient";
-import { SocketClientPort } from "../src/SocketClientPort";
-import { RpcErrorCode, isConnectError } from "../src/protocol";
+import { RpcClient } from "@/lib/rpc/RpcClient";
+import { SocketClientPort } from "@/lib/rpc/SocketClientPort";
+import { RpcErrorCode, isConnectError } from "@/lib/rpc/protocol";
 
 let server: net.Server | null = null;
 let dir: string | null = null;

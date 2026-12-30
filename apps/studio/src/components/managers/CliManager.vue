@@ -12,7 +12,7 @@ import type {
   ActionRequest,
   ApprovalRequester,
 } from "@/cli/protocol";
-import type { RequestContext } from "@beekeeperstudio/rpc";
+import type { RequestContext } from "@/lib/rpc";
 import type {
   CliActivityEnded,
   CliActivityStarted,
