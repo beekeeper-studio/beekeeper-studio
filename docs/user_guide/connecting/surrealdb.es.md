@@ -7,6 +7,9 @@ description: "Conectarse a SurrealDB a traves de websocket o http"
 
 # Como conectarse a SurrealDB
 
+!!! info "Requiere una licencia de pago"
+    Las conexiones a SurrealDB necesitan una [licencia de pago](../../support/how-to-upgrade.md) o la prueba gratuita de 14 dias. La edicion comunitaria gratuita muestra un panel de actualizacion en lugar del formulario de conexion.
+
 Conectarse a una instancia de SurrealDB es simple. Selecciona SurrealDB del menu desplegable, y completa los campos de protocolo, host, puerto, nombre de usuario y contrasena, luego haz clic en Conectar.
 
 ## Detalles de conexion de SurrealDB

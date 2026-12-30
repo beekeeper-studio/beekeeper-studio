@@ -7,6 +7,9 @@ description: "Usa una shell de MongoDB o editor SQL para ejecutar consultas cont
 
 # Soporte de MongoDB
 
+!!! info "Requiere una licencia de pago"
+    Las conexiones a MongoDB necesitan una [licencia de pago](../../support/how-to-upgrade.md) o la prueba gratuita de 14 dias. La edicion comunitaria gratuita muestra un panel de actualizacion en lugar del formulario de conexion.
+
 ## Funciones soportadas
 
 - Vista de datos de tabla

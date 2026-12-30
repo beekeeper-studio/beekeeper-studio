@@ -7,6 +7,9 @@ description: "Browse tables, run PartiQL queries, and edit data in DynamoDB usin
 
 # DynamoDB Support
 
+!!! info "Requires a paid license"
+    DynamoDB connections need a [paid license](../../support/how-to-upgrade.md) or the 14-day free trial. The free Community Edition shows an upgrade panel in place of the connection form.
+
 !!! note "Beta feature"
     DynamoDB support is currently in beta. It works well, but you may run into the occasional rough edge — please [report any issues](https://github.com/beekeeper-studio/beekeeper-studio/issues/new/choose).
 

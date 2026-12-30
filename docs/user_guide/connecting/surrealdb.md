@@ -7,6 +7,9 @@ description: "Connecting to SurrealDB over websocket or http"
 
 # How to Connect to SurrealDB
 
+!!! info "Requires a paid license"
+    SurrealDB connections need a [paid license](../../support/how-to-upgrade.md) or the 14-day free trial. The free Community Edition shows an upgrade panel in place of the connection form.
+
 Connecting to a SurrealDB instance is simple. Select SurrealDB from the dropdown, and fill in the protocol, host, port, username, and password fields, then click Connect.
 
 ## SurrealDB Connection Details

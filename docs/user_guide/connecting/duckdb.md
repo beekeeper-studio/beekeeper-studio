@@ -4,6 +4,9 @@ summary: "Connect to a DuckDB database by double clicking, from the command line
 icon: simple/duckdb
 ---
 
+!!! info "Requires a paid license"
+    DuckDB connections need a [paid license](../../support/how-to-upgrade.md) or the 14-day free trial. The free Community Edition shows an upgrade panel in place of the connection form.
+
 Connecting to a DuckDB database from the app is straightforward. Simply select DuckDB from the dropdown, choose your DuckDB file, and click `connect`.
 
 ## Double click .duckdb files

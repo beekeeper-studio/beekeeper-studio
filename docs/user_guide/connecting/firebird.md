@@ -4,6 +4,9 @@ summary: "How to connect to Firebird 3+ from Beekeeper Studio with Legacy Authen
 icon: material/database
 ---
 
+!!! info "Requires a paid license"
+    Firebird connections need a [paid license](../../support/how-to-upgrade.md) or the 14-day free trial. The free Community Edition shows an upgrade panel in place of the connection form.
+
 Beekeeper Studio doesn't support the firebird 3+ wire protocol yet, so your firebird server needs to allow legacy connections.
 
 !!! Warning

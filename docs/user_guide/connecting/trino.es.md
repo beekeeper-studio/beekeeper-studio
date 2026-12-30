@@ -7,6 +7,9 @@ description: "Conectate a un coordinador Trino para ejecutar consultas usando Be
 
 # Soporte de Trino
 
+!!! info "Requiere una licencia de pago"
+    Las conexiones a Trino necesitan una [licencia de pago](../../support/how-to-upgrade.md) o la prueba gratuita de 14 dias. La edicion comunitaria gratuita muestra un panel de actualizacion en lugar del formulario de conexion.
+
 Vuelve frecuentemente ya que estamos haciendo actualizaciones continuas a nuestro soporte de Trino.
 
 Super emocionados de tener soporte de Trino aqui para todos ustedes. Por favor ten en cuenta que Trino solo esta en las etapas iniciales de implementacion, pero queriamos lanzarlo para que lo prueben.

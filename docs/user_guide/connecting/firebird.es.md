@@ -4,6 +4,9 @@ summary: "Como conectarse a Firebird 3+ desde Beekeeper Studio con autenticacion
 icon: material/database
 ---
 
+!!! info "Requiere una licencia de pago"
+    Las conexiones a Firebird necesitan una [licencia de pago](../../support/how-to-upgrade.md) o la prueba gratuita de 14 dias. La edicion comunitaria gratuita muestra un panel de actualizacion en lugar del formulario de conexion.
+
 Beekeeper Studio aun no soporta el protocolo de red de Firebird 3+, por lo que tu servidor Firebird necesita permitir conexiones legacy.
 
 !!! Warning

@@ -21,6 +21,8 @@ Hay multiples formas de iniciar la importacion:
 
 Las dos primeras opciones importan por defecto a una tabla existente, mientras que la tercera crea una nueva.
 
+En la edicion comunitaria gratuita, estas opciones abren un aviso de actualizacion en lugar de la pestana de importacion.
+
 ![Primeros pasos](../assets/images/import-data-get-started.gif)
 
 ## Paso 1: Seleccionar o crear tabla
