@@ -49,6 +49,12 @@ Do you prefer `SELECT`, or `select`? By default Beekeeper Studio will match the 
 
 !!! note "Configure this behavior using the [autocomplete configuration](#configuring-autocomplete)"
 
+### Join suggestions
+
+After `join`, tables linked by a foreign key to the tables already in the query are listed first and marked `related`. After `on`, the full join condition for each foreign key is suggested, using the aliases from the query.
+
+For example, typing `select * from orders o join customers c on` suggests `c.id = o.customer_id`. Keys with several columns are joined with `AND`, and a table with more than one key to the same table gets one suggestion per key.
+
 ### Configuring autocomplete
 
 You can adjust autocomplete behaviors with the [config file](../configuration.md). These are the defaults:
