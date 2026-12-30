@@ -6,7 +6,6 @@ import {
 import { z } from "zod";
 import { tabIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
-import { LIST_TABS_HINT } from "../helpers";
 
 export async function closeTab(
   params: TabParams,
@@ -16,9 +15,10 @@ export async function closeTab(
     tabId: params.tabId,
   });
   if (!exists) {
-    throw new CliError("NOT_FOUND", `No open tab with id ${params.tabId}.`, {
-      hint: LIST_TABS_HINT,
-    });
+    throw new CliError(
+      "NOT_FOUND",
+      `No open tab with id ${params.tabId}. List the open tabs to see their ids.`,
+    );
   }
   const closed = await context.state.rendererClient.request(
     "coreTabs/closeTab",

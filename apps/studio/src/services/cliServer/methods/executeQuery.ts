@@ -18,11 +18,7 @@ import type { CliRequestContext } from "../types";
 import type { Dialect, ExecutionType } from "sql-query-identifier";
 import type { IdentifyResult } from "sql-query-identifier/lib/defines";
 import { safelyIdentify } from "@/lib/db/sql_tools";
-import { CHANGE_ACCESS_HINT, confirm } from "../helpers";
-
-const READ_ONLY_HINT =
-  "The connection is in read only mode, so only statements that read data run. " +
-  "Turn read only mode off in the connection settings to allow writes.";
+import { confirm } from "../helpers";
 
 const log = rawLog.scope("UtilityApi");
 
@@ -180,10 +176,7 @@ async function authorizeQuery(
             "and this client is not allowed to run unrecognised statements " +
             "on this connection."
         : `Not allowed to run ${types} statements on this connection.`,
-      {
-        hint: CHANGE_ACCESS_HINT,
-        details: { statements: check.affected },
-      },
+      { details: { statements: check.affected } },
     );
   }
 
@@ -215,10 +208,8 @@ export async function executeQuery(
     if (message === clientErrorMessages.readOnly) {
       throw new CliError(
         "READ_ONLY",
-        "This connection is in read only mode, so the statement was rejected.",
-        {
-          hint: READ_ONLY_HINT,
-        },
+        "The connection is in read only mode, so only statements that read data run. " +
+          "Turn read only mode off in the connection settings to allow writes.",
       );
     }
     throw new CliError("QUERY_FAILED", message, {

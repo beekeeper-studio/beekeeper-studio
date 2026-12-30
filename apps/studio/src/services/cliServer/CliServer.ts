@@ -21,26 +21,14 @@ import {
   listOpenConnections,
   listOpenConnectionsParamsSchema,
 } from "./methods/listOpenConnections";
-import {
-  listSchemas,
-  listSchemasParamsSchema,
-} from "./methods/listSchemas";
-import {
-  listTables,
-  listTablesParamsSchema,
-} from "./methods/listTables";
-import {
-  listViews,
-  listViewsParamsSchema,
-} from "./methods/listViews";
+import { listSchemas, listSchemasParamsSchema } from "./methods/listSchemas";
+import { listTables, listTablesParamsSchema } from "./methods/listTables";
+import { listViews, listViewsParamsSchema } from "./methods/listViews";
 import {
   listMaterializedViews,
   listMaterializedViewsParamsSchema,
 } from "./methods/listMaterializedViews";
-import {
-  listRoutines,
-  listRoutinesParamsSchema,
-} from "./methods/listRoutines";
+import { listRoutines, listRoutinesParamsSchema } from "./methods/listRoutines";
 import {
   listTableColumns,
   listTableColumnsParamsSchema,
@@ -57,15 +45,9 @@ import {
 import { executeQuery, executeQueryParamsSchema } from "./methods/executeQuery";
 import { openTab, openTabParamsSchema } from "./methods/openTab";
 import { switchTab, switchTabParamsSchema } from "./methods/switchTab";
-import {
-  listTabs,
-  listTabsParamsSchema,
-} from "./methods/listTabs";
+import { listTabs, listTabsParamsSchema } from "./methods/listTabs";
 import { getTab, getTabParamsSchema } from "./methods/getTab";
-import {
-  openTableTab,
-  openTableTabParamsSchema,
-} from "./methods/openTableTab";
+import { openTableTab, openTableTabParamsSchema } from "./methods/openTableTab";
 import {
   openTableStructureTab,
   openTableStructureTabParamsSchema,
@@ -84,7 +66,10 @@ import {
   listSavedQueries,
   listSavedQueriesParamsSchema,
 } from "./methods/listSavedQueries";
-import { getSavedQuery, getSavedQueryParamsSchema } from "./methods/getSavedQuery";
+import {
+  getSavedQuery,
+  getSavedQueryParamsSchema,
+} from "./methods/getSavedQuery";
 import {
   getTableTabData,
   getTableTabDataParamsSchema,
@@ -101,7 +86,6 @@ import {
   deleteSavedQuery,
   deleteSavedQueryParamsSchema,
 } from "./methods/deleteSavedQuery";
-import { CHANGE_ACCESS_HINT } from "./helpers";
 import { buildEndedEntry, buildStartedEntry, hashToken } from "./auditLog";
 import { redactMessage } from "@/lib/log/redact";
 import type { LogFunctions } from "@bksLogger";
@@ -268,12 +252,8 @@ export class CliServer extends RpcServer {
     if (this.bksConfig.cliSystem.disabled) {
       throw new CliError(
         "CLI_DISABLED",
-        "The CLI is switched off in Beekeeper Studio.",
-        {
-          hint:
-            "Turn on Enable CLI in Beekeeper Studio: " +
-            "click the CLI icon at the bottom left, or open Settings > MCP / CLI.",
-        },
+        "The CLI is switched off in Beekeeper Studio. To turn on Enable CLI, " +
+          "click the CLI icon at the bottom left, or open Settings > MCP / CLI.",
       );
     }
 
@@ -285,17 +265,18 @@ export class CliServer extends RpcServer {
     }
 
     if (token == null && !TOKENLESS_METHODS.includes(method)) {
-      throw new CliError("NOT_APPROVED", "This command needs a token.", {
-        hint:
-          "Run `bks request-access`, approve it in Beekeeper Studio, " +
-          "then pass the token it prints with --token.",
-      });
+      throw new CliError(
+        "NOT_APPROVED",
+        "A token is needed. Request access, approve it in Beekeeper Studio, " +
+          "then pass the token.",
+      );
     }
 
     if (!context.client) {
-      throw new CliError("INVALID_TOKEN", "The token is not valid.", {
-        hint: "Run `bks request-access` to get a new token.",
-      });
+      throw new CliError(
+        "INVALID_TOKEN",
+        "The token is not valid. Request access again to get a new one.",
+      );
     }
   }
 
@@ -351,8 +332,10 @@ export class CliServer extends RpcServer {
     if (permission === "deny") {
       throw new CliError(
         "NOT_PERMITTED",
-        `This client is not allowed to ${PERMISSION_LABELS[method]} on this connection.`,
-        { hint: CHANGE_ACCESS_HINT },
+        `This client is not allowed to ${PERMISSION_LABELS[method]} on this connection. ` +
+          "Access is chosen when the client is approved. To change it, revoke this client " +
+          "in Beekeeper Studio (CLI icon at the bottom left), " +
+          "then request access again.",
       );
     }
   }
@@ -369,12 +352,8 @@ export class CliServer extends RpcServer {
     if (all.length === 0) {
       throw new CliError(
         "NO_OPEN_CONNECTIONS",
-        "No database connection is open in Beekeeper Studio.",
-        {
-          hint:
-            "Connect to a database in the Beekeeper Studio app, " +
-            "then run the command again.",
-        },
+        "No database connection is open in Beekeeper Studio. " +
+          "Connect to a database there, then retry.",
       );
     }
 
@@ -389,23 +368,17 @@ export class CliServer extends RpcServer {
       if (matches.length === 0) {
         throw new CliError(
           "UNKNOWN_CONNECTION",
-          `No open connection is named "${params.connection}".`,
-          {
-            hint:
-              "Pass --connection with the exact name or id " +
-              "of one of the open connections below.",
-            details,
-          },
+          `No open connection is named "${params.connection}". ` +
+            "Pass the exact name or id of an open connection.",
+          { details },
         );
       }
       if (matches.length > 1) {
         throw new CliError(
           "AMBIGUOUS_CONNECTION",
-          `${matches.length} open connections are named "${params.connection}".`,
-          {
-            hint: "Pass --connection with the id of one of the open connections below.",
-            details,
-          },
+          `${matches.length} open connections are named "${params.connection}". ` +
+            "Pass the id of one of them.",
+          { details },
         );
       }
       selected = matches[0];
@@ -414,13 +387,8 @@ export class CliServer extends RpcServer {
     } else {
       throw new CliError(
         "AMBIGUOUS_CONNECTION",
-        `${all.length} connections are open.`,
-        {
-          hint:
-            "Pass --connection with the name or id " +
-            "of one of the open connections below.",
-          details,
-        },
+        `${all.length} connections are open. Pass the name or id of one of them.`,
+        { details },
       );
     }
 
@@ -428,10 +396,8 @@ export class CliServer extends RpcServer {
     if (pending) {
       throw new CliError(
         "APPROVAL_PENDING",
-        `${pending.name} is already waiting for approval on "${selected.name}".`,
-        {
-          hint: "Run `bks request-access` again once that request is answered.",
-        },
+        `${pending.name} is already waiting for approval on "${selected.name}". ` +
+          "Request access again once that is answered.",
       );
     }
 
@@ -465,8 +431,8 @@ export class CliServer extends RpcServer {
     if (!reply) {
       throw new CliError(
         "APPROVAL_DENIED",
-        `Approval for "${selected.name}" was denied for ${clientName}.`,
-        { hint: "Run `bks request-access` again to ask again." },
+        `Approval for "${selected.name}" was denied for ${clientName}. ` +
+          "Request access again to ask again.",
       );
     }
 

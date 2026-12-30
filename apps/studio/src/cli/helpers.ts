@@ -187,9 +187,6 @@ export function notRunningMessage(socketPath: string): string {
 
 export function formatCliError(error: CliError): string {
   const lines = [`Error (${error.data.code}): ${error.message}`];
-  if (error.data.hint) {
-    lines.push(error.data.hint);
-  }
   const connections = (error.data.details as any)?.connections;
   if (Array.isArray(connections) && connections.length > 0) {
     lines.push("Open connections:");
@@ -223,11 +220,7 @@ export async function send(
     output = await request();
   } catch (error) {
     if (isUsageError(error)) {
-      const lines = [`error: ${error.message}`];
-      if (error.data?.hint) {
-        lines.push(error.data.hint);
-      }
-      command.error(lines.join("\n"));
+      command.error(`error: ${error.message}`);
     }
     if (isCliError(error)) {
       failRuntime(command, formatCliError(error));

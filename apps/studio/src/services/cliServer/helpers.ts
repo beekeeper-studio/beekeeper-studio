@@ -22,11 +22,6 @@ import type { CliRequestContext } from "./types";
 
 export const EXCERPT_LENGTH = 250;
 
-export const CHANGE_ACCESS_HINT =
-  "Access is chosen when the client is approved. To change it, revoke this client " +
-  "in Beekeeper Studio (CLI icon at the bottom left), " +
-  "then run `bks request-access` again.";
-
 export async function findTable(
   params: TableParams,
   context: CliRequestContext,
@@ -78,18 +73,16 @@ export async function findEntity(
     const where = schema ? ` in schema "${schema}"` : "";
     throw new CliError(
       "NOT_FOUND",
-      `No table or view named "${name}"${where}.`,
-      {
-        hint: "Run `bks tables` or `bks views` to see the available names.",
-      },
+      `No table or view named "${name}"${where}. ` +
+        "List the tables or views to see the available names.",
     );
   }
   if (matches.length > 1) {
     const schemas = _.uniq(matches.map((e) => e.schema || "(none)"));
     throw new CliError(
       "AMBIGUOUS_ENTITY",
-      `"${name}" exists in more than one schema: ${schemas.join(", ")}.`,
-      { hint: "Pass --schema <schema> to pick one." },
+      `"${name}" exists in more than one schema: ${schemas.join(", ")}. ` +
+        "Pass a schema to pick one.",
     );
   }
 
@@ -137,9 +130,10 @@ export async function findSavedQuery(id: number): Promise<FavoriteQuery> {
     .where("q.id = :id", { id })
     .getOne();
   if (!query) {
-    throw new CliError("NOT_FOUND", `No saved query with id ${id}.`, {
-      hint: "Run `bks saved-query list` to see the ids.",
-    });
+    throw new CliError(
+      "NOT_FOUND",
+      `No saved query with id ${id}. List the saved queries to see their ids.`,
+    );
   }
   return query;
 }
@@ -163,8 +157,6 @@ export function connectionDisplayName(state: State): string {
     : [config?.host, database].filter(Boolean).join("/");
   return location ? `${type} ${location}` : `${type} ${state.id.slice(0, 8)}`;
 }
-
-export const LIST_TABS_HINT = "Run `bks tab list` to see the open tabs.";
 
 /** Do not expose some data like SQL, filters, plugin's data, etc.. */
 export function normalizeTab(tab: TransportOpenTab): Tab | QueryTab {
@@ -195,16 +187,14 @@ export async function findOpenTab(
   context: CliRequestContext,
   tabId: number,
 ): Promise<Tab | QueryTab> {
-  const tabs = await context.state.rendererClient.request(
-    "tabs/list",
-    {},
-  );
+  const tabs = await context.state.rendererClient.request("tabs/list", {});
 
   const tab = tabs.find((t) => t.id === tabId);
   if (!tab) {
-    throw new CliError("NOT_FOUND", `No open tab with id ${tabId}.`, {
-      hint: LIST_TABS_HINT,
-    });
+    throw new CliError(
+      "NOT_FOUND",
+      `No open tab with id ${tabId}. List the open tabs to see their ids.`,
+    );
   }
 
   const result = normalizeTab(tab);
@@ -235,8 +225,8 @@ export async function findQueryTab(
   if (tab.type !== "query") {
     throw new CliError(
       "NOT_FOUND",
-      `Tab ${tabId} is a ${tab.type} tab, not a query tab.`,
-      { hint: LIST_TABS_HINT },
+      `Tab ${tabId} is a ${tab.type} tab, not a query tab. ` +
+        "List the open tabs to see their types.",
     );
   }
   return tab as QueryTab;
@@ -250,8 +240,8 @@ export async function findTableTab(
   if (tab.type !== "table") {
     throw new CliError(
       "NOT_FOUND",
-      `Tab ${tabId} is a ${tab.type} tab, not a table tab.`,
-      { hint: LIST_TABS_HINT },
+      `Tab ${tabId} is a ${tab.type} tab, not a table tab. ` +
+        "List the open tabs to see their types.",
     );
   }
   return tab;

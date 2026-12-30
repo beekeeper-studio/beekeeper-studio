@@ -14,8 +14,8 @@ export const tabIdProp = z
   })
   // Negative for tabs of a connection that isn't saved.
   .refine((id) => id !== 0, {
-    error: (issue) => `"${issue.input}" is not a tab id.`,
-    params: { hint: "Run `bks tab list` to see the open tabs." },
+    error: (issue) =>
+      `"${issue.input}" is not a tab id. List the open tabs to see their ids.`,
   })
   .describe("Id of the tab.");
 

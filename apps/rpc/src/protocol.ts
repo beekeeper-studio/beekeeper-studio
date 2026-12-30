@@ -73,7 +73,6 @@ export interface ErrorData {
   name?: string;
   /** The `code` of the error the method threw, such as "ENOENT". */
   code?: string;
-  hint?: string;
   details?: unknown;
 }
 

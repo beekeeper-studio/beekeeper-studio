@@ -31,7 +31,6 @@ export function errorResponse(id: JSONRPCID, e: any): JSONRPCErrorResponse {
   if (typeof e?.code === "string" || typeof e?.code === "number") {
     data.code = String(e.code);
   }
-  if (typeof e?.hint === "string") data.hint = e.hint;
   if (e?.details !== undefined) data.details = e.details;
   return createJSONRPCErrorResponse(
     id,
@@ -249,11 +248,9 @@ export class RpcServer<
       const parsed = paramsSchema?.safeParse(request.params);
       if (parsed && !parsed.success) {
         const issue = parsed.error.issues[0];
-        const hint = "params" in issue ? issue.params?.hint : undefined;
         throw new JSONRPCErrorException(
           issue.message,
           JSONRPCErrorCode.InvalidParams,
-          { hint },
         );
       }
 

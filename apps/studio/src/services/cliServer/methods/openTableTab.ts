@@ -14,7 +14,7 @@ import { findTable } from "../helpers";
 
 const filterTypes = TableFilterSymbols.map((symbol) => symbol.value);
 
-const FILTER_HINT =
+const FILTER_FORMAT =
   "Pass a raw condition such as \"name like 'A%'\", or a list of " +
   '{ "field", "type", "value", "op" } rows. ' +
   `Types: ${filterTypes.join(", ")}.`;
@@ -39,8 +39,8 @@ async function prepareFilters(
     if (disabled.rawFilters) {
       throw new CliError(
         "NOT_PERMITTED",
-        "This database does not support raw filters.",
-        { hint: "Pass the filter as a list of rows instead." },
+        "This database does not support raw filters. " +
+          "Pass the filter as a list of rows instead.",
       );
     }
     return filters.trim();
@@ -49,8 +49,8 @@ async function prepareFilters(
   if (disabled.builderFilters) {
     throw new CliError(
       "NOT_PERMITTED",
-      "This database does not support the filter builder.",
-      { hint: "Pass the filter as a raw condition instead." },
+      "This database does not support the filter builder. " +
+        "Pass the filter as a raw condition instead.",
     );
   }
 
@@ -67,10 +67,11 @@ async function prepareFilters(
       names.find((n) => n === filter.field) ??
       names.find((n) => n.toLowerCase() === filter.field.toLowerCase());
     if (!field) {
+      const columnNames = names.join(", ");
       throw new CliError(
         "NOT_FOUND",
-        `"${table.name}" has no column named "${filter.field}".`,
-        { hint: `Columns: ${names.join(", ")}.` },
+        `"${table.name}" has no column named "${filter.field}". ` +
+          `Columns: ${columnNames}.`,
       );
     }
     let value: string | string[] | undefined;
@@ -81,8 +82,8 @@ async function prepareFilters(
     } else if (Array.isArray(filter.value)) {
       throw new CliError(
         "NOT_PERMITTED",
-        `Filter ${index + 1} has a list of values, which only "in" and "not in" take.`,
-        { hint: FILTER_HINT },
+        `Filter ${index + 1} has a list of values, which only "in" and "not in" take. ` +
+          FILTER_FORMAT,
       );
     } else {
       value = filter.value === undefined ? "" : String(filter.value);
@@ -163,8 +164,7 @@ export const tableFiltersSchema = z
     if (!Array.isArray(value)) {
       ctx.addIssue({
         code: "custom",
-        message: "A filter is a raw condition or a list of filter rows.",
-        params: { hint: FILTER_HINT },
+        message: `The filter is not valid. ${FILTER_FORMAT}`,
       });
       return;
     }
@@ -172,10 +172,12 @@ export const tableFiltersSchema = z
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
       const row = typeof issue.path[0] === "number" ? issue.path[0] + 1 : null;
+      const problem = row
+        ? `Filter row ${row}: ${issue.message}`
+        : issue.message;
       ctx.addIssue({
         code: "custom",
-        message: row ? `Filter row ${row}: ${issue.message}` : issue.message,
-        params: { hint: FILTER_HINT },
+        message: `${problem} ${FILTER_FORMAT}`,
       });
     }
   })

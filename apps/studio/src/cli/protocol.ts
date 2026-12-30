@@ -464,8 +464,6 @@ export const CLI_ERROR_CODE = -32000;
 /** What a CliError's `data` holds. */
 export interface CliErrorData {
   code: ErrorCode;
-  /** What to do about it. Written for whoever (or whatever) reads the terminal. */
-  hint?: string;
   details?: unknown;
 }
 
@@ -475,11 +473,10 @@ export class CliError extends JSONRPCErrorException {
   constructor(
     code: ErrorCode,
     message: string,
-    options: { hint?: string; details?: unknown } = {},
+    options: { details?: unknown } = {},
   ) {
     super(message, CLI_ERROR_CODE, {
       code,
-      hint: options.hint,
       details: options.details,
     });
     // json-rpc-2.0 resets the prototype, which breaks instanceof CliError
