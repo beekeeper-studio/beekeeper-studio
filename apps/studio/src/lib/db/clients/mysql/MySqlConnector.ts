@@ -31,6 +31,47 @@ function getRealError(conn, err) {
   return err;
 }
 
+const JSON_BIG_NUMERAL = /\d{16}/;
+const JSON_INTEGER_SOURCE = /^-?\d+$/;
+
+/**
+ * Same as mysql2's own JSON parsing with supportBigNumbers: integers too big
+ * for a JS number come back as exact strings instead of being rounded.
+ */
+function parseJsonValue(text: string): unknown {
+  if (!JSON_BIG_NUMERAL.test(text)) return JSON.parse(text);
+  const reviver = (_key: string, value: unknown, context?: { source?: string }) =>
+    typeof value === "number" &&
+    !Number.isSafeInteger(value) &&
+    typeof context?.source === "string" &&
+    JSON_INTEGER_SOURCE.test(context.source)
+      ? context.source
+      : value;
+  return JSON.parse(text, reviver as (key: string, value: unknown) => unknown);
+}
+
+/**
+ * mysql2 parses JSON columns, which turns a JSON `null` into the same `null`
+ * as SQL NULL. Keep JSON null as the text `null` so the two stay distinct.
+ * MariaDB reports JSON columns as LONGTEXT with the `json` extended format.
+ */
+export function castJsonNull(
+  field: {
+    type: string;
+    extendedFormat?: string;
+    string(encoding?: BufferEncoding): string | null;
+  },
+  next: () => unknown
+): unknown {
+  const isMySqlJson = field.type === "JSON";
+  if (!isMySqlJson && field.extendedFormat !== "json") return next();
+  // MySQL sends JSON with the binary charset, so it has to be read as utf8
+  const text = isMySqlJson ? field.string("utf8") : field.string();
+  if (text === null) return null;
+  const value = parseJsonValue(text);
+  return value === null ? "null" : value;
+}
+
 type ResultType = {
   tableName?: string;
   rows: any[];
@@ -204,6 +245,7 @@ export class MySqlConnector extends DatabaseConnector<mysql.PoolConnection> {
       dateStrings: true,
       supportBigNumbers: true,
       bigNumberStrings: true,
+      typeCast: castJsonNull,
       enableCleartextPlugin: server.config.options?.enableClearText,
       connectionLimit: BksConfig.db[server.config.client]?.maxConnections ?? BksConfig.db.mysql.maxConnections,
       connectTimeout: BksConfig.db[server.config.client]?.connectTimeout ?? BksConfig.db.mysql.connectTimeout,

@@ -77,6 +77,23 @@ describe("MariaDB Tests", () => {
     
   })
 
+  it("Should keep JSON null distinct from SQL NULL", async () => {
+    await util.knex.schema.raw("CREATE TABLE json_null_values (id INT PRIMARY KEY, doc JSON)")
+    await util.knex("json_null_values").insert([
+      { id: 1, doc: null },
+      { id: 2, doc: 'null' },
+      { id: 3, doc: '{"a": 1}' },
+      { id: 4, doc: '"text"' },
+    ])
+    const expected = [null, 'null', { a: 1 }, 'text']
+
+    const { result } = await util.connection.selectTop('json_null_values', 0, 10, [{ field: 'id', dir: 'ASC' }])
+    expect(result.map((r) => r.doc)).toEqual(expected)
+
+    const [queried] = await util.connection.executeQuery('SELECT doc FROM json_null_values ORDER BY id')
+    expect(queried.rows.map((r) => r.doc)).toEqual(expected)
+  })
+
   describe("Param tests", () => {
     it("Should be able to handle positional (?) params", async () => {
       await util.paramTest(['?']);
