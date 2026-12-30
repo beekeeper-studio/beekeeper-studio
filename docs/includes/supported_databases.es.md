@@ -12,6 +12,7 @@
 | [Google BigQuery](https://cloud.google.com/bigquery)     | ⭐ Soporte Completo          |    ✅     |    ✅    |    [Caracteristicas](https://beekeeperstudio.io/db/google-big-query-client), [Docs](https://docs.beekeeperstudio.io/user_guide/connecting/google-bigquery/) |
 | [Redis](https://redis.io/)                               | ⭐ Soporte Completo          |    ✅     |    ✅    |       [Caracteristicas](https://www.beekeeperstudio.io/db/redis-client/) |
 | [GreengageDB](https://greengagedb.org/)                  | ⭐ Soporte Completo          |    ✅     |    ✅    |   [Docs](https://docs.beekeeperstudio.io/user_guide/connecting/greengage/) |
+| [SAP HANA](https://www.sap.com/products/technology-platform/hana.html) | ⭐ Soporte Completo |    ✅     |    ✅    |   [Docs](https://docs.beekeeperstudio.io/user_guide/connecting/sap-hana/) |
 | [Oracle Database](https://www.oracle.com/database/)      | ⭐ Soporte Completo          |           |    ✅    |      [Caracteristicas](https://beekeeperstudio.io/db/oracle-client), [Docs](https://docs.beekeeperstudio.io/user_guide/connecting/oracle-database/) |
 | [Cassandra](http://cassandra.apache.org/)                | ⭐ Soporte Completo          |           |    ✅    |   [Caracteristicas](https://beekeeperstudio.io/db/cassandra-client) |
 | [Firebird](https://firebirdsql.org/)                     | ⭐ Soporte Completo          |           |    ✅    |    [Caracteristicas](https://beekeeperstudio.io/db/firebird-client), [Docs](https://docs.beekeeperstudio.io/user_guide/connecting/firebird/) |
@@ -24,7 +25,6 @@
 | [SurrealDB](https://surrealdb.com/)                      | ⭐ Soporte Completo          |           |    ✅    |      [Docs](https://docs.beekeeperstudio.io/user_guide/connecting/surrealdb/) |
 | [DynamoDB](https://aws.amazon.com/dynamodb/)             | 🧪 Soporte Beta             |           |    ✅    |      [Caracteristicas](https://www.beekeeperstudio.io/db/dynamodb-client/), [Docs](https://docs.beekeeperstudio.io/user_guide/connecting/dynamodb/) |
 | [Snowflake](https://www.snowflake.com/)                  | ⭐ Soporte Completo          |           |    ✅    |   [Docs](https://docs.beekeeperstudio.io/user_guide/connecting/snowflake/) |
-| [SAP HANA](https://www.sap.com/products/technology-platform/hana.html) | ⏳ Proximamente |           |    ✅    |   -- |
 
 
 

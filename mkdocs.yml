@@ -187,6 +187,7 @@ nav:
     - user_guide/connecting/surrealdb.md
     - user_guide/connecting/azure-entraid.md
     - user_guide/connecting/snowflake.md
+    - SAP HANA: user_guide/connecting/sap-hana.md
 
   - Features:
     - user_guide/sql_editor/editor.md

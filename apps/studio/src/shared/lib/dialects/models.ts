@@ -3,7 +3,7 @@ import CodeMirror from 'codemirror'
 import { Version } from '@/common/version'
 import { ExtendedTableColumn } from '@/lib/db/models'
 
-const communityDialects = ['postgresql', 'greengage', 'sqlite', 'sqlserver', 'mysql', 'starrocks', 'redshift', 'bigquery', 'bedrock', 'redis'] as const
+const communityDialects = ['postgresql', 'greengage', 'sqlite', 'sqlserver', 'mysql', 'starrocks', 'redshift', 'bigquery', 'bedrock', 'redis', 'hana'] as const
 const ultimateDialects = ['oracle', 'cassandra', 'firebird', 'clickhouse', 'mongodb', 'duckdb', 'sqlanywhere', 'surrealdb', 'trino', 'dynamodb', 'snowflake'] as const
 
 export const Dialects = [...communityDialects, ...ultimateDialects] as const
@@ -70,7 +70,8 @@ export const DialectTitles: {[K in Dialect]: string} = {
   bedrock: 'Bedrock',
   redis: 'Redis',
   dynamodb: 'Amazon DynamoDB',
-  snowflake: 'Snowflake'
+  snowflake: 'Snowflake',
+  hana: 'SAP HANA'
 }
 
 export const KnexDialects = ['postgres', 'sqlite3', 'mssql', 'redshift', 'mysql', 'oracledb', 'firebird', 'cassandra-knex']
@@ -101,6 +102,7 @@ export function FormatterDialect(d: Dialect): FormatterDialect {
   if (d === 'surrealdb') return 'sql'
   if (d === 'snowflake') return 'snowflake'
   if (d === 'clickhouse') return 'clickhouse'
+  if (d === 'hana') return 'sql'
   return 'mysql' // we want this as the default
 }
 

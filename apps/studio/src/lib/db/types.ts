@@ -28,7 +28,8 @@ export const DatabaseTypes = [
   'trino',
   'bedrock',
   'dynamodb',
-  'snowflake'
+  'snowflake',
+  'hana'
 ] as const
 
 export type ConnectionType = typeof DatabaseTypes[number]
@@ -59,7 +60,8 @@ export const ConnectionTypes = [
   { name: 'Redis', value: 'redis' },
   { name: 'Bedrock', value: 'bedrock' },
   { name: 'DynamoDB', value: 'dynamodb' },
-  { name: 'Snowflake', value: 'snowflake' }
+  { name: 'Snowflake', value: 'snowflake' },
+  { name: 'SAP HANA', value: 'hana' }
 ] as const satisfies { name: string; value: ConnectionType }[]
 
 /** `value` should be recognized by codemirror */
@@ -212,6 +214,33 @@ export interface SnowflakeOptions {
   passcode?: string;
 }
 
+export enum HanaAuthType {
+  Password = 'password',
+  JWT = 'jwt',
+  SAML = 'saml',
+  X509 = 'x509',
+}
+
+export const HanaAuthTypes = [
+  { name: 'Username / Password', value: HanaAuthType.Password },
+  { name: 'JWT Token', value: HanaAuthType.JWT },
+  { name: 'SAML Assertion', value: HanaAuthType.SAML },
+  { name: 'X.509 Certificate', value: HanaAuthType.X509 },
+];
+
+export interface HanaOptions {
+  authType?: HanaAuthType;
+  token?: string;
+  assertion?: string;
+  x509Cert?: string;
+  x509KeyPassword?: string;
+  schemaFilter?: string;
+  compress?: boolean;
+  includeSystemSchemas?: boolean;
+  disableCesu8?: boolean;
+  fetchSize?: number;
+}
+
 export enum SurrealAuthType {
   Root,
   Namespace,
@@ -313,6 +342,7 @@ export interface IDbConnectionServerConfig {
   surrealDbOptions?: SurrealDBOptions
   dynamoDbOptions?: DynamoDBOptions
   snowflakeOptions?: SnowflakeOptions
+  hanaOptions?: HanaOptions
   runtimeExtensions?: string[]
   // Non-fatal ~/.ssh/config issues surfaced to the user (e.g. untrusted config,
   // missing IdentityFile). Shown as warning toasts on connect/test.

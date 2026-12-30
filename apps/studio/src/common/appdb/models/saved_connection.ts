@@ -4,9 +4,9 @@ import { ApplicationEntity } from './application_entity'
 import { loadEncryptionKey } from '../../encryption_key'
 import { ConnectionString } from 'connection-string'
 import log from '@bksLogger'
-import { AzureCredsEncryptTransformer, EncryptTransformer, SnowflakeOptionsTransformer, SurrealDbEncryptTransformer } from '../transformers/Transformers'
+import { AzureCredsEncryptTransformer, EncryptTransformer, HanaOptionsEncryptTransformer, SnowflakeOptionsTransformer, SurrealDbEncryptTransformer } from '../transformers/Transformers'
 import { IConnection, SshMode } from '@/common/interfaces/IConnection'
-import { AzureAuthOptions, BigQueryOptions, CassandraOptions, ConnectionType, ConnectionTypes, DynamoDBOptions, LibSQLOptions, RedshiftOptions, IamAuthOptions, SQLAnywhereOptions, SurrealDBOptions, SnowflakeOptions, SqlServerOptions } from "@/lib/db/types"
+import { AzureAuthOptions, BigQueryOptions, CassandraOptions, ConnectionType, ConnectionTypes, DynamoDBOptions, HanaOptions, LibSQLOptions, RedshiftOptions, IamAuthOptions, SQLAnywhereOptions, SurrealDBOptions, SnowflakeOptions, SqlServerOptions } from "@/lib/db/types"
 import { resolveHomePathToAbsolute } from "@/handlers/utils"
 import { ConnectionFolder } from './ConnectionFolder'
 
@@ -14,6 +14,7 @@ const encrypt = new EncryptTransformer(loadEncryptionKey())
 const azureEncrypt = new AzureCredsEncryptTransformer(loadEncryptionKey())
 const surrealEncrypt = new SurrealDbEncryptTransformer(loadEncryptionKey())
 const snowflakeTransformer = new SnowflakeOptionsTransformer()
+const hanaEncrypt = new HanaOptionsEncryptTransformer(loadEncryptionKey())
 
 // TODO (@day): Currently this is apparently "just for oracle".
 // we should move away from stuff like `sqlAnywhereOptions` and `redshiftOptions`
@@ -39,6 +40,9 @@ function parseConnectionType(t: Nullable<ConnectionType>) {
     psql: 'postgresql',
     postgres: 'postgresql',
     mssql: 'sqlserver',
+    hanas: 'hana',
+    hdbsql: 'hana',
+    hdbsqls: 'hana',
   }
   const allowed = ConnectionTypes.map(c => c.value)
   const result = mapping[t] || t
@@ -130,6 +134,9 @@ export class DbConnectionBase extends ApplicationEntity {
         break
       case 'redis':
         port = 6379
+        break
+      case 'hana':
+        port = 30015
         break
       default:
         port = null
@@ -266,6 +273,9 @@ export class DbConnectionBase extends ApplicationEntity {
 
   @Column({ type: 'simple-json', nullable: false, transformer: [snowflakeTransformer] })
   snowflakeOptions: SnowflakeOptions = {};
+
+  @Column({ type: 'simple-json', nullable: false, transformer: [hanaEncrypt] })
+  hanaOptions: HanaOptions = {};
 
   // this is only for SQL Server. Defaults on: every stock install presents a self-signed
   // certificate and tedious validates by default, so a new connection with a correct host and
@@ -464,7 +474,7 @@ export class SavedConnection extends DbConnectionBase implements IConnection {
         this.ssl = true
       }
 
-      if (cleanedUrl.startsWith('https://')) {
+      if (cleanedUrl.startsWith('https://') || cleanedUrl.startsWith('hanas://') || cleanedUrl.startsWith('hdbsqls://')) {
         this.ssl = true
       }
 
@@ -486,6 +496,9 @@ export class SavedConnection extends DbConnectionBase implements IConnection {
 
       this.host = parsed.hostname || this.host
       this.port = parsed.port || this.port
+      if (this.connectionType === 'hana' && Number(this.port) === 443) {
+        this.ssl = true
+      }
       this.username = extractedUser ?? parsed.user
       this.password = extractedPassword ?? parsed.password
       this.defaultDatabase = parsed.path?.join('/') ?? this.defaultDatabase
@@ -513,6 +526,14 @@ export class SavedConnection extends DbConnectionBase implements IConnection {
       this.sshKeyfilePassword = null
       this.sshBastionPassword = null
       this.sshBastionKeyfilePassword = null
+      if (this.hanaOptions) {
+        this.hanaOptions = {
+          ...this.hanaOptions,
+          token: undefined,
+          assertion: undefined,
+          x509KeyPassword: undefined,
+        }
+      }
     }
   }
 

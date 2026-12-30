@@ -151,6 +151,25 @@ declare interface IBksConfig {
                 quoted: any[];
             };
         };
+        hana: {
+            allowSkipToLastPage: boolean;
+            autoRollbackWarningWindow: number;
+            autocompleteQuoteCharacter: number;
+            connectionTimeout: number;
+            fetchSize: number;
+            idleTimeout: number;
+            manualTransactionTimeout: number;
+            maxCatalogObjects: number;
+            maxConnections: number;
+            maxReservedConnections: number;
+            packetSizeLimit: number;
+            paramTypes: {
+                named: any[];
+                numbered: any[];
+                positional: boolean;
+                quoted: any[];
+            };
+        };
         libsql: {
             allowSkipToLastPage: boolean;
             autoRollbackWarningWindow: number;
