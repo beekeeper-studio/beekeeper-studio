@@ -162,6 +162,16 @@ describe("buildCopyText - asIn type", () => {
 });
 
 describe("buildTiledPasteData", () => {
+  it("handles a clipboard with more rows than the call argument limit", () => {
+    // 200k pasted rows used to throw "Maximum call stack size exceeded".
+    const data = Array.from({ length: 200_000 }, (_, i) => [String(i), "x"]);
+    data[123_456] = ["a", "b", "c"];
+    const { pasteData, rowCount, colCount } = buildTiledPasteData(data, 1, 1);
+    expect(rowCount).toBe(200_000);
+    expect(colCount).toBe(3);
+    expect(pasteData[0]).toEqual(["0", "x", undefined]);
+  });
+
   it("tiles an exact multiple to fill the whole selection", () => {
     // Copy 2 rows into a 4-row selection -> both rows pasted twice.
     const { pasteData, rowCount, colCount } = buildTiledPasteData(

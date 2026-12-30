@@ -325,7 +325,10 @@ export function buildTiledPasteData(
   rangeColCount: number
 ): { pasteData: string[][]; rowCount: number; colCount: number } {
   const dataRowCount = data.length;
-  const dataColCount = Math.max(...data.map((row) => row.length));
+  // A loop, not Math.max(...): spreading one argument per clipboard row
+  // throws "Maximum call stack size exceeded" past about 120k rows.
+  let dataColCount = 0;
+  for (const row of data) dataColCount = Math.max(dataColCount, row.length);
 
   const rowCount = dataRowCount * Math.max(1, Math.floor(rangeRowCount / dataRowCount));
   const colCount = dataColCount * Math.max(1, Math.floor(rangeColCount / dataColCount));
