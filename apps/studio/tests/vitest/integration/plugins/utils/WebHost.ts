@@ -27,7 +27,14 @@ export class WebHost {
   /** Values returned for `plugin/getPluginSetting`, keyed by plugin id */
   public pluginSettings: Record<string, Partial<PluginSettings>> = {};
 
+  /** Every request the host sent to the utility process */
+  public get utilityRequests(): [string, any][] {
+    return (this.mockUtilityConnection.send as any).mock.calls;
+  }
+
   private mockUtilityConnection = {
+    addListener: vi.fn().mockReturnValue("listener-id"),
+    removeListener: vi.fn(),
     send: vi.fn().mockImplementation((event: string, data?: any) => {
       if (event === "plugin/waitForInit") {
         return Promise.resolve();
@@ -43,6 +50,9 @@ export class WebHost {
       }
       if (event === "plugin/getPluginSetting") {
         return Promise.resolve(this.pluginSettings[data.id]?.[data.key]);
+      }
+      if (event === "agent/list") {
+        return Promise.resolve([{ id: "claude-code", name: "Claude Code", models: [] }]);
       }
       return Promise.resolve();
     }),
@@ -119,13 +129,17 @@ export class WebHost {
   /**
    * Load a plugin into the host
    */
-  async load(plugin: WebPlugin): Promise<void> {
+  async load(
+    plugin: WebPlugin,
+    snapshot: Partial<Pick<PluginSnapshot, "origin" | "verified">> = {}
+  ): Promise<void> {
     // Add plugin to the plugins map
     this.plugins.set(plugin.manifest.id, {
       manifest: plugin.manifest,
       loadable: true,
       origin: "unlisted",
       disableState: { disabled: false },
+      ...snapshot,
     });
 
     // Initialize the manager

@@ -3,6 +3,7 @@ import { IGeneratorHandlers } from "@/handlers/generatorHandlers";
 import { IQueryHandlers } from "@/handlers/queryHandlers";
 import { ITempHandlers } from "@/handlers/tempHandlers";
 import { IConfigHandlers } from "@/handlers/configHandlers";
+import { IAgentHandlers } from "@/handlers/agentHandlers";
 
 // commercial
 import { IConnectionHandlers } from "./connHandlers";
@@ -29,5 +30,6 @@ export interface Handlers
     ITempHandlers,
     IAwsHandlers,
     IWorkspaceHandlers,
-    IConfigHandlers
+    IConfigHandlers,
+    IAgentHandlers
     {}

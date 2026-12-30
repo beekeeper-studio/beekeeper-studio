@@ -28,6 +28,9 @@ import { FormatterPresetHandlers } from '@/handlers/formatterPresetHandlers';
 import { LicenseHandlers } from '@/handlers/licenseHandlers';
 import { LockHandlers } from '@/handlers/lockHandlers';
 import { PluginHandlers } from '@/handlers/pluginHandlers';
+import { AgentHandlers } from '@/handlers/agentHandlers';
+import { AgentBridge, ClaudeCodeAdapter } from '@/services/agent';
+import path from 'path';
 import { PluginManager } from '@/services/plugin';
 import ExtensionFileManager from '@/services/extension/ExtensionFileManager';
 import { DriverDepHandlers } from '@/handlers/driverDepHandlers';
@@ -104,6 +107,7 @@ export const handlers: Handlers = {
   ...FormatterPresetHandlers,
   ...WorkspaceHandlers,
   ...ConfigHandlers,
+  ...AgentHandlers,
   ...(platformInfo.isDevelopment && DevHandlers),
 };
 
@@ -143,6 +147,8 @@ process.parentPort.on('message', async ({ data, ports }) => {
       break;
     case 'close':
       log.info('REMOVING STATE FOR: ', sId);
+      // Agents a window started do not outlive it.
+      context.agentBridge?.stopOwnedBy(sId).catch((e) => log.error(e));
       state(sId).port.close();
       await removeState(sId);
       break;
@@ -210,6 +216,26 @@ async function initState(sId: string, port: MessagePortMain) {
   state(sId).port.start();
 }
 
+function createAgentBridge(): AgentBridge {
+  const sessionsDirectory = path.resolve(platformInfo.userDirectory, 'agent-sessions');
+  // A sandboxed package cannot start a program the person installed, and
+  // would not see the account that program is signed in to.
+  const sandbox = platformInfo.isSnap ? 'Snap' : platformInfo.isFlatpak ? 'Flatpak' : null;
+  return new AgentBridge({
+    disabled: BksConfig.agents.disabled,
+    sessionsDirectory,
+    adapters: [
+      new ClaudeCodeAdapter({
+        sessionsDirectory,
+        configuredPath: BksConfig.agents.claudeCode.path || undefined,
+        unsupportedReason: sandbox
+          ? `The ${sandbox} package of Beekeeper Studio cannot run programs installed on this computer.`
+          : undefined,
+      }),
+    ],
+  });
+}
+
 async function init() {
   ormConnection = new ORMConnection(platformInfo.appDbPath, false);
   await ormConnection.connect();
@@ -242,6 +268,7 @@ async function init() {
 
   context.pluginManager = pluginManager;
   context.themeManager = themeManager;
+  context.agentBridge = createAgentBridge();
 
   pluginManager.initialize().catch((e) => {
     log.error("Error initializing plugin manager", e);

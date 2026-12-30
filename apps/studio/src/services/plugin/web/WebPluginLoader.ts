@@ -17,6 +17,7 @@ import rawLog from "@bksLogger";
 import _ from "lodash";
 import type { UtilityConnection } from "@/lib/utility/UtilityConnection";
 import { PluginMenuManager } from "./PluginMenuManager";
+import { PluginAgentClient } from "./PluginAgentClient";
 import {
   assertJsonSerializable,
   findUnknownManifestProperties,
@@ -44,8 +45,17 @@ export default class WebPluginLoader {
 
   menu: PluginMenuManager;
 
+  private readonly agentClient: PluginAgentClient;
+
   constructor(public readonly context: WebPluginContext) {
     this.menu = new PluginMenuManager(context);
+    this.agentClient = new PluginAgentClient(
+      context.utility,
+      (iframe, name, args) => {
+        // Not part of the plugin package's types yet.
+        this.postMessage(iframe, { name, args } as unknown as NotificationData);
+      }
+    );
 
     this.handleMessage = this.handleMessage.bind(this);
     this.onTableChanged = this.onTableChanged.bind(this);
@@ -158,7 +168,15 @@ export default class WebPluginLoader {
     try {
       this.checkPermission(request);
 
-      switch (response.name) {
+      // Agent requests are not part of the plugin package's types yet, so
+      // they are routed by name before the typed switch.
+      if (PluginAgentClient.handles(request.name)) {
+        (response as { result: unknown }).result = await this.agentClient.handle(
+          request.name,
+          request.args,
+          source
+        );
+      } else switch (response.name) {
         // ========= READ ACTIONS ===========
         case "getSchemas":
           response.result = await this.utilityConnection.send("conn/listSchemas");
@@ -431,6 +449,7 @@ export default class WebPluginLoader {
 
   unregisterViewInstance(iframe: HTMLIFrameElement) {
     this.viewInstances = this.viewInstances.filter((ins) => ins.iframe !== iframe);
+    this.agentClient.releaseView(iframe);
   }
 
   postMessage(iframe: HTMLIFrameElement, data: NotificationData | ResponseData) {
@@ -456,6 +475,7 @@ export default class WebPluginLoader {
 
   async unload() {
     window.removeEventListener("message", this.handleMessage);
+    this.agentClient.dispose();
 
     const { views, menu } = this.manifest.capabilities;
 
@@ -470,9 +490,20 @@ export default class WebPluginLoader {
     };
   }
 
-  checkPermission(_data: RequestPayload) {
-    // do nothing on purpose
-    // if not permitted, throw error
+  /** Throws if this plugin may not make the request. */
+  checkPermission(data: RequestPayload) {
+    // Running an agent means starting a program on this computer under the
+    // account its owner signed in to. That is reserved for the plugins that
+    // ship with the app, and only while their files are the ones that
+    // shipped: the id of a bundled plugin proves nothing by itself.
+    if (
+      PluginAgentClient.handles(data.name) &&
+      !(this.context.pluginOrigin === "bundled" && this.context.pluginVerified)
+    ) {
+      throw new Error(
+        "Permission denied: agents are only available to the plugins that ship with Beekeeper Studio."
+      );
+    }
   }
 
   /** Warn: please dispose only when the plugin is not used anymore, like
