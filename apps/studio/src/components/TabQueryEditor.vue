@@ -1886,8 +1886,13 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
           const found = identification.find(i => {
             return i.type === 'CREATE_TABLE' || i.type === 'DROP_TABLE' || i.type === 'ALTER_TABLE'
           })
-          if (found) {
+          const schemaChanged = identification.some(i => i.type === 'CREATE_SCHEMA' || i.type === 'DROP_SCHEMA')
+          if (found || schemaChanged) {
             this.$store.dispatch('updateTables')
+          }
+          if (schemaChanged) {
+            // DROP SCHEMA ... CASCADE takes the schema's routines with it
+            this.$store.dispatch('updateRoutines')
           }
           wait(1200).then(() => this.$tour.start("ranQuerySuccessfully"));
         } catch (ex) {

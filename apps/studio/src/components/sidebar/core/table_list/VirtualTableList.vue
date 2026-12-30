@@ -91,7 +91,7 @@ export default Vue.extend({
   methods: {
     generateItems() {
       const items = [] as Item[];
-      const noFolder = this.schemaTables.length === 1;
+      const noFolder = this.sidebarSchemas.length === 1;
       const root: RootItem = {
         type: "root",
         entity: "",
@@ -122,7 +122,7 @@ export default Vue.extend({
         pinnedMap.set(key, true);
       }
 
-      this.schemaTables.forEach((schema: any) => {
+      this.sidebarSchemas.forEach((schema: any) => {
         let parent: BaseItem;
 
         if (noFolder) {
@@ -311,7 +311,7 @@ export default Vue.extend({
     },
     ...mapGetters({
       defaultSchema: "defaultSchema",
-      schemaTables: "schemaTables",
+      sidebarSchemas: "sidebarSchemas",
       minimalMode: "minimalMode",
       hiddenEntities: "hideEntities/databaseEntities",
       hiddenSchemas: "hideEntities/databaseSchemas",
@@ -319,7 +319,7 @@ export default Vue.extend({
     ...mapState("pins", ["pins"]),
   },
   watch: {
-    schemaTables() {
+    sidebarSchemas() {
       this.generateItems();
       this.generateDisplayItems();
     },

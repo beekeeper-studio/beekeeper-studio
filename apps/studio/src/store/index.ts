@@ -48,6 +48,33 @@ import { pluralize } from '@/vendor/pluralize'
 
 const log = RawLog.scope('store/index')
 
+async function listSchemaNames(connection: ElectronUtilityConnectionClient): Promise<string[]> {
+  try {
+    const schemas = await connection.listSchemas()
+    // the pg_ prefix is reserved for system schemas (pg_toast, pg_temp_3, ...)
+    return schemas.filter((schema) => !schema.startsWith('pg_'))
+  } catch (ex) {
+    // only empty schemas depend on this list, the tables can still be shown without it
+    log.warn('Unable to list schemas', ex)
+    return []
+  }
+}
+
+function groupBySchema(tables: TableOrView[], routines: Routine[], schemaNames: string[] = []) {
+  const tablesBySchema = new Map(Object.entries(_.groupBy(tables, 'schema')))
+  const routinesBySchema = new Map(Object.entries(_.groupBy(routines, 'schema')))
+  const schemas = _.uniq([...tablesBySchema.keys(), ...routinesBySchema.keys(), ...schemaNames])
+
+  return _.orderBy(schemas.map((schema) => ({
+    schema,
+    tables: tablesBySchema.get(schema) || [],
+    routines: routinesBySchema.get(schema) || []
+  })), ({ schema }) => {
+    // TODO: have the connection provide the default schema, hard-coded to public by default
+    return schema === 'public' ? '0' : schema
+  })
+}
+
 const tablesMatch = (t: TableOrView, t2: TableOrView) => {
   return t2.name === t.name &&
     t2.schema === t.schema &&
@@ -103,6 +130,8 @@ export interface State {
   databaseList: string[],
   tables: TableOrView[],
   routines: Routine[],
+  // Every user schema in the database, including ones without any entities
+  schemaNames: string[],
   entityFilter: EntityFilter,
   columnsLoading: string,
   tablesLoading: string,
@@ -178,6 +207,7 @@ const store = new Vuex.Store<State>({
     databaseList: [],
     tables: [],
     routines: [],
+    schemaNames: [],
     entityFilter: {
       filterQuery: undefined,
       showTables: true,
@@ -270,26 +300,15 @@ const store = new Vuex.Store<State>({
           routines: g.filteredRoutines
         }]
       }
-      const obj = _.chain(g.filteredTables).groupBy('schema').value()
-      const routines = _.groupBy(g.filteredRoutines, 'schema')
+      return groupBySchema(g.filteredTables, g.filteredRoutines)
+    },
+    // Same as schemaTables, but includes schemas without any entities
+    sidebarSchemas(state, g) {
+      const { filterQuery, showTables, showViews, showRoutines } = state.entityFilter
+      const filtering = filterQuery || !showTables || !showViews || !showRoutines
+      if (filtering || !state.schemaNames.length) return g.schemaTables
 
-      for (const key in routines) {
-        if (!obj[key]) {
-            obj[key] = [];
-        }
-      }
-
-      return _(obj).keys().map(k => {
-        return {
-          schema: k,
-          tables: obj[k],
-          routines: routines[k] || []
-        }
-      }).orderBy(o => {
-        // TODO: have the connection provide the default schema, hard-coded to public by default
-        if (o.schema === 'public') return '0'
-        return o.schema
-      }).value()
+      return groupBySchema(g.filteredTables, g.filteredRoutines, state.schemaNames)
     },
     tablesHaveSchemas(_state, getters) {
       return getters.schemas.length > 1
@@ -401,6 +420,7 @@ const store = new Vuex.Store<State>({
       state.namespaceList = []
       state.tables = []
       state.routines = []
+      state.schemaNames = []
       if (state.tableLengths) {
         state.tableLengths.counts = {}
         state.tableLengths.fetching = {}
@@ -425,8 +445,12 @@ const store = new Vuex.Store<State>({
     namespace(state, namespace: string) {
       state.namespace = namespace;
     },
+    schemaNames(state, schemaNames: string[]) {
+      state.schemaNames = schemaNames
+    },
     unloadTables(state) {
       state.tables = []
+      state.schemaNames = []
       state.tablesInitialLoaded = false
     },
     tables(state, tables: TableOrView[]) {
@@ -862,6 +886,10 @@ const store = new Vuex.Store<State>({
         }
         context.commit("tablesLoading", `Loading ${tables.length} tables`)
 
+        const schemaNames = context.getters.dialect === 'postgresql' ?
+          await listSchemaNames(context.state.connection) : []
+
+        context.commit('schemaNames', schemaNames)
         context.commit('tables', tables)
       } finally {
         context.commit("tablesLoading", null)
