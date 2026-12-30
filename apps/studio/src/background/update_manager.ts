@@ -94,7 +94,14 @@ export function manageUpdates(allowBeta: boolean, debug?: boolean): void {
   // installer the updater runs would leave a second, per-user copy behind.
   if (!platformInfo.isMsi) {
     ipcMain.on('download-update', () => {
-      autoUpdater.downloadUpdate()
+      autoUpdater.downloadUpdate().catch((error) => {
+        log.error('Update download failed', error)
+        getActiveWindows().forEach(beeWin => beeWin.send('update-error'))
+      })
+    })
+
+    autoUpdater.on('download-progress', (progress) => {
+      getActiveWindows().forEach(beeWin => beeWin.send('download-progress', progress))
     })
 
     autoUpdater.on('update-downloaded', () => {

@@ -68,8 +68,8 @@ export const api = {
   async setConfirmWindowClose(enabled: boolean) {
     await ipcRenderer.invoke('setConfirmWindowClose', enabled);
   },
-  onUpdateEvent(event: 'update-available' | 'manual-update' | 'managed-update' | 'update-downloaded', bind: any) {
-    const eType = ['update-available', 'manual-update', 'managed-update', 'update-downloaded'];
+  onUpdateEvent(event: 'update-available' | 'manual-update' | 'managed-update' | 'update-downloaded' | 'download-progress' | 'update-error', bind: any) {
+    const eType = ['update-available', 'manual-update', 'managed-update', 'update-downloaded', 'download-progress', 'update-error'];
     if (!eType.includes(event)) return;
     ipcRenderer.on(event, bind);
   },
