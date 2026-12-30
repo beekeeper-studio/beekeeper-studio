@@ -108,16 +108,15 @@ import rawLog from '@bksLogger'
 import ErrorAlert from '../common/ErrorAlert.vue'
 import TableInfoToolbar from './TableInfoToolbar.vue'
 const log = rawLog.scope('TableRelations');
-import { escapeHtml } from '@shared/lib/tabulator'
+import { listItemFormatter } from '@shared/lib/tabulator'
 import { SelectableCellMixin } from '@/mixins/selectableCell';
 import { StructureCopyMixin } from '@/mixins/structureCopy';
 import { StructureFilterMixin } from '@/mixins/structureFilter';
 import { copyCellMenu } from '@/lib/menu/tableMenu';
 
 // Tabulator writes an option's label into the editor input while editing, so
-// labels must stay unescaped there. Escape only the dropdown item HTML.
+// labels must stay unescaped there. listItemFormatter escapes the dropdown item.
 const listOption = (value: string) => ({ label: value, value })
-const listItemFormatter = (label: string) => escapeHtml(label) ?? ''
 
 export default Vue.extend({
   mixins: [SelectableCellMixin, StructureCopyMixin, StructureFilterMixin],

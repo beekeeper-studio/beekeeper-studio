@@ -17,6 +17,10 @@ export function escapeHtml(text: string): string | null {
   return text.replace(/[&<>"']/g, function (m) { return htmlMap[m]; });
 }
 
+export function listItemFormatter(label: string): string {
+  return escapeHtml(label) ?? ''
+}
+
 
 interface KeyData {
   isComposite: boolean;

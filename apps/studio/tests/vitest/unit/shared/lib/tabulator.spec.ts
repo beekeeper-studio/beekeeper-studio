@@ -1,4 +1,4 @@
-import helpers, { MAX_CELL_CHARS } from '@/shared/lib/tabulator'
+import helpers, { MAX_CELL_CHARS, listItemFormatter } from '@/shared/lib/tabulator'
 
 const toHex = (bytes: Uint8Array) => Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join('')
 
@@ -100,5 +100,16 @@ describe('cellFormatter', () => {
 
   it('renders strings like before', () => {
     expect(helpers.cellFormatter(makeCell('foo'))).toBe('<pre>foo</pre>')
+  })
+})
+
+describe('listItemFormatter', () => {
+  it('escapes HTML in the dropdown item', () => {
+    expect(listItemFormatter('<img src=x onerror="alert(1)">'))
+      .toBe('&lt;img src=x onerror=&quot;alert(1)&quot;&gt;')
+  })
+
+  it('returns an empty string for an empty label', () => {
+    expect(listItemFormatter('')).toBe('')
   })
 })
