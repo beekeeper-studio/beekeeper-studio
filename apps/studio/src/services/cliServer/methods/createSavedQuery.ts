@@ -4,9 +4,10 @@ import type {
 } from "@/cli/protocol";
 import { z } from "zod";
 import { FavoriteQuery } from "@/common/appdb/models/favorite_query";
+import globals from "@/common/globals";
 import { tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
-import { loadSavedQuery, EXCERPT_LENGTH } from "../helpers";
+import { loadSavedQuery } from "../helpers";
 
 export async function createSavedQuery(
   params: CreateSavedQueryParams,
@@ -15,7 +16,7 @@ export async function createSavedQuery(
   const query = new FavoriteQuery().withProps({
     title: params.title,
     text: params.text,
-    excerpt: params.text.slice(0, EXCERPT_LENGTH),
+    excerpt: params.text.slice(0, globals.queryExcerptLength),
     database: context.state.database,
   });
   await query.save();

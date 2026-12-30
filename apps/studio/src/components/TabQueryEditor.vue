@@ -625,6 +625,7 @@
   import { SmartLocalStorage } from '@/common/LocalStorage';
   import { IdentifyResult } from 'sql-query-identifier/lib/defines'
   import { isExplainResult } from '@/common/explain'
+  import globals from '@/common/globals'
   import type { GridStatusbarPayload } from '@/services/plugin/web/MenuParams'
   import { selectedCells, visibleCells } from '@/common/tabulator'
 import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
@@ -1592,7 +1593,7 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
           try {
             const payload = _.omit(this.query, 'teamRead', 'teamWrite', 'canRead', 'canWrite', 'canManage', 'membership', 'accessGrants') as ISavedQuery;
             payload.text = this.unsavedText
-            payload.excerpt = payload.text.substr(0, 250)
+            payload.excerpt = payload.text.substr(0, globals.queryExcerptLength)
             if (payload.id) {
               const latest = this.savedQueries.find(q => q.id === payload.id)
               if (latest) {
@@ -1898,7 +1899,7 @@ import { KeybindingPath } from '@/common/bksConfig/BksConfigProvider'
 
           const queryObj = {
             text: query,
-            excerpt: query.substr(0, 250),
+            excerpt: query.substr(0, globals.queryExcerptLength),
             numberOfRecords: totalRows,
             queryId: this.query?.id,
             connectionId: this.usedConfig.id

@@ -20,8 +20,6 @@ import type { BasicDatabaseClient } from "@/lib/db/clients/BasicDatabaseClient";
 import type { DatabaseEntity } from "@/lib/db/models";
 import type { CliRequestContext } from "./types";
 
-export const EXCERPT_LENGTH = 250;
-
 export async function findTable(
   params: TableParams,
   context: CliRequestContext,

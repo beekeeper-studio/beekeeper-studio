@@ -12,6 +12,7 @@ export default {
   psqlIdleTimeout: 20000,
   defaultChunkSize: 100,
   maxDetailViewTextLength: 30,
+  queryExcerptLength: 250,
   bigTableColumnWidth: 125,
   maxColumnWidthTableInfo: 300,
   workspaceCheckInterval: 5000, // 5 seconds

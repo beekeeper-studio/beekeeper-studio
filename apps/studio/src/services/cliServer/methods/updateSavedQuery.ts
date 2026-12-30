@@ -4,12 +4,9 @@ import type {
 } from "@/cli/protocol";
 import { z } from "zod";
 import { savedQueryIdProp, tokenProp } from "@/cli/params";
+import globals from "@/common/globals";
 import type { CliRequestContext } from "../types";
-import {
-  findSavedQuery,
-  loadSavedQuery,
-  EXCERPT_LENGTH,
-} from "../helpers";
+import { findSavedQuery, loadSavedQuery } from "../helpers";
 
 export async function updateSavedQuery(
   params: UpdateSavedQueryParams,
@@ -21,7 +18,7 @@ export async function updateSavedQuery(
   }
   if (params.text !== undefined) {
     query.text = params.text;
-    query.excerpt = params.text.slice(0, EXCERPT_LENGTH);
+    query.excerpt = params.text.slice(0, globals.queryExcerptLength);
   }
   await query.save();
   context.state.rendererClient.notify("appdb/query/saved", { obj: query });

@@ -1,3 +1,4 @@
+import globals from "@/common/globals";
 import ISavedQuery from "@/common/interfaces/ISavedQuery";
 import { MAX_BATCH_BYTES, MAX_BATCH_ROWS, MAX_SQL_FILE_BYTES, MAX_SQL_FILE_LENGTH, ObjectDescriptor, ObjectImporter, SQL_FILE_EXTENSIONS } from "./import";
 import { IFolder } from "@/common/interfaces/IQueryFolder";
@@ -61,7 +62,7 @@ export class QueryImporter extends ObjectImporter<ISavedQuery> {
       queryFolderId: parentId,
       title: name,
       text: fileContents,
-      excerpt: fileContents.slice(0, 250)
+      excerpt: fileContents.slice(0, globals.queryExcerptLength)
     } as ISavedQuery;
 
     const desc: ObjectDescriptor<ISavedQuery> = {
