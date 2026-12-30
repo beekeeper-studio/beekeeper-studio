@@ -6,6 +6,11 @@ import { z } from "zod";
 import { schemaProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 
+export const listMaterializedViewsParamsSchema = z.object({
+  token: tokenProp,
+  schema: schemaProp.optional(),
+});
+
 export async function listMaterializedViews(
   params: MaterializedViewsParams,
   context: CliRequestContext,
@@ -21,8 +26,3 @@ export async function listMaterializedViews(
     })),
   };
 }
-
-export const listMaterializedViewsParamsSchema = z.object({
-  token: tokenProp,
-  schema: schemaProp.optional(),
-});

@@ -7,6 +7,11 @@ import { z } from "zod";
 import { tabIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 
+export const closeTabParamsSchema = z.object({
+  token: tokenProp,
+  tabId: tabIdProp,
+});
+
 export async function closeTab(
   params: TabParams,
   context: CliRequestContext,
@@ -26,8 +31,3 @@ export async function closeTab(
   );
   return { closed };
 }
-
-export const closeTabParamsSchema = z.object({
-  token: tokenProp,
-  tabId: tabIdProp,
-});

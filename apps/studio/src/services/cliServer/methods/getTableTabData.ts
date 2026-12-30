@@ -8,6 +8,12 @@ import type { CliRequestContext } from "../types";
 import { findTableTab } from "../helpers";
 import { toJsonValue } from "./executeQuery";
 
+export const getTableTabDataParamsSchema = z.object({
+  token: tokenProp,
+  tabId: tabIdProp,
+  selected: z.boolean().optional(),
+});
+
 /** The rows a table tab shows, or only the cells the user selected. */
 export async function getTableTabData(
   params: QueryTabResultParams,
@@ -26,9 +32,3 @@ export async function getTableTabData(
     })),
   };
 }
-
-export const getTableTabDataParamsSchema = z.object({
-  token: tokenProp,
-  tabId: tabIdProp,
-  selected: z.boolean().optional(),
-});

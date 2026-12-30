@@ -3,6 +3,11 @@ import { z } from "zod";
 import { schemaProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 
+export const listTablesParamsSchema = z.object({
+  token: tokenProp,
+  schema: schemaProp.optional(),
+});
+
 export async function listTables(
   params: TablesParams,
   context: CliRequestContext,
@@ -18,8 +23,3 @@ export async function listTables(
     })),
   };
 }
-
-export const listTablesParamsSchema = z.object({
-  token: tokenProp,
-  schema: schemaProp.optional(),
-});

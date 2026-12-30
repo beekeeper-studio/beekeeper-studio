@@ -22,6 +22,15 @@ import { confirm } from "../helpers";
 
 const log = rawLog.scope("UtilityApi");
 
+export const executeQueryParamsSchema = z.object({
+  token: tokenProp,
+  sql: z
+    .string()
+    .trim()
+    .min(1, { error: "No SQL was given to run." })
+    .describe("SQL to run. May hold several statements."),
+});
+
 interface QueryCheck {
   permission: QueryPermission;
   /** Every statement in the SQL, whatever its own permission. */
@@ -231,12 +240,3 @@ export async function executeQuery(
     editedSql,
   };
 }
-
-export const executeQueryParamsSchema = z.object({
-  token: tokenProp,
-  sql: z
-    .string()
-    .trim()
-    .min(1, { error: "No SQL was given to run." })
-    .describe("SQL to run. May hold several statements."),
-});

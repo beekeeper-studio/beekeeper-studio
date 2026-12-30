@@ -7,6 +7,8 @@ import { getConnectedStates } from "@/handlers/handlerState";
 import type { CliRequestContext } from "../types";
 import { connectionDisplayName } from "../helpers";
 
+export const listOpenConnectionsParamsSchema = z.object({});
+
 export async function listOpenConnections(
   _params: ConnectionsParams,
   _context: CliRequestContext,
@@ -32,5 +34,3 @@ export async function listOpenConnections(
     }),
   };
 }
-
-export const listOpenConnectionsParamsSchema = z.object({});

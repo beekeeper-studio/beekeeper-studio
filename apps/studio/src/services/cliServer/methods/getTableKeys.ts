@@ -4,6 +4,12 @@ import _ from "lodash";
 import { schemaProp, tableProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 
+export const getTableKeysParamsSchema = z.object({
+  token: tokenProp,
+  name: tableProp,
+  schema: schemaProp.optional(),
+});
+
 export async function getTableKeys(
   params: TableParams,
   context: CliRequestContext,
@@ -22,9 +28,3 @@ export async function getTableKeys(
     foreignKeys,
   };
 }
-
-export const getTableKeysParamsSchema = z.object({
-  token: tokenProp,
-  name: tableProp,
-  schema: schemaProp.optional(),
-});

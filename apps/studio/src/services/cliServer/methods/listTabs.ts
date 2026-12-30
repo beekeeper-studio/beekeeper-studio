@@ -4,6 +4,8 @@ import { tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 import { normalizeTab } from "../helpers";
 
+export const listTabsParamsSchema = z.object({ token: tokenProp });
+
 export async function listTabs(
   _params: TabsParams,
   context: CliRequestContext,
@@ -15,5 +17,3 @@ export async function listTabs(
   );
   return { tabs: tabs.map(normalizeTab) };
 }
-
-export const listTabsParamsSchema = z.object({ token: tokenProp });

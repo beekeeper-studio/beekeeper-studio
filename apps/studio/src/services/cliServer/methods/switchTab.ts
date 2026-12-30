@@ -3,6 +3,11 @@ import { z } from "zod";
 import { tabIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 
+export const switchTabParamsSchema = z.object({
+  token: tokenProp,
+  tabId: tabIdProp,
+});
+
 export async function switchTab(
   params: SwitchTabParams,
   context: CliRequestContext,
@@ -11,8 +16,3 @@ export async function switchTab(
     tabId: params.tabId,
   });
 }
-
-export const switchTabParamsSchema = z.object({
-  token: tokenProp,
-  tabId: tabIdProp,
-});

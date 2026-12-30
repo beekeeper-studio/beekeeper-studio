@@ -7,6 +7,12 @@ import { schemaProp, tableProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 import { findEntity } from "../helpers";
 
+export const openTableStructureTabParamsSchema = z.object({
+  token: tokenProp,
+  name: tableProp,
+  schema: schemaProp.optional(),
+});
+
 export async function openTableStructureTab(
   params: OpenTableStructureTabParams,
   context: CliRequestContext,
@@ -22,9 +28,3 @@ export async function openTableStructureTab(
   );
   return { tabId };
 }
-
-export const openTableStructureTabParamsSchema = z.object({
-  token: tokenProp,
-  name: tableProp,
-  schema: schemaProp.optional(),
-});

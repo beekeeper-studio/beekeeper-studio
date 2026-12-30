@@ -19,6 +19,82 @@ const FILTER_FORMAT =
   '{ "field", "type", "value", "op" } rows. ' +
   `Types: ${filterTypes.join(", ")}.`;
 
+const filterRowSchema = z.object(
+  {
+    field: z
+      .string({ error: "Each filter row needs a field (a column name)." })
+      .min(1, { error: "Each filter row needs a field (a column name)." })
+      .describe("Column to filter on."),
+    type: z
+      .enum(filterTypes, {
+        error: (issue) => `Unknown filter type "${issue.input}".`,
+      })
+      .describe("Operator."),
+    value: z
+      .union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.array(z.union([z.string(), z.number(), z.boolean()])),
+      ])
+      .describe(
+        'Value to compare with. A list for "in" and "not in"; left out for "is" and "is not".',
+      )
+      .optional(),
+    op: z
+      .enum(["AND", "OR"], {
+        error: 'A filter row\'s op is either "AND" or "OR".',
+      })
+      .describe("How the row joins the one before it. Defaults to AND.")
+      .optional(),
+  },
+  { error: "Each filter row is an object." },
+);
+
+const filterRowsSchema = z
+  .array(filterRowSchema)
+  .min(1, { error: "The list of filter rows is empty." });
+
+export const tableFiltersSchema = z
+  .unknown()
+  .superRefine((value, ctx) => {
+    if (typeof value === "string") {
+      if (!value.trim()) {
+        ctx.addIssue({ code: "custom", message: "The raw filter is empty." });
+      }
+      return;
+    }
+    if (!Array.isArray(value)) {
+      ctx.addIssue({
+        code: "custom",
+        message: `The filter is not valid. ${FILTER_FORMAT}`,
+      });
+      return;
+    }
+    const parsed = filterRowsSchema.safeParse(value);
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      const row = typeof issue.path[0] === "number" ? issue.path[0] + 1 : null;
+      const problem = row
+        ? `Filter row ${row}: ${issue.message}`
+        : issue.message;
+      ctx.addIssue({
+        code: "custom",
+        message: `${problem} ${FILTER_FORMAT}`,
+      });
+    }
+  })
+  .describe(
+    "Filter shown in the tab's filter builder: a raw condition such as \"name like 'A%'\", or a list of rows.",
+  );
+
+export const openTableTabParamsSchema = z.object({
+  token: tokenProp,
+  name: tableProp,
+  schema: schemaProp.optional(),
+  filters: tableFiltersSchema.optional(),
+});
+
 function isListType(type: string): boolean {
   return type === "in" || type === "not in";
 }
@@ -119,79 +195,3 @@ export async function openTableTab(
   );
   return { tabId };
 }
-
-const filterRowSchema = z.object(
-  {
-    field: z
-      .string({ error: "Each filter row needs a field (a column name)." })
-      .min(1, { error: "Each filter row needs a field (a column name)." })
-      .describe("Column to filter on."),
-    type: z
-      .enum(filterTypes, {
-        error: (issue) => `Unknown filter type "${issue.input}".`,
-      })
-      .describe("Operator."),
-    value: z
-      .union([
-        z.string(),
-        z.number(),
-        z.boolean(),
-        z.array(z.union([z.string(), z.number(), z.boolean()])),
-      ])
-      .describe(
-        'Value to compare with. A list for "in" and "not in"; left out for "is" and "is not".',
-      )
-      .optional(),
-    op: z
-      .enum(["AND", "OR"], {
-        error: 'A filter row\'s op is either "AND" or "OR".',
-      })
-      .describe("How the row joins the one before it. Defaults to AND.")
-      .optional(),
-  },
-  { error: "Each filter row is an object." },
-);
-
-const filterRowsSchema = z
-  .array(filterRowSchema)
-  .min(1, { error: "The list of filter rows is empty." });
-
-export const tableFiltersSchema = z
-  .unknown()
-  .superRefine((value, ctx) => {
-    if (typeof value === "string") {
-      if (!value.trim()) {
-        ctx.addIssue({ code: "custom", message: "The raw filter is empty." });
-      }
-      return;
-    }
-    if (!Array.isArray(value)) {
-      ctx.addIssue({
-        code: "custom",
-        message: `The filter is not valid. ${FILTER_FORMAT}`,
-      });
-      return;
-    }
-    const parsed = filterRowsSchema.safeParse(value);
-    if (!parsed.success) {
-      const issue = parsed.error.issues[0];
-      const row = typeof issue.path[0] === "number" ? issue.path[0] + 1 : null;
-      const problem = row
-        ? `Filter row ${row}: ${issue.message}`
-        : issue.message;
-      ctx.addIssue({
-        code: "custom",
-        message: `${problem} ${FILTER_FORMAT}`,
-      });
-    }
-  })
-  .describe(
-    "Filter shown in the tab's filter builder: a raw condition such as \"name like 'A%'\", or a list of rows.",
-  );
-
-export const openTableTabParamsSchema = z.object({
-  token: tokenProp,
-  name: tableProp,
-  schema: schemaProp.optional(),
-  filters: tableFiltersSchema.optional(),
-});

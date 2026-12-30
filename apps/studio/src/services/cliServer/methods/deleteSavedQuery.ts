@@ -7,6 +7,11 @@ import { savedQueryIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 import { findSavedQuery } from "../helpers";
 
+export const deleteSavedQueryParamsSchema = z.object({
+  token: tokenProp,
+  id: savedQueryIdProp,
+});
+
 export async function deleteSavedQuery(
   params: SavedQueryParams,
   context: CliRequestContext,
@@ -19,8 +24,3 @@ export async function deleteSavedQuery(
   });
   return { deleted: params.id };
 }
-
-export const deleteSavedQueryParamsSchema = z.object({
-  token: tokenProp,
-  id: savedQueryIdProp,
-});

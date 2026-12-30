@@ -8,6 +8,12 @@ import type { CliRequestContext } from "../types";
 import { findQueryTab } from "../helpers";
 import { toJsonValue } from "./executeQuery";
 
+export const getQueryTabResultParamsSchema = z.object({
+  token: tokenProp,
+  tabId: tabIdProp,
+  selected: z.boolean().optional(),
+});
+
 /** The shown result of a query tab, or only the cells the user selected. */
 export async function getQueryTabResult(
   params: QueryTabResultParams,
@@ -27,9 +33,3 @@ export async function getQueryTabResult(
     })),
   };
 }
-
-export const getQueryTabResultParamsSchema = z.object({
-  token: tokenProp,
-  tabId: tabIdProp,
-  selected: z.boolean().optional(),
-});

@@ -9,6 +9,20 @@ import { tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 import { loadSavedQuery } from "../helpers";
 
+export const createSavedQueryParamsSchema = z.object({
+  token: tokenProp,
+  title: z
+    .string()
+    .trim()
+    .min(1, { error: "A saved query needs a title." })
+    .describe("Title of the query."),
+  text: z
+    .string()
+    .trim()
+    .min(1, { error: "A saved query needs SQL text." })
+    .describe("SQL to save."),
+});
+
 export async function createSavedQuery(
   params: CreateSavedQueryParams,
   context: CliRequestContext,
@@ -23,17 +37,3 @@ export async function createSavedQuery(
   context.state.rendererClient.notify("appdb/query/saved", { obj: query });
   return { savedQuery: await loadSavedQuery(query.id) };
 }
-
-export const createSavedQueryParamsSchema = z.object({
-  token: tokenProp,
-  title: z
-    .string()
-    .trim()
-    .min(1, { error: "A saved query needs a title." })
-    .describe("Title of the query."),
-  text: z
-    .string()
-    .trim()
-    .min(1, { error: "A saved query needs SQL text." })
-    .describe("SQL to save."),
-});

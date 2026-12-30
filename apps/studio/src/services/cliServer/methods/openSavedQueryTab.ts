@@ -7,6 +7,11 @@ import { savedQueryIdProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 import { findSavedQuery } from "../helpers";
 
+export const openSavedQueryTabParamsSchema = z.object({
+  token: tokenProp,
+  id: savedQueryIdProp,
+});
+
 export async function openSavedQueryTab(
   params: OpenSavedQueryTabParams,
   context: CliRequestContext,
@@ -18,8 +23,3 @@ export async function openSavedQueryTab(
   );
   return { tabId };
 }
-
-export const openSavedQueryTabParamsSchema = z.object({
-  token: tokenProp,
-  id: savedQueryIdProp,
-});

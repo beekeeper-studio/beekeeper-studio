@@ -3,6 +3,12 @@ import { z } from "zod";
 import { schemaProp, tableProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 
+export const listTableTriggersParamsSchema = z.object({
+  token: tokenProp,
+  name: tableProp,
+  schema: schemaProp.optional(),
+});
+
 export async function listTableTriggers(
   params: TableParams,
   context: CliRequestContext,
@@ -14,9 +20,3 @@ export async function listTableTriggers(
   );
   return { triggers };
 }
-
-export const listTableTriggersParamsSchema = z.object({
-  token: tokenProp,
-  name: tableProp,
-  schema: schemaProp.optional(),
-});

@@ -3,6 +3,11 @@ import { z } from "zod";
 import { schemaProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 
+export const listRoutinesParamsSchema = z.object({
+  token: tokenProp,
+  schema: schemaProp.optional(),
+});
+
 export async function listRoutines(
   params: RoutinesParams,
   context: CliRequestContext,
@@ -12,8 +17,3 @@ export async function listRoutines(
   });
   return { routines };
 }
-
-export const listRoutinesParamsSchema = z.object({
-  token: tokenProp,
-  schema: schemaProp.optional(),
-});

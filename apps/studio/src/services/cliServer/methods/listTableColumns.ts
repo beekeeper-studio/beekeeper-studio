@@ -4,6 +4,12 @@ import type { ExtendedTableColumn } from "@/lib/db/models";
 import { schemaProp, tableProp, tokenProp } from "@/cli/params";
 import type { CliRequestContext } from "../types";
 
+export const listTableColumnsParamsSchema = z.object({
+  token: tokenProp,
+  name: tableProp,
+  schema: schemaProp.optional(),
+});
+
 export async function listTableColumns(
   params: TableParams,
   context: CliRequestContext,
@@ -29,9 +35,3 @@ export async function listTableColumns(
   }
   return { columns };
 }
-
-export const listTableColumnsParamsSchema = z.object({
-  token: tokenProp,
-  name: tableProp,
-  schema: schemaProp.optional(),
-});
