@@ -4,7 +4,7 @@
 | [PostgreSQL](https://postgresql.org)                     | ⭐ Soporte Completo          |    ✅     |    ✅    |  [Caracteristicas](https://beekeeperstudio.io/db/postgres-client) |
 | [MySQL](https://www.mysql.com/)                          | ⭐ Soporte Completo          |    ✅     |    ✅    |  [Caracteristicas](https://beekeeperstudio.io/db/mysql-client)|
 | [SQLite](https://sqlite.org)                             | ⭐ Soporte Completo          |    ✅     |    ✅    |   [Caracteristicas](https://beekeeperstudio.io/db/sqlite-client), [Docs](https://docs.beekeeperstudio.io/user_guide/connecting/sqlite/) |
-| [SQL Server](https://www.microsoft.com/en-us/sql-server) | ⭐ Soporte Completo          |    ✅     |    ✅    |   [Caracteristicas](https://beekeeperstudio.io/db/sql-server-client)  |
+| [SQL Server](https://www.microsoft.com/en-us/sql-server) | ⭐ Soporte Completo          |    ✅     |    ✅    |   [Caracteristicas](https://beekeeperstudio.io/db/sql-server-client), [Docs](https://docs.beekeeperstudio.io/user_guide/connecting/sql-server/)  |
 | [Amazon Redshift](https://aws.amazon.com/redshift/)      | ⭐ Soporte Completo          |    ✅     |    ✅    |    [Caracteristicas](https://beekeeperstudio.io/db/redshift-client) |
 | [CockroachDB](https://www.cockroachlabs.com/)            | ⭐ Soporte Completo          |    ✅     |    ✅    | [Caracteristicas](https://beekeeperstudio.io/db/cockroachdb-client), [Docs](https://docs.beekeeperstudio.io/user_guide/connecting/cockroachdb/) |
 | [MariaDB](https://mariadb.org/)                          | ⭐ Soporte Completo          |    ✅     |    ✅    |     [Caracteristicas](https://beekeeperstudio.io/db/mariadb-client) |
