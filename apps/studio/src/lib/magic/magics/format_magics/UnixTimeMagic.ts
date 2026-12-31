@@ -1,6 +1,7 @@
 import { CellComponent } from 'tabulator-tables';
 import { Magic } from '../../Magic';
 import { MagicColumn } from '../../MagicColumn';
+import { emptyResult } from '@/mixins/data_mutators';
 
 /**
  * UnixTimeMagic - Formats Unix timestamps as readable dates.
@@ -100,6 +101,12 @@ const UnixTimeMagic: Magic = {
       title: args[0],
       formatter: (cell: CellComponent) => {
         const value = cell.getValue();
+        // Number(null) and Number('') are 0, which would show as 1970-01-01
+        const empty = emptyResult(value);
+        if (empty) {
+          return empty;
+        }
+
         const numValue = Number(value);
 
         if (isNaN(numValue)) {
