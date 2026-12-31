@@ -21,6 +21,7 @@
               @click.prevent="refresh"
               v-tooltip="$bksConfigUI.getKeybindingLabel('general.refresh')"
               class="btn btn-icon"
+              :class="{ disabled: loading }"
             ><i class="material-icons">refresh</i></a>
           </div>
         </div>
@@ -232,6 +233,7 @@ export default {
     },
     
     refresh() {
+      if (this.loading) return
       this.hasLoaded = false
       this.loadValidation()
     },
