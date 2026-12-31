@@ -204,6 +204,9 @@
                 :tab="tabIcon"
               /> {{ this.dbElement }}</span>?
             </div>
+            <p v-if="dbAction === 'drop' && dbEntityType === 'schema'">
+              Depending on the database, everything in the schema may be dropped too.
+            </p>
             <p>This change cannot be undone</p>
           </div>
           <div class="vue-dialog-buttons">
@@ -370,7 +373,7 @@ import Vue from 'vue';
 import { CloseTabOptions } from '@/common/appdb/models/CloseTab';
 import TabWithTable from './common/TabWithTable.vue';
 import TabIcon from './tab/TabIcon.vue'
-import { DatabaseEntity } from "@/lib/db/models"
+import { DatabaseEntity, TableOrView } from "@/lib/db/models"
 import PendingChangesButton from './common/PendingChangesButton.vue'
 import { DropzoneDropEvent } from '@/common/dropzone'
 import { readWebFile } from '@/common/utils'
@@ -610,10 +613,10 @@ export default Vue.extend({
         try {
           if (this.dbAction.toLowerCase() === 'drop') {
             await this.connection.dropElement(dbName, entityType?.toUpperCase(), schema);
-            if (dbName) {
+            if (entityType === 'schema') {
+              await this.invalidateSchemaTableLengths(dbName);
+            } else {
               await this.invalidateTableLength({ name: dbName, schema, entityType });
-            } else if (schema) {
-              await this.invalidateSchemaTableLengths(schema);
             }
             // timeout is more about aesthetics so it doesn't refresh the table right away.
 
@@ -922,10 +925,12 @@ export default Vue.extend({
       }
 
     },
-    dropDatabaseElement({ item: dbActionParams, action: dbAction }) {
-      this.dbElement = dbActionParams.name || dbActionParams.schema
+    dropDatabaseElement({ item, action: dbAction }: { item: TableOrView | string, action: string }) {
+      // The schema context menu passes the schema name, not an entity
+      const dbActionParams = typeof item === 'string' ? { name: item, entityType: 'schema' } : item
+      this.dbElement = dbActionParams.name
       this.dbAction = dbAction
-      this.dbEntityType = dbActionParams.entityType || 'schema'
+      this.dbEntityType = dbActionParams.entityType
       this.dbDeleteElementParams = dbActionParams
 
       this.$modal.show(this.modalName)
