@@ -3,6 +3,7 @@ import { MagicColumn } from "../../MagicColumn";
 import { CellComponent } from "tabulator-tables";
 import CurrencyCodes from "@shared/lib/CurrencyCodes";
 import _ from "lodash";
+import { emptyResult } from "@/mixins/data_mutators";
 
 const MoneyMagic: Magic = {
   name: "MoneyMagic",
@@ -16,6 +17,10 @@ const MoneyMagic: Magic = {
     const result = {
       title: args[0],
       formatter: (cell: CellComponent) => {
+        // Intl formats null and '' as 0, so they would show as $0.00
+        const empty = emptyResult(cell.getValue())
+        if (empty) return empty
+
         const format = new Intl.NumberFormat(locale, {
           style: 'currency',
           currency,
