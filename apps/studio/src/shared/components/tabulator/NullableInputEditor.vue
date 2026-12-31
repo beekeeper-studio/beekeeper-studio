@@ -25,9 +25,13 @@ import Vue from 'vue'
 import helpers from '@shared/lib/tabulator'
 import rawLog from '@bksLogger'
 import { BksField } from "@/lib/db/models";
-import { typedArrayToString } from "@/common/utils";
+import { isNumericDataType, typedArrayToString } from "@/common/utils";
 
 const log = rawLog.scope('NullableInputEditor')
+
+const floatTypes = [
+  'float', 'double', 'double precision', 'dec', 'numeric', 'fixed'
+]
 
 export default Vue.extend({
   props: ['cell', 'params'],
@@ -44,7 +48,7 @@ export default Vue.extend({
       if (_.isNil(this.value)) {
         return '(NULL)'
       } else if (this.value === '') {
-        if (this.params.allowEmpty) {
+        if (this.params.allowEmpty && !this.isEmptiedNumber()) {
           return '(EMPTY)'
         } else {
           return '(NULL)'
@@ -66,7 +70,7 @@ export default Vue.extend({
       } else if (e.key === 'Enter') {
         this.submit(e)
       } else if (e.key === 'Tab') {
-        this.$emit('value', this.value, e)
+        this.$emit('value', this.isEmptiedNumber() ? null : this.value, e)
       } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
         this.submit(e)
       } else if (e.key === 'Escape') {
@@ -115,6 +119,19 @@ export default Vue.extend({
       this.$emit('nullifyInput')
       this.$emit('value', null, e)
     },
+    // An emptied number cell means NULL. A cell that held '' all along (SQLite
+    // allows that) is not emptied, so passing through it changes nothing.
+    isEmptiedNumber() {
+      const { typeHint, preserveObject } = this.params
+      if (preserveObject || typeof typeHint !== 'string') return false
+      if (_.trim(this.value) !== '' || this.value === this.cell.getValue()) return false
+      // the labels of a MySQL set can contain "int", and bit columns are not
+      // prepared for NULL in every client
+      if (/^(set|enum|bit)\b/.test(typeHint)) return false
+      return (typeHint.includes('int') && !typeHint.includes('point'))
+        || floatTypes.includes(typeHint)
+        || isNumericDataType(typeHint)
+    },
     parseValue() {
       const typeHint = this.params.typeHint;
       const bksField: BksField = this.params.bksField;
@@ -124,13 +141,20 @@ export default Vue.extend({
       if (typeof typeHint !== 'string') {
         return this.value
       }
-      const floatTypes = [
-        'float', 'double', 'double precision', 'dec', 'numeric', 'fixed'
-      ]
+      if (this.isEmptiedNumber()) {
+        return null
+      }
+      // nothing to parse, and parsing would give NaN, which ends up in the
+      // query as a bare `nan`
+      if (_.trim(this.value) === '') {
+        return this.value
+      }
       if (typeHint.includes('int') && !typeHint.includes('point') && !isNaN(this.value)) {
         return this.value > Number.MAX_SAFE_INTEGER ? this.value : parseInt(this.value);
       } else if (floatTypes.includes(typeHint)) {
-        return parseFloat(this.value);
+        // text such as "-" is for the database to reject, as in int columns
+        const number = parseFloat(this.value);
+        return isNaN(number) ? this.value : number;
       } else {
         return this.value;
       }
