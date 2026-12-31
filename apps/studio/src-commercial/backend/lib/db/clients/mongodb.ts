@@ -150,6 +150,9 @@ export class MongoDBClient extends BasicDatabaseClient<QueryResult> {
     // pre connect to pool
     await this.conn.connect();
 
+    // Default Database is optional, so fall back to the one the driver read from the URL
+    this.db = this.db || this.conn.db().databaseName;
+
     // @ts-ignore
     const service = new NodeDriverServiceProvider(this.conn, new EventEmitter(), { productDocsLink: '', productName: 'BeekeeperStudio' });
     this.runtime = new MongoRuntime(service);

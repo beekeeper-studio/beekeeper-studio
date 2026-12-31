@@ -1,6 +1,7 @@
-import { describe, it, expect, vi } from "vitest";
-import { ObjectId } from "mongodb"
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { MongoClient, ObjectId } from "mongodb"
 import { MongoDBClient, urlUsesGssapi } from "@commercial/backend/lib/db/clients/mongodb"
+import { createServer } from "@commercial/backend/lib/db/server"
 import { CsvExporter } from "@/lib/export/formats/csv"
 import { JsonExporter } from "@/lib/export/formats/json"
 import { Mutators } from "@/lib/data/tools"
@@ -33,6 +34,60 @@ describe("urlUsesGssapi", () => {
   it("returns false for empty/undefined input", () => {
     expect(urlUsesGssapi("")).toBe(false)
     expect(urlUsesGssapi(undefined as unknown as string)).toBe(false)
+  })
+})
+
+describe("MongoDBClient initial database", () => {
+  // Only the network call is stubbed, so the driver still reads the database from the URL
+  beforeEach(() => {
+    vi.spyOn(MongoClient.prototype, "connect").mockImplementation(async function () { return this })
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  function serverFor(url: string) {
+    return createServer({ client: "mongodb", url } as any)
+  }
+
+  async function databasesInUse(client: MongoDBClient) {
+    return {
+      shell: (await client.runtime.evaluate("db.getName()")).printable,
+      client: client.db,
+    }
+  }
+
+  it("uses the database from the URL when none is given", async () => {
+    const client = serverFor("mongodb://localhost:27017/sakila?authSource=admin").createConnection(undefined) as MongoDBClient
+    await client.connect()
+
+    expect(await databasesInUse(client)).toEqual({ shell: "sakila", client: "sakila" })
+  })
+
+  it("prefers the given database over the one in the URL", async () => {
+    const client = serverFor("mongodb://localhost:27017/sakila").createConnection("other") as MongoDBClient
+    await client.connect()
+
+    expect(await databasesInUse(client)).toEqual({ shell: "other", client: "other" })
+  })
+
+  it("uses the driver's default database when there is none anywhere", async () => {
+    const client = serverFor("mongodb://localhost:27017").createConnection(undefined) as MongoDBClient
+    await client.connect()
+
+    expect(await databasesInUse(client)).toEqual({ shell: "test", client: "test" })
+  })
+
+  it("uses the selected database after switching from the one in the URL", async () => {
+    const server = serverFor("mongodb://localhost:27017/sakila")
+    const first = server.createConnection(undefined) as MongoDBClient
+    await first.connect()
+    const second = server.createConnection("other") as MongoDBClient
+    await second.connect()
+
+    expect(await databasesInUse(second)).toEqual({ shell: "other", client: "other" })
+    expect(await databasesInUse(first)).toEqual({ shell: "sakila", client: "sakila" })
   })
 })
 
