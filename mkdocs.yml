@@ -122,6 +122,31 @@ plugins:
             ClickHouse: ClickHouse
             SQLite: SQLite
             Trino: Trino
+        - locale: uk
+          name: Українська
+          build: true
+          site_name: Документація Beekeeper Studio
+          site_description: Документація користувача Beekeeper Studio — як встановити, налаштувати та використовувати Beekeeper Studio
+          nav_translations:
+            Introduction: Вступ
+            Installation: Встановлення
+            Migration: Міграція
+            Connecting To A Database: Підключення до бази даних
+            Connection Options: Параметри підключення
+            Features: Можливості
+            Data Import: Імпорт даних
+            Diagrams: Діаграми
+            Cloud Workspaces: Хмарні робочі простори
+            Sharing & Permissions: Спільний доступ і дозволи
+            Plugins: Плагіни
+            Themes: Теми
+            Plugins & Themes: Плагіни та теми
+            Configuration: Конфігурація
+            Support: Підтримка
+            Upgrading: Оновлення
+            ClickHouse: ClickHouse
+            SQLite: SQLite
+            Trino: Trino
 #  - social:
 #      cards_layout_options:
 #        background_color: "#2c2c2c"
