@@ -12,7 +12,7 @@
         <div class="existing-licenses" v-if="license">
           <p>Current license information</p>
           <div class="dialog-c-subtitle">
-            <license-information :license="license" :license-status="licenseStatus" />
+            <license-information :license="license" :license-status="licenseStatus" :confirmed="confirmedKeys.includes(license.key)" />
           </div>
         </div>
         <div v-else>
@@ -68,7 +68,7 @@ export default Vue.extend({
     this.registerHandlers(this.rootBindings)
   },
   computed: {
-    ...mapState('licenses', {'licenseStatus': 'status'}),
+    ...mapState('licenses', {'licenseStatus': 'status', 'confirmedKeys': 'confirmedKeys'}),
     ...mapGetters('licenses', { 'realLicenses': 'realLicenses', 'trialLicense': 'trialLicense'}),
     license() {
       // there should only ever be 1 license
@@ -84,10 +84,6 @@ export default Vue.extend({
     },
   },
   methods: {
-
-    isSubscription(license) {
-      return license.supportUntil > new Date('2888-01-1')
-    },
     timeAgo(date) {
       return this.$bks.timeAgo(date)
     },

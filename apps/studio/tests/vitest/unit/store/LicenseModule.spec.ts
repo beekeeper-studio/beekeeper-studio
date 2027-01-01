@@ -120,6 +120,65 @@ describe('LicenseModule', () => {
       expect(saved.invalidatedAt).toBeNull()
     })
 
+    describe('which licenses the server has answered for', () => {
+      const confirmedKeys = () => (store.state as any).licenses.confirmedKeys
+
+      function serverAnswers() {
+        (CloudClient.getLicense as Mock).mockResolvedValue({
+          validUntil: '2099-01-01',
+          supportUntil: '2099-01-01',
+          maxAllowedAppRelease: null,
+          licenseType: 'PersonalLicense',
+        })
+      }
+
+      beforeEach(() => {
+        mockSend.mockResolvedValue(null)
+      })
+
+      it('starts with none', () => {
+        expect(confirmedKeys()).toEqual([])
+      })
+
+      it('adds a license once its check comes back', async () => {
+        serverAnswers()
+
+        await store.dispatch('licenses/update', personalLicense())
+        await store.dispatch('licenses/update', personalLicense())
+
+        expect(confirmedKeys()).toEqual(['AAAA-BBBB-CCCC'])
+      })
+
+      it.each([403, 404, 429])('drops a license whose check is refused with a %i', async (status) => {
+        serverAnswers()
+        await store.dispatch('licenses/update', personalLicense())
+        ;(CloudClient.getLicense as Mock).mockRejectedValue(new CloudError(status, 'Refused'))
+
+        await store.dispatch('licenses/update', personalLicense())
+
+        expect(confirmedKeys()).toEqual([])
+      })
+
+      it('keeps a license whose later check could not reach the server', async () => {
+        // nothing is saved then, so the dates are still the server's
+        serverAnswers()
+        await store.dispatch('licenses/update', personalLicense())
+        ;(CloudClient.getLicense as Mock).mockRejectedValue(new Error('getaddrinfo ENOTFOUND'))
+
+        await store.dispatch('licenses/update', personalLicense())
+
+        expect(confirmedKeys()).toEqual(['AAAA-BBBB-CCCC'])
+      })
+
+      it('never adds a license whose check could not reach the server', async () => {
+        (CloudClient.getLicense as Mock).mockRejectedValue(new Error('getaddrinfo ENOTFOUND'))
+
+        await store.dispatch('licenses/update', personalLicense())
+
+        expect(confirmedKeys()).toEqual([])
+      })
+    })
+
     it('skips entirely when license.id is null (eg an offline/file-based license)', async () => {
       // A license loaded from disk via OfflineLicense has no DB id. Passing it
       // to save would INSERT a new row — that was the bug that produced 9000+
