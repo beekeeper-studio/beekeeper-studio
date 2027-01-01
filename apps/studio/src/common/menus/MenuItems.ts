@@ -360,16 +360,8 @@ export function menuItems(actionHandler: IMenuActionHandler, settings: IGroupedU
           click: (item, win) => actionHandler.switchLicenseState(item, win, DevLicenseState.trialExpired),
         },
         {
-          label: "On an active subscription",
+          label: "On an active paid license",
           click: (item, win) => actionHandler.switchLicenseState(item, win, DevLicenseState.activePaidLicense),
-        },
-        {
-          label: "On a cancelled subscription, ends next month, lifetime access after",
-          click: (item, win) => actionHandler.switchLicenseState(item, win, DevLicenseState.subscriptionEndingWithLifetime),
-        },
-        {
-          label: "On a cancelled subscription, ends next month, no lifetime access",
-          click: (item, win) => actionHandler.switchLicenseState(item, win, DevLicenseState.subscriptionEndingWithoutLifetime),
         },
         {
           label: "On an expired, lifetime license, that covers this version",

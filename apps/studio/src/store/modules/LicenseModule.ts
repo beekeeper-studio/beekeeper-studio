@@ -23,13 +23,6 @@ interface State {
    * stacked on top of one: NotificationManager holds its upsell toast back.
    */
   blockingDialog: string | null
-  /**
-   * Keys of the licenses the license server has answered for since the app
-   * started, so the dates they carry are the server's own. Not among them:
-   * a license whose check failed (update then stamps validUntil itself), one
-   * whose check has not come back, and license files, which are never checked.
-   */
-  confirmedKeys: string[]
 }
 
 const log = rawLog.scope('LicenseModule')
@@ -69,7 +62,6 @@ export const LicenseModule: Module<State, RootState>  = {
     status: defaultStatus,
     installationId: null,
     blockingDialog: null,
-    confirmedKeys: [],
   }),
   getters: {
     trialLicense(state) {
@@ -143,10 +135,6 @@ export const LicenseModule: Module<State, RootState>  = {
     },
     setBlockingDialog(state, name: string | null) {
       state.blockingDialog = name
-    },
-    setConfirmed(state, { key, confirmed }: { key: string, confirmed: boolean }) {
-      const others = state.confirmedKeys.filter((k) => k !== key)
-      state.confirmedKeys = confirmed ? [...others, key] : others
     },
   },
   actions: {
@@ -253,14 +241,10 @@ export const LicenseModule: Module<State, RootState>  = {
           // marker, so a key that support restores naturally re-activates.
           license.invalidatedAt = null
           await Vue.prototype.$util.send('appdb/license/save', { obj: license });
-          _context.commit('setConfirmed', { key: license.key, confirmed: true })
         } catch (error) {
           if (error instanceof CloudError) {
             log.error("Cloud error on license fetch: ", error.message)
             license.validUntil = new Date()
-            // from here validUntil is the time of this check, not a date the
-            // server gave
-            _context.commit('setConfirmed', { key: license.key, confirmed: false })
             // 404 means the server no longer recognizes this key (eg support
             // revoked it). Stamp it so the UI can surface that state; other
             // CloudError statuses (403, etc) are auth/entitlement issues and
