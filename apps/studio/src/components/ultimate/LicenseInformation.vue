@@ -21,8 +21,11 @@
           <td>{{ status }}</td>
         </tr>
         <tr>
-          <td>Software Updates Until</td>
-          <td>{{ license.supportUntil.toLocaleDateString() }}</td>
+          <td>
+            {{ subscribed ? "Software Updates" : "Software Updates Until" }}
+            <a href="https://docs.beekeeperstudio.io/purchasing/purchasing-a-license/#lifetime-access">learn more</a>
+          </td>
+          <td>{{ subscribed ? "While subscribed" : license.supportUntil.toLocaleDateString() }}</td>
         </tr>
         <tr>
           <td>Valid for app version</td>
@@ -78,6 +81,11 @@ export default {
     },
     expiredLifetime() {
       return this.licenseStatus.isSupportDateExpired && !this.licenseStatus.isValidDateExpired
+    },
+    // The license server has no "never": a running subscription arrives with
+    // supportUntil set to 1 January 2099, which is not a date to show anyone.
+    subscribed() {
+      return this.activeLicense && new Date(this.license.supportUntil).getUTCFullYear() >= 2099
     },
     status() {
       if (this.expiredLifetime) return "Expired, with lifetime access"
