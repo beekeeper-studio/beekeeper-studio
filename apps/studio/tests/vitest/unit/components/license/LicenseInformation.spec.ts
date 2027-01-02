@@ -7,11 +7,11 @@ const NO_END = new Date('2099-01-01T06:00:00.000Z')
 const LIFETIME_DOCS = 'https://docs.beekeeperstudio.io/purchasing/purchasing-a-license/#lifetime-access'
 
 /** The "Software Updates" row: its label, its value and where its link goes. */
-function updatesRow(supportUntil: Date) {
+function updatesRow(supportUntil: Date, status: Record<string, boolean> = {}) {
   const wrapper = mount(LicenseInformation, {
     propsData: {
       license: { email: 'jane@example.com', validUntil: NO_END, supportUntil, maxAllowedAppRelease: null },
-      licenseStatus: { isValidDateExpired: false, isSupportDateExpired: false, fromFile: false },
+      licenseStatus: { isValidDateExpired: false, isSupportDateExpired: false, fromFile: false, ...status },
     },
   })
   const row = wrapper.findAll('tr').wrappers.find((tr) => tr.text().includes('Software Updates'))
@@ -20,7 +20,7 @@ function updatesRow(supportUntil: Date) {
     label: cells.at(0).text().replace(/\s+/g, ' '),
     value: cells.at(1).text(),
     href: row.find('a').attributes('href'),
-    text: wrapper.text(),
+    cardText: wrapper.text(),
   }
 }
 
@@ -31,7 +31,7 @@ describe('LicenseInformation', () => {
     expect(row.label).toBe('Software Updates learn more')
     expect(row.value).toBe('While subscribed')
     expect(row.href).toBe(LIFETIME_DOCS)
-    expect(row.text).not.toMatch(/2098|2099/)
+    expect(row.cardText).not.toMatch(/2098|2099/)
   })
 
   it('still shows the date when the updates have an end date', () => {
@@ -41,5 +41,9 @@ describe('LicenseInformation', () => {
     expect(row.label).toBe('Software Updates Until learn more')
     expect(row.value).toBe(ends.toLocaleDateString())
     expect(row.href).toBe(LIFETIME_DOCS)
+  })
+
+  it('does not claim a subscription for a license that is no longer valid', () => {
+    expect(updatesRow(NO_END, { isValidDateExpired: true }).value).not.toBe('While subscribed')
   })
 })

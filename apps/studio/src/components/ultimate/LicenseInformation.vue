@@ -83,9 +83,10 @@ export default {
       return this.licenseStatus.isSupportDateExpired && !this.licenseStatus.isValidDateExpired
     },
     // The license server has no "never": a running subscription arrives with
-    // supportUntil set to 1 January 2099, which is not a date to show anyone.
+    // supportUntil set to 1 January 2099 UTC. West of UTC that is still 2098
+    // on the local clock, so compare the UTC year.
     subscribed() {
-      return this.activeLicense && new Date(this.license.supportUntil).getUTCFullYear() >= 2099
+      return this.activeLicense && this.license.supportUntil.getUTCFullYear() >= 2099
     },
     status() {
       if (this.expiredLifetime) return "Expired, with lifetime access"
